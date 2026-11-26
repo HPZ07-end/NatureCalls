@@ -1,10 +1,13 @@
 #if UNITY_EDITOR
 using System.Collections;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
+using NatureCalls.Core;
 using NatureCalls.Facility;
 using NatureCalls.Map;
 using NatureCalls.Player;
+using NatureCalls.UI;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using Unity.Netcode.Components;
@@ -88,8 +91,115 @@ namespace NatureCalls.Tests
                 }
                 Assert.That(player.transform.position.y, Is.GreaterThanOrEqualTo(startY - .05f), spawn.name);
                 Assert.That(controller.isGrounded, Is.True, spawn.name);
+                player.transform.rotation = spawn.rotation;
+                CaptureMap3(spawn == world.Spawns[0] ? "spawn_level.png" : $"spawn_{spawn.name}.png");
             }
             controller.enabled = false;
+        }
+
+        [UnityTest]
+        public IEnumerator Map3HudAndNearestMirrorAreLive()
+        {
+            var crosshair = Object.FindFirstObjectByType<Crosshair>();
+            var gauge = Object.FindFirstObjectByType<IntestineGauge>();
+            var versusHud = Object.FindFirstObjectByType<VersusHud>();
+            Assert.That(crosshair, Is.Not.Null);
+            Assert.That(gauge, Is.Not.Null);
+            Assert.That(versusHud, Is.Not.Null);
+            MatchContext.Phase = MatchPhase.Playing;
+            var hudInput = player.GetComponent<NatureCalls.Input.PlayerInput>();
+            hudInput.enabled = true;
+            hudInput.CaptureMouse = false;
+            player.GetComponent<CharacterController>().enabled = true;
+            yield return null;
+            yield return null;
+            Assert.That(crosshair.Visible, Is.True, "Map3 first-person crosshair is visible in play mode.");
+            Assert.That(versusHud.GetComponent<Canvas>().enabled, Is.True, "Map3 organ HUD canvas is enabled in a round.");
+            var mirrors = Object.FindObjectsByType<PlanarMirror>(FindObjectsSortMode.None);
+            Assert.That(mirrors.Length, Is.GreaterThan(0));
+            Assert.That(mirrors.Count(m => m.enabled), Is.EqualTo(1), "Only the nearest Map3 mirror renders.");
+            Assert.That(mirrors.Single(m => m.enabled).ReflectionCamera, Is.Not.Null);
+            Assert.That(mirrors.Single(m => m.enabled).Surface, Is.Not.Null);
+            var mirror = mirrors.Single(m => m.enabled);
+            var normal = -mirror.transform.forward;
+            var controller = player.GetComponent<CharacterController>();
+            controller.enabled = false;
+            player.transform.SetPositionAndRotation(mirror.Surface.bounds.center + normal * 1.25f + Vector3.up * .15f,
+                Quaternion.LookRotation(-normal, Vector3.up));
+            controller.enabled = true;
+            yield return new WaitForSeconds(.3f);
+            CaptureMap3("mirror.png");
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Map3ToiletAnchorsAreInsideStallsAndFaceDoors()
+        {
+            foreach (var toilet in Object.FindObjectsByType<Toilet>(FindObjectsSortMode.None))
+            {
+                var stall = toilet.GetComponentInParent<StallDoor>();
+                Assert.That(stall, Is.Not.Null, toilet.name);
+                var bounds = stall.GetComponentsInChildren<Renderer>(true).Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; });
+                Assert.That(bounds.Contains(toilet.Anchor.position), Is.True, $"Anchor inside {stall.name}");
+                Assert.That(toilet.Anchor.position.y, Is.InRange(bounds.min.y + .04f, bounds.max.y - .04f), toilet.name);
+                var toDoor = Vector3.ProjectOnPlane(stall.DoorLeaf.position - toilet.Anchor.position, Vector3.up).normalized;
+                UnityEngine.Debug.Log($"MAP3_TOILET_ORIENTATION|toilet={toilet.name}|forward={toilet.transform.forward}|anchorForward={toilet.Anchor.forward}|toDoor={toDoor}|dot={Vector3.Dot(toilet.Anchor.forward, toDoor):F3}");
+                Assert.That(Vector3.Dot(toilet.Anchor.forward, toDoor), Is.GreaterThan(.1f), $"Toilet faces door: {toilet.name}");
+                Assert.That(bounds.Contains(toilet.Target.position), Is.True, $"Flush target inside {stall.name}");
+            }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator Map3ToiletCanBeUsedAndCapturesSeatedView()
+        {
+            var toilet = Object.FindObjectsByType<Toilet>(FindObjectsSortMode.None).First();
+            var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
+            input.enabled = true;
+            var controller = player.GetComponent<CharacterController>();
+            var stall = toilet.GetComponentInParent<StallDoor>();
+            Assert.That(stall, Is.Not.Null);
+            if (stall.State != StallDoorState.Open)
+            {
+                controller.enabled = false;
+                var outward = -toilet.Anchor.forward;
+                player.transform.position = new Vector3(stall.DoorColliderPivot.position.x, 0f, stall.DoorColliderPivot.position.z) + outward * .6f;
+                controller.enabled = true;
+                Assert.That(stall.Interact(player), Is.True, "Open Map3 stall before using its toilet.");
+            }
+            controller.enabled = false;
+            player.transform.SetPositionAndRotation(toilet.Anchor.position, toilet.Anchor.rotation);
+            controller.enabled = true;
+            yield return null;
+            Assert.That(input.BeginGranted(toilet, null), Is.True, "Existing local seat flow grants the Map3 toilet.");
+            Assert.That(input.Phase, Is.EqualTo(NatureCalls.Input.PlayerInput.Stage.Squatting));
+            Assert.That(player.Seat, Is.EqualTo(toilet.Anchor));
+            CaptureMap3("toilet_seated.png");
+            yield return null;
+            controller.enabled = false;
+        }
+
+        private static void CaptureMap3(string name)
+        {
+            var directory = Path.Combine(Application.dataPath, "..", "Artifacts", "Map3Check");
+            Directory.CreateDirectory(directory);
+            var camera = Object.FindFirstObjectByType<Playground>()?.Camera?.Output ?? UnityEngine.Camera.main;
+            if (camera == null) return;
+            var texture = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32);
+            var previous = RenderTexture.active;
+            var previousTarget = camera.targetTexture;
+            camera.targetTexture = texture;
+            camera.Render();
+            RenderTexture.active = texture;
+            var image = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);
+            image.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
+            image.Apply();
+            File.WriteAllBytes(Path.Combine(directory, name), image.EncodeToPNG());
+            Object.Destroy(image);
+            camera.targetTexture = previousTarget;
+            RenderTexture.active = previous;
+            texture.Release();
+            Object.Destroy(texture);
         }
 
         [UnityTest]

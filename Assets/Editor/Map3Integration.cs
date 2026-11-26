@@ -48,23 +48,49 @@ namespace NatureCalls.Editor
             if (camera == null) throw new InvalidOperationException("Map3 has no output camera for screenshots.");
             var directory = Path.Combine(Application.dataPath, "..", "Artifacts", "Map3Check");
             Directory.CreateDirectory(directory);
-            RenderShot(camera, directory, "spawn_level", new Vector3(6, 1.55f, 1.0f), new Vector3(8, 1.25f, 2.2f));
             RenderShot(camera, directory, "ceiling", new Vector3(6, 1.55f, 2.2f), new Vector3(6, 2.6f, 2.2f));
             RenderShot(camera, directory, "stall", new Vector3(6, 1.4f, 1.65f), new Vector3(6, 1.2f, 2.45f));
             RenderShot(camera, directory, "mirror", new Vector3(1.5f, 1.55f, 1.5f), new Vector3(0, 1.2f, 0));
             var mapRoot = scene.GetRootGameObjects().FirstOrDefault(o => o.name == "Map3_Backrooms")?.transform;
             var forward = mapRoot == null ? null : FindNamed(mapRoot, "Portal_Forward");
             var back = mapRoot == null ? null : FindNamed(mapRoot, "Portal_Back");
-            if (forward != null) RenderShot(camera, directory, "portal_before", forward.position + Vector3.left * 2f + Vector3.up * 1.55f, forward.position + Vector3.up * 1.2f);
-            if (back != null) RenderShot(camera, directory, "portal_after", back.position + Vector3.right * 2f + Vector3.up * 1.55f, back.position + Vector3.up * 1.2f);
+            var forwardPortal = forward?.GetComponent<Portal>();
+            var backPortal = back?.GetComponent<Portal>();
+            if (forwardPortal != null)
+            {
+                var direction = Vector3.right;
+                var p = forward.position + Vector3.left * 2f + Vector3.up * 1.55f;
+                var rotation = Quaternion.LookRotation(direction, Vector3.up);
+                var before = RenderShot(camera, directory, "portal_before", p, p + direction * 4f, rotation);
+                var after = RenderShot(camera, directory, "portal_after", p + forwardPortal.Offset, p + forwardPortal.Offset + direction * 4f, rotation);
+                var diff = AveragePixelDifference(before, after);
+                File.WriteAllText(Path.Combine(directory, "portal_seam_diff.txt"), $"forward={diff:F6}\n");
+                Debug.Log($"MAP3_PORTAL_SEAM_DIFF|forward={diff:F6}");
+            }
+            if (backPortal != null)
+            {
+                var direction = Vector3.left;
+                var p = back.position + Vector3.right * 2f + Vector3.up * 1.55f;
+                var rotation = Quaternion.LookRotation(direction, Vector3.up);
+                var before = RenderShot(camera, directory, "portal_back_before", p, p + direction * 4f, rotation);
+                var after = RenderShot(camera, directory, "portal_back_after", p + backPortal.Offset, p + backPortal.Offset + direction * 4f, rotation);
+                var diff = AveragePixelDifference(before, after);
+                File.AppendAllText(Path.Combine(directory, "portal_seam_diff.txt"), $"back={diff:F6}\n");
+                Debug.Log($"MAP3_PORTAL_SEAM_DIFF|back={diff:F6}");
+            }
             EditorSceneManager.SaveScene(scene);
             Debug.Log($"MAP3_SCREENSHOTS_OK|directory={directory}");
         }
 
-        private static void RenderShot(UnityEngine.Camera camera, string directory, string name, Vector3 position, Vector3 target)
+        private static Color32[] RenderShot(UnityEngine.Camera camera, string directory, string name, Vector3 position, Vector3 target)
+        {
+            return RenderShot(camera, directory, name, position, target, Quaternion.LookRotation(target - position, Vector3.up));
+        }
+
+        private static Color32[] RenderShot(UnityEngine.Camera camera, string directory, string name, Vector3 position, Vector3 target, Quaternion rotation)
         {
             camera.enabled = false;
-            camera.transform.SetPositionAndRotation(position, Quaternion.LookRotation(target - position, Vector3.up));
+            camera.transform.SetPositionAndRotation(position, rotation);
             var texture = new RenderTexture(960, 540, 24, RenderTextureFormat.ARGB32);
             var previous = RenderTexture.active;
             camera.targetTexture = texture;
@@ -73,12 +99,23 @@ namespace NatureCalls.Editor
             var image = new Texture2D(texture.width, texture.height, TextureFormat.RGBA32, false);
             image.ReadPixels(new Rect(0, 0, texture.width, texture.height), 0, 0);
             image.Apply();
+            var pixels = image.GetPixels32();
             File.WriteAllBytes(Path.Combine(directory, name + ".png"), image.EncodeToPNG());
             UnityEngine.Object.DestroyImmediate(image);
             camera.targetTexture = null;
             RenderTexture.active = previous;
             texture.Release();
             UnityEngine.Object.DestroyImmediate(texture);
+            return pixels;
+        }
+
+        private static float AveragePixelDifference(Color32[] a, Color32[] b)
+        {
+            if (a == null || b == null || a.Length != b.Length) return float.PositiveInfinity;
+            double total = 0;
+            for (var i = 0; i < a.Length; i++)
+                total += Mathf.Abs(a[i].r - b[i].r) + Mathf.Abs(a[i].g - b[i].g) + Mathf.Abs(a[i].b - b[i].b);
+            return (float)(total / (a.Length * 3.0 * 255.0));
         }
 
         private static void ConfigureModelImport()
@@ -151,6 +188,16 @@ namespace NatureCalls.Editor
                 var toilet = toiletVisual.GetComponent<Toilet>() ?? toiletVisual.gameObject.AddComponent<Toilet>();
                 toilet.Interior = toiletVisual;
                 toilet.Anchor = Child(toiletVisual, "Posture anchor", Vector3.back * .65f + Vector3.up * .15f);
+                var doorDirection = Vector3.ProjectOnPlane(doorLeaf.position - toilet.Anchor.position, Vector3.up).normalized;
+                if (doorDirection.sqrMagnitude > .01f)
+                {
+                    // FBX axis conversion differs between the mirrored segments. Derive the
+                    // seat depth from the world-space door direction so the anchor remains
+                    // behind the bowl and inside StallDoor's measured footprint.
+                    toilet.Anchor.position = toiletVisual.position - doorDirection * .65f + Vector3.up * .15f;
+                    toilet.Anchor.rotation = Quaternion.LookRotation(doorDirection, Vector3.up);
+                    ClampAnchorToStall(toilet.Anchor, stall, doorLeaf);
+                }
                 toilet.SetPipe(pipe);
                 var flush = Child(toiletVisual, "Flush handle target", Vector3.up * .8f + Vector3.forward * .2f);
                 toilet.SetFlushTarget(flush);
@@ -204,6 +251,32 @@ namespace NatureCalls.Editor
                 body.isKinematic = true; body.useGravity = false;
             }
             foreach (var duplicate in cleanup) if (duplicate != null) Object.DestroyImmediate(duplicate);
+        }
+
+        private static void ClampAnchorToStall(Transform anchor, Transform stall, Transform doorLeaf)
+        {
+            var bounds = new Bounds();
+            var first = true;
+            foreach (var renderer in stall.GetComponentsInChildren<Renderer>(true))
+            {
+                var world = renderer.bounds;
+                for (var i = 0; i < 8; i++)
+                {
+                    var point = stall.InverseTransformPoint(new Vector3(
+                        (i & 1) == 0 ? world.min.x : world.max.x,
+                        (i & 2) == 0 ? world.min.y : world.max.y,
+                        (i & 4) == 0 ? world.min.z : world.max.z));
+                    if (first) { bounds = new Bounds(point, Vector3.zero); first = false; }
+                    else bounds.Encapsulate(point);
+                }
+            }
+            if (first) return;
+            var local = stall.InverseTransformPoint(anchor.position);
+            local.x = Mathf.Clamp(local.x, bounds.min.x + .05f, bounds.max.x - .05f);
+            local.y = Mathf.Clamp(local.y, bounds.min.y + .05f, bounds.max.y - .05f);
+            var doorZ = stall.InverseTransformPoint(doorLeaf.position).z;
+            local.z = Mathf.Clamp(Mathf.Max(local.z, doorZ + .1f), bounds.min.z + .05f, bounds.max.z - .05f);
+            anchor.position = stall.TransformPoint(local);
         }
 
         private static GameObject EnsureStaticModel(Transform socket, string path, string name)
@@ -271,6 +344,7 @@ namespace NatureCalls.Editor
                 world.Camera = rig.GetComponentInChildren<CameraController>(true);
                 EditorSceneManager.CloseScene(templateScene, true);
             }
+            ConfigureMirrors(root, world.Camera.Output);
             world.Spawns = Enumerable.Range(1, 4).Select(i => root.GetComponentsInChildren<Transform>(true).First(t => t.name == $"Marker_Spawn_{i:00}")).ToArray();
             Physics.SyncTransforms();
             foreach (var spawn in world.Spawns)
@@ -302,6 +376,35 @@ namespace NatureCalls.Editor
 
         private static string GetKind(string name) => new[] { "Normal", "Ajar", "Engaged", "PipeChase", "Janitor", "StallInStall", "Empty", "OutOfOrder" }.FirstOrDefault(k => name.Contains(k, StringComparison.Ordinal)) ?? "Normal";
         private static Transform FindNamed(Transform root, string name) => root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
+
+        private static void ConfigureMirrors(Transform root, UnityEngine.Camera viewer)
+        {
+            const string texturePath = "Assets/Art/Map3/Map3Mirror.renderTexture";
+            var source = AssetDatabase.LoadAssetAtPath<RenderTexture>(texturePath);
+            if (source == null)
+            {
+                source = new RenderTexture(512, 512, 24, RenderTextureFormat.ARGB32) { name = "Map3Mirror" };
+                AssetDatabase.CreateAsset(source, texturePath);
+            }
+            foreach (var mirror in root.GetComponentsInChildren<PlanarMirror>(true))
+            {
+                var surface = mirror.GetComponentsInChildren<Renderer>(true).FirstOrDefault();
+                if (surface == null) continue;
+                var reflection = mirror.transform.Find("Map3 Reflection Camera")?.GetComponent<UnityEngine.Camera>();
+                if (reflection == null)
+                {
+                    var go = new GameObject("Map3 Reflection Camera");
+                    go.transform.SetParent(mirror.transform, false);
+                    reflection = go.AddComponent<UnityEngine.Camera>();
+                }
+                reflection.enabled = false;
+                reflection.targetTexture = source;
+                reflection.cullingMask = ~(1 << 5);
+                mirror.ReflectionCamera = reflection;
+                mirror.Surface = surface;
+                mirror.ViewerCamera = viewer;
+            }
+        }
         private static bool IsCeiling(Transform transform) => transform.GetComponentsInParent<Transform>(true)
             .Any(t => t.name.StartsWith("Ceiling_", StringComparison.Ordinal));
         private static Transform Child(Transform parent, string name, Vector3 local) { var t = parent.Find(name) ?? new GameObject(name).transform; t.SetParent(parent, false); t.localPosition = local; return t; }
