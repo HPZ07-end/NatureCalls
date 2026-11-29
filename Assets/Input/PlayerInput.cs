@@ -304,15 +304,23 @@ namespace NatureCalls.Input
                     bool onTarget = hasTarget && along > 0f && along < 3f && Vector3.Distance(closest, TargetCenter) <= reach;
                     if (onTarget)
                     {
+                        // Aimed means in: the jitter only wobbles the stream inside the opening.
                         var at = toilet != null ? new Vector3(closest.x, TargetCenter.y, closest.z) : closest;
-                        CurrentLanding = at + spread;
-                        urineInside = Vector3.Distance(CurrentLanding, TargetCenter) <= reach;
+                        CurrentLanding = TargetCenter + Vector3.ClampMagnitude(at + spread - TargetCenter, NeedsRules.TargetRadius * .6f);
+                        urineInside = true;
                     }
                     else
                     {
-                        // Elsewhere: the first solid surface on the view ray (not your own body).
+                        // Elsewhere: the first solid surface on the view ray (not your own body), but a stream only
+                        // carries about StreamReach metres: aiming farther lands it on the floor at that distance.
                         var mask = Physics.DefaultRaycastLayers & ~(1 << gameObject.layer) & ~(1 << NatureCalls.Camera.CameraController.LocalBodyLayer);
-                        CurrentLanding = (Physics.Raycast(ray, out var hit, 3f, mask, QueryTriggerInteraction.Ignore) ? hit.point : ray.GetPoint(1.5f)) + spread;
+                        bool struck = Physics.Raycast(ray, out var hit, 3f, mask, QueryTriggerInteraction.Ignore);
+                        var body = movement.transform.position;
+                        var point = struck ? hit.point : ray.GetPoint(3f);
+                        var flat = Vector3.ProjectOnPlane(point - body, Vector3.up);
+                        if (!struck || flat.magnitude > StreamReach)
+                            point = FloorUnder(body + (flat.sqrMagnitude > .0001f ? flat.normalized : movement.transform.forward) * Mathf.Min(StreamReach, Mathf.Max(.3f, flat.magnitude)));
+                        CurrentLanding = point + spread;
                         urineInside = false;
                     }
                 }
@@ -366,13 +374,17 @@ namespace NatureCalls.Input
             if (Online) facilities.RequestUrineSplash(point);
             else MessSinkRegistry.Current?.AddMess(MessKind.Puddle, point, -1, movement);
         }
+        public const float ToiletShuffleRadius = .7f;
+        /// <summary>How far a stream carries from the body (metres, provisional).</summary>
+        public const float StreamReach = 1.6f;
         public const float ShuffleSpeed = .6f, SquatShuffleRadius = .25f, UrineShuffleRadius = .35f;
         private Vector3 shuffleOrigin;
         /// <summary>WASD while toileting: a small posture shift around where the player started.</summary>
         public void Shuffle(Vector2 keys, float seconds)
         {
             if (keys.sqrMagnitude < .0001f || Releasing) return;
-            float radius = Phase == Stage.Urinating && !seatedUrine ? UrineShuffleRadius : SquatShuffleRadius;
+            // On a toilet the squat may shuffle back over it (straddling, towards the tank); on the floor only a little.
+            float radius = Phase == Stage.Urinating && !seatedUrine ? UrineShuffleRadius : toilet != null ? ToiletShuffleRadius : SquatShuffleRadius;
             var next = movement.transform.position + movement.transform.TransformDirection(new Vector3(keys.x, 0, keys.y)).normalized * ShuffleSpeed * seconds;
             var offset = Vector3.ProjectOnPlane(next - shuffleOrigin, Vector3.up);
             if (offset.magnitude > radius) next = shuffleOrigin + offset.normalized * radius + Vector3.up * (next.y - shuffleOrigin.y);
@@ -393,7 +405,9 @@ namespace NatureCalls.Input
         private float ReleaseAccuracy()
         {
             if (toilet == null) return 0f;
-            float distance = Vector3.Distance(Vector3.ProjectOnPlane(CurrentLanding, Vector3.up), Vector3.ProjectOnPlane(TargetCenter, Vector3.up));
+            // Judged where the buttocks are (aim jitter only wobbles the view): aimed means in.
+            var aimed = ButtLanding() + new Vector3(correction.x, 0, correction.y); // deliberate shifts count, the jitter does not
+            float distance = Vector3.Distance(Vector3.ProjectOnPlane(aimed, Vector3.up), Vector3.ProjectOnPlane(TargetCenter, Vector3.up));
             return distance <= TargetRadius ? 1f : distance <= TargetRadius * 1.6f ? (NeedsRules.PerfectAccuracy + NeedsRules.FloorAccuracy) / 2f : 0f;
         }
         private void FinishToileting()
@@ -437,6 +451,7 @@ namespace NatureCalls.Input
         {
             var playerNeeds = player.GetComponent<PlayerNeeds>(); if (playerNeeds == null || !playerNeeds.Ticking) return;
             playerNeeds.CompleteUrination();
+            if (targetToilet != null && value >= NeedsRules.UrinalAccuracy) targetToilet.AddBowlUrine();
             // Floor wetting happens live while the stream misses (PlayerInput.MaybeWet / FacilitySync.RequestUrineSplash).
         }
         public static int ToiletIndex(Toilet target)
@@ -476,7 +491,7 @@ namespace NatureCalls.Input
             playerNeeds.MarkUnwiped(targetToilet.GetComponentInParent<StallDoor>());
             playerNeeds.SetPaperRequired(NeedsRules.PaperRequiredForSaboteur(kind, RoleRegistry.IsSaboteur(player)));
             playerNeeds.SetUnwipedPipe(targetToilet.ConnectedPipe);
-            if (kind != MessKind.Dropping) StoolOutput.Bowl(targetToilet, stool);
+            if (kind != MessKind.Dropping) { StoolOutput.Bowl(targetToilet, stool); targetToilet.AddBowlStool(); }
         }
         public bool BeginCleaning(Mess mess)
         {

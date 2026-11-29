@@ -194,6 +194,7 @@ namespace NatureCalls.Tests
             Assert.That(input.TryUrinate(), Is.True, "Second V starts the stream.");
             input.TickAim(NatureCalls.Core.NeedsRules.UrinatingSeconds * .5f, Vector2.zero);
             Assert.That(input.CurrentAccuracy, Is.GreaterThan(.9f), "The crosshair on the bowl counts as in.");
+            Assert.That(world.Messes.Count(m => m != null && m.gameObject.activeSelf && m.Kind == NatureCalls.Core.MessKind.Puddle), Is.Zero, "Aimed at the bowl: nothing outside the toilet.");
             player.LookAt(toilet.TargetCenter + player.transform.right * 1.2f);
             input.TickAim(NatureCalls.Core.NeedsRules.UrinatingSeconds * .5f, Vector2.zero);
             Assert.That(input.CurrentAccuracy, Is.LessThan(.6f), "Looking well beside the toilet misses.");
@@ -207,6 +208,34 @@ namespace NatureCalls.Tests
             player.SetPitch(70); yield return null; yield return null;
             Assert.That(world.Camera.Gaze, Is.GreaterThan(.3f), "The bowed head drives the look-down on the floor too.");
             Assert.That(Vector3.Dot(world.Camera.Eye.position - eyeBefore, player.transform.forward), Is.GreaterThan(.05f), "Leans forward over the knees.");
+        }
+
+        [UnityTest] public IEnumerator AimedPoopAndPeeEndUpInTheBowlAndAFlushEmptiesIt()
+        {
+            MatchContext.Phase = MatchPhase.Playing; needs.BeginRound(1); needs.SetVersusState(60, 60);
+            var toilet = Object.FindFirstObjectByType<Toilet>();
+            var facing = Vector3.ProjectOnPlane(toilet.Anchor.forward, Vector3.up).normalized;
+            var over = toilet.TargetCenter + facing * NatureCalls.Core.NeedsRules.ButtOffset; over.y = toilet.Anchor.position.y;
+            Place(over, facing); // buttocks right over the opening
+            Assert.That(input.TryToilet(), Is.True, "First C squats here.");
+            Assert.That(input.TryToilet(), Is.True, "Second C poops."); yield return null;
+            Assert.That(toilet.BowlStools, Is.EqualTo(1), "The stool is in the bowl.");
+            Assert.That(world.Messes.Count(m => m != null && m.gameObject.activeSelf), Is.Zero, "Nothing outside the toilet.");
+            Assert.That(toilet.transform.Find("Bowl contents"), Is.Not.Null, "Visible in the bowl.");
+            var button = toilet.GetComponentInChildren<ToiletFlushButton>(true) ?? Object.FindObjectsByType<ToiletFlushButton>(FindObjectsSortMode.None).First(b => b.Toilet == toilet);
+            Assert.That(button.Perform(new InteractionContext(player, 0, false, null)), Is.True);
+            Assert.That(toilet.BowlStools, Is.Zero, "A flush empties the bowl.");
+        }
+
+        [UnityTest] public IEnumerator AFarAimLandsWithinTheStreamReach()
+        {
+            needs.BeginRound(1);
+            Assert.That(input.TryUrinate(), Is.True); yield return null;
+            player.LookAt(player.transform.position + player.transform.forward * 8f + Vector3.up * 1.4f); // far, almost level
+            input.TickAim(.02f, Vector2.zero);
+            float flat = Vector3.Distance(Vector3.ProjectOnPlane(input.CurrentLanding, Vector3.up), Vector3.ProjectOnPlane(player.transform.position, Vector3.up));
+            Assert.That(flat, Is.LessThanOrEqualTo(PlayerInput.StreamReach + .25f), "A stream does not carry beyond its reach.");
+            Assert.That(Mathf.Abs(input.CurrentLanding.y - player.transform.position.y), Is.LessThan(.3f), "It lands on the floor at that distance.");
         }
 
         [UnityTest] public IEnumerator ComfortBoostSparkles()

@@ -54,9 +54,53 @@ namespace NatureCalls.Facility
         public SharedFacilityValue ReadShared(int index)
         {
             var owner = Occupant != null ? Occupant.GetComponentsInParent<MonoBehaviour>(true).OfType<IClientOwner>().FirstOrDefault() : null;
-            return new SharedFacilityValue(0, owner != null ? owner.ClientId + 1 : 0);
+            return new SharedFacilityValue(BowlState, owner != null ? owner.ClientId + 1 : 0);
         }
-        public void ApplyShared(int index, SharedFacilityValue value) => Occupant = FindMovement(value.Owner);
+        public void ApplyShared(int index, SharedFacilityValue value) { Occupant = FindMovement(value.Owner); SetBowlState(value.State); }
+
+        // ---- What is in the bowl until it is flushed (shared with everyone through the occupancy entry). ----
+        public const int MaxBowlStools = 7;
+        /// <summary>Stools floating in the bowl (0–7).</summary>
+        public int BowlStools { get; private set; }
+        /// <summary>The water is yellow with urine.</summary>
+        public bool BowlUrine { get; private set; }
+        private ushort BowlState => (ushort)(Mathf.Clamp(BowlStools, 0, MaxBowlStools) | (BowlUrine ? 8 : 0));
+        private void SetBowlState(ushort state) { BowlStools = state & 7; BowlUrine = (state & 8) != 0; RefreshBowl(); }
+        public void AddBowlStool() { BowlStools = Mathf.Min(MaxBowlStools, BowlStools + 1); RefreshBowl(); }
+        public void AddBowlUrine() { BowlUrine = true; RefreshBowl(); }
+        /// <summary>Flushing empties the bowl.</summary>
+        public void ClearBowl() { BowlStools = 0; BowlUrine = false; RefreshBowl(); }
+
+        private GameObject bowlLook;
+        private void RefreshBowl()
+        {
+            if (Core.RuntimeMode.Dedicated) return;
+            var art = MessArt.Current;
+            if (art == null) return;
+            if (bowlLook != null) Destroy(bowlLook);
+            if (BowlStools == 0 && !BowlUrine) return;
+            bowlLook = new GameObject("Bowl contents");
+            bowlLook.transform.SetParent(transform, true);
+            var water = TargetCenter;
+            if (BowlUrine && art.UrinePuddle != null)
+            {
+                var tint = new GameObject("Urine water", typeof(MeshFilter), typeof(MeshRenderer));
+                tint.transform.SetParent(bowlLook.transform, false);
+                tint.transform.SetPositionAndRotation(water + Vector3.up * .004f, Quaternion.identity);
+                tint.transform.localScale = new Vector3(.5f, .2f, .5f);
+                tint.GetComponent<MeshFilter>().sharedMesh = art.UrinePuddle; tint.GetComponent<MeshRenderer>().sharedMaterial = art.Urine;
+            }
+            for (int i = 0; i < BowlStools && art.SoftSwirl != null; i++)
+            {
+                var piece = new GameObject("Bowl stool", typeof(MeshFilter), typeof(MeshRenderer));
+                piece.transform.SetParent(bowlLook.transform, false);
+                float angle = i * 2.4f, radius = i == 0 ? 0f : .05f + .012f * i;
+                piece.transform.SetPositionAndRotation(water + new Vector3(Mathf.Cos(angle) * radius, -.01f, Mathf.Sin(angle) * radius), Quaternion.Euler(0, i * 67f, 0));
+                piece.transform.localScale = Vector3.one * .28f;
+                piece.GetComponent<MeshFilter>().sharedMesh = art.SoftSwirl; piece.GetComponent<MeshRenderer>().sharedMaterial = art.Stool;
+            }
+        }
+        private void OnDestroy() { if (bowlLook != null) Destroy(bowlLook); }
         public void ReleaseOwner(ulong clientId) { if (OwnerId() == clientId + 1) Occupant = null; }
 
         public bool CanSeat(Movement player) => Anchor != null && player != null && (Occupant == null || Occupant == player);

@@ -386,6 +386,7 @@ namespace NatureCalls.Network
             lastSeatedUrine = Time.time;
             Toilet toilet = activeMode == 1 && activeIndex >= 0 ? host.toilets[activeIndex] : null;
             Input.PlayerInput.ApplyUrination(movement, toilet, null, accuracy, position);
+            host.PublishShared(); // the bowl contents are shared
         }
         private float lastSeatedUrine = -999f;
         public void ReportResult(float accuracy, Vector3 position)

@@ -81,9 +81,9 @@ namespace NatureCalls.UI
 
         private static string Prompt(PlayerInput.Stage phase) => phase switch
         {
-            PlayerInput.Stage.Squatting => "鼠标往下：看两腿之间　再按 C 开拉 · V 先尿　Esc 站起",
+            PlayerInput.Stage.Squatting => "已半蹲，注意瞄准！\n鼠标往下看两腿之间 · WASD 挪动　再按 C 开拉 · V 先尿　Esc 站起",
             PlayerInput.Stage.Aiming => "看着两腿之间，再按 C 开拉 · V 先尿　Esc 站起",
-            PlayerInput.Stage.Urinating => "看准位置，再按 V 开尿（开始后要尿完）　Esc 退出",
+            PlayerInput.Stage.Urinating => "进入瞄准模式！\n准星对准位置 · WASD 挪动　再按 V 开尿（开始后要尿完）　Esc 退出",
             PlayerInput.Stage.Cleaning => "清理中：按住 F",
             _ => ""
         };
