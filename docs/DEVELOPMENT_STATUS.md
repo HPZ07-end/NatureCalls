@@ -1,3 +1,5 @@
+2026-11-27 Map3（后室）第二轮验收：合并 origin/dev（PR #46）并保留 HUD、准星、器官急迫值、C/V 如厕和冲水按钮；Map3 PlayMode 新增 HUD/最近镜面、锚点朝门、座便流程与实际玩家相机截图断言。Portal 前后及反向接缝采用同一相对机位，平均归一化像素差分别为 0.004854、0.004919。全量 EditMode 70/70；全量 PlayMode 107 Passed + 1 Ignored；Map3 专项 10/10。截图写入 `Artifacts/Map3Check/`，`Semantic-Diff: none`。
+
 2026-11-26 Map3 打包后全黑修复（分支 `fix/map3-lighting`）：Map3 原为天空盒环境光且无烘焙光照数据，Editor 自动生成环境探针所以看着正常，Player 中环境光为零，只剩 6 盏 Light_Flicker。`Map3Integration` 改为纯色环境光（与 Map2 一致）并为每段走廊/房间（含缓冲段，保证传送接缝两侧一致）加一盏无阴影补光，共 9 盏。Map3 PlayMode 8/8 通过，接入连续运行两次结果一致。`Semantic-Diff: none`。
 
 
