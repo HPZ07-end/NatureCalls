@@ -31,7 +31,7 @@ namespace NatureCalls.Core
         [Obsolete("Use PaperRollUnits and PaperRequired instead.")] public const int PaperUses = PaperRollUnits;
         public const float UnwipedDisgust = 15f, DirtyToiletDisgust = 10f, CleaningDisgust = 5f;
         public const float PuddleRadius = 1f, PuddleDisgustPerSecond = 2f, CleaningSeconds = 3f;
-        public const float TargetRadius = .25f, InteractionDistance = 1.5f, UrinalDistance = .8f, ButtOffset = .4f;
+        public const float TargetRadius = .25f, InteractionDistance = 1.5f, UrinalDistance = .8f, ButtOffset = .25f; // buttocks behind the body centre when squatting (was .4, which put a straddling squat behind the tank)
         /// <summary>Temporary tuning value: urgency rises faster while the player is aiming.</summary>
         public const float AimingUrgencyRate = 1.5f;
         public const float CleaningFacingCosine = .5f;

@@ -45,6 +45,7 @@ namespace NatureCalls.Facility
             colliderClosedRotation = DoorColliderPivot.localRotation;
             Toilet = GetComponentInChildren<Toilet>(true);
             footprint = LocalFootprint();
+            depthAxis = DepthAxis();
             SetState(initialState);
         }
 
@@ -61,9 +62,8 @@ namespace NatureCalls.Facility
         public bool IsInside(Movement player)
         {
             if (player == null || DoorLeaf == null) return false;
-            var playerLocal = transform.InverseTransformPoint(player.transform.position);
-            var doorLocal = transform.InverseTransformPoint(DoorLeaf.position);
-            return playerLocal.z > doorLocal.z + .05f;
+            // In front of the door plane, on the toilet's side (along the stall's depth axis).
+            return Vector3.Dot(player.transform.position - DoorLeaf.position, depthAxis) > .05f;
         }
 
         /// <summary>
@@ -85,6 +85,25 @@ namespace NatureCalls.Facility
             foreach (var door in FindObjectsByType<StallDoor>(FindObjectsSortMode.None))
                 if (door.Contains(player)) return door;
             return null;
+        }
+
+        private Vector3 depthAxis = Vector3.forward;
+        /// <summary>
+        /// The stall axis pointing from the door into the stall. Usually the local +Z, but imported stalls (Map3, from
+        /// Blender) are rotated, so pick the stall axis that best matches the horizontal door-to-toilet direction.
+        /// </summary>
+        private Vector3 DepthAxis()
+        {
+            var inside = Toilet != null ? Toilet.transform.position : transform.TransformPoint(footprint.center);
+            var toward = Vector3.ProjectOnPlane(inside - DoorLeaf.position, Vector3.up);
+            if (toward.sqrMagnitude < .0001f) return transform.forward;
+            Vector3 best = transform.forward; float score = -1;
+            foreach (var axis in new[] { transform.right, transform.up, transform.forward })
+            {
+                float dot = Vector3.Dot(axis, toward.normalized);
+                if (Mathf.Abs(dot) > score) { score = Mathf.Abs(dot); best = dot >= 0 ? axis : -axis; }
+            }
+            return best;
         }
 
         private Bounds LocalFootprint()
