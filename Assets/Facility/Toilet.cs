@@ -87,7 +87,7 @@ namespace NatureCalls.Facility
                 var tint = new GameObject("Urine water", typeof(MeshFilter), typeof(MeshRenderer));
                 tint.transform.SetParent(bowlLook.transform, false);
                 tint.transform.SetPositionAndRotation(water + Vector3.up * .004f, Quaternion.identity);
-                tint.transform.localScale = new Vector3(.5f, .2f, .5f);
+                tint.transform.localScale = new Vector3(.34f, .2f, .34f); // stays inside the bowl rim
                 tint.GetComponent<MeshFilter>().sharedMesh = art.UrinePuddle; tint.GetComponent<MeshRenderer>().sharedMaterial = art.Urine;
             }
             for (int i = 0; i < BowlStools && art.SoftSwirl != null; i++)
@@ -105,7 +105,24 @@ namespace NatureCalls.Facility
 
         public bool CanSeat(Movement player) => Anchor != null && player != null && (Occupant == null || Occupant == player);
 
-        public Vector3 TargetCenter => Interior != null ? Interior.position : Anchor.position;
+        public Vector3 TargetCenter => Interior != null && Interior != transform ? Interior.position : EstimatedBowl();
+
+        // Some imported toilets (Map3) point Interior at the toilet root on the floor. Then estimate the water in the
+        // bowl from the model: between the middle of the toilet and its front (the Anchor side), about 40% up.
+        private Vector3? estimatedBowl;
+        private Vector3 EstimatedBowl()
+        {
+            if (estimatedBowl.HasValue) return estimatedBowl.Value;
+            var renderers = GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0 || Anchor == null) return Anchor != null ? Anchor.position : transform.position;
+            var bounds = renderers[0].bounds;
+            foreach (var renderer in renderers) if (renderer is not LineRenderer) bounds.Encapsulate(renderer.bounds);
+            var middle = new Vector3(bounds.center.x, 0, bounds.center.z);
+            var front = new Vector3(Anchor.position.x, 0, Anchor.position.z);
+            var flat = Vector3.Lerp(middle, front, .35f);
+            estimatedBowl = new Vector3(flat.x, bounds.min.y + bounds.size.y * .4f, flat.z);
+            return estimatedBowl.Value;
+        }
         public float TargetRadius => Core.NeedsRules.TargetRadius;
 
         public bool Seat(Movement player)
