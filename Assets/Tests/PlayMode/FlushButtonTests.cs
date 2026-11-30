@@ -52,6 +52,7 @@ namespace NatureCalls.Tests
             TestAim.AimAt(player, button); input.RefreshFocus();
             Assert.That(input.Focus, Is.Null, path + " distant button is out of reach");
             world.StopPractice();
+            Match.End(); // loading a map starts an offline versus round; do not leak it into later fixtures
             yield return SceneManager.UnloadSceneAsync(scene);
         }
 

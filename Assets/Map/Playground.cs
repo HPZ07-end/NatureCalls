@@ -102,6 +102,26 @@ namespace NatureCalls.Map
             if (kind == MessKind.Backflow && toiletIndex >= 0 && toiletIndex < stableToilets.Length) stableToilets[toiletIndex].SetBackflowShared(true);
         }
         public void RemoveDropping(int index) => RemoveMess(index);
+        /// <summary>The mess itself, or for a urine puddle every puddle joined to it (closer than UrineTrails.Link).</summary>
+        public System.Collections.Generic.List<int> PuddleTrail(int index)
+        {
+            var found = new System.Collections.Generic.List<int>();
+            if (index < 0 || index >= messes.Count || messes[index] == null) return found;
+            found.Add(index);
+            if (messes[index].Kind != MessKind.Puddle) return found;
+            for (int i = 0; i < found.Count; i++)
+            {
+                var at = messes[found[i]].transform.position;
+                for (int j = 0; j < messes.Count; j++)
+                {
+                    var other = messes[j];
+                    if (other == null || other.Kind != MessKind.Puddle || found.Contains(j)) continue;
+                    var p = other.transform.position;
+                    if (new Vector2(p.x - at.x, p.z - at.z).magnitude < Facility.UrineTrails.Link) found.Add(j);
+                }
+            }
+            return found;
+        }
         public void RemoveMess(int index)
         {
             if (index < 0 || index >= messes.Count || messes[index] == null) return;

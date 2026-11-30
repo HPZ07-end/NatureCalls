@@ -163,7 +163,9 @@ namespace NatureCalls.Input
                 TickAim(Time.deltaTime, Vector2.zero);
             }
             if (Phase == Stage.Cleaning) ContinueCleaning(accept && action.IsPressed(), Time.deltaTime);
-            movement.Move(accept && AcceptsWalking ? move.ReadValue<Vector2>() : Vector2.zero, Time.deltaTime);
+            // While toileting the body is placed by Shuffle (it may straddle the toilet); a zero Move would still let
+            // the CharacterController push it back out of the toilet's collider, which felt like WASD being stuck.
+            if (!IsToileting) movement.Move(accept && AcceptsWalking ? move.ReadValue<Vector2>() : Vector2.zero, Time.deltaTime);
         }
 
         private NatureCalls.UI.ToiletLobby toiletLobby;
@@ -512,7 +514,8 @@ namespace NatureCalls.Input
                 return; // Server removes the object; clients never award cleaning themselves.
             }
             if (cleanElapsed + .001f < NeedsRules.CleaningSeconds) return;
-            FindFirstObjectByType<Playground>()?.RemoveMess(cleaning.Index);
+            var map = FindFirstObjectByType<Playground>();
+            if (map != null) foreach (var index in map.PuddleTrail(cleaning.Index)) map.RemoveMess(index); // a urine trail goes in one wipe
             needs?.AddDisgust(NeedsRules.CleaningDisgust);
             CancelCleaning();
         }

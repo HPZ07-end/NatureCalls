@@ -19,7 +19,7 @@ namespace NatureCalls.Facility
             if (Toilet == null) return false;
             if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
             if (Toilet.ConnectedPipe != null && Toilet.ConnectedPipe.IsBlocked) Toilet.Backflow();
-            else Toilet.ClearBowl(); // a working flush empties the bowl
+            else Toilet.Flush(); // a working flush swirls and empties the bowl
             return true;
         }
         public void SetToilet(Toilet value) => toilet = value;
