@@ -168,6 +168,8 @@ namespace NatureCalls.Tests
                 Assert.That(input.Releasing, Is.True, "Pooping takes time.");
                 Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Squatting).Or.EqualTo(PlayerInput.Stage.Aiming), "Regression: the release no longer stands the player up at once.");
                 Assert.That(input.CancelAim(), Is.False, "Esc does nothing once pooping has started.");
+                var before = player.transform.position; input.Shuffle(new Vector2(1, 0), .2f);
+                Assert.That(Vector3.Distance(player.transform.position, before), Is.GreaterThan(.05f), "WASD still shifts the squat while pooping.");
                 var fx = player.GetComponent<ToiletingFx>();
                 Assert.That(fx.EmergingPieces, Is.GreaterThan(0), "Stage 1: the stool is coming out of the buttocks.");
                 float deadline = Time.time + 6;

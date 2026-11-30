@@ -31,6 +31,8 @@ namespace NatureCalls.Input
         public bool AcceptsWalking => Phase != Stage.Aiming && Phase != Stage.Urinating;
         /// <summary>V aims first; the stream starts only after C confirms.</summary>
         public bool UrineFlowing { get; private set; }
+        /// <summary>Whether a stool leaving the buttocks right now drops into the bowl.</summary>
+        public bool ButtOverBowl => toilet != null && Vector3.Distance(Vector3.ProjectOnPlane(ButtLanding() + new Vector3(correction.x, 0, correction.y), Vector3.up), Vector3.ProjectOnPlane(TargetCenter, Vector3.up)) <= TargetRadius;
         /// <summary>The toilet being used (seat, or the bowl aimed at while peeing), or null.</summary>
         public Toilet CurrentToilet => toilet;
         public bool IsToileting => Phase == Stage.Squatting || Phase == Stage.Aiming || Phase == Stage.Urinating;
@@ -354,7 +356,13 @@ namespace NatureCalls.Input
         {
             if (!Releasing) return;
             releaseRemaining -= seconds;
-            if (releaseRemaining <= 0) { releaseRemaining = -1; FinishToileting(); }
+            if (releaseRemaining <= 0)
+            {
+                // Settled where the buttocks ended up (WASD may have moved them during the release).
+                releaseRemaining = -1; accuracy = Accuracy.Fixed(ReleaseAccuracy());
+                LastDropPoint = CurrentLanding; LastDropInBowl = toilet != null && accuracy.Value >= NeedsRules.PerfectAccuracy;
+                FinishToileting();
+            }
         }
         private void BeginRelease()
         {
@@ -384,7 +392,7 @@ namespace NatureCalls.Input
         /// <summary>WASD while toileting: a small posture shift around where the player started.</summary>
         public void Shuffle(Vector2 keys, float seconds)
         {
-            if (keys.sqrMagnitude < .0001f || Releasing) return;
+            if (keys.sqrMagnitude < .0001f) return; // also while pooping: the stool follows the buttocks
             // On a toilet the squat may shuffle back over it (straddling, towards the tank); on the floor only a little.
             float radius = Phase == Stage.Urinating && !seatedUrine ? UrineShuffleRadius : toilet != null ? ToiletShuffleRadius : SquatShuffleRadius;
             var next = movement.transform.position + movement.transform.TransformDirection(new Vector3(keys.x, 0, keys.y)).normalized * ShuffleSpeed * seconds;

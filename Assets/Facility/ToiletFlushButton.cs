@@ -23,5 +23,44 @@ namespace NatureCalls.Facility
             return true;
         }
         public void SetToilet(Toilet value) => toilet = value;
+
+        private void Start() => SnapToModel();
+
+        /// <summary>
+        /// The scenes place this target at one fixed offset per toilet, which misses the real button on most models
+        /// (behind the tank on Map2, at the front on Playground, under the floor on Map3). Move it onto the model's
+        /// flush part (a renderer named Flush/Button/Handle/Lever) and cover it; failing that, the top of the tank at
+        /// the back of the toilet.
+        /// </summary>
+        public void SnapToModel()
+        {
+            var owner = Toilet;
+            if (owner == null) return;
+            var root = owner.transform.parent != null && owner.transform.parent.GetComponent<StallDoor>() == null ? owner.transform.parent : owner.transform;
+            Bounds? part = null, whole = null;
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer is LineRenderer || renderer.transform.IsChildOf(transform)) continue;
+                var name = renderer.name.ToLowerInvariant();
+                if (name.Contains("flush") || name.Contains("button") || name.Contains("handle") || name.Contains("lever")) { if (part == null) part = renderer.bounds; }
+                if (whole == null) whole = renderer.bounds; else { var b = whole.Value; b.Encapsulate(renderer.bounds); whole = b; }
+            }
+            if (whole == null) return;
+            Vector3 centre, size;
+            if (part.HasValue) { centre = part.Value.center; size = part.Value.size; }
+            else
+            {
+                var front = Vector3.ProjectOnPlane((owner.Anchor != null ? owner.Anchor.position : whole.Value.center) - owner.TargetCenter, Vector3.up);
+                front = front.sqrMagnitude > .0001f ? front.normalized : -owner.transform.forward;
+                var b = whole.Value;
+                float depth = Mathf.Abs(Vector3.Dot(b.extents, new Vector3(Mathf.Abs(front.x), 0, Mathf.Abs(front.z))));
+                centre = new Vector3(b.center.x, b.max.y - .03f, b.center.z) - front * depth * .7f;
+                size = new Vector3(.12f, .05f, .08f);
+            }
+            transform.position = centre;
+            var reach = Vector3.Max(size + Vector3.one * .04f, Vector3.one * .1f); // easy to hit with the crosshair
+            if (TryGetComponent<BoxCollider>(out var box)) { box.center = Vector3.zero; var local = transform.InverseTransformVector(reach); box.size = new Vector3(Mathf.Abs(local.x), Mathf.Abs(local.y), Mathf.Abs(local.z)); }
+            else if (TryGetComponent<SphereCollider>(out var sphere)) { sphere.center = Vector3.zero; sphere.radius = reach.magnitude * .5f / Mathf.Max(.0001f, transform.lossyScale.x); }
+        }
     }
 }
