@@ -57,6 +57,7 @@ namespace NatureCalls.Camera
             FirstPerson.gameObject.SetActive(true);
             ThirdPerson.gameObject.SetActive(true);
             Brain.enabled = true;
+            Output.enabled = true; // Map3's scene saved this camera disabled, so Player builds rendered nothing
             posture.Changed += SetPosture;
             SetPosture(posture.State);
             UpdateTargets();

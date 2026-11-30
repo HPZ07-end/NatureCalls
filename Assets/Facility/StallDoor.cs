@@ -46,6 +46,7 @@ namespace NatureCalls.Facility
             Toilet = GetComponentInChildren<Toilet>(true);
             footprint = LocalFootprint();
             depthAxis = DepthAxis();
+            AddAimPanel();
             SetState(initialState);
         }
 
@@ -131,7 +132,32 @@ namespace NatureCalls.Facility
         // The solid blocker lives on DoorColliderPivot, outside the leaf: aiming anywhere on the door must count.
         public override bool Owns(Transform hit) => base.Owns(hit) || (DoorColliderPivot != null && (hit == DoorColliderPivot || hit.IsChildOf(DoorColliderPivot)));
         public override float Distance => InteractionDistance;
-        public override Vector3 AimPoint => DoorLeaf != null ? DoorLeaf.GetComponentInChildren<Collider>()?.bounds.center ?? DoorLeaf.position : transform.position;
+        public override Vector3 AimPoint => aimPanel != null ? aimPanel.bounds.center : DoorLeaf != null ? DoorLeaf.position : transform.position;
+
+        // The blocking collider is switched off while the door is open (it would narrow the doorway), which left an
+        // open door with nothing for the crosshair to hit, so E could not close it. A trigger box over the visible
+        // leaf rotates with it: always aimable, never in the way.
+        private BoxCollider aimPanel;
+        private void AddAimPanel()
+        {
+            if (DoorLeaf == null || DoorLeaf == transform) return;
+            var renderers = DoorLeaf.GetComponentsInChildren<Renderer>(true);
+            if (renderers.Length == 0) return;
+            var local = new Bounds(); bool first = true;
+            foreach (var renderer in renderers)
+            {
+                var b = renderer.bounds;
+                for (int corner = 0; corner < 8; corner++)
+                {
+                    var point = DoorLeaf.InverseTransformPoint(new Vector3((corner & 1) == 0 ? b.min.x : b.max.x, (corner & 2) == 0 ? b.min.y : b.max.y, (corner & 4) == 0 ? b.min.z : b.max.z));
+                    if (first) { local = new Bounds(point, Vector3.zero); first = false; } else local.Encapsulate(point);
+                }
+            }
+            var go = new GameObject("Door aim panel");
+            go.transform.SetParent(DoorLeaf, false);
+            aimPanel = go.AddComponent<BoxCollider>();
+            aimPanel.isTrigger = true; aimPanel.center = local.center; aimPanel.size = Vector3.Max(local.size, Vector3.one * .02f);
+        }
         public override bool CanInteract(InteractionContext context) => CanInteract(context.Player);
         public override string Prompt(InteractionContext context) => RoleRegistry.IsSaboteur(context.Player) && State != StallDoorState.Open && Toilet != null && Toilet.IsOccupied ? "E  敲门" : State == StallDoorState.Open ? "E  关门" : State == StallDoorState.Locked ? "E  开门" : "E  开门";
         public override bool Perform(InteractionContext context)

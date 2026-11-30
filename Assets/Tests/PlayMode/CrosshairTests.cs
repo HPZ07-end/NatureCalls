@@ -72,6 +72,15 @@ namespace NatureCalls.Tests
             yield return null; input.RefreshFocus(); yield return null;
             Assert.That(crosshair.OnTarget, Is.True);
 
+            // Regression: an open door (its blocker switched off) can still be aimed at and closed with E.
+            if (door.State == StallDoorState.Closed) Assert.That(input.TryInteract(), Is.True);
+            Assert.That(door.State, Is.EqualTo(StallDoorState.Open));
+            yield return null;
+            player.LookAt(door.AimPoint); input.RefreshFocus();
+            Assert.That(input.Focus, Is.SameAs(door), "The open door is still selectable.");
+            Assert.That(input.TryInteract(), Is.True);
+            Assert.That(door.State, Is.EqualTo(StallDoorState.Closed), "E closes the open door.");
+
             player.GetComponent<Posture>().Set(PostureState.Squatting);
             yield return null; yield return null;
             Assert.That(crosshair.Visible, Is.False, "No crosshair while squatting: toileting aim is by feel.");
