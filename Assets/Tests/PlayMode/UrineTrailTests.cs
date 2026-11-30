@@ -45,6 +45,8 @@ namespace NatureCalls.Tests
             Assert.That(trails.TrailCount, Is.EqualTo(1), "The three close puddles form one trail.");
             Assert.That(PatchVisible(world.Messes[a]), Is.False, "Joined puddles hide their own patch.");
             Assert.That(PatchVisible(world.Messes[lone]), Is.True, "A lone puddle keeps its patch.");
+            Assert.That(world.PuddleTrail(b), Is.EquivalentTo(new[] { a, b, c }), "Wiping any part of a trail takes the whole trail.");
+            Assert.That(world.PuddleTrail(lone), Is.EquivalentTo(new[] { lone }));
             Capture(player, start + side * .3f, "urine-trail.png");
             world.RemoveMess(b); world.RemoveMess(c); yield return null; yield return null;
             Assert.That(trails.TrailCount, Is.EqualTo(0), "Cleaning breaks the trail apart.");

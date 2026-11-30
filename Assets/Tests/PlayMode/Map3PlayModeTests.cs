@@ -35,6 +35,7 @@ namespace NatureCalls.Tests
             yield return null;
             player = world.OfflinePlayer;
             Assert.That(player, Is.Not.Null);
+            Assert.That(world.Camera.Output.enabled, Is.True, "The player's camera renders (it was saved disabled, so Player builds were black).");
             player.GetComponent<NatureCalls.Input.PlayerInput>().enabled = false;
             player.GetComponent<CharacterController>().enabled = false;
         }

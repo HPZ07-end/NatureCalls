@@ -203,6 +203,7 @@ namespace NatureCalls.Input
             dropFloor = movement.transform.position.y;
             // Out of the buttocks: seat height above the landing spot, so a bowed head sees it leave and fall.
             var butt = new Vector3(dropTarget.x, movement.transform.position.y + .48f, dropTarget.z);
+            dropButt = butt;
             var kind = input.DropSerial > 0 ? input.LastDropKind : StoolKind.Soft;
             dropKind = kind; dropAge = 0; landedAny = false;
             // Pace to the release time (harder is slower). Stage 1: the stool emerges from the buttocks (animated);
@@ -234,11 +235,12 @@ namespace NatureCalls.Input
         private struct Piece
         {
             public Transform T; public Rigidbody Body; public Vector3 Origin;
-            public float Delay, Emerge, Hang, Scale, Yaw; public bool Started, Falling, Landed, Liquid;
+            public float Delay, Emerge, Hang, Scale, Yaw, Floor; public bool Started, Falling, Landed, Liquid, InBowl;
         }
         private readonly System.Collections.Generic.List<Piece> pieces = new();
         private StoolKind dropKind;
         private bool landedAny;
+        private Vector3 dropButt;
         /// <summary>Pieces still coming out of the buttocks (stage 1).</summary>
         public int EmergingPieces { get { int n = 0; foreach (var p in pieces) if (p.Started && !p.Falling && !p.Landed) n++; return n; } }
         /// <summary>Pieces the physics engine is dropping (stage 2).</summary>
@@ -258,8 +260,10 @@ namespace NatureCalls.Input
         {
             if (pieces.Count == 0) return;
             dropAge += dt;
-            float floor = dropInBowl ? dropWater - .04f : dropFloor;
             bool alive = false;
+            // While it is still coming out, the stool follows the buttocks (WASD may move the squat).
+            var butt = new Vector3(input.CurrentLanding.x, movement.transform.position.y + .48f, input.CurrentLanding.z);
+            var buttShift = butt - dropButt; dropButt = butt;
             for (int i = 0; i < pieces.Count; i++)
             {
                 var piece = pieces[i];
@@ -273,6 +277,7 @@ namespace NatureCalls.Input
                 }
                 if (!piece.Falling && !piece.Landed)
                 {
+                    piece.Origin += buttShift;
                     // Stage 1: coming out. It grows and sinks below the buttocks (a soft log hangs and sways).
                     float t = Mathf.Clamp01(age / Mathf.Max(.01f, piece.Emerge));
                     float eased = Mathf.SmoothStep(0, 1, t);
@@ -285,6 +290,9 @@ namespace NatureCalls.Input
                     {
                         // Stage 2: let go; gravity and momentum are the physics engine's.
                         piece.Falling = true;
+                        // Into the water or onto the floor depends on where the buttocks are as it lets go.
+                        piece.InBowl = input.ButtOverBowl;
+                        piece.Floor = piece.InBowl ? input.TargetCenter.y - WaterDepth - .04f : movement.transform.position.y;
                         piece.Body = piece.T.gameObject.AddComponent<Rigidbody>();
                         piece.Body.useGravity = true; piece.Body.interpolation = RigidbodyInterpolation.Interpolate;
                         piece.Body.linearVelocity = Vector3.down * (piece.Liquid ? .6f : .15f);
@@ -294,7 +302,7 @@ namespace NatureCalls.Input
                 }
                 else if (piece.Falling && !piece.Landed)
                 {
-                    if (piece.T.position.y <= floor) { piece.Landed = true; if (piece.Body != null) Destroy(piece.Body); piece.Body = null; Land(piece, floor); }
+                    if (piece.T.position.y <= piece.Floor) { piece.Landed = true; if (piece.Body != null) Destroy(piece.Body); piece.Body = null; Land(piece, piece.Floor); }
                     else if (age > piece.Emerge + 4f) { piece.Landed = true; }
                     alive = true;
                 }
@@ -312,9 +320,9 @@ namespace NatureCalls.Input
             else piece.T.rotation = Quaternion.Euler(0, Random.Range(0, 360f), 0);
             bool first = !landedAny; landedAny = true;
             bool butt = false;
-            if (dropInBowl)
+            if (piece.InBowl)
             {
-                var water = new Vector3(piece.T.position.x, dropWater, piece.T.position.z);
+                var water = new Vector3(piece.T.position.x, piece.Floor + .04f, piece.T.position.z);
                 MessFx.Splash(water, new Color(.7f, .88f, 1f, .95f), piece.Liquid ? 6 : dropKind == StoolKind.Soft ? 26 : 12);
                 if (first)
                 {
@@ -327,7 +335,7 @@ namespace NatureCalls.Input
                 }
             }
             else MessFx.Splash(piece.T.position + Vector3.up * .02f, new Color(.5f, .27f, .08f, 1f), piece.Liquid ? 4 : 14);
-            if (first) Dropped?.Invoke(dropInBowl, butt);
+            if (first) Dropped?.Invoke(piece.InBowl, butt);
         }
 
         // ---------------------------------------------------------------- urination

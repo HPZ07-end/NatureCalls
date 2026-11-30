@@ -168,6 +168,8 @@ namespace NatureCalls.Tests
                 Assert.That(input.Releasing, Is.True, "Pooping takes time.");
                 Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Squatting).Or.EqualTo(PlayerInput.Stage.Aiming), "Regression: the release no longer stands the player up at once.");
                 Assert.That(input.CancelAim(), Is.False, "Esc does nothing once pooping has started.");
+                var before = player.transform.position; input.Shuffle(new Vector2(1, 0), .2f);
+                Assert.That(Vector3.Distance(player.transform.position, before), Is.GreaterThan(.05f), "WASD still shifts the squat while pooping.");
                 var fx = player.GetComponent<ToiletingFx>();
                 Assert.That(fx.EmergingPieces, Is.GreaterThan(0), "Stage 1: the stool is coming out of the buttocks.");
                 float deadline = Time.time + 6;
@@ -223,8 +225,21 @@ namespace NatureCalls.Tests
             Assert.That(world.Messes.Count(m => m != null && m.gameObject.activeSelf), Is.Zero, "Nothing outside the toilet.");
             Assert.That(toilet.transform.Find("Bowl contents"), Is.Not.Null, "Visible in the bowl.");
             var button = toilet.GetComponentInChildren<ToiletFlushButton>(true) ?? Object.FindObjectsByType<ToiletFlushButton>(FindObjectsSortMode.None).First(b => b.Toilet == toilet);
+            int flushes = toilet.FlushCount;
             Assert.That(button.Perform(new InteractionContext(player, 0, false, null)), Is.True);
             Assert.That(toilet.BowlStools, Is.Zero, "A flush empties the bowl.");
+            Assert.That(toilet.FlushCount, Is.EqualTo((flushes + 1) & 15), "Counted so every peer plays the flush.");
+            Assert.That(Object.FindFirstObjectByType<FlushSwirl>(), Is.Not.Null, "The flush is visible: water swirls and the contents go down.");
+
+            // Regression: squatting, WASD shifts the body back over the toilet and it stays there (it used to be
+            // pushed out of the toilet's collider every frame, which felt like WASD being stuck).
+            Assert.That(input.TryToilet(), Is.True);
+            var start = player.transform.position;
+            for (int i = 0; i < 12; i++) input.Shuffle(new Vector2(0, -1), .05f);
+            var shifted = player.transform.position;
+            Assert.That(Vector3.Distance(shifted, start), Is.GreaterThan(.2f), "WASD moves the squat.");
+            input.enabled = true; for (int i = 0; i < 6; i++) yield return null; input.enabled = false;
+            Assert.That(Vector3.Distance(player.transform.position, shifted), Is.LessThan(.02f), "It stays where WASD put it.");
         }
 
         [UnityTest] public IEnumerator AFarAimLandsWithinTheStreamReach()

@@ -68,6 +68,7 @@ namespace NatureCalls.Tests
                 TestAim.AimAt(player, door); // the crosshair must be on the door, not the toilet ahead
                 Assert.That(input.TryInteract(), Is.True);
                 Assert.That(door.State, Is.EqualTo(StallDoorState.Closed));
+                TestAim.AimAt(player, door); // the leaf swung shut: look at it again
                 Assert.That(input.TryInteract(), Is.True);
                 Assert.That(door.State, Is.EqualTo(StallDoorState.Locked));
                 Place(outside, door.transform.forward);

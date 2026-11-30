@@ -64,8 +64,26 @@ namespace NatureCalls.Facility
         public int BowlStools { get; private set; }
         /// <summary>The water is yellow with urine.</summary>
         public bool BowlUrine { get; private set; }
-        private ushort BowlState => (ushort)(Mathf.Clamp(BowlStools, 0, MaxBowlStools) | (BowlUrine ? 8 : 0));
-        private void SetBowlState(ushort state) { BowlStools = state & 7; BowlUrine = (state & 8) != 0; RefreshBowl(); }
+        /// <summary>Counts flushes (wraps at 16) so every peer can play the flush when it changes.</summary>
+        public int FlushCount { get; private set; }
+        private ushort BowlState => (ushort)(Mathf.Clamp(BowlStools, 0, MaxBowlStools) | (BowlUrine ? 8 : 0) | ((FlushCount & 15) << 4));
+        private void SetBowlState(ushort state)
+        {
+            int flushes = (state >> 4) & 15;
+            if (flushes != FlushCount) { FlushCount = flushes; PlayFlush(); }
+            BowlStools = state & 7; BowlUrine = (state & 8) != 0; RefreshBowl();
+        }
+        /// <summary>A working flush: the water swirls, whatever is in the bowl goes down, and the bowl is empty.</summary>
+        public void Flush() { FlushCount = (FlushCount + 1) & 15; PlayFlush(); ClearBowl(); }
+
+        private void PlayFlush()
+        {
+            if (Core.RuntimeMode.Dedicated) return;
+            MessFx.Splash(TargetCenter + Vector3.up * .02f, new Color(.72f, .88f, 1f, .9f), 22);
+            var going = bowlLook; bowlLook = null; // let the current contents swirl away instead of vanishing
+            var swirl = new GameObject("Flush swirl").AddComponent<FlushSwirl>();
+            swirl.Begin(going, TargetCenter, MessArt.Current);
+        }
         public void AddBowlStool() { BowlStools = Mathf.Min(MaxBowlStools, BowlStools + 1); RefreshBowl(); }
         public void AddBowlUrine() { BowlUrine = true; RefreshBowl(); }
         /// <summary>Flushing empties the bowl.</summary>
@@ -157,6 +175,49 @@ namespace NatureCalls.Facility
         {
             if (player == null || player.Seat == null) return null;
             return player.Seat.GetComponentInParent<Toilet>();
+        }
+    }
+
+    /// <summary>The visible flush: a spinning water ring in the bowl, and the contents circling down and shrinking.</summary>
+    public sealed class FlushSwirl : MonoBehaviour
+    {
+        public const float Seconds = 1.4f;
+        private GameObject contents, ring;
+        private Vector3 centre;
+        private float age;
+
+        public void Begin(GameObject going, Vector3 water, MessArt art)
+        {
+            contents = going; centre = water;
+            if (contents != null) contents.transform.SetParent(transform, true);
+            if (art != null && art.UrinePuddle != null)
+            {
+                ring = new GameObject("Swirl water", typeof(MeshFilter), typeof(MeshRenderer));
+                ring.transform.SetParent(transform, false);
+                ring.transform.SetPositionAndRotation(water + Vector3.up * .006f, Quaternion.identity);
+                ring.GetComponent<MeshFilter>().sharedMesh = art.UrinePuddle;
+                var renderer = ring.GetComponent<MeshRenderer>(); renderer.sharedMaterial = art.Splash != null ? art.Splash : art.Urine;
+            }
+        }
+
+        private void Update()
+        {
+            age += Time.deltaTime;
+            float t = Mathf.Clamp01(age / Seconds);
+            if (ring != null)
+            {
+                ring.transform.rotation = Quaternion.Euler(0, age * 720f, 0);
+                ring.transform.localScale = new Vector3(.36f, .2f, .36f) * (1f - .6f * t);
+            }
+            if (contents != null)
+                foreach (Transform piece in contents.transform)
+                {
+                    var offset = Vector3.ProjectOnPlane(piece.position - centre, Vector3.up);
+                    offset = Quaternion.Euler(0, 540f * Time.deltaTime, 0) * offset * (1f - 1.2f * Time.deltaTime);
+                    piece.position = centre + offset + Vector3.down * (.12f * t);
+                    piece.localScale *= 1f - .9f * Time.deltaTime;
+                }
+            if (t >= 1f) Destroy(gameObject);
         }
     }
 }

@@ -60,6 +60,7 @@ namespace NatureCalls.Tests
             }
             finally { PlayerInput.ReleaseScale = 0f; }
             world.StopPractice();
+            Match.End(); // loading a map starts an offline versus round; do not leak it into later fixtures
             yield return SceneManager.UnloadSceneAsync(scene);
         }
 

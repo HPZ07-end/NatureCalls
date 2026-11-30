@@ -475,7 +475,7 @@ namespace NatureCalls.Network
             if (Time.time - cleaningHeartbeat > .5f || world == null || cleaningIndex >= world.Messes.Count || world.Messes[cleaningIndex] == null || !world.Messes[cleaningIndex].CanClean(movement))
             { cleaningIndex = -1; return; }
             if (Time.time - cleaningBegan < NeedsRules.CleaningSeconds) return;
-            ServerFacilities().RemoveMess(cleaningIndex);
+            foreach (var index in world.PuddleTrail(cleaningIndex)) ServerFacilities().RemoveMess(index); // a urine trail goes in one wipe
             GetComponent<PlayerNeeds>().AddDisgust(NeedsRules.CleaningDisgust);
             cleaningIndex = -1;
         }

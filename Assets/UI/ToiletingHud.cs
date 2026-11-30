@@ -61,7 +61,7 @@ namespace NatureCalls.UI
             if (phase != PlayerInput.Stage.None)
             {
                 phaseLabel.text = phase == PlayerInput.Stage.Urinating && input.UrineFlowing ? "尿中……（要尿完）"
-                    : input.Releasing ? "正在拉……（往下看两腿之间）" : Prompt(phase);
+                    : input.Releasing ? "正在拉……往下看两腿之间 · WASD 可挪动" : Prompt(phase);
                 bool timed = phase == PlayerInput.Stage.Urinating && input.Duration > 0;
                 progressFill.transform.parent.gameObject.SetActive(timed);
                 progressFill.fillAmount = phase == PlayerInput.Stage.Cleaning ? input.CleaningProgress
