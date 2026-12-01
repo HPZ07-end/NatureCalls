@@ -32,6 +32,7 @@ namespace NatureCalls.Editor
                 root.name = "Map3_Backrooms";
             }
             ConfigureGeometry(root.transform);
+            ConfigureCeilings(root.transform);
             ConfigureWorld(scene, root.transform);
             ConfigureLobby(scene);
             EditorSceneManager.MarkSceneDirty(scene);
@@ -46,6 +47,8 @@ namespace NatureCalls.Editor
             var world = scene.GetRootGameObjects().SelectMany(o => o.GetComponentsInChildren<NatureCalls.Map.Playground>(true)).FirstOrDefault();
             var camera = world?.Camera?.Output ?? UnityEngine.Object.FindFirstObjectByType<UnityEngine.Camera>();
             if (camera == null) throw new InvalidOperationException("Map3 has no output camera for screenshots.");
+            // Shots borrow the scene's player camera; put it back exactly as it was afterwards.
+            camera.transform.GetPositionAndRotation(out var savedPosition, out var savedRotation);
             var directory = Path.Combine(Application.dataPath, "..", "Artifacts", "Map3Check");
             Directory.CreateDirectory(directory);
             RenderShot(camera, directory, "ceiling", new Vector3(6, 1.55f, 2.2f), new Vector3(6, 2.6f, 2.2f));
@@ -78,7 +81,10 @@ namespace NatureCalls.Editor
                 File.AppendAllText(Path.Combine(directory, "portal_seam_diff.txt"), $"back={diff:F6}\n");
                 Debug.Log($"MAP3_PORTAL_SEAM_DIFF|back={diff:F6}");
             }
-            EditorSceneManager.SaveScene(scene);
+            // Rendering here used to leave the player camera disabled and moved, and saving the scene stored
+            // that: Map3 then rendered black in Player builds. Restore it and do not save.
+            camera.transform.SetPositionAndRotation(savedPosition, savedRotation);
+            camera.enabled = true;
             Debug.Log($"MAP3_SCREENSHOTS_OK|directory={directory}");
         }
 
@@ -188,14 +194,20 @@ namespace NatureCalls.Editor
                 var toilet = toiletVisual.GetComponent<Toilet>() ?? toiletVisual.gameObject.AddComponent<Toilet>();
                 toilet.Interior = toiletVisual;
                 toilet.Anchor = Child(toiletVisual, "Posture anchor", Vector3.back * .65f + Vector3.up * .15f);
-                var doorDirection = Vector3.ProjectOnPlane(doorLeaf.position - toilet.Anchor.position, Vector3.up).normalized;
-                if (doorDirection.sqrMagnitude > .01f)
+                var doorDirection = Vector3.ProjectOnPlane(doorLeaf.position - toiletVisual.position, Vector3.up);
+                // Stalls are laid out on the world axes; snap so the hinge offset of the door leaf does not skew it.
+                doorDirection = Mathf.Abs(doorDirection.x) > Mathf.Abs(doorDirection.z) ? new Vector3(Mathf.Sign(doorDirection.x), 0, 0) : new Vector3(0, 0, Mathf.Sign(doorDirection.z));
+                var toiletBody = toiletVisual.GetComponent<Renderer>();
+                if (toiletBody != null)
                 {
-                    // FBX axis conversion differs between the mirrored segments. Derive the
-                    // seat depth from the world-space door direction so the anchor remains
-                    // behind the bowl and inside StallDoor's measured footprint.
-                    toilet.Anchor.position = toiletVisual.position - doorDirection * .65f + Vector3.up * .15f;
-                    toilet.Anchor.rotation = Quaternion.LookRotation(doorDirection, Vector3.up);
+                    // FBX axis conversion differs between the mirrored segments, so work in world space. The
+                    // Anchor marks the front of the toilet (the side facing the door): the bowl estimate
+                    // (Toilet.EstimatedBowl) and the flush button (tank at the back) are derived from it. It
+                    // used to sit behind the toilet against the wall, which put both on the wrong side.
+                    var model = toiletBody.bounds;
+                    float reach = Mathf.Abs(Vector3.Dot(model.extents, doorDirection));
+                    var front = new Vector3(model.center.x, toiletVisual.position.y + .15f, model.center.z) + doorDirection * (reach + .12f);
+                    toilet.Anchor.SetPositionAndRotation(front, Quaternion.LookRotation(doorDirection, Vector3.up));
                     ClampAnchorToStall(toilet.Anchor, stall, doorLeaf);
                 }
                 toilet.SetPipe(pipe);
@@ -226,6 +238,18 @@ namespace NatureCalls.Editor
                 var item = itemObject.GetComponent<PaperRoll>() ?? itemObject.AddComponent<PaperRoll>();
                 item.InteractionDistance = 1.5f;
                 if (itemObject.GetComponentInChildren<Collider>(true) == null) itemObject.AddComponent<BoxCollider>();
+                // A default BoxCollider is a 1 m cube: an invisible block in every stall that lifted players
+                // half a metre off the floor. Fit it to the roll model.
+                var rollBox = itemObject.GetComponent<BoxCollider>();
+                var rollRenderers = itemObject.GetComponentsInChildren<Renderer>(true);
+                if (rollBox != null && rollRenderers.Length > 0)
+                {
+                    var rollBounds = rollRenderers[0].bounds;
+                    foreach (var renderer in rollRenderers) rollBounds.Encapsulate(renderer.bounds);
+                    rollBox.center = itemObject.transform.InverseTransformPoint(rollBounds.center);
+                    var local = itemObject.transform.InverseTransformVector(rollBounds.size);
+                    rollBox.size = new Vector3(Mathf.Abs(local.x), Mathf.Abs(local.y), Mathf.Abs(local.z));
+                }
                 var body = itemObject.GetComponent<Rigidbody>();
                 if (body == null) body = Undo.AddComponent<Rigidbody>(itemObject);
                 if (body == null) throw new InvalidOperationException($"Could not add Rigidbody to {itemObject.name}.");
@@ -274,9 +298,11 @@ namespace NatureCalls.Editor
             var local = stall.InverseTransformPoint(anchor.position);
             local.x = Mathf.Clamp(local.x, bounds.min.x + .05f, bounds.max.x - .05f);
             local.y = Mathf.Clamp(local.y, bounds.min.y + .05f, bounds.max.y - .05f);
-            var doorZ = stall.InverseTransformPoint(doorLeaf.position).z;
-            local.z = Mathf.Clamp(Mathf.Max(local.z, doorZ + .1f), bounds.min.z + .05f, bounds.max.z - .05f);
+            local.z = Mathf.Clamp(local.z, bounds.min.z + .05f, bounds.max.z - .05f);
             anchor.position = stall.TransformPoint(local);
+            // Stay inside the closed door (anchor.forward points at it): at least 0.15 m short of the door plane.
+            float pastDoor = Vector3.Dot(anchor.position - doorLeaf.position, anchor.forward) + .15f;
+            if (pastDoor > 0) anchor.position -= anchor.forward * pastDoor;
         }
 
         private static GameObject EnsureStaticModel(Transform socket, string path, string name)
@@ -300,7 +326,12 @@ namespace NatureCalls.Editor
                 var renderers = section.GetComponentsInChildren<Renderer>(true);
                 if (renderers.Length == 0) continue;
                 var bounds = renderers.Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; });
-                var support = root.Find($"Map3 Walkable Floor {section.name}")?.gameObject;
+                // Supports live at the scene root (see below), so look for them there; root.Find never matched and
+                // every rerun added another set.
+                var supportName = $"Map3 Walkable Floor {section.name}";
+                var supports = root.gameObject.scene.GetRootGameObjects().Where(o => o.name == supportName).ToArray();
+                foreach (var extra in supports.Skip(1)) Object.DestroyImmediate(extra);
+                var support = supports.FirstOrDefault();
                 if (support == null)
                 {
                     support = new GameObject($"Map3 Walkable Floor {section.name}");
@@ -359,12 +390,18 @@ namespace NatureCalls.Editor
                 if (hit.collider != null)
                 {
                     var position = spawn.position;
-                    // Playground spawns the CharacterController by its transform origin;
-                    // place that origin above the floor so its capsule bottom sits on it.
-                    position.y = hit.point.y + .8f;
+                    // The player's origin is at its feet (CharacterController centre = height / 2), so the
+                    // spawn sits just above the floor. (The old +0.8 only matched the pitched Blender rotation.)
+                    position.y = hit.point.y + .1f;
                     spawn.position = position;
                 }
+                // Markers keep the Blender empty's rotation (pitched 90°, forward pointing down). Players are
+                // instantiated with the spawn rotation, so stand them upright facing the way the loop runs (+X,
+                // the Portal crossing axis) toward the next room.
+                spawn.rotation = Quaternion.LookRotation(Vector3.right, Vector3.up);
             }
+            // The player camera must be enabled in the saved scene; Player builds render nothing otherwise.
+            if (world.Camera.Output != null) world.Camera.Output.enabled = true;
         }
 
         // Map3 has no baked lighting data. With skybox ambient the Editor shows an
@@ -410,6 +447,8 @@ namespace NatureCalls.Editor
         private static string GetKind(string name) => new[] { "Normal", "Ajar", "Engaged", "PipeChase", "Janitor", "StallInStall", "Empty", "OutOfOrder" }.FirstOrDefault(k => name.Contains(k, StringComparison.Ordinal)) ?? "Normal";
         private static Transform FindNamed(Transform root, string name) => root.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == name);
 
+        private const string MirrorMaterialPath = "Assets/Art/Map3/Map3MirrorSurface.mat";
+        private const string MirrorMeshPath = "Assets/Art/Map3/Map3MirrorSurface.asset";
         private static void ConfigureMirrors(Transform root, UnityEngine.Camera viewer)
         {
             const string texturePath = "Assets/Art/Map3/Map3Mirror.renderTexture";
@@ -419,10 +458,42 @@ namespace NatureCalls.Editor
                 source = new RenderTexture(512, 512, 24, RenderTextureFormat.ARGB32) { name = "Map3Mirror" };
                 AssetDatabase.CreateAsset(source, texturePath);
             }
+            var material = AssetDatabase.LoadAssetAtPath<Material>(MirrorMaterialPath);
+            if (material == null) { material = new Material(Shader.Find("Universal Render Pipeline/Unlit")); AssetDatabase.CreateAsset(material, MirrorMaterialPath); }
+            material.SetTexture("_BaseMap", source); material.SetColor("_BaseColor", Color.white); EditorUtility.SetDirty(material);
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(MirrorMeshPath);
+            if (mesh == null) { mesh = new Mesh { name = "Map3 Mirror Surface" }; AssetDatabase.CreateAsset(mesh, MirrorMeshPath); }
+            // Unit quad facing -Z with the U reversed (same convention as the dressing-room mirrors); the
+            // surface transform's scale carries the glass size, so PlanarMirror.Size stays (1, 1).
+            mesh.Clear();
+            mesh.vertices = new[] { new Vector3(-.5f, -.5f, 0), new Vector3(.5f, -.5f, 0), new Vector3(-.5f, .5f, 0), new Vector3(.5f, .5f, 0) };
+            mesh.uv = new[] { new Vector2(1, 0), new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 1) };
+            mesh.triangles = new[] { 0, 2, 1, 2, 3, 1 };
+            mesh.RecalculateNormals(); mesh.RecalculateBounds(); EditorUtility.SetDirty(mesh);
             foreach (var mirror in root.GetComponentsInChildren<PlanarMirror>(true))
             {
-                var surface = mirror.GetComponentsInChildren<Renderer>(true).FirstOrDefault();
-                if (surface == null) continue;
+                // The FBX glass is the Mirror_* object itself: its pivot is the room centre and its axes are
+                // Blender's (forward points down), so reflecting across it never worked and the glass showed
+                // its flat base colour. Put a proper reflection quad on the glass, facing into the room.
+                var glass = mirror.GetComponent<MeshRenderer>();
+                var plane = mirror.transform.Find("Map3 Reflection Surface");
+                if (glass == null) continue;
+                glass.enabled = true;
+                var bounds = glass.bounds;
+                bool thinX = bounds.size.x < bounds.size.z;
+                var toRoom = mirror.transform.position - bounds.center;
+                var normal = thinX ? new Vector3(Mathf.Sign(toRoom.x), 0, 0) : new Vector3(0, 0, Mathf.Sign(toRoom.z));
+                if (plane == null) { plane = new GameObject("Map3 Reflection Surface").transform; plane.SetParent(mirror.transform, false); }
+                plane.SetPositionAndRotation(bounds.center + normal * .004f, Quaternion.LookRotation(-normal, Vector3.up));
+                var parentScale = mirror.transform.lossyScale;
+                var width = thinX ? bounds.size.z : bounds.size.x;
+                plane.localScale = new Vector3(width / parentScale.x, bounds.size.y / parentScale.y, 1);
+                var filter = plane.GetComponent<MeshFilter>(); if (filter == null) filter = plane.gameObject.AddComponent<MeshFilter>(); filter.sharedMesh = mesh;
+                var surface = plane.GetComponent<MeshRenderer>(); if (surface == null) surface = plane.gameObject.AddComponent<MeshRenderer>();
+                surface.sharedMaterial = material;
+                surface.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; surface.receiveShadows = false;
+                glass.enabled = false; // scene override only; the FBX keeps its glass
+                mirror.Size = Vector2.one;
                 var reflection = mirror.transform.Find("Map3 Reflection Camera")?.GetComponent<UnityEngine.Camera>();
                 if (reflection == null)
                 {
@@ -438,6 +509,31 @@ namespace NatureCalls.Editor
                 mirror.ViewerCamera = viewer;
             }
         }
+        // Each Ceiling_* is a single upward-facing quad with back-face culling, so from inside the corridor
+        // (below it) it was invisible and the sky showed. Give ceilings a two-sided copy of their material.
+        private const string TwoSidedCeilingPath = "Assets/Art/Map3/CeilingTileTwoSided.mat";
+        private static void ConfigureCeilings(Transform root)
+        {
+            var ceilings = root.GetComponentsInChildren<MeshRenderer>(true).Where(r => IsCeiling(r.transform)).ToArray();
+            var source = ceilings.Select(r => r.sharedMaterial).FirstOrDefault(m => m != null && m.name != "CeilingTileTwoSided");
+            var twoSided = AssetDatabase.LoadAssetAtPath<Material>(TwoSidedCeilingPath);
+            if (twoSided == null)
+            {
+                if (source == null) throw new InvalidOperationException("Map3 ceilings have no material to copy.");
+                twoSided = new Material(source) { name = "CeilingTileTwoSided" };
+                AssetDatabase.CreateAsset(twoSided, TwoSidedCeilingPath);
+            }
+            if (twoSided.HasProperty("_Cull")) twoSided.SetFloat("_Cull", (float)UnityEngine.Rendering.CullMode.Off);
+            twoSided.doubleSidedGI = true;
+            EditorUtility.SetDirty(twoSided);
+            foreach (var ceiling in ceilings)
+            {
+                ceiling.sharedMaterials = ceiling.sharedMaterials.Select(_ => twoSided).ToArray();
+                ceiling.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            Debug.Log($"MAP3_CEILINGS|count={ceilings.Length}|material={TwoSidedCeilingPath}");
+        }
+
         private static bool IsCeiling(Transform transform) => transform.GetComponentsInParent<Transform>(true)
             .Any(t => t.name.StartsWith("Ceiling_", StringComparison.Ordinal));
         private static Transform Child(Transform parent, string name, Vector3 local) { var t = parent.Find(name) ?? new GameObject(name).transform; t.SetParent(parent, false); t.localPosition = local; return t; }

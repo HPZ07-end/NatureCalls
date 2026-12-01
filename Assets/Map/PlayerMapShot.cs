@@ -32,6 +32,7 @@ namespace NatureCalls.Map
 
         private IEnumerator Start()
         {
+            var args = System.Environment.GetCommandLineArgs();
             yield return SceneManager.LoadSceneAsync(scene, LoadSceneMode.Single);
             for (float t = 0; t < 4f; t += Time.unscaledDeltaTime) yield return null;
             Debug.Log($"MAP_SHOT|scene={scene}|ambientMode={RenderSettings.ambientMode}|ambient={RenderSettings.ambientLight}|lights={FindObjectsByType<Light>(FindObjectsSortMode.None).Count(l => l.isActiveAndEnabled)}|camera={(UnityEngine.Camera.main != null ? UnityEngine.Camera.main.transform.position.ToString() : "none")}");
@@ -41,8 +42,68 @@ namespace NatureCalls.Map
             Debug.Log($"MAP_SHOT_WORLD|playground={(world != null)}|player={(world != null && world.OfflinePlayer != null)}|rig={(world != null && world.Camera != null)}|output={(world != null && world.Camera != null && world.Camera.Output != null ? world.Camera.Output.name + ":" + world.Camera.Output.enabled : "none")}|brain={(world != null && world.Camera != null && world.Camera.Brain != null && world.Camera.Brain.enabled)}|bound={(world != null && world.Camera != null && world.Camera.Target != null)}");
             if (world != null && world.OfflinePlayer != null)
                 Debug.Log($"MAP_SHOT_PLAYER|pos={world.OfflinePlayer.transform.position}|spawns={string.Join(";", world.Spawns.Select(t => t.position.ToString()))}|grounded={world.OfflinePlayer.GetComponent<CharacterController>().isGrounded}");
-            yield return new WaitForEndOfFrame();
-            ScreenCapture.CaptureScreenshot(output);
+            if (args.Contains("-map-shot-tour") && world != null && world.OfflinePlayer != null)
+            {
+                // A short walk through the map with the real Player camera: each spawn, the ceiling, a toilet, a mirror.
+                var player = world.OfflinePlayer; var controller = player.GetComponent<CharacterController>();
+                int shot = 0;
+                IEnumerator Shoot(Vector3 at, Vector3 look, string label)
+                {
+                    controller.enabled = false; player.transform.position = at; controller.enabled = true; Physics.SyncTransforms();
+                    player.LookAt(look);
+                    for (float t = 0; t < .6f; t += Time.unscaledDeltaTime) yield return null;
+                    yield return new WaitForEndOfFrame();
+                    var file = output.Replace(".png", $"-{shot++:00}-{label}.png");
+                    ScreenCapture.CaptureScreenshot(file);
+                    Debug.Log($"MAP_SHOT_VIEW|{label}|{file}|pos={player.transform.position}|grounded={controller.isGrounded}");
+                    yield return null; yield return null;
+                }
+                Vector3 Floor(Vector3 p) => new Vector3(p.x, world.Spawns[0].position.y, p.z);
+                foreach (var spawn in world.Spawns) yield return Shoot(spawn.position, spawn.position + spawn.forward * 4f + Vector3.up * .8f, "spawn");
+                var first = world.Spawns[0].position;
+                yield return Shoot(first, first + Vector3.up * 5f + world.Spawns[0].forward * 1.5f, "ceiling");
+                var toilet = FindObjectsByType<Facility.Toilet>(FindObjectsSortMode.None).Where(t => !t.name.Contains("_M_") && (t.GetComponentInParent<Facility.StallDoor>() == null || t.GetComponentInParent<Facility.StallDoor>().State != Facility.StallDoorState.Locked)).OrderBy(t => Vector3.Distance(t.transform.position, first)).FirstOrDefault();
+                if (toilet != null)
+                {
+                    var front = Vector3.ProjectOnPlane(toilet.Anchor.position - toilet.TargetCenter, Vector3.up).normalized;
+                    var door = toilet.GetComponentInParent<Facility.StallDoor>(); if (door != null) door.ApplySharedState(Facility.StallDoorState.Open);
+                    // Inside the open stall, between the toilet and the door, looking at the bowl and then the flush button.
+                    var standAt = Floor(toilet.Anchor.position + toilet.Anchor.forward * .45f);
+                    yield return Shoot(standAt, toilet.TargetCenter, "toilet");
+                    var button = toilet.GetComponentInChildren<Facility.ToiletFlushButton>(true);
+                    if (button != null)
+                    {
+                        yield return Shoot(standAt, button.transform.position, "flush");
+                        var input = player.GetComponent<Input.PlayerInput>(); input.RefreshFocus();
+                        var under = Physics.RaycastAll(player.transform.position + Vector3.up, Vector3.down, 2f, ~0, QueryTriggerInteraction.Ignore).OrderBy(h => h.distance).Select(h => $"{h.collider.name}@{h.point.y:F2}");
+                        var eye = world.Camera != null && world.Camera.Output != null ? world.Camera.Output.transform.position : Vector3.zero;
+                        Debug.Log($"MAP_SHOT_UNDER|{string.Join(",", under)}|eye={eye}|toButton={Vector3.Distance(eye, button.transform.position):F2}");
+                        Debug.Log($"MAP_SHOT_FLUSH|button={button.transform.position}|toilet={toilet.transform.position}|center={toilet.TargetCenter}|anchor={toilet.Anchor.position}|focus={(input.Focus is Component focused ? focused.name : "none")}");
+                    }
+                }
+                var mirror = FindObjectsByType<Facility.PlanarMirror>(FindObjectsSortMode.None).OrderBy(m => Vector3.Distance(m.transform.position, first)).FirstOrDefault();
+                if (mirror != null && mirror.Surface != null)
+                {
+                    var glass = mirror.Surface.bounds.center; var room = mirror.transform.position;
+                    yield return Shoot(Floor(Vector3.Lerp(glass, room, .6f)), glass, "mirror");
+                }
+                var portal = FindObjectsByType<Portal>(FindObjectsSortMode.None).FirstOrDefault(p => p.name == "Portal_Forward");
+                if (portal != null)
+                {
+                    // Stand in the portal room just before the crossing line, looking on through it.
+                    var before = Floor(portal.transform.position - Vector3.right * 1.2f);
+                    yield return Shoot(before, before + Vector3.right * 5f + Vector3.up * 1.4f, "portal-room");
+                    yield return Shoot(before, before - Vector3.right * 5f + Vector3.up * 1.4f, "portal-back");
+                }
+                var corridor = Floor(new Vector3(30, 0, 6.6f));
+                yield return Shoot(corridor, corridor + Vector3.right * 6f + Vector3.up * .8f, "corridor-m");
+                Debug.Log($"MAP_SHOT_COUNTS|toilets={FindObjectsByType<Facility.Toilet>(FindObjectsSortMode.None).Length}|mirrors={FindObjectsByType<Facility.PlanarMirror>(FindObjectsSortMode.None).Length}|portals={FindObjectsByType<Portal>(FindObjectsSortMode.None).Length}|ceilingRenderers={FindObjectsByType<Renderer>(FindObjectsSortMode.None).Count(r => r.name.ToLowerInvariant().Contains("ceiling"))}|ceilingVisible={FindObjectsByType<Renderer>(FindObjectsSortMode.None).Count(r => r.name.ToLowerInvariant().Contains("ceiling") && r.enabled && r.gameObject.activeInHierarchy)}");
+            }
+            else
+            {
+                yield return new WaitForEndOfFrame();
+                ScreenCapture.CaptureScreenshot(output);
+            }
             for (int i = 0; i < 10; i++) yield return null;
             Application.Quit();
         }

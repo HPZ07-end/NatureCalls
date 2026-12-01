@@ -63,12 +63,22 @@ namespace NatureCalls.Tests
             foreach (var spawn in world.Spawns)
             {
                 Assert.That(Physics.Raycast(spawn.position + Vector3.up, Vector3.down, out var hit, 3f), Is.True, spawn.name);
-                Assert.That(spawn.position.y - hit.point.y, Is.EqualTo(.8f).Within(.12f), spawn.name);
+                Assert.That(spawn.position.y - hit.point.y, Is.EqualTo(.1f).Within(.06f), spawn.name);
+                // Players are instantiated with the spawn rotation: it must be upright (the Blender marker pointed down).
+                Assert.That(Vector3.Dot(spawn.up, Vector3.up), Is.GreaterThan(.99f), spawn.name + " is upright");
             }
+            Assert.That(Vector3.Dot(world.OfflinePlayer.transform.up, Vector3.up), Is.GreaterThan(.99f), "The player stands upright on Map3.");
+            Assert.That(world.Camera.Output.enabled, Is.True, "The saved player camera is enabled (Player builds render nothing otherwise).");
+            // Every rerun of the integration used to add another set of floor supports.
+            var supports = SceneManager.GetSceneByPath(ScenePath).GetRootGameObjects().Where(o => o.name.StartsWith("Map3 Walkable Floor ")).Select(o => o.name).ToArray();
+            Assert.That(supports, Is.Unique, "One floor support per section.");
             Assert.That(Object.FindObjectsByType<StallDoor>(FindObjectsSortMode.None), Has.Length.EqualTo(56));
             Assert.That(Object.FindObjectsByType<Toilet>(FindObjectsSortMode.None).Length, Is.GreaterThanOrEqualTo(40));
             Assert.That(Object.FindObjectsByType<Portal>(FindObjectsSortMode.None), Has.Length.EqualTo(2));
             Assert.That(Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).Length, Is.GreaterThan(20));
+            foreach (var roll in Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None))
+                foreach (var collider in roll.GetComponentsInChildren<Collider>())
+                    Assert.That(collider.bounds.size.y, Is.LessThan(.3f), $"{roll.transform.parent.name}: the roll's collider fits the roll (was a 1 m cube).");
             yield return null;
         }
 
@@ -81,7 +91,11 @@ namespace NatureCalls.Tests
             Assert.That(transforms.Count(t => t.name == "PaperRollHolder"), Is.EqualTo(42));
             Assert.That(Object.FindObjectsByType<Toolbox>(FindObjectsSortMode.None), Has.Length.EqualTo(4));
             Assert.That(Object.FindObjectsByType<Mop>(FindObjectsSortMode.None), Has.Length.EqualTo(4));
-            Assert.That(transforms.Where(t => t.name.StartsWith("Ceiling_")).SelectMany(t => t.GetComponentsInChildren<Renderer>(true)).Count(), Is.GreaterThan(0));
+            var ceilings = transforms.Where(t => t.name.StartsWith("Ceiling_")).SelectMany(t => t.GetComponentsInChildren<Renderer>(true)).ToArray();
+            Assert.That(ceilings, Is.Not.Empty);
+            // Ceilings are single upward-facing quads: they are only visible from inside with culling off.
+            foreach (var ceiling in ceilings)
+                Assert.That(ceiling.sharedMaterial.GetFloat("_Cull"), Is.EqualTo((float)UnityEngine.Rendering.CullMode.Off), ceiling.name + " is two-sided");
             Assert.That(Object.FindObjectsByType<PlanarMirror>(FindObjectsSortMode.None).Length, Is.GreaterThan(0));
             Assert.That(Object.FindObjectsByType<Light>(FindObjectsSortMode.None).Length, Is.GreaterThanOrEqualTo(6));
             foreach (var stall in transforms.Where(t => t.name.StartsWith("Stall_") && (t.name.Contains("PipeChase") || t.name.Contains("Janitor") || t.name.Contains("Empty"))))
@@ -138,13 +152,15 @@ namespace NatureCalls.Tests
             Assert.That(mirrors.Single(m => m.enabled).ReflectionCamera, Is.Not.Null);
             Assert.That(mirrors.Single(m => m.enabled).Surface, Is.Not.Null);
             var mirror = mirrors.Single(m => m.enabled);
-            var normal = -mirror.transform.forward;
+            var normal = -mirror.Surface.transform.forward;
+            Assert.That(Mathf.Abs(normal.y), Is.LessThan(.01f), "The reflection surface stands on the wall, not along the Blender pivot.");
             var controller = player.GetComponent<CharacterController>();
             controller.enabled = false;
             player.transform.SetPositionAndRotation(mirror.Surface.bounds.center + normal * 1.25f + Vector3.up * .15f,
                 Quaternion.LookRotation(-normal, Vector3.up));
             controller.enabled = true;
             yield return new WaitForSeconds(.3f);
+            Assert.That(mirror.UpdateView(), Is.True, "The player in front of the glass gets a valid reflection view.");
             CaptureMap3("mirror.png");
             yield return null;
         }
@@ -163,6 +179,14 @@ namespace NatureCalls.Tests
                 UnityEngine.Debug.Log($"MAP3_TOILET_ORIENTATION|toilet={toilet.name}|forward={toilet.transform.forward}|anchorForward={toilet.Anchor.forward}|toDoor={toDoor}|dot={Vector3.Dot(toilet.Anchor.forward, toDoor):F3}");
                 Assert.That(Vector3.Dot(toilet.Anchor.forward, toDoor), Is.GreaterThan(.1f), $"Toilet faces door: {toilet.name}");
                 Assert.That(bounds.Contains(toilet.Target.position), Is.True, $"Flush target inside {stall.name}");
+                // The Anchor is the front of the toilet (door side): the bowl estimate lies behind it and the flush
+                // button (top of the tank) further back still. They used to be the other way round.
+                var outward = toilet.Anchor.forward;
+                Assert.That(Vector3.Dot(toilet.Anchor.position - toilet.TargetCenter, outward), Is.GreaterThan(.1f), $"Bowl behind the front: {toilet.name}");
+                var button = toilet.GetComponentInChildren<ToiletFlushButton>(true);
+                Assert.That(button, Is.Not.Null, toilet.name);
+                button.SnapToModel();
+                Assert.That(Vector3.Dot(button.transform.position - toilet.TargetCenter, outward), Is.LessThan(-.1f), $"Flush button on the tank behind the bowl: {toilet.name}");
             }
             yield return null;
         }
