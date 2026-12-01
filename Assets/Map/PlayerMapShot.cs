@@ -95,7 +95,7 @@ namespace NatureCalls.Map
                     yield return Shoot(before, before + Vector3.right * 5f + Vector3.up * 1.4f, "portal-room");
                     yield return Shoot(before, before - Vector3.right * 5f + Vector3.up * 1.4f, "portal-back");
                 }
-                var corridor = Floor(new Vector3(30, 0, 6.6f));
+                var corridor = world.Spawns[Mathf.Min(2, world.Spawns.Length - 1)].position; // M corridor
                 yield return Shoot(corridor, corridor + Vector3.right * 6f + Vector3.up * .8f, "corridor-m");
                 Debug.Log($"MAP_SHOT_COUNTS|toilets={FindObjectsByType<Facility.Toilet>(FindObjectsSortMode.None).Length}|mirrors={FindObjectsByType<Facility.PlanarMirror>(FindObjectsSortMode.None).Length}|portals={FindObjectsByType<Portal>(FindObjectsSortMode.None).Length}|ceilingRenderers={FindObjectsByType<Renderer>(FindObjectsSortMode.None).Count(r => r.name.ToLowerInvariant().Contains("ceiling"))}|ceilingVisible={FindObjectsByType<Renderer>(FindObjectsSortMode.None).Count(r => r.name.ToLowerInvariant().Contains("ceiling") && r.enabled && r.gameObject.activeInHierarchy)}");
             }
