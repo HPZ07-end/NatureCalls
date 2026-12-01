@@ -17,6 +17,10 @@ namespace NatureCalls.Editor
     {
         public const string ScenePath = "Assets/Scenes/Map3.unity";
         private const string ModelPath = "Assets/Art/Map3/Map3_Backrooms.fbx";
+        // The FBX is modelled at real-world size, but the player is a 2.05 m CharacterController: stall door
+        // openings (1.86 m) blocked it and the 2.6 m ceiling felt low. Scale the whole map uniformly so doors
+        // clear 2.2 m and the ceiling sits at ~3.1 m. Everything placed below is measured after scaling.
+        public const float MapScale = 1.2f;
 
         [MenuItem("NatureCalls/Connect Map3 To Lobby")]
         public static void Apply()
@@ -31,6 +35,9 @@ namespace NatureCalls.Editor
                 root = PrefabUtility.InstantiatePrefab(model, scene) as GameObject;
                 root.name = "Map3_Backrooms";
             }
+            var source = AssetDatabase.LoadAssetAtPath<GameObject>(ModelPath);
+            root.transform.localScale = (source != null ? source.transform.localScale : Vector3.one) * MapScale;
+            Physics.SyncTransforms();
             ConfigureGeometry(root.transform);
             ConfigureCeilings(root.transform);
             ConfigureWorld(scene, root.transform);
@@ -51,9 +58,9 @@ namespace NatureCalls.Editor
             camera.transform.GetPositionAndRotation(out var savedPosition, out var savedRotation);
             var directory = Path.Combine(Application.dataPath, "..", "Artifacts", "Map3Check");
             Directory.CreateDirectory(directory);
-            RenderShot(camera, directory, "ceiling", new Vector3(6, 1.55f, 2.2f), new Vector3(6, 2.6f, 2.2f));
-            RenderShot(camera, directory, "stall", new Vector3(6, 1.4f, 1.65f), new Vector3(6, 1.2f, 2.45f));
-            RenderShot(camera, directory, "mirror", new Vector3(1.5f, 1.55f, 1.5f), new Vector3(0, 1.2f, 0));
+            RenderShot(camera, directory, "ceiling", Scaled(new Vector3(6, 1.55f, 2.2f)), Scaled(new Vector3(6, 2.6f, 2.2f)));
+            RenderShot(camera, directory, "stall", Scaled(new Vector3(6, 1.4f, 1.65f)), Scaled(new Vector3(6, 1.2f, 2.45f)));
+            RenderShot(camera, directory, "mirror", Scaled(new Vector3(1.5f, 1.55f, 1.5f)), Scaled(new Vector3(0, 1.2f, 0)));
             var mapRoot = scene.GetRootGameObjects().FirstOrDefault(o => o.name == "Map3_Backrooms")?.transform;
             var forward = mapRoot == null ? null : FindNamed(mapRoot, "Portal_Forward");
             var back = mapRoot == null ? null : FindNamed(mapRoot, "Portal_Back");
@@ -87,6 +94,8 @@ namespace NatureCalls.Editor
             camera.enabled = true;
             Debug.Log($"MAP3_SCREENSHOTS_OK|directory={directory}");
         }
+
+        private static Vector3 Scaled(Vector3 unscaled) => new(unscaled.x * MapScale, unscaled.y, unscaled.z * MapScale);
 
         private static Color32[] RenderShot(UnityEngine.Camera camera, string directory, string name, Vector3 position, Vector3 target)
         {
@@ -141,6 +150,8 @@ namespace NatureCalls.Editor
                 // the corridor, so preserve the source triangles as static non-convex
                 // collision. Replacing colliders makes this operation idempotent.
                 foreach (var collider in mesh.GetComponents<Collider>()) Object.DestroyImmediate(collider);
+                // Floor decoration inside stalls (StallProps_*) sat right inside the doorway and blocked entry.
+                if (mesh.name.StartsWith("StallProps_", StringComparison.Ordinal)) continue;
                 var filter = mesh.GetComponent<MeshFilter>();
                 if (filter != null && filter.sharedMesh != null)
                     mesh.gameObject.AddComponent<MeshCollider>().sharedMesh = filter.sharedMesh;
@@ -427,7 +438,7 @@ namespace NatureCalls.Editor
                 var bounds = renderers.Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; });
                 var light = new GameObject($"Fill {section.name}").AddComponent<Light>();
                 light.transform.SetParent(fills.transform, false);
-                light.transform.position = new Vector3(bounds.center.x, bounds.min.y + 2.3f, bounds.center.z);
+                light.transform.position = new Vector3(bounds.center.x, bounds.max.y - .35f, bounds.center.z); // just under the ceiling
                 light.type = LightType.Point;
                 light.range = Mathf.Max(bounds.size.x, bounds.size.z) * .75f;
                 light.intensity = 1.2f;

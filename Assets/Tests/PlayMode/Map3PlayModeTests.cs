@@ -220,6 +220,54 @@ namespace NatureCalls.Tests
             controller.enabled = false;
         }
 
+        [UnityTest]
+        public IEnumerator Map3PlayersCanWalkIntoEveryUsableStall()
+        {
+            var controller = player.GetComponent<CharacterController>();
+            var failures = new System.Collections.Generic.List<string>();
+            foreach (var toilet in Object.FindObjectsByType<Toilet>(FindObjectsSortMode.None).OrderBy(t => t.name))
+            {
+                var stall = toilet.GetComponentInParent<StallDoor>();
+                if (stall == null || stall.State == StallDoorState.Locked) continue;
+                var outward = toilet.Anchor.forward;
+                var doorPlane = Vector3.Dot(stall.DoorLeaf.position, outward);
+                var start = toilet.Anchor.position + outward * (doorPlane - Vector3.Dot(toilet.Anchor.position, outward) + 1f);
+                start.y = world.Spawns[0].position.y;
+                controller.enabled = false;
+                player.transform.SetPositionAndRotation(start, Quaternion.LookRotation(-outward, Vector3.up));
+                controller.enabled = true; Physics.SyncTransforms();
+                stall.ApplySharedState(StallDoorState.Open);
+                yield return null;
+                float lowest = float.MaxValue;
+                for (float t = 0; t < 1.6f && doorPlane - Vector3.Dot(player.transform.position, outward) < .6f; t += Time.fixedDeltaTime)
+                {
+                    player.Move(Vector2.up, Time.fixedDeltaTime);
+                    lowest = Mathf.Min(lowest, player.transform.position.y);
+                    yield return new WaitForFixedUpdate();
+                }
+                var inside = doorPlane - Vector3.Dot(player.transform.position, outward);
+                if (inside < .3f)
+                {
+                    var probe = player.transform.position - outward * .45f + Vector3.up * 1f;
+                    var blockers = Physics.OverlapBox(probe, new Vector3(.3f, .8f, .15f), Quaternion.LookRotation(outward), ~0, QueryTriggerInteraction.Ignore)
+                        .Where(c => c.transform.root != player.transform.root).Select(c => $"{c.name}:{c.GetType().Name}:{c.bounds.center}/{c.bounds.size}");
+                    UnityEngine.Debug.Log($"MAP3_WALK_BLOCK|{toilet.name}|stall={stall.name}|{string.Join(",", blockers)}");
+                    var near = Physics.OverlapSphere(player.transform.position + Vector3.up, 1.1f, ~0, QueryTriggerInteraction.Ignore)
+                        .Where(c => c.transform.root != player.transform.root && !c.name.StartsWith("Map3 Walkable") && !c.name.StartsWith("Corridor") && !c.name.StartsWith("Shell"))
+                        .Select(c => $"{c.name}<{c.transform.parent?.name}>:{c.GetType().Name}:{c.enabled}:{c.bounds.center}/{c.bounds.size}");
+                    UnityEngine.Debug.Log($"MAP3_WALK_NEAR|{toilet.name}|player={player.transform.position}|{string.Join(",", near)}");
+                    var gap = new Vector3(toilet.Anchor.position.x, 0, toilet.Anchor.position.z) + outward * (doorPlane - Vector3.Dot(toilet.Anchor.position, outward));
+                    var side = Vector3.Cross(Vector3.up, outward);
+                    string Cast(Vector3 from, Vector3 dir) => Physics.Raycast(from, dir, out var h, 3f, ~0, QueryTriggerInteraction.Ignore) ? $"{h.collider.name}@{h.distance:F2}" : "none";
+                    UnityEngine.Debug.Log($"MAP3_DOORWAY|{toilet.name}|up={Cast(gap + Vector3.up * 1f, Vector3.up)}|left={Cast(gap + Vector3.up * 1f, side)}|right={Cast(gap + Vector3.up * 1f, -side)}|capsule={controller.height}/{controller.radius}/{controller.skinWidth}");
+                }
+                UnityEngine.Debug.Log($"MAP3_WALK_IN|{toilet.name}|start={start}|end={player.transform.position}|lowest={lowest:F2}|inside={inside:F2}|door={stall.State}");
+                if (lowest < start.y - .1f || inside < .3f) failures.Add($"{toilet.name}: lowest {lowest:F2}, inside {inside:F2}");
+                stall.ApplySharedState(StallDoorState.Closed);
+            }
+            Assert.That(failures, Is.Empty, string.Join("; ", failures));
+        }
+
         private static void CaptureMap3(string name)
         {
             var directory = Path.Combine(Application.dataPath, "..", "Artifacts", "Map3Check");
