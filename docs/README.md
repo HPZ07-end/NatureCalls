@@ -31,6 +31,8 @@
 
 ## 设计提案
 
+- [Gallery 地上原型](GALLERY.md)（Unity 场景、四间房、Blender 源文件、取物与选图）。
+- [Map1 画内世界玩法说明](design/map1-painted-world.md)（四间公厕布局、共用维修区、物件交互、如厕与定稿，Proposed Change）。
 - [维修与清理第一版设计初稿](repair-and-cleaning/README.md)：工具与对象分类、清洁与维修流程、交互方案及完成清单；Proposed Change，待批准。
 - [人物参数第一版初稿](character-parameters/README.md)：统一参数与矮快型（小孩）、均衡型、高伸型三者差异参数；小孩移动最快、瞄准最稳定；Proposed Change，具体数值待批准。
 

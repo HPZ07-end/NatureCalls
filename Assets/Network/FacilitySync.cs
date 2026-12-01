@@ -121,12 +121,33 @@ namespace NatureCalls.Network
         // (no round trip), streams its motion through the host, and hands it back once it comes to rest.
         public bool RequestThrow(Item roll, Vector3 direction)
         {
+            if (roll is StepStool stool) return RequestPlaceStepStool(stool);
             if (!IsSpawned || !IsOwner || items == null) return false;
             var index = Array.IndexOf(items, roll);
             if (index < 0 || !roll.Throw(movement, direction)) return false;
             var body = roll.GetComponent<Rigidbody>();
             ThrowItemRpc(index, roll.transform.position, roll.transform.rotation, body != null ? body.linearVelocity : Vector3.zero);
             return true;
+        }
+
+        public bool RequestPlaceStepStool(StepStool stool)
+        {
+            if (!IsSpawned || !IsOwner || items == null || stool.PickedUpBy != movement) return false;
+            var index = Array.IndexOf(items, stool);
+            if (index < 0) return false;
+            PlaceStepStoolRpc(index);
+            return true;
+        }
+
+        [Rpc(SendTo.Server)]
+        private void PlaceStepStoolRpc(int index, RpcParams rpc = default)
+        {
+            var host = ServerFacilities();
+            if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 ||
+                index >= host.items.Length || index >= host.SharedItems.Count || host.items[index] is not StepStool stool) return;
+            var state = host.SharedItems[index];
+            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId || !stool.Place(movement)) return;
+            host.SharedItems[index] = Facilities.Snapshot(stool, ItemSnapshot.Landed, 0);
         }
 
         /// <summary>A walker's machine kicks a resting hard stool: it simulates the flight like a throw and the host relays it.</summary>

@@ -41,7 +41,7 @@ namespace NatureCalls.Input
         public int PaperRemainingUses => HeldItem is PaperRoll roll ? roll.RemainingUses : 0;
         public IInteractable Focus { get; private set; }
         public string FocusPrompt { get; private set; } = "";
-        public string FPrompt => DressingRoomStool.CarriedBy(movement) != null ? "F  放下凳子" :
+        public string FPrompt => DressingRoomStool.CarriedBy(movement) != null || HeldItem is StepStool ? "F  放下凳子" :
             Unwiped ? (HeldItem is PaperRoll ? "F  擦拭" : "F  用手擦拭") : HeldItem is Mop ? "F  长按清理" : "";
         public Vector3 TargetCenter => toilet != null ? toilet.TargetCenter : urinal != null ? urinal.TargetCenter : CurrentLanding;
         public float TargetRadius => NeedsRules.TargetRadius;
@@ -561,6 +561,7 @@ namespace NatureCalls.Input
             if (needs != null && needs.Vomiting) return false;
             var stool = DressingRoomStool.CarriedBy(movement);
             if (stool != null) return stool.Place(movement);
+            if (HeldItem is StepStool step) return Online ? facilities.RequestPlaceStepStool(step) : step.Place(movement);
             if (Unwiped)
             {
                 if (HeldItem is PaperRoll paper)
@@ -600,6 +601,7 @@ namespace NatureCalls.Input
         {
             if (needs != null && needs.Vomiting) return false;
             var carried = Item.FindCarriedBy(movement);
+            if (carried is StepStool stool) return Online ? facilities.RequestPlaceStepStool(stool) : stool.Place(movement);
             return carried != null && (facilities != null && facilities.IsSpawned
                 ? facilities.RequestThrow(carried, movement.transform.forward) : carried.Throw(movement, movement.transform.forward));
         }

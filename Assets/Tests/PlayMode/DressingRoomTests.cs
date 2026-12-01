@@ -835,6 +835,10 @@ namespace NatureCalls.Tests
         public IEnumerator LobbyLoadsMap2AndAllowsSewerRoundTrip() =>
             OfflineMap(3, "Assets/Scenes/Map2.unity");
 
+        [UnityTest]
+        public IEnumerator LobbyLoadsGalleryWithFirstPersonAndOutfit() =>
+            OfflineMap(5, "Assets/Scenes/Gallery.unity");
+
         private IEnumerator OfflineMap(int mapIndex, string mapPath)
         {
             var player = world.OfflinePlayer;
@@ -953,6 +957,10 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator HostLoadsMap1AndPublishesCrawlingPosture() =>
             HostMap(2, "Assets/Scenes/Map1.unity");
+
+        [UnityTest]
+        public IEnumerator HostLoadsGalleryThroughMapSelection() =>
+            HostMap(5, "Assets/Scenes/Gallery.unity");
 
         [UnityTest]
         public IEnumerator HostLoadsMap2AndGrantsSewerDescent() =>
