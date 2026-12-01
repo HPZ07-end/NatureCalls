@@ -228,7 +228,7 @@ namespace NatureCalls.Editor
             ArtModel(room, "PopMosaicPendant", new Vector3(.46f,height-.01f,6.37f));
             Lamp(room, "Pendant", new Vector3(.46f,height-1.0f,6.37f), "#FFD5A0", 1.5f,4.7f);
             ArtModel(room, "PopMosaicShutoff", new Vector3(.28f,.67f,7.32f));
-            ToiletAt(room, new Vector3(2.84f,0,6.75f));
+            ToiletAt(room, new Vector3(2.84f,0,6.75f), open: true);
             Block(room, "Wooden window surround", new Vector3(-4.926f,2.13f,4.75f), new Vector3(.075f,1.32f,2.48f), timber,false);
             var windowLight=Surface("Pop window light", "#F5D896");
             Block(room, "Bright window behind blinds", new Vector3(-4.879f,2.14f,4.75f), new Vector3(.035f,1.18f,2.32f), windowLight,false);
@@ -286,15 +286,62 @@ namespace NatureCalls.Editor
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void ToiletAt(Transform root, Vector3 location)
+        private static void ToiletAt(Transform root, Vector3 location, bool open = false)
         {
             var fixture=Node(root,"Toilet",location);
             Model(fixture,"Facilities/Facilities-Toilet.fbx",Vector3.zero);
-            var toilet=fixture.gameObject.AddComponent<Toilet>();
-            toilet.Interior=Node(fixture,"Bowl opening",new Vector3(0,.43f,-.18f));
-            toilet.Anchor=Node(fixture,"Seat",new Vector3(0,0,.08f));
-            toilet.Anchor.localRotation=Quaternion.Euler(0,180,0);
             Block(fixture,"Fixture collider",new Vector3(0,.22f,-.11f),new Vector3(.49f,.44f,.66f),null);
+            ConfigureToilet(fixture.gameObject.AddComponent<Toilet>(), open);
+        }
+
+        public static void UpdateToilets()
+        {
+            var scene=EditorSceneManager.OpenScene(ScenePath,OpenSceneMode.Single);
+            var gallery=scene.GetRootGameObjects().Single(o=>o.name=="Gallery");
+            foreach(var toilet in gallery.GetComponentsInChildren<Toilet>(true))
+                ConfigureToilet(toilet,toilet.GetComponentInParent<StallDoor>()==null);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if(!EditorSceneManager.SaveScene(scene)) throw new IOException("Could not save Gallery toilets.");
+        }
+
+        private static void ConfigureToilet(Toilet toilet, bool open)
+        {
+            var fixture=toilet.transform;
+            var model=fixture.Find("Facilities-Toilet");
+            var parts=model.GetComponentsInChildren<MeshRenderer>(true);
+            var water=parts.Single(part=>part.name == "Water Surface");
+            var tank=parts.Single(part=>part.name == "Tank");
+            var front=Vector3.ProjectOnPlane(water.bounds.center-tank.bounds.center,Vector3.up);
+            model.rotation=Quaternion.FromToRotation(front,-fixture.forward)*model.rotation;
+            toilet.Interior=fixture.Find("Bowl opening");
+            if(toilet.Interior==null) toilet.Interior=Node(fixture,"Bowl opening",Vector3.zero);
+            toilet.Interior.position=water.bounds.center;
+            toilet.Anchor=fixture.Find("Seat");
+            if(toilet.Anchor==null) toilet.Anchor=Node(fixture,"Seat",Vector3.zero);
+            toilet.Anchor.localPosition=new Vector3(toilet.Interior.localPosition.x,0,toilet.Interior.localPosition.z-.35f);
+            toilet.Anchor.localRotation=Quaternion.Euler(0,180,0);
+            if(open)
+            {
+                var areaNode=fixture.Find("Toilet use area");
+                if(areaNode==null) areaNode=Node(fixture,"Toilet use area",new Vector3(0,0,-.76f));
+                var area=areaNode.GetComponent<BoxCollider>();
+                if(area==null) area=areaNode.gameObject.AddComponent<BoxCollider>();
+                area.isTrigger=true;
+                area.size=new Vector3(1.28f,.65f,1.25f);
+                toilet.OpenUseArea=area;
+            }
+            var control=fixture.Find("Flush control");
+            if(control==null) control=Node(fixture,"Flush control",Vector3.zero);
+            var button=control.GetComponent<ToiletFlushButton>();
+            if(button==null) button=control.gameObject.AddComponent<ToiletFlushButton>();
+            var shape=control.GetComponent<BoxCollider>();
+            if(shape==null) shape=control.gameObject.AddComponent<BoxCollider>();
+            shape.isTrigger=true;
+            button.SetToilet(toilet);
+            toilet.SetFlushTarget(button.transform);
+            button.SnapToModel();
+            PrefabUtility.RecordPrefabInstancePropertyModifications(model);
+            EditorUtility.SetDirty(toilet);
         }
 
         private static void Sink(Transform room,Vector3 position,float yaw,bool warp = false)

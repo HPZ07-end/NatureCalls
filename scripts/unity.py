@@ -49,6 +49,8 @@ def verify_editor(editor):
 
 def unity_lock_holders(lockfile: Path) -> list[str]:
     """Processes that keep this project's Unity lock: any process with the file open, or a Unity Editor on this project."""
+    if sys.platform == "win32":
+        return windows_lock_holders(lockfile)
     holders = []
     opened = subprocess.run(["lsof", "-t", str(lockfile)], capture_output=True, text=True)
     holders += [f"pid {pid} has {lockfile.name} open" for pid in opened.stdout.split()]
@@ -60,7 +62,68 @@ def unity_lock_holders(lockfile: Path) -> list[str]:
 
 
 def can_check_lock_holders() -> bool:
-    return sys.platform != "win32" and shutil.which("lsof") is not None and shutil.which("pgrep") is not None
+    if sys.platform == "win32":
+        return shutil.which("tasklist.exe") is not None
+    return shutil.which("lsof") is not None and shutil.which("pgrep") is not None
+
+
+def windows_lock_holders(lockfile: Path) -> list[str]:
+    import ctypes as ct
+    from ctypes import wintypes as wt
+
+    # Be conservative on Windows: any running Unity Editor blocks stale-lock recovery.
+    editors = subprocess.run(["tasklist.exe", "/FI", "IMAGENAME eq Unity.exe", "/FO", "CSV", "/NH"],
+                             capture_output=True, check=True, timeout=20)
+    if b'"unity.exe"' in editors.stdout.lower():
+        return ["Unity Editor is running"]
+
+    manager = ct.WinDLL("Rstrtmgr")
+    manager.RmStartSession.argtypes = (ct.POINTER(wt.DWORD), wt.DWORD, wt.LPWSTR)
+    manager.RmRegisterResources.argtypes = (wt.DWORD, wt.UINT, ct.POINTER(wt.LPCWSTR),
+                                          wt.UINT, ct.c_void_p, wt.UINT, ct.c_void_p)
+    manager.RmGetList.argtypes = (wt.DWORD, ct.POINTER(wt.UINT), ct.POINTER(wt.UINT),
+                                ct.c_void_p, ct.POINTER(wt.DWORD))
+    manager.RmEndSession.argtypes = (wt.DWORD,)
+    session, key = wt.DWORD(), ct.create_unicode_buffer(33)
+    error = manager.RmStartSession(ct.byref(session), 0, key)
+    if error:
+        raise RuntimeError(f"Cannot check the Unity lock with Restart Manager (error {error}).")
+    try:
+        filenames = (wt.LPCWSTR * 1)(str(lockfile))
+        error = manager.RmRegisterResources(session, 1, filenames, 0, None, 0, None)
+        if error:
+            raise RuntimeError(f"Cannot inspect the Unity lock (Restart Manager error {error}).")
+        needed, count, reasons = wt.UINT(), wt.UINT(), wt.DWORD()
+        error = manager.RmGetList(session, ct.byref(needed), ct.byref(count), None, ct.byref(reasons))
+        if error == 234 or needed.value or count.value or reasons.value:
+            return ["Windows reports an application using the lock file"]
+        if error:
+            raise RuntimeError(f"Cannot enumerate Unity lock holders (Restart Manager error {error}).")
+        return []
+    finally:
+        manager.RmEndSession(session)
+
+
+def remove_windows_lockfile(lockfile: Path):
+    import ctypes as ct
+    from ctypes import wintypes as wt
+
+    kernel = ct.WinDLL("kernel32", use_last_error=True)
+    kernel.CreateFileW.argtypes = (wt.LPCWSTR, wt.DWORD, wt.DWORD, ct.c_void_p, wt.DWORD, wt.DWORD, wt.HANDLE)
+    kernel.CreateFileW.restype = wt.HANDLE
+    kernel.SetFileInformationByHandle.argtypes = (wt.HANDLE, wt.DWORD, ct.c_void_p, wt.DWORD)
+    kernel.CloseHandle.argtypes = (wt.HANDLE,)
+    # A zero sharing mask rejects existing data handles. Mark deletion on this same handle to
+    # avoid closing it and racing a new Editor between the exclusive check and removal.
+    handle = kernel.CreateFileW(str(lockfile), 0x80010000, 0, None, 3, 0x80, None)
+    if handle in (None, ct.c_void_p(-1).value):
+        raise ct.WinError(ct.get_last_error())
+    try:
+        delete = ct.c_ubyte(1)  # FILE_DISPOSITION_INFO.DeleteFile is BOOLEAN.
+        if not kernel.SetFileInformationByHandle(handle, 4, ct.byref(delete), ct.sizeof(delete)):
+            raise ct.WinError(ct.get_last_error())
+    finally:
+        kernel.CloseHandle(handle)
 
 
 def clear_stale_unity_lock():
@@ -76,9 +139,15 @@ def clear_stale_unity_lock():
         raise RuntimeError("UnityLockfile is held (" + "; ".join(holders) + "). Save and close that Unity first.")
     record = ROOT / "Artifacts/stale-lock.txt"
     record.parent.mkdir(exist_ok=True)
+    modified = datetime.fromtimestamp(lockfile.stat().st_mtime, timezone.utc).isoformat()
     with record.open("a") as stream:
-        stream.write(f"{datetime.now(timezone.utc).isoformat()} removed stale {lockfile} (mtime {datetime.fromtimestamp(lockfile.stat().st_mtime, timezone.utc).isoformat()}); no Unity process, no open handle\n")
-    lockfile.unlink()
+        stream.write(f"{datetime.now(timezone.utc).isoformat()} checked {lockfile} (mtime {modified}); no Unity process or reported open handle\n")
+        stream.flush()
+        if sys.platform == "win32":
+            remove_windows_lockfile(lockfile)
+        else:
+            lockfile.unlink()
+        stream.write(f"{datetime.now(timezone.utc).isoformat()} removed stale {lockfile}\n")
     print(f"Removed stale Unity lock (no process holds it); recorded in {record}", flush=True)
 
 
@@ -213,12 +282,12 @@ def run(action, timeout, test_filter=None):
         if action != "build-server":
             target = {"build-macos": "osxuniversal", "build-windows": "Win64"}.get(action, player_target())
             command += ["-buildTarget", target, "-standaloneBuildSubtarget", "Player"]
-        if action in ("setup", "validate", "playground", "camera", "lobby-flow", "dressing-room", "toilet-lobby", "server-lobby-controls", "toilet-anchors", "spawn-points", "match-flow", "facilities", "toileting", "map-integration", "map2-integration", "map2-occupancy-signs", "map2-stall-003-sign", "plumbing", "mess-art", "map3-integration", "map3-screenshots", "gallery"):
+        if action in ("setup", "validate", "playground", "camera", "lobby-flow", "dressing-room", "toilet-lobby", "server-lobby-controls", "toilet-anchors", "spawn-points", "match-flow", "facilities", "toileting", "map-integration", "map2-integration", "map2-occupancy-signs", "map2-stall-003-sign", "plumbing", "mess-art", "map3-integration", "map3-screenshots", "gallery", "gallery-toilets"):
             if use_nographics():
                 command += ["-nographics"]
             command += ["-quit", "-executeMethod", "NatureCalls.Editor.Automation." +
                         {"setup": "Setup", "playground": "Playground", "camera": "Camera",
-                         "lobby-flow": "LobbyFlow", "dressing-room": "DressingRoom", "toilet-lobby": "ToiletLobby", "server-lobby-controls": "ServerLobbyControls", "toilet-anchors": "ToiletAnchors", "spawn-points": "SpawnPoints", "match-flow": "MatchFlow", "facilities": "Facilities", "toileting": "Toileting", "map-integration": "MapIntegration", "map2-integration": "Map2Integration", "map2-occupancy-signs": "Map2OccupancySigns", "map2-stall-003-sign": "Map2Stall003Sign", "plumbing": "Plumbing", "mess-art": "MessArt", "map3-integration": "Map3Integration", "map3-screenshots": "Map3Screenshots", "gallery": "Gallery", "validate": "Validate"}[action]]
+                         "lobby-flow": "LobbyFlow", "dressing-room": "DressingRoom", "toilet-lobby": "ToiletLobby", "server-lobby-controls": "ServerLobbyControls", "toilet-anchors": "ToiletAnchors", "spawn-points": "SpawnPoints", "match-flow": "MatchFlow", "facilities": "Facilities", "toileting": "Toileting", "map-integration": "MapIntegration", "map2-integration": "Map2Integration", "map2-occupancy-signs": "Map2OccupancySigns", "map2-stall-003-sign": "Map2Stall003Sign", "plumbing": "Plumbing", "mess-art": "MessArt", "map3-integration": "Map3Integration", "map3-screenshots": "Map3Screenshots", "gallery": "Gallery", "gallery-toilets": "GalleryToilets", "validate": "Validate"}[action]]
         elif action in ("test-editmode", "test-playmode"):
             if action == "test-editmode" and use_nographics():
                 command += ["-nographics"]
@@ -281,7 +350,7 @@ def run(action, timeout, test_filter=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["detect", "setup", "validate", "playground", "camera", "lobby-flow", "dressing-room", "toilet-lobby", "server-lobby-controls", "toilet-anchors", "spawn-points", "match-flow", "facilities", "toileting", "map-integration", "map2-integration", "map2-occupancy-signs", "map2-stall-003-sign", "plumbing", "mess-art", "map3-integration", "map3-screenshots", "gallery", "test-editmode", "test-playmode", "build-macos", "build-windows", "build-server"])
+    parser.add_argument("action", choices=["detect", "setup", "validate", "playground", "camera", "lobby-flow", "dressing-room", "toilet-lobby", "server-lobby-controls", "toilet-anchors", "spawn-points", "match-flow", "facilities", "toileting", "map-integration", "map2-integration", "map2-occupancy-signs", "map2-stall-003-sign", "plumbing", "mess-art", "map3-integration", "map3-screenshots", "gallery", "gallery-toilets", "test-editmode", "test-playmode", "build-macos", "build-windows", "build-server"])
     parser.add_argument("--timeout", type=int, default=1800, help="Editor timeout in seconds (default 1800)")
     parser.add_argument("--test-filter", help="Explicit Unity test name/regex filter; recorded in summary.json")
     parser.add_argument("--no-deploy", action="store_true",
@@ -295,7 +364,7 @@ def main():
             run(arguments.action, arguments.timeout, arguments.test_filter)
             if arguments.action in ("build-macos", "build-windows") and not arguments.no_deploy:
                 return 1 if auto_deploy() else 0
-    except (RuntimeError, OSError, ValueError, ET.ParseError, subprocess.TimeoutExpired) as error:
+    except (RuntimeError, OSError, ValueError, ET.ParseError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
     return 0

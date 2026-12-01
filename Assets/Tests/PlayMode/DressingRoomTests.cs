@@ -89,7 +89,7 @@ namespace NatureCalls.Tests
             {
                 var loaded = SceneManager.GetSceneAt(index);
                 if (loaded != empty && loaded.isLoaded && (loaded.path == ScenePath || loaded.path == "Assets/Scenes/Playground.unity" ||
-                    loaded.path == "Assets/Scenes/MapLayoutPrototype.unity" || loaded.path == "Assets/Scenes/Map1.unity" || loaded.path == "Assets/Scenes/Map2.unity"))
+                    loaded.path == "Assets/Scenes/MapLayoutPrototype.unity" || loaded.path == "Assets/Scenes/Map1.unity" || loaded.path == "Assets/Scenes/Map2.unity" || loaded.path == "Assets/Scenes/Gallery.unity"))
                     yield return SceneManager.UnloadSceneAsync(loaded);
             }
             yield return null;
@@ -758,12 +758,19 @@ namespace NatureCalls.Tests
         private static void ClickFloating(Button button, UnityEngine.Camera camera)
         {
             Canvas.ForceUpdateCanvases();
+            var (target, data, hits) = FloatingTarget(button, camera);
+            Assert.That(target, Is.SameAs(button),
+                $"{button.name} at {data.position} must receive the pointer hit. Active={button.gameObject.activeInHierarchy}. Hits: {string.Join(", ", hits.Select(hit => hit.gameObject.name))}");
+            ExecuteEvents.Execute(button.gameObject, data, ExecuteEvents.pointerClickHandler);
+        }
+
+        private static (Button target, PointerEventData data, System.Collections.Generic.List<RaycastResult> hits) FloatingTarget(Button button, UnityEngine.Camera camera)
+        {
             var rect = (RectTransform)button.transform;
             var data = new PointerEventData(EventSystem.current) { position = camera.WorldToScreenPoint(rect.TransformPoint(rect.rect.center)) };
             var hits = new System.Collections.Generic.List<RaycastResult>();
             EventSystem.current.RaycastAll(data, hits);
-            Assert.That(hits.FirstOrDefault().gameObject?.GetComponentInParent<Button>(), Is.SameAs(button), "The visible row must receive the pointer hit.");
-            ExecuteEvents.Execute(button.gameObject, data, ExecuteEvents.pointerClickHandler);
+            return (hits.FirstOrDefault().gameObject?.GetComponentInParent<Button>(), data, hits);
         }
 
         [UnityTest]
@@ -838,6 +845,74 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator LobbyLoadsGalleryWithFirstPersonAndOutfit() =>
             OfflineMap(5, "Assets/Scenes/Gallery.unity");
+
+        [UnityTest]
+        public IEnumerator GalleryIsClickableAfterWalkingIntoTheLocalToilet()
+        {
+            var player = world.OfflinePlayer;
+            yield return Teleport(player, door.StandingPoint.position);
+            AimAt(player, door);
+            var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
+            Assert.That(input.TryInteract(), Is.True, "Enter the lobby from the actual DressingRoom door.");
+            var room = Object.FindFirstObjectByType<ToiletLobby>();
+            Assert.That(room.Inside, Is.True);
+            var gate = room.Doors[0];
+            var approach = room.Approach[0].position;
+            var inFront = new Vector3(approach.x, player.transform.position.y, -.96f);
+            var controller = player.GetComponent<CharacterController>();
+            WalkToward(new Vector3(inFront.x, player.transform.position.y, player.transform.position.z));
+            WalkToward(inFront);
+            Assert.That(Vector3.Distance(player.transform.position, inFront), Is.LessThan(.12f));
+            AimAt(player, gate);
+            Assert.That(input.TryInteract(), Is.True, "Opening the local stall must clear the entrance.");
+            Assert.That(gate.State, Is.EqualTo(StallDoorState.Open));
+            WalkToward(approach);
+            Assert.That(Vector3.Distance(player.transform.position, approach), Is.LessThan(.15f));
+            LookAt(player, room.Water[0].position);
+            float deadline = Time.unscaledTime + 4;
+            while ((!room.Focused || !lobby.IsLobbyOpen) && Time.unscaledTime < deadline) yield return null;
+            Assert.That(room.Focused && lobby.IsLobbyOpen, Is.True,
+                $"Looking into the bowl opens its menu. Focused={room.Focused}, transitioning={room.Transitioning}, player={player.transform.position}");
+
+            yield return null;
+            ClickFloating(view.OfflineButton, world.Camera.Output);
+            yield return null;
+            yield return null;
+            Assert.That(lobby.IsMapPanelOpen, Is.True);
+            Canvas.ForceUpdateCanvases();
+            CaptureRoom(world.Camera.Output, "gallery-clickable-map-list.png");
+            var options = lobby.MapButtons;
+            Assert.That(options.Count, Is.EqualTo(7));
+            foreach (var option in options)
+            {
+                var label = option.GetComponentInChildren<Text>();
+                Assert.That(label, Is.Not.Null, option.name);
+                var rect = (RectTransform)option.transform;
+                var center = rect.TransformPoint(rect.rect.center);
+                var water = room.Water[0].position;
+                Assert.That(Vector2.Distance(new Vector2(center.x, center.z), new Vector2(water.x, water.z)),
+                    Is.LessThan(room.WaterRadius * .85f), option.name + " must fit inside the bowl");
+                Assert.That(FloatingTarget(option, world.Camera.Output).target, Is.SameAs(option), option.name);
+            }
+            var gallery = options.Single(option => option.GetComponentInChildren<Text>().text == "gallery");
+            ClickFloating(gallery, world.Camera.Output);
+            yield return null;
+            Assert.That(lobby.AwaitingMapConfirmation, Is.True);
+            Assert.That(view.MapHint.text, Does.Contain("gallery"));
+            Assert.That(room.TryFlush(FlushRay(room)), Is.True);
+            yield return AwaitPlayableMap("Assets/Scenes/Gallery.unity");
+            Assert.That(Match.Mode, Is.EqualTo(MatchMode.Offline));
+
+            void WalkToward(Vector3 point)
+            {
+                for (int i = 0; i < 80; i++)
+                {
+                    var delta = Vector3.ProjectOnPlane(point - player.transform.position, Vector3.up);
+                    if (delta.sqrMagnitude < .0025f) break;
+                    controller.Move(Vector3.ClampMagnitude(delta, .12f));
+                }
+            }
+        }
 
         private IEnumerator OfflineMap(int mapIndex, string mapPath)
         {

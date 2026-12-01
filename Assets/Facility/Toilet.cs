@@ -12,6 +12,8 @@ namespace NatureCalls.Facility
     {
         public Transform Anchor;
         public Transform Interior;
+        [Tooltip("Optional standing area for a map toilet without a stall door.")]
+        public BoxCollider OpenUseArea;
         public Movement Occupant { get; private set; }
         public bool IsOccupied => Occupant != null;
         [SerializeField] private Pipe pipe;
@@ -122,6 +124,25 @@ namespace NatureCalls.Facility
         public void ReleaseOwner(ulong clientId) { if (OwnerId() == clientId + 1) Occupant = null; }
 
         public bool CanSeat(Movement player) => Anchor != null && player != null && (Occupant == null || Occupant == player);
+        public bool Contains(Movement player)
+        {
+            if (player == null) return false;
+            var stall = GetComponentInParent<StallDoor>();
+            if (stall != null) return stall.Contains(player);
+            if (OpenUseArea == null || !OpenUseArea.enabled) return false;
+            var feet = OpenUseArea.transform.InverseTransformPoint(player.transform.position);
+            var delta = feet - OpenUseArea.center;
+            var half = OpenUseArea.size * .5f;
+            return Mathf.Abs(delta.x) <= half.x && Mathf.Abs(delta.y) <= half.y && Mathf.Abs(delta.z) <= half.z;
+        }
+
+        public static Toilet AtPlayer(Movement player)
+        {
+            var stall = StallDoor.Containing(player);
+            if (stall != null && stall.Toilet != null) return stall.Toilet;
+            return FindObjectsByType<Toilet>(FindObjectsSortMode.None)
+                .FirstOrDefault(candidate => candidate.OpenUseArea != null && candidate.Contains(player));
+        }
 
         public Vector3 TargetCenter => Interior != null && Interior != transform ? Interior.position : EstimatedBowl();
 

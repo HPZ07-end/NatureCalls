@@ -52,6 +52,41 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator GalleryToiletsCanBeReachedUsedAndFlushed()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode(ScenePath, new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+            var input = player.GetComponent<PlayerInput>();
+            var fixtures = Object.FindObjectsByType<Toilet>(FindObjectsSortMode.None);
+            Assert.That(fixtures, Has.Length.EqualTo(5));
+            foreach (var fixture in fixtures)
+            {
+                var stall = fixture.GetComponentInParent<StallDoor>();
+                var front = fixture.Anchor.forward;
+                var controller = player.GetComponent<CharacterController>();
+                if (stall != null)
+                {
+                    Place(player, stall.transform.TransformPoint(new Vector3(0, .045f, -.55f)), -front);
+                    for (int step = 0; step < 13; step++) controller.Move(-front * .11f);
+                    Assert.That(StallDoor.Containing(player), Is.SameAs(stall));
+                }
+                else Place(player, fixture.transform.position + front * .64f + Vector3.up * .045f, -front);
+
+                Assert.That(input.TryToilet(), Is.True);
+                Assert.That(fixture.Occupant, Is.SameAs(player), fixture.transform.parent.name);
+                Assert.That(input.CancelAim(), Is.True);
+                Assert.That(fixture.IsOccupied, Is.False);
+                var flush = fixture.GetComponentInChildren<ToiletFlushButton>();
+                Assert.That(flush, Is.Not.Null, fixture.transform.parent.name);
+                TestAim.AimAt(player, flush);
+                Assert.That(input.TryInteract(), Is.True, fixture.transform.parent.name);
+                Assert.That(fixture.FlushCount, Is.EqualTo(1));
+            }
+        }
+
+        [UnityTest]
         public IEnumerator TallGetsHighPaperDirectlyAndSwiftMustPlaceAndClimbStool()
         {
             Match.End();

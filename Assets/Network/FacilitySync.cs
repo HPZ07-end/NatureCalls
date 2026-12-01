@@ -207,8 +207,7 @@ namespace NatureCalls.Network
             var host = ServerFacilities();
             if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.toilets.Length || host.toilets[index].IsOccupied) return;
             var toilet = host.toilets[index];
-            var stall = toilet.GetComponentInParent<StallDoor>();
-            if (stall != null && !stall.Contains(movement)) return;
+            if (!toilet.Contains(movement)) return;
             if (activeMode != 0 || posture.IsCrawling) return;
             activeMode = urine ? (byte)4 : (byte)1; activeIndex = index; began = Time.time;
             GetComponent<PlayerNeeds>().Toileting = true;
@@ -357,7 +356,7 @@ namespace NatureCalls.Network
         private void BeginOutsideRpc(bool urine, RpcParams rpc = default)
         {
             if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId || activeMode != 0 || posture.IsCrawling ||
-                StallDoor.Containing(movement) != null) return;
+                StallDoor.Containing(movement) != null || Toilet.AtPlayer(movement) != null) return;
             if (Facilities.Current == null || Facilities.Current.urinals.Any(u => u.Contains(movement))) return;
             activeMode = urine ? (byte)5 : (byte)3; began = Time.time; GetComponent<PlayerNeeds>().Toileting = true;
             OutsideGrantedRpc();
@@ -425,7 +424,7 @@ namespace NatureCalls.Network
             if (Time.time - began < duration - .1f || Vector3.Distance(position, movement.transform.position) > 3.5f) return; // the aim may land up to ~3 m away
             Toilet toilet = activeMode == 1 || activeMode == 4 ? host.toilets[activeIndex] : null;
             Urinal urinal = activeMode == 2 ? host.urinals[activeIndex] : null;
-            if (toilet != null && (!toilet.IsOccupied || toilet.Occupant != movement || (activeMode == 1 && !toilet.GetComponentInParent<StallDoor>().Contains(movement)))) return;
+            if (toilet != null && (!toilet.IsOccupied || toilet.Occupant != movement || (activeMode == 1 && !toilet.Contains(movement)))) return;
             if (urinal != null && (!urinal.IsOccupied || urinal.Occupant != movement || !urinal.Contains(movement))) return;
             if (activeMode == 4 || activeMode == 5) Input.PlayerInput.ApplyUrination(movement, toilet, null, accuracy, position);
             else Input.PlayerInput.ApplyResult(movement, toilet, urinal, accuracy, position, activeIndex);

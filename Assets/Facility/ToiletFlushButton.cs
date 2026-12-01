@@ -36,7 +36,8 @@ namespace NatureCalls.Facility
         {
             var owner = Toilet;
             if (owner == null) return;
-            var root = owner.transform.parent != null && owner.transform.parent.GetComponent<StallDoor>() == null ? owner.transform.parent : owner.transform;
+            var root = owner.OpenUseArea == null && owner.transform.parent != null && owner.transform.parent.GetComponent<StallDoor>() == null
+                ? owner.transform.parent : owner.transform;
             Bounds? part = null, whole = null;
             foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
             {

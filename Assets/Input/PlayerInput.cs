@@ -215,10 +215,10 @@ namespace NatureCalls.Input
             if (Phase == Stage.Urinating) return false; // no pooping while peeing
             movement.RefreshVentPosture();
             if (IsToileting || movement.IsTraversing || posture.State != PostureState.Standing || requested >= 0 || Phase == Stage.Cleaning) return false;
-            var stall = StallDoor.Containing(movement);
-            if (stall != null && stall.Toilet != null)
+            var fixture = Toilet.AtPlayer(movement);
+            if (fixture != null)
             {
-                toilet = stall.Toilet; urinal = null; requested = Time.time;
+                toilet = fixture; urinal = null; requested = Time.time;
                 bool started = Online ? facilities.RequestSeat(toilet) : BeginGranted(toilet, null);
                 if (!started) requested = -1;
                 return started;
@@ -249,10 +249,9 @@ namespace NatureCalls.Input
                 return true;
             }
             if (IsToileting || movement.IsTraversing || posture.State != PostureState.Standing || requested >= 0 || Phase == Stage.Cleaning) return false;
-            toilet = null; urinal = null;
-            var stall = StallDoor.Containing(movement);
-            if (stall != null && stall.Toilet != null) toilet = stall.Toilet;
-            else foreach (var candidate in FindObjectsByType<Urinal>(FindObjectsSortMode.None)) if (candidate.Contains(movement)) { urinal = candidate; break; }
+            toilet = Toilet.AtPlayer(movement); urinal = null;
+            if (toilet == null)
+                foreach (var candidate in FindObjectsByType<Urinal>(FindObjectsSortMode.None)) if (candidate.Contains(movement)) { urinal = candidate; break; }
             requested = Time.time; urineMode = true;
             bool started = Online ? (toilet != null ? facilities.RequestUrination(toilet) : urinal != null ? facilities.RequestUrinal(urinal) : facilities.RequestOutside(true)) : BeginGranted(toilet, urinal);
             if (!started) requested = -1;
