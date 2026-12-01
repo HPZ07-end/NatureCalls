@@ -909,7 +909,14 @@ namespace NatureCalls.Tests
             }
             var exit = Object.FindFirstObjectByType<MatchExit>();
             Assert.That(exit, Is.Not.Null, "The map shows the top-left exit button.");
-            exit.Exit();
+            // Holding Q exits; a short tap or letting go early does not.
+            exit.Hold(true, MatchExit.HoldSeconds * .6f);
+            exit.Hold(false, .1f);
+            Assert.That(exit.HoldProgress, Is.EqualTo(0f), "Letting go of Q cancels the exit.");
+            yield return null;
+            Assert.That(SceneManager.GetActiveScene().path, Is.Not.EqualTo(ScenePath), "A short press does not leave the map.");
+            exit.Hold(true, MatchExit.HoldSeconds * .6f);
+            exit.Hold(true, MatchExit.HoldSeconds * .6f);
             float deadline = Time.realtimeSinceStartup + 5;
             while (SceneManager.GetActiveScene().path != ScenePath && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(ScenePath), "Exit returns to the DressingRoom.");

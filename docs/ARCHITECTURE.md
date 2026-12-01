@@ -15,7 +15,7 @@
 | `Assets/Facility` | Toilet、Urinal、Sink 与 Pipe（水管堵塞、累积、倒灌）；StallDoor、Item、PaperRoll、PaperVendingMachine、Toolbox、Mess、PlanarMirror 保持原职责。粪便种类：`StoolOutput`（服务器/离线抽取种类，落地或进马桶）、`HardStool`（硬便 Item：可踢、E 拾取扣镇定值、R 丢掷、落进马桶加堵塞；每个地图场景由 `StoolPool` 生成 6 个存放态硬便，经 SharedItems 同步）、`MessLook`（污物正式模型、气味与拉稀/失禁的湿滑，由 `Mess.Configure` 调用）、`MessArt`（Resources 中的模型与 URP 材质目录）、`MessFx`/`Wisps`（面向镜头的气味、闪光与水花精灵；工程未启用 Particle System 模块）。Pipe 与马桶倒灌等设施状态经通用共享状态表（Network/Facilities）由服务器同步；污物通过 Facility 中的 `IMessSink` 产生，由 Map 实现。 |
 | `Assets/Network` | Session：持久 MPS/Relay 与直连连接、人数、出生槽位、Lobby 模式；LobbyRoom：房间成员/准备/外观/阶段、地图加载后的出生、联机对局全局计时与全体判负；Avatar：所有权、控制与镜头绑定、姿态同步；AvatarAppearance：身份颜色与外观编号；NeedsSync：需求、未擦拭与手脏状态同步；FacilitySync：玩家设施请求与服务器校验；Facilities：服务器拥有的地图设施共享状态；Probe：显式启动的 Development 验证程序；StoolSync：硬便的发布、踢飞请求与权威判断（`FacilitySync.RequestKick` → 服务器 `KickItemRpc`，飞行沿用丢掷的 Flying/Landed 流程） |
 | `Assets/Map` | Playground：地图资源引用、出生点、离线练习；MapCatalog：可选地图；Match：本局模式（离线/联机）、场景切换与离线对局计时；WetZone：地图配置的 BoxCollider 湿地移动效果；SewerAccess：Map2 井口与短梯；VentPassage：Map1 风道；Map2Repair：Map2 A 支路五步维修原型（计划由 Facility Pipe/WaterValve 替代）；DressingMirror / LobbyDoor：DressingRoom 中镜子与门的 E 键入口 |
-| `Assets/UI` | MatchExit：地图左上角「退出」按钮（`MatchHud.prefab`），联机时先离开房间再回到准备房；MatchClock：同一 HUD 顶部的本局剩余时间；NeedsView：左上角本地玩家的急迫值/恶心值条；`UI/Lobby`：LobbyView（纯引用）、LobbyController（行为）、BackgroundBlur（URP 景深虚化） |
+| `Assets/UI` | MatchExit：地图左上角「退出」按钮（`MatchHud.prefab`）及局内按住 Q 退出，联机时先离开房间再回到准备房；MatchClock：同一 HUD 顶部的本局剩余时间；NeedsView：左上角本地玩家的急迫值/恶心值条；`UI/Lobby`：LobbyView（纯引用）、LobbyController（行为）、BackgroundBlur（URP 景深虚化） |
 | `Assets/Scenes` | 构建顺序：DressingRoom（启动场景）、Playground（地图）、Smoke；Sandbox 原样保留 |
 | `Assets/Prefabs` | `Characters/Player`（网络玩家基础 Prefab）与 Variant `DressingRoomPlayer`（带换装组件）；`Network/Network`（Lobby 的持久 NetworkManager + Session）、`Network/LobbyRoom`、`Network/Facilities`；`Levels/WCStall` 与早期 `Levels/Stall6x8`；`Toilet` 由 Playground 重建工具生成 |
 | `Assets/Materials`、`Assets/Settings` | 原型材质、URP 管线与 Renderer |
@@ -61,7 +61,7 @@
              ├─ 单人离线测试 ─────────────────────────┐
              ├─ 创建房间 ─┐                            ├→ 地图选择（房主；含随机地图）→ 加载地图场景 → 对局
              └─ 加入房间 ─┴→ 房间（2–4 人，准备/开始）─┘
-对局左上角「退出」→ 返回准备房（联机时先离开 Session）
+对局左上角「退出」或按住 Q → 返回准备房（联机时先离开 Session）
 全局计时结束 → 返回准备房（联机时所有人留在原房间，可再开一局）
 ```
 

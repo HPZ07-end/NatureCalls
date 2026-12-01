@@ -53,7 +53,7 @@ E 只作用于准星指向的设施：拾取卷纸或地上拖把、工具箱取
 - `Network/Avatar`：Owner 本地控制、姿态 NetworkVariable 与镜头绑定生命周期；`Network/AvatarAppearance`：出生颜色与外观编号；`Network/NeedsSync`：急迫值与恶心值同步；`Network/FacilitySync`：门、卷纸、马桶占用与黑色小球的共享状态和请求。
 - `Map/Playground`：原型资源引用、4 个出生位置与离线练习（联机对局时不生成离线玩家）。
 - `Map/MapCatalog`、`Map/Match`：可选地图与本局模式、场景切换。
-- `UI/MatchExit`：地图左上角「退出」按钮（`Assets/UI/MatchHud.prefab`），联机时先离开房间再回到准备房。
+- `UI/MatchExit`：地图左上角「退出」按钮（`Assets/UI/MatchHud.prefab`），也可在局内按住 `Q` 约 1 秒退出（松开取消，按钮上显示倒计时），联机时先离开房间再回到准备房。
 - `UI/Lobby`：`LobbyView`（界面引用）、`LobbyController`（换装面板、Lobby、选图行为）、`BackgroundBlur`（背景虚化）。
 - `Editor/Playground`：用 Unity API 创建场景、材质、URP 设置和 Prefab。
 
@@ -82,7 +82,7 @@ E 只作用于准星指向的设施：拾取卷纸或地上拖把、工具箱取
    - **单人离线测试**：水面菜单里的同名按钮，点击后进入地图选择；选地图或「随机地图」，再指着冲水按钮按 E 确认，加载该地图，本地玩家穿着所选外观。
    - Esc 退出水面菜单，镜头回到第一人称。
 3. 房间内非领队点「准备」，领队在 2–4 人且其他人都已准备时点「开始游戏」，随后领队选择地图，再用鼠标指着冲水按钮按 E 确认出发（旋涡吸入转场），其他人等待；房主模式下领队为房主，专用服务器按进入顺序确定领队并在其离开后接任。所有人加载地图后生成角色，外观同步给其他玩家。
-4. 对局中按 Esc 释放鼠标，点左上角「退出」离开房间并回到 DressingRoom。房主离开时客户端回到准备房并显示原因。
+4. 对局中按住 `Q` 约 1 秒（或按 Esc 释放鼠标后点左上角「退出」）离开房间并回到 DressingRoom。房主离开时客户端回到准备房并显示原因。
 
 本机双开：用 Multiplayer Play Mode 启用 Player 2，或一个 Editor + 一个 Development 构建；一端创建房间，另一端加入 `127.0.0.1`。
 
@@ -119,7 +119,7 @@ Inspector 参数位于场景 `Local camera`：Eye Height、Third Person Distance
 2. 房主走进左侧门，点「创建房间」。未关联 Cloud 时这是局域网房间，房间号显示房主的 IPv4 地址，端口 UDP 7777。macOS 首次会询问是否允许 Unity 接受传入连接，Windows 会弹防火墙提示，需要由本人允许。
 3. 加入方走进左侧门，点「加入房间」，在隔间大厅点选房主的房间或输入房主地址后回车，再点「准备」。
 4. 房主在人数满足（2–4 人）且其他人都已准备时点「开始游戏」，再选择地图或「随机地图」。
-5. 对局中按 Esc 释放鼠标，点左上角「退出」回到准备房；房主退出时，其他人也会回到准备房并看到原因。
+5. 对局中按住 `Q` 约 1 秒（或按 Esc 释放鼠标后点左上角「退出」）回到准备房；房主退出时，其他人也会回到准备房并看到原因。
 
 同一台电脑双开：Window → Multiplayer → Multiplayer Play Mode 启用 Player 2，或一个 Editor + 一个 Development 构建，加入方填 `127.0.0.1`。
 
