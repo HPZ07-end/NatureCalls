@@ -100,7 +100,7 @@ PR 正文从 GitHub 事件 JSON 读取，CI 使用实际 base/head，防止 shel
 
 ## 构建与平台记录
 
-打包后的程序可用 `-map-shot <场景路径> -map-shot-out <png>` 直接加载地图、等待 4 秒并截取真实 Player 画面后退出（`Map/PlayerMapShot`，不带参数时不启用），用于检查编辑器里看不出的问题（如 2026-11-30 Map3 玩家相机在场景中被存为关闭导致 Player 全黑）。
+打包后的程序可用 `-map-shot <场景路径> -map-shot-out <png>` 直接加载地图、等待 4 秒并截取真实 Player 画面后退出（`Map/PlayerMapShot`，不带参数时不启用），用于检查编辑器里看不出的问题（如 2026-11-30 Map3 玩家相机在场景中被存为关闭导致 Player 全黑）。再加 `-map-shot-tour` 时改为巡检：依次站到每个出生点、抬头看天花板、打开最近的隔间看马桶、看镜子、看传送门房间和 M 段走廊，每张存为 `<png 名>-NN-<标签>.png`，日志里 `MAP_SHOT_VIEW`/`MAP_SHOT_FLUSH`/`MAP_SHOT_COUNTS` 记录机位与数量（目前按 Map3 布局编写）。
 
 macOS `build-macos` 使用 ARM64 Development `.app`，检查 BuildReport、成功回执及新产物，输出到 `Builds/macOS/<时间-标识>/NatureCalls.app`。这不是签名、公证或发布验收；构建成功也不等于人工启动通过。在 `dev`/`main` 的干净工作区上，构建成功后还会自动部署课程服务器（见 DEVELOPMENT「打包后自动部署」）；只想验证构建时加 `--no-deploy`。
 
