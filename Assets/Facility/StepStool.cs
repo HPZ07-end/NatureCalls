@@ -5,7 +5,7 @@ namespace NatureCalls.Facility
 {
     /// <summary>A step stool shared through the map's normal item snapshots.</summary>
     [RequireComponent(typeof(BoxCollider))]
-    public sealed class StepStool : Item
+    public sealed class StepStool : Item, IPlaceableItem
     {
         public override Vector3 AimPoint => transform.position + Vector3.up * .25f;
 

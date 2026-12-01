@@ -33,9 +33,9 @@ namespace NatureCalls.Facility
         public override Transform Target => transform;
         public override Vector3 AimPoint => transform.position + transform.up * .55f - transform.forward * .12f;
         public override bool CanInteract(InteractionContext context) => Interaction.InReach(context, Target) &&
-            ((Item.FindCarriedBy(context.Player) is Plunger && IsBackflow && ConnectedPipe != null && ConnectedPipe.IsBlocked) ||
+            ((Item.FindCarriedBy(context.Player) is Plunger && IsBackflow && ConnectedPipe != null && ConnectedPipe.CanClear) ||
              (RoleRegistry.IsSaboteur(context.Player) && Item.FindCarriedBy(context.Player) is PaperRoll && !IsBroken && Cooldown.Ready(context.Player, this)) ||
-             ((!IsBroken && Item.FindCarriedBy(context.Player) is Plunger && ConnectedPipe != null && ConnectedPipe.IsBlocked && (!IsOccupied || Occupant == context.Player))));
+             ((!IsBroken && Item.FindCarriedBy(context.Player) is Plunger && ConnectedPipe != null && ConnectedPipe.CanClear && (!IsOccupied || Occupant == context.Player))));
         public override string Prompt(InteractionContext context) => "E  疏通";
         public override bool Perform(InteractionContext context)
         {
@@ -45,7 +45,7 @@ namespace NatureCalls.Facility
                 if (!Cooldown.Claim(context.Player, this, 20f) || pipe == null) return false;
                 pipe.AddSabotagePaper(); paper.gameObject.SetActive(false); return true;
             }
-            if (Item.FindCarriedBy(context.Player) is Plunger && pipe != null && pipe.IsBlocked)
+            if (Item.FindCarriedBy(context.Player) is Plunger && pipe != null && pipe.CanClear)
             { if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this); return pipe.ClearAndReport(); }
             return false;
         }

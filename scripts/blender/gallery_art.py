@@ -9,6 +9,7 @@ from mathutils import Vector
 
 
 ROOT = Path(sys.argv[sys.argv.index('--') + 1]).resolve()
+EXPORT_ONLY = set(sys.argv[sys.argv.index('--') + 2:])
 OUTPUT = ROOT / 'Assets' / 'Art' / 'Gallery'
 SOURCE = ROOT / 'ArtSource' / 'Gallery.blend'
 OUTPUT.mkdir(parents=True, exist_ok=True)
@@ -119,9 +120,10 @@ def export(name):
     for obj in current:
         obj.select_set(True)
     bpy.context.view_layer.objects.active = current[0]
-    bpy.ops.export_scene.fbx(filepath=str(OUTPUT / f'{name}.fbx'), use_selection=True,
-                            object_types={'MESH'}, axis_forward='-Z', axis_up='Y',
-                            apply_unit_scale=True, bake_anim=False, path_mode='STRIP')
+    if not EXPORT_ONLY or name in EXPORT_ONLY:
+        bpy.ops.export_scene.fbx(filepath=str(OUTPUT / f'{name}.fbx'), use_selection=True,
+                                object_types={'MESH'}, axis_forward='-Z', axis_up='Y',
+                                apply_unit_scale=True, bake_anim=False, path_mode='STRIP')
     assets.append((name, current.copy()))
     current.clear()
 
@@ -240,6 +242,9 @@ for j in range(-4,5):
     tube('Mosaic grout in water', [(-.83,y,.432),(.83,y,.432)], .003, 'PopRed')
 for i in range(8):
     box('Wooden bath tray slat', (-.47 + i*.045, 0, .60), (.033, 1.22, .025), 'Walnut', .006)
+for j, (x, y) in enumerate([(-.70,.13),(-.10,-.27),(.15,.24),(.25,-.08),(.53,.15),(.65,-.23),(.73,.04)]):
+    tube('Reflected highlight', [(x-.099,y-.02,.443),(x-.07,y+.012,.443),
+         (x-.03,y-.011,.443),(x+.025,y+.012,.443)], .007 if j%2 else .011, 'Ivory')
 export('PopMosaicBathtub')
 
 box('Walnut vanity shelf', (0, 0, .35), (1.54, .53, .16), 'Walnut', .04)
@@ -274,6 +279,149 @@ for i in range(3):
     a = 2*pi*i/3
     tube('Valve spoke', [(0,-.165,0),(.073*cos(a),-.165,.073*sin(a))], .009, 'Gold')
 export('PopMosaicShutoff')
+
+# Gallery room study: fixtures and small objects exported with individual origins.
+for i, (x, y, angle) in enumerate([(-.53, .04, -.22), (0, -.06, .26), (.53, .04, -.22)]):
+    for label, z, size, mat in [('Frame', .88, (.62, .065, 1.64), 'Gold'),
+                                ('Fabric', .90, (.55, .078, 1.51), 'Ivory'),
+                                ('Foot', .095, (.64, .25, .09), 'Walnut')]:
+        box(label, (x, y, z), size, mat, .024).rotation_euler.z = angle
+    for z in [.48, .90, 1.30]:
+        for j in range(6):
+            a = j * pi / 3
+            bead('Embroidered petal', (x + .055*cos(a), y-.055, z + .071*sin(a)), (.027,.009,.042), 'Rose', 10)
+        bead('Embroidered centre', (x, y-.06, z), (.022,.011,.025), 'Gold', 10)
+    cone('Crown finial', (x, y, 1.75), .055, .011, .12, 'Gold')
+export('RococoScreen')
+
+cone('Medallion foot', (0, 0, .035), .13,.10,.07,'Gold')
+for y in [-.02,.02]:
+    tube('Cast frame', [(.105*cos(a),y,.22+.14*sin(a)) for a in (i*pi/12 for i in range(24))], .021,'Gold',True)
+bead('Relief', (0,0,.22), (.090,.028,.123),'Walnut')
+for i in range(7):
+    a = i * 2*pi/7
+    bead('Gilded leaf', (.047*cos(a),-.03,.22+.064*sin(a)), (.025,.015,.041),'Gold',10)
+export('RococoOrnament')
+
+cone('Lamp wall mount', (0,.015,.13), .065,.065,.025,'Gold').rotation_euler.x = pi/2
+tube('Lamp curve', [(0,0,.12),(0,-.13,.08),(0,-.20,.17),(0,-.20,.25)], .019,'Gold')
+cone('Fluted glass shade', (0,-.20,.34), .065,.100,.16,'Candle',12)
+bead('Lit glass', (0,-.20,.33), (.067,.067,.072),'Candle')
+export('RococoSconce')
+
+oval=[(.40*cos(a),0,.59+.53*sin(a)) for a in (i*2*pi/48 for i in range(48))]
+tube('Gilt oval frame', oval, .046,'Gold',True)
+tube('Inset beaded edge', [(x*.94,-.017,.59+(z-.59)*.955) for x,_,z in oval], .016,'Ivory',True)
+mesh('Mirror glass', [(x*.91,.002,.59+(z-.59)*.93) for x,_,z in oval], [tuple(range(48))], 'Mirror')
+for s in [-1,1]:
+    tube('Top cartouche scroll', [(s*.27,0,.99),(s*.20,0,1.12),(s*.10,-.02,1.17),(s*.055,-.02,1.24)], .026,'Gold')
+bead('Crest', (0,-.016,1.20), (.065,.03,.09),'Rose')
+export('RococoMirror')
+
+for i in range(5):
+    box('Folded linen', (0,i*.034,.012+i*.007), (.24-i*.011,.032,.030), 'Ivory', .011)
+box('Red weave stripe', (.075,.065,.030), (.018,.142,.031),'Rose',.003)
+export('FoldedLinen')
+
+for x, z, mat in [(-.090,.10,'Ivory'), (.005,.11,'Moss'), (.09,.065,'Copper')]:
+    cone('Stoppered bottle', (x,0,z*.55), .034,.030,z*1.10,mat)
+    cone('Bottle top', (x,0,z*1.12), .018,.018,.027,'Dark')
+export('Toiletries')
+
+cone('Plant pot', (0,0,.09), .085,.12,.18,'Walnut')
+cone('Soil', (0,0,.185), .105,.110,.016,'Dark')
+for i in range(6):
+    a=i*pi/3; r=.16 if i%2 else .21
+    tube('Plant stem', [(0,0,.18),(.45*r*cos(a),.45*r*sin(a),.31),(r*cos(a),r*sin(a),.37)], .008,'Moss')
+    leaf=bead('Plant leaf', (r*cos(a),r*sin(a),.37), (.083,.035,.016),'Leaf' if i%2 else 'PaleLeaf')
+    leaf.rotation_euler.z=a
+export('PottedPlant')
+
+box('Dispenser housing', (0,0,.13), (.16,.11,.24),'Walnut',.02)
+box('Level window', (0,-.058,.14), (.027,.008,.12),'Dark',.006)
+box('Pump', (0,-.073,.026), (.074,.069,.029),'Gold',.01)
+export('SoapDispenser')
+
+for x in [-.17,.17]:
+    tube('Rail return', [(x,.02,.17),(x,-.05,.17),(x,-.10,.17)], .015,'Copper')
+tube('Rail', [(-.20,-.1,.17),(.20,-.1,.17)], .014,'Copper')
+for i in range(5):
+    box('Hanging folds', ((i-2)*.048,-.10+(i%2)*.011,-.015), (.049,.04,.34), 'Ivory', .014)
+box('Linen hem', (0,-.126,-.13), (.25,.010,.030),'Rose',.004)
+export('TowelRail')
+
+def warped_ring(width, depth, y, z, phase=0):
+    return [(width*cos(a)*(1+.12*sin(3*a+phase)), y+depth*sin(a), z+.035*sin(3*a+phase))
+            for a in (i*2*pi/40 for i in range(40))]
+
+def join_rings(name, rings, material):
+    count=len(rings[0])
+    faces=[(r*count+i, r*count+(i+1)%count, (r+1)*count+(i+1)%count, (r+1)*count+i)
+           for r in range(len(rings)-1) for i in range(count)]
+    return mesh(name, sum(rings, []), faces, material)
+
+join_rings('Porcelain', [warped_ring(.16,.19,.11,.05),warped_ring(.12,.16,.1,.22),
+    warped_ring(.23,.31,.13,.42),warped_ring(.19,.26,.13,.46),warped_ring(.14,.17,.13,.24)], 'Porcelain')
+water = warped_ring(.155,.195,.13,.30)
+mesh('Water Surface', water, [tuple(range(40))], 'Water')
+join_rings('Tank', [warped_ring(.21,.11,-.23,.39,.45),warped_ring(.26,.12,-.25,.71,.55),
+                    warped_ring(.28,.13,-.25,.76,.65),warped_ring(.025,.015,-.25,.77,.70)], 'Porcelain')
+bead('Flush lever', (.21,-.33,.73), (.06,.026,.028), 'Gold')
+export('ExpressionistToilet')
+
+join_rings('Bent basin', [warped_ring(.26,.17,.05,.65),warped_ring(.44,.28,0,.83),
+          warped_ring(.39,.23,0,.85),warped_ring(.09,.06,0,.70)], 'Porcelain')
+tube('Bent faucet', [(.06,.20,.84),(.03,.21,1.02),(-.13,.12,1.09),(-.16,.03,1.00)], .024,'Gold')
+tube('Sink trap', [(0,0,.73),(0,0,.45),(.1,.09,.43),(.1,.27,.47)], .026,'Copper')
+export('ExpressionistSink')
+
+join_rings('Warped bin', [warped_ring(.19,.14,0,.04), warped_ring(.13,.13,0,.24,1),
+    warped_ring(.20,.16,0,.47,2),warped_ring(.16,.135,0,.46,2),warped_ring(.14,.11,0,.26,1)], 'Copper')
+export('ExpressionistBin')
+
+strip=[(0,.065),(.16,.45),(-.1,.86),(.08,1.22),(.24,1.60),(.13,1.92)]
+verts=[(x+s*.15,.10*sin(z*3),z) for x,z in strip for s in (-1,1)]
+panel=mesh('Bent privacy board', verts, [(i,i+1,i+3,i+2) for i in range(0,len(verts)-2,2)], 'Plum')
+bpy.context.view_layer.objects.active=panel
+bpy.ops.object.modifier_apply(modifier=panel.modifiers.new('Board thickness','SOLIDIFY').name)
+for s in [-1,1]:
+    tube('Bent edge', [(x+s*.15,.10*sin(z*3)-.013,z) for x,z in strip], .026, 'Vermilion')
+cone('Bolted foot', (0,0,.031), .23,.20,.062,'Gold')
+export('ExpressionistDivider')
+
+for i in range(3):
+    tube('Cuprous wall strap', [(.10*cos(a), .10*sin(a), .52+i*.58) for a in (j*pi/8 for j in range(16))], .016, 'Gold', True)
+tube('Bent riser', [(0,0,0),(-.11,0,.44),(.12,0,.87),(-.09,0,1.30),(.06,0,1.97),(0,0,2.65)], .068,'Copper')
+export('ExpressionistRiser')
+
+def clean_oval(rx, ry, y, z):
+    return [(x,q+y,h) for x,q,h in rounded_loop(rx,ry,z,40)]
+
+join_rings('Porcelain', [clean_oval(.205,.32,.011,.02), clean_oval(.186,.31,.016,.10),
+    clean_oval(.225,.373,.037,.37), clean_oval(.224,.396,.037,.44), clean_oval(.196,.331,.064,.45),
+    clean_oval(.143,.192,.115,.25)], 'Porcelain')
+water = clean_oval(.154,.201,.120,.30)
+mesh('Water Surface', water, [tuple(range(40))], 'Water')
+join_rings('Tank', [clean_oval(.217,.13,-.24,.39),clean_oval(.216,.133,-.26,.48),
+                    clean_oval(.192,.107,-.27,.525),clean_oval(.012,.012,-.27,.541)], 'Porcelain')
+bead('Flush button', (0,-.261,.538), (.044,.026,.009),'Gold')
+export('PopMosaicToilet')
+
+for x in [-.125,.125]:
+    bead('Mustard sole', (x,0,.022), (.077,.14,.025), 'Gold')
+    tube('Slipper strap', [(x-.065,.03,.027),(x-.04,.03,.072),(x+.040,.03,.072),(x+.065,.03,.027)], .021, 'Gold')
+export('PopSlippers')
+
+box('Botanical wood frame', (0,0,.25), (.38,.035,.50), 'Walnut', .013)
+box('Botanical paper', (0,-.021,.25), (.326,.013,.44), 'Ivory', .006)
+tube('Drawn stem', [(0,-.030,.09),(.011,-.03,.25),(-.02,-.030,.39)], .007,'Moss')
+for y,x in [(.20,.055),(.26,-.054),(.32,.044),(.37,-.038)]:
+    leaf=bead('Botanical leaf', (x,-.030,y), (.060,.006,.024),'Leaf',10)
+    leaf.rotation_euler.y = -.54 if x>0 else .62
+export('PopBotanicalFrame')
+
+if EXPORT_ONLY - {name for name, _ in assets}:
+    raise ValueError('Unknown Gallery model export: ' + ', '.join(sorted(EXPORT_ONLY - {name for name, _ in assets})))
 
 for index, (name, objects) in enumerate(assets):
     collection = bpy.data.collections.new(name)

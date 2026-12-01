@@ -540,12 +540,6 @@ namespace NatureCalls.Input
         {
             if (movement.IsTraversing) return false;
             RefreshFocus();
-            if (Focus == null)
-            {
-                var context = Context();
-                Focus = InteractionRegistry.All.Where(item => item is Item && item.CanInteract(context))
-                    .OrderBy(item => Vector3.Distance(item.AimPoint, movement.transform.position)).FirstOrDefault();
-            }
             if (Focus == null) return false;
             if (needs != null && needs.Vomiting && Focus is not StallDoor && Focus is not Toilet) return false;
             if (!Focus.Perform(Context())) return false;
@@ -560,7 +554,9 @@ namespace NatureCalls.Input
             if (needs != null && needs.Vomiting) return false;
             var stool = DressingRoomStool.CarriedBy(movement);
             if (stool != null) return stool.Place(movement);
-            if (HeldItem is StepStool step) return Online ? facilities.RequestPlaceStepStool(step) : step.Place(movement);
+            if (HeldItem is Bucket { HasWater: true } filled) return Online ? facilities.RequestPourBucket(filled) : filled.Pour(movement);
+            if (HeldItem is Item item && item is IPlaceableItem placeable)
+                return Online ? facilities.RequestPlaceItem(item) : placeable.Place(movement);
             if (Unwiped)
             {
                 if (HeldItem is PaperRoll paper)
@@ -600,7 +596,7 @@ namespace NatureCalls.Input
         {
             if (needs != null && needs.Vomiting) return false;
             var carried = Item.FindCarriedBy(movement);
-            if (carried is StepStool stool) return Online ? facilities.RequestPlaceStepStool(stool) : stool.Place(movement);
+            if (carried is IPlaceableItem placeable) return Online ? facilities.RequestPlaceItem(carried) : placeable.Place(movement);
             return carried != null && (facilities != null && facilities.IsSpawned
                 ? facilities.RequestThrow(carried, movement.transform.forward) : carried.Throw(movement, movement.transform.forward));
         }

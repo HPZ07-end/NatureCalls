@@ -9,11 +9,14 @@ namespace NatureCalls.Facility
         public Mop Mop;
         public Wrench Wrench;
         public Plunger Plunger;
+        public bool DiscoverTools = true;
+        public bool StartWithToolsStored = true;
         public override int Priority => 50;
         private void Start()
         {
-            if (Wrench == null) Wrench = FindObjectsByType<Wrench>(FindObjectsSortMode.None).OrderBy(item => Vector3.Distance(item.transform.position, transform.position)).FirstOrDefault();
-            if (Plunger == null) Plunger = FindObjectsByType<Plunger>(FindObjectsSortMode.None).OrderBy(item => Vector3.Distance(item.transform.position, transform.position)).FirstOrDefault();
+            if (DiscoverTools && Wrench == null) Wrench = FindObjectsByType<Wrench>(FindObjectsSortMode.None).OrderBy(item => Vector3.Distance(item.transform.position, transform.position)).FirstOrDefault();
+            if (DiscoverTools && Plunger == null) Plunger = FindObjectsByType<Plunger>(FindObjectsSortMode.None).OrderBy(item => Vector3.Distance(item.transform.position, transform.position)).FirstOrDefault();
+            if (!StartWithToolsStored) return;
             if (Mop != null && !Mop.IsPickedUp) Mop.Store(transform.position);
             if (Wrench != null && !Wrench.IsPickedUp) Wrench.Store(transform.position);
             if (Plunger != null && !Plunger.IsPickedUp) Plunger.Store(transform.position);

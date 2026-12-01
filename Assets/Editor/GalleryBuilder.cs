@@ -13,7 +13,7 @@ using Object = UnityEngine.Object;
 
 namespace NatureCalls.Editor
 {
-    public static class GalleryBuilder
+    public static partial class GalleryBuilder
     {
         public const string ScenePath = "Assets/Scenes/Gallery.unity";
         private const string Art = "Assets/Art/Gallery/";
@@ -36,6 +36,7 @@ namespace NatureCalls.Editor
             Materials.Clear();
             EnsureFolder("Materials");
             EnsureFolder("Textures");
+            EnsureFolder("Props");
             var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             var shell = new GameObject("Gallery").transform;
             ConfigureCorridor(shell);
@@ -55,6 +56,7 @@ namespace NatureCalls.Editor
             world.Spawns = spawns;
             world.Camera = CopyCamera(scene);
             world.StartOffline = true;
+            ConnectMirrors(shell, world.Camera.Output);
             using (var serializedWorld = new SerializedObject(world))
             {
                 serializedWorld.FindProperty("startOfflineRoundOnDirectPlay").boolValue = true;
@@ -77,35 +79,37 @@ namespace NatureCalls.Editor
             var room = Node(shell, style.ToString(), new Vector3(x, 0, side * CorridorHalf));
             if (side == -1) room.localRotation = Quaternion.Euler(0, 180, 0);
             var height = style == Style.Rococo ? 4.25f : 3.32f;
+            var width = style == Style.PopArt ? 6.40f : 2 * HalfWidth;
+            var depth = style == Style.PopArt ? 5.75f : Depth;
             var wall = style switch
             {
                 Style.Rococo => Surface("Rococo plaster", "#F0D8AF"),
-                Style.Impressionism => Surface("Impressionist brushwork", "#C7CCA2", Pattern("Impressionism"), new Vector2(2, 2)),
+                Style.Impressionism => Surface("Park ochre plaster", "#E4AC68", Pattern("Impressionism"), new Vector2(2, 2)),
                 Style.Expressionism => Surface("Expressionist waves", "#FFFFFF", Pattern("Expressionism"), new Vector2(1, 1)),
                 _ => Surface("Pop cream", "#EDC399")
             };
             var floor = style switch
             {
-                Style.Rococo => Surface("Palace marble", "#EBC6A3", Pattern("Marble"), new Vector2(3, 2)),
-                Style.Impressionism => Surface("Hazy limestone", "#BCC1A2", Pattern("Impressionism"), new Vector2(3, 2)),
+                Style.Rococo => Surface("Palace marble", "#EBC6A3", Pattern("PalaceStone"), new Vector2(3, 2)),
+                Style.Impressionism => Surface("Park terracotta tile", "#FFFFFF", Pattern("Terracotta"), new Vector2(4, 3)),
                 Style.Expressionism => Surface("Indigo wave tiles", "#FFFFFF", Pattern("Indigo"), new Vector2(1, 1)),
                 _ => Surface("Aqua mosaic tile", "#FFFFFF", Pattern("Mosaic"), new Vector2(5, 4))
             };
-            Block(room, "Floor", new Vector3(0, -.12f, Depth / 2), new Vector3(2 * HalfWidth, .24f, Depth), floor);
-            Block(room, "Ceiling", new Vector3(0, height + .11f, Depth / 2), new Vector3(2 * HalfWidth, .22f, Depth),
+            Block(room, "Floor", new Vector3(0, -.12f, depth / 2), new Vector3(width, .24f, depth), floor);
+            Block(room, "Ceiling", new Vector3(0, height + .11f, depth / 2), new Vector3(width, .22f, depth),
                 style == Style.Expressionism ? Surface("Plum ceiling", "#644269") : Surface(style + " ceiling", style == Style.Rococo ? "#F4DDB9" : "#DCCBAD"));
-            Block(room, "Rear wall", new Vector3(0, height / 2, Depth - .11f), new Vector3(2 * HalfWidth, height, .22f), wall);
+            Block(room, "Rear wall", new Vector3(0, height / 2, depth - .11f), new Vector3(width, height, .22f), wall);
             for (int sign = -1; sign <= 1; sign += 2)
             {
-                var wide = HalfWidth - 1.1f;
+                var wide = width * .5f - 1.1f;
                 Block(room, sign < 0 ? "Front left" : "Front right", new Vector3(sign * (1.1f + wide * .5f), height * .5f, .11f), new Vector3(wide, height, .22f), wall);
                 if (style == Style.Impressionism && sign == 1) ConfigureGardenWall(room, height, wall);
-                else Block(room, sign < 0 ? "West wall" : "East wall", new Vector3(sign * (HalfWidth - .11f), height *.5f, Depth *.5f), new Vector3(.22f, height, Depth), wall);
+                else Block(room, sign < 0 ? "West wall" : "East wall", new Vector3(sign * (width * .5f - .11f), height *.5f, depth *.5f), new Vector3(.22f, height, depth), wall);
             }
             Block(room, "Doorway header", new Vector3(0, (height + 2.64f) * .5f, .11f), new Vector3(2.2f, height - 2.64f, .22f), wall);
             var tint = style switch { Style.Expressionism => "#FFD7C8", Style.Impressionism => "#F0EACF", Style.PopArt => "#FFE1B0", _ => "#FFE1B0" };
             Lamp(room, "Front fill", new Vector3(0, height - .65f, 2.05f), tint, 2.0f, 8.1f);
-            Lamp(room, "Rear fill", new Vector3(0, height - .65f, 6.0f), style == Style.Expressionism ? "#BBC8FF" : tint, 2.2f, 8.2f);
+            Lamp(room, "Rear fill", new Vector3(0, height - .65f, depth - 1.7f), style == Style.Expressionism ? "#BBC8FF" : tint, 2.2f, 8.2f);
 
             switch (style)
             {
@@ -123,18 +127,21 @@ namespace NatureCalls.Editor
             var rose = Surface("Rose lacquer panel", "#A15C64");
             Stall(room, "Palace left stall", -1.10f, oak);
             Stall(room, "Palace right stall", 1.13f, oak);
-            ArtModel(room, "RococoChandelier", new Vector3(0, height -.015f, 2.75f));
-            Lamp(room, "Chandelier warm light", new Vector3(0, height -1.18f, 2.75f), "#FFCE91", 2f, 6.5f);
-            var curtain = ArtModel(room, "RococoCurtain", new Vector3(0, 0, 4.32f));
-            curtain.localScale = new Vector3(1.42f, 1f, 1f);
-            // Curtain leaves remain outside the open centre; keep the detectable opening true to their silhouette.
-            Block(room, "Left curtain screen", new Vector3(-1.95f, .95f, 4.31f), new Vector3(1.42f, 1.9f, .075f), null);
-            Block(room, "Right curtain screen", new Vector3(1.95f, .95f, 4.31f), new Vector3(1.42f, 1.9f, .075f), null);
-            Sink(room, new Vector3(-3.68f, 0, 3.3f), 90);
+            var chandelier = ArtModel(room, "RococoChandelier", new Vector3(0, height -.015f, 2.80f));
+            chandelier.localScale = Vector3.one * 1.27f;
+            Lamp(room, "Chandelier warm light", new Vector3(0, height -1.25f, 2.80f), "#FFCE91", 2.7f, 6.5f);
+            BuildCurtains(room, oak, gilt);
+            Sink(room, new Vector3(-4.51f, 0, 3.32f), -90);
+            ArtModel(room, "RococoMirror", new Vector3(-4.88f,1.11f,3.32f), -90);
+            foreach (float z in new[] { 2.76f, 3.91f })
+                ArtModel(room, "RococoSconce", new Vector3(-4.89f, 1.63f, z), -90);
+            ArtModel(room, "TowelRail", new Vector3(-4.91f, .89f, 2.41f), -90);
+            ArtModel(room, "Toiletries", new Vector3(-4.60f, .96f, 3.63f), -90);
             for (int i = -2; i <= 2; ++i)
             {
                 var panelX = i * 1.95f;
-                Block(room, "Rose wall panel", new Vector3(panelX, 1.12f, 7.455f), new Vector3(1.62f, 1.81f, .04f), rose, false);
+                Block(room, "Cream glazed wall panel", new Vector3(panelX, 1.12f, 7.455f), new Vector3(1.78f, 2.06f, .04f),
+                    Surface("Palace glazed tiles", "#EAD0A7", Pattern("Terracotta"), new Vector2(1.3f,1.5f)), false);
                 ArtModel(room, "RococoFrieze", new Vector3(panelX, 2.55f, 7.405f));
             }
             foreach (var h in new[] { .15f, 2.45f, 3.76f, 4.04f })
@@ -143,12 +150,16 @@ namespace NatureCalls.Editor
                 for (int side = -1; side <= 1; side += 2)
                     Block(room, "Side cornice", new Vector3(side * 4.985f, h, Depth/2), new Vector3(.16f,.07f,7.28f), gilt, false);
             }
-            Block(room, "Velvet rug", new Vector3(-2.65f, .009f, 2.96f), new Vector3(1.35f,.018f,1.9f), rose, false);
-            for (int i = 0; i < 3; ++i)
-                Block(room, "Folding screen panel", new Vector3(3.9f + (i % 2) * .15f, .90f, 3.12f + i * .53f), new Vector3(.12f,1.8f,.52f), i == 1 ? rose : oak);
-            Block(room, "Display pedestal", new Vector3(4f,.54f, 6.67f), new Vector3(.58f,1.08f,.55f), oak);
-            var ornament = ArtModel(room, "RococoFrieze", new Vector3(4f, 1.08f, 6.65f));
-            ornament.localScale = Vector3.one * .44f;
+            var wallCloth = Surface("Crimson wall damask", "#882B38", Pattern("Damask"), new Vector2(5,3));
+            foreach (int sign in new[] { -1, 1 })
+                Block(room, "Crimson side panel", new Vector3(sign*4.907f,1.31f,3.83f), new Vector3(.065f,2.31f,7.24f), wallCloth, false);
+            DrawPalaceBorder(room, gilt, rose);
+            Rug(room, "Palace velvet rug", new Vector3(-2.88f, .01f, 2.43f), new Vector2(1.24f,1.72f), rose, gilt);
+            PlaceProp<PlaceableItem>(room, "Folding screen", new Vector3(4.14f,0,3.43f), "RococoScreen", "搬起屏风", yaw: 73);
+            Block(room, "Display pedestal", new Vector3(4.24f,.54f, 6.49f), new Vector3(.61f,1.08f,.59f), oak);
+            Block(room, "Pedestal cap", new Vector3(4.24f,1.075f, 6.49f), new Vector3(.66f,.08f,.64f), gilt);
+            PlaceProp<PlaceableItem>(room, "Gilt ornament", new Vector3(4.24f,1.115f,6.49f), "RococoOrnament", "拿取金饰");
+            ConnectPlumbing(room);
         }
 
         private static void ConfigureGardenWall(Transform room, float height, Material wall)
@@ -174,71 +185,59 @@ namespace NatureCalls.Editor
 
         private static void Impressionism(Transform room)
         {
-            var pine=Surface("Sage stall wood", "#819D82");
-            var oak=Surface("Weathered pine", "#A67D50");
-            Stall(room, "Park toilet stall", -3.35f, pine);
-            UrinalAt(room, new Vector3(1.5f,0,7.20f));
-            UrinalAt(room, new Vector3(2.93f,0,7.20f));
-            Sink(room, new Vector3(4.04f,0,4.05f), -90);
-            Block(room, "Low supply cabinet", new Vector3(-4.19f,.43f,1.53f), new Vector3(1.0f,.86f,.60f), oak);
-            Model(room, "Tools/Tools-Mop.fbx", new Vector3(-4.60f,0,2.15f), 12);
-            PlaceRoll(room, new Vector3(-4.14f,.91f,1.51f), false);
-            StoreHigh(room, -3.45f, 3.38f, oak);
+            var oak=Surface("Weathered pine", "#795035");
+            Stall(room, "Park toilet stall", -3.32f, oak);
+            UrinalAt(room, new Vector3(1.40f,0,7.20f));
+            UrinalAt(room, new Vector3(3.0f,0,7.20f));
+            Sink(room, new Vector3(4.47f,0,4.16f), 90);
+            ConfigureParkDetails(room, oak);
+            StoreHigh(room, -3.62f, 2.80f, oak, integrated: true);
+            ConnectPlumbing(room);
         }
 
         private static void Expressionism(Transform room)
         {
             var plum=Surface("Crooked plum paint", "#5F345E");
-            var cobalt=Surface("Slate violet", "#343D68");
             Stall(room, "Warped stall", 3.04f, plum, true);
-            Sink(room, new Vector3(-3.63f,0,2.19f), 90, true);
-            ArtModel(room, "ExpressionistMirror", new Vector3(-4.94f,1.13f,2.19f), 90);
-            var pipe = ArtModel(room, "ExpressionistPipe", new Vector3(-3.58f,.22f,7.32f));
-            pipe.localScale = new Vector3(1.65f,1,1.35f);
-            var divider = Block(room, "Warped divider", new Vector3(-2.55f,.92f,4.60f), new Vector3(1.58f,1.84f,.15f), cobalt);
-            divider.localRotation = Quaternion.Euler(0,-28,-6);
-            for(int i=0; i<3; i++)
-            {
-                var tile = Block(room, "Bending trim", new Vector3(-4.95f,1.03f+i*.12f,4.6f+i*.48f), new Vector3(.065f,.065f,1.3f),
-                    Surface("Red-orange trim", "#D05A4C"), false);
-                tile.localRotation = Quaternion.Euler(-9,0,0);
-            }
+            Sink(room, new Vector3(-4.34f,0,2.59f), -90, true);
+            ArtModel(room, "ExpressionistMirror", new Vector3(-4.94f,1.17f,2.59f), -90);
+            ConfigureWarpedDetails(room);
             PlaceRoll(room, new Vector3(3.85f,.97f,5.24f), false);
             Block(room, "Paper ledge", new Vector3(3.85f,.88f,5.24f), new Vector3(.38f,.06f,.35f), plum);
+            ConnectPlumbing(room, AddValve(room, new Vector3(.86f,1.43f,7.18f), 0));
         }
 
         private static void PopArt(Transform room, float height)
         {
-            var aqua=Surface("Aqua mosaic panels", "#FFFFFF", Pattern("Mosaic"), new Vector2(5,2));
+            const float back = 5.53f, sideWall = 2.95f, depth = 5.75f;
+            var aqua=Surface("Aqua mosaic panels", "#FFFFFF", Pattern("Mosaic"), new Vector2(5,1.2f));
             var red=Surface("Tomato red graphic trim", "#C54D39");
             var timber=Surface("Pop walnut", "#84543B");
-            Block(room, "Mosaic rear wainscot", new Vector3(0,.77f,7.466f), new Vector3(10.0f,1.54f,.036f), aqua, false);
+            Block(room, "Mosaic rear wainscot", new Vector3(0,.77f,back), new Vector3(5.95f,1.54f,.036f), aqua, false);
             for (int side = -1; side <= 1; side += 2)
             {
-                Block(room, "Mosaic side wainscot", new Vector3(side * 4.925f,.77f,Depth/2), new Vector3(.036f,1.54f,Depth-.5f), aqua, false);
-                Block(room, "Pop red edge stripe", new Vector3(side * 4.895f,1.54f,Depth/2), new Vector3(.03f,.085f,Depth-.5f), red, false);
+                Block(room, "Mosaic side wainscot", new Vector3(side * sideWall,.77f,depth/2), new Vector3(.036f,1.54f,depth-.42f), aqua, false);
+                Block(room, "Pop red edge stripe", new Vector3(side * (sideWall-.034f),1.54f,depth/2), new Vector3(.03f,.085f,depth-.42f), red, false);
             }
-            Block(room, "Mosaic rear graphic stripe", new Vector3(0,1.54f,7.438f), new Vector3(10f,.085f,.032f), red, false);
-            var bathtub = ArtModel(room, "PopMosaicBathtub", new Vector3(-3.49f,0,2.10f), 10);
+            Block(room, "Mosaic rear graphic stripe", new Vector3(0,1.54f,back-.035f), new Vector3(5.95f,.085f,.032f), red, false);
+            var bathtub = ArtModel(room, "PopMosaicBathtub", new Vector3(-1.72f,0,1.52f), 10);
+            bathtub.localScale = new Vector3(1.15f,1.06f,1.32f);
             FitCollider(bathtub);
-            var vanity = ArtModel(room, "PopMosaicVanity", new Vector3(-.90f,0,7.05f));
+            var vanity = ArtModel(room, "PopMosaicVanity", new Vector3(-.72f,0,5.16f));
             FitCollider(vanity);
             vanity.gameObject.AddComponent<Sink>();
-            ArtModel(room, "PopMosaicMirror", new Vector3(-.90f,1.16f,7.41f));
-            ArtModel(room, "PopMosaicPendant", new Vector3(.46f,height-.01f,6.37f));
-            Lamp(room, "Pendant", new Vector3(.46f,height-1.0f,6.37f), "#FFD5A0", 1.5f,4.7f);
-            ArtModel(room, "PopMosaicShutoff", new Vector3(.28f,.67f,7.32f));
-            ToiletAt(room, new Vector3(2.84f,0,6.75f), open: true);
-            Block(room, "Wooden window surround", new Vector3(-4.926f,2.13f,4.75f), new Vector3(.075f,1.32f,2.48f), timber,false);
+            ArtModel(room, "PopMosaicMirror", new Vector3(-.72f,1.18f,5.48f));
+            ArtModel(room, "PopMosaicPendant", new Vector3(.63f,height-.01f,4.92f));
+            Lamp(room, "Pendant", new Vector3(.63f,height-1.0f,4.92f), "#FFD5A0", 1.8f,4.7f);
+            var valve = AddValve(room, new Vector3(.40f,.69f,5.33f), 0);
+            ToiletAt(room, new Vector3(1.73f,0,4.94f), open: true);
+            Block(room, "Wooden window surround", new Vector3(-2.933f,2.15f,3.82f), new Vector3(.075f,1.33f,2.72f), timber,false);
             var windowLight=Surface("Pop window light", "#F5D896");
-            Block(room, "Bright window behind blinds", new Vector3(-4.879f,2.14f,4.75f), new Vector3(.035f,1.18f,2.32f), windowLight,false);
-            for (int i=0; i<11; ++i)
-                Block(room, "Horizontal blind slat", new Vector3(-4.855f,1.61f+i*.106f,4.75f), new Vector3(.09f,.047f,2.34f), timber,false);
-            var plant=ArtModel(room, "ImpressionistPlanter", new Vector3(-4.47f,0,5.11f),90);
-            plant.localScale=Vector3.one*.49f;
-            Block(room, "Walnut wash cabinet", new Vector3(-3.71f,.36f,5.29f), new Vector3(.63f,.72f,.58f), timber);
-            Block(room, "Cherry mat", new Vector3(-.85f,.009f,4.95f), new Vector3(.83f,.018f,1.06f), red,false);
-            StoreHigh(room, 3.49f, 3.54f, timber);
+            Block(room, "Bright window behind blinds", new Vector3(-2.886f,2.16f,3.82f), new Vector3(.035f,1.19f,2.57f), windowLight,false);
+            for (int i=0; i<14; ++i)
+                Block(room, "Horizontal blind slat", new Vector3(-2.841f,1.61f+i*.082f,3.82f), new Vector3(.09f,.042f,2.59f), timber,false);
+            ConfigureMosaicDetails(room, timber, red);
+            ConnectPlumbing(room, valve);
         }
 
         private static void ConfigureCorridor(Transform root)
@@ -280,16 +279,18 @@ namespace NatureCalls.Editor
             foreach(var side in new[]{-1,1})
                 Block(stall,"Stall partition",new Vector3(side*.97f,1.09f,1.21f),new Vector3(.095f,2.18f,2.45f),shade);
             Block(stall,"Stall back",new Vector3(0,1.09f,2.43f),new Vector3(1.90f,2.18f,.09f),shade);
-            ToiletAt(stall,new Vector3(0,0,1.84f));
+            ToiletAt(stall,new Vector3(0,0,1.84f), warped: skew);
             using var serialized = new SerializedObject(door);
             serialized.FindProperty("initialState").enumValueIndex = (int)StallDoorState.Open;
             serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static void ToiletAt(Transform root, Vector3 location, bool open = false)
+        private static void ToiletAt(Transform root, Vector3 location, bool open = false, bool warped = false)
         {
             var fixture=Node(root,"Toilet",location);
-            Model(fixture,"Facilities/Facilities-Toilet.fbx",Vector3.zero);
+            if (warped) ArtModel(fixture, "ExpressionistToilet", Vector3.zero);
+            else if (open) ArtModel(fixture, "PopMosaicToilet", Vector3.zero);
+            else Model(fixture,"Facilities/Facilities-Toilet.fbx",Vector3.zero);
             Block(fixture,"Fixture collider",new Vector3(0,.22f,-.11f),new Vector3(.49f,.44f,.66f),null);
             ConfigureToilet(fixture.gameObject.AddComponent<Toilet>(), open);
         }
@@ -307,10 +308,12 @@ namespace NatureCalls.Editor
         private static void ConfigureToilet(Toilet toilet, bool open)
         {
             var fixture=toilet.transform;
-            var model=fixture.Find("Facilities-Toilet");
+            var model=fixture.Find("ExpressionistToilet");
+            if (model==null) model=fixture.Find("PopMosaicToilet");
+            if (model==null) model=fixture.Find("Facilities-Toilet");
             var parts=model.GetComponentsInChildren<MeshRenderer>(true);
-            var water=parts.Single(part=>part.name == "Water Surface");
-            var tank=parts.Single(part=>part.name == "Tank");
+            var water=parts.Single(part=>part.name.StartsWith("Water Surface", StringComparison.Ordinal));
+            var tank=parts.Single(part=>part.name == "Tank" || part.name.StartsWith("Tank.", StringComparison.Ordinal));
             var front=Vector3.ProjectOnPlane(water.bounds.center-tank.bounds.center,Vector3.up);
             model.rotation=Quaternion.FromToRotation(front,-fixture.forward)*model.rotation;
             toilet.Interior=fixture.Find("Bowl opening");
@@ -344,12 +347,11 @@ namespace NatureCalls.Editor
             EditorUtility.SetDirty(toilet);
         }
 
-        private static void Sink(Transform room,Vector3 position,float yaw,bool warp = false)
+        private static Sink Sink(Transform room,Vector3 position,float yaw,bool warp = false)
         {
-            var fixture=Model(room,"Facilities/Facilities-Sink.fbx",position,yaw);
-            if(warp) fixture.localScale = new Vector3(1.27f,.91f,.89f);
+            var fixture=warp ? ArtModel(room,"ExpressionistSink",position,yaw) : Model(room,"Facilities/Facilities-Sink.fbx",position,yaw);
             FitCollider(fixture);
-            fixture.gameObject.AddComponent<Sink>();
+            return fixture.gameObject.AddComponent<Sink>();
         }
 
         private static void UrinalAt(Transform room,Vector3 position)
@@ -361,13 +363,16 @@ namespace NatureCalls.Editor
             Block(fixture,"Porcelain collision",new Vector3(0,.72f,-.09f),new Vector3(.42f,.62f,.28f),null);
         }
 
-        private static void StoreHigh(Transform room, float x, float z, Material wood)
+        private static void StoreHigh(Transform room, float x, float z, Material wood, bool integrated = false)
         {
             var shelf=Node(room,"High supplies",new Vector3(x,0,z));
             Block(shelf,"Shelf top",new Vector3(0,2.03f,0),new Vector3(.97f,.09f,.42f),wood);
-            Block(shelf,"Shelf backing",new Vector3(0,1.34f,.195f),new Vector3(.96f,2.65f,.055f),wood);
-            foreach(var side in new[]{-1,1})
-                Block(shelf,"Support",new Vector3(side*.415f,1.0f,.14f),new Vector3(.09f,2.0f,.09f),wood);
+            if (!integrated)
+            {
+                Block(shelf,"Shelf backing",new Vector3(0,1.34f,.195f),new Vector3(.96f,2.65f,.055f),wood);
+                foreach(var side in new[]{-1,1})
+                    Block(shelf,"Support",new Vector3(side*.415f,1.0f,.14f),new Vector3(.09f,2.0f,.09f),wood);
+            }
             PlaceRoll(room,new Vector3(x,2.10f,z-.05f),true);
             var stool = Node(room, "Step stool", new Vector3(x+.8f,0,z-1.4f));
             var collision=stool.gameObject.AddComponent<BoxCollider>();
@@ -382,12 +387,20 @@ namespace NatureCalls.Editor
 
         private static void PlaceRoll(Transform room, Vector3 p, bool high)
         {
-            var roll=Node(room, high ? "High paper roll" : "Paper roll", p);
-            Model(roll,"Supplies/Supplies-PaperRoll.fbx",new Vector3(0,-.025f,0));
-            // The imported roll origin differs from its interaction point. Keep the collider explicit.
-            var shape=roll.gameObject.AddComponent<BoxCollider>();
-            shape.size=new Vector3(.20f,.22f,.20f);
-            var item=roll.gameObject.AddComponent<PaperRoll>();
+            var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(Art + "Props/Paper roll.prefab");
+            if (prefab==null)
+            {
+                var roll=new GameObject("Paper roll");
+                Model(roll.transform,"Supplies/Supplies-PaperRoll.fbx",new Vector3(0,-.025f,0));
+                var shape=roll.AddComponent<BoxCollider>();
+                shape.size=new Vector3(.20f,.22f,.20f);
+                roll.AddComponent<PaperRoll>();
+                prefab=SaveProp(roll);
+            }
+            var placed=(GameObject)PrefabUtility.InstantiatePrefab(prefab,room);
+            placed.name=high ? "High paper roll" : "Paper roll";
+            placed.transform.localPosition=p;
+            var item=placed.GetComponent<PaperRoll>();
             item.PickupHeightOffset=high ? 1.18f : .40f;
             if (high) item.StandingReachFloor=room;
         }
@@ -545,11 +558,29 @@ namespace NatureCalls.Editor
                         color=x%12==0||y%12==0 ? ColorOf("#D9D2B6") :
                             (i%8==4&&j%8==4 ? ColorOf("#C84C36") : ColorOf("#69A5A1")*(.81f+.25f*Mathf.PerlinNoise(i*1.13f,j*1.37f)));
                     }
+                    else if(name=="Terracotta")
+                    {
+                        var shade = Color.Lerp(ColorOf("#B66A46"),ColorOf("#D79861"),noise);
+                        color = x%24 < 1 || y%24 < 1 ? ColorOf("#875B49") : shade;
+                    }
                     else if(name=="Expressionism"||name=="Indigo")
                     {
                         float value=.5f+.5f*Mathf.Sin(y*.14f+4.7f*Mathf.Sin(x*.033f)+1.8f*Mathf.Sin(y*.065f+x*.035f));
                         color=Color.Lerp(cool,hot,value)*(.83f+.19f*noise);
-                        if (name=="Indigo" && (x%22==0||y%21==0)) color*=.72f;
+                        if (name=="Indigo" && ((x+(int)(5*Mathf.Sin(y*.071f)))%22==0 ||
+                            (y+(int)(6*Mathf.Sin(x*.063f)))%21==0)) color*=.72f;
+                    }
+                    else if(name=="PalaceStone")
+                    {
+                        float line=Mathf.Pow(.5f+.5f*Mathf.Sin(x*.14f+y*.093f+7f*noise),14);
+                        color=Color.Lerp(ColorOf("#F4E3CA"),ColorOf("#BE9F88"),.24f*line)*(.89f+.11f*noise);
+                        if (x%48==0 || y%48==0) color*=.84f;
+                    }
+                    else if(name=="Damask")
+                    {
+                        float u=(x%32-16)/16f,v=(y%48-24)/24f;
+                        float flower=1f-Mathf.Abs(Mathf.Abs(u)+Mathf.Abs(v)-.70f)*9f;
+                        color=Color.Lerp(ColorOf("#C28980"),ColorOf("#FFD4AA"),Mathf.Max(0,flower)*.36f)*(.88f+.13f*noise);
                     }
                     else if(name=="Marble")
                     {

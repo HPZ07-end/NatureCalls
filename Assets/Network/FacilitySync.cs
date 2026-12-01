@@ -121,7 +121,7 @@ namespace NatureCalls.Network
         // (no round trip), streams its motion through the host, and hands it back once it comes to rest.
         public bool RequestThrow(Item roll, Vector3 direction)
         {
-            if (roll is StepStool stool) return RequestPlaceStepStool(stool);
+            if (roll is IPlaceableItem) return RequestPlaceItem(roll);
             if (!IsSpawned || !IsOwner || items == null) return false;
             var index = Array.IndexOf(items, roll);
             if (index < 0 || !roll.Throw(movement, direction)) return false;
@@ -130,24 +130,44 @@ namespace NatureCalls.Network
             return true;
         }
 
-        public bool RequestPlaceStepStool(StepStool stool)
+        public bool RequestPlaceItem(Item item)
         {
-            if (!IsSpawned || !IsOwner || items == null || stool.PickedUpBy != movement) return false;
-            var index = Array.IndexOf(items, stool);
+            if (!IsSpawned || !IsOwner || items == null || item.PickedUpBy != movement || item is not IPlaceableItem) return false;
+            var index = Array.IndexOf(items, item);
             if (index < 0) return false;
-            PlaceStepStoolRpc(index);
+            PlaceItemRpc(index);
             return true;
         }
 
         [Rpc(SendTo.Server)]
-        private void PlaceStepStoolRpc(int index, RpcParams rpc = default)
+        private void PlaceItemRpc(int index, RpcParams rpc = default)
         {
             var host = ServerFacilities();
             if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 ||
-                index >= host.items.Length || index >= host.SharedItems.Count || host.items[index] is not StepStool stool) return;
+                index >= host.items.Length || index >= host.SharedItems.Count || host.items[index] is not IPlaceableItem placeable) return;
             var state = host.SharedItems[index];
-            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId || !stool.Place(movement)) return;
-            host.SharedItems[index] = Facilities.Snapshot(stool, ItemSnapshot.Landed, 0);
+            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId || !placeable.Place(movement)) return;
+            host.SharedItems[index] = Facilities.Snapshot(host.items[index], ItemSnapshot.Landed, 0);
+        }
+
+        public bool RequestPourBucket(Bucket bucket)
+        {
+            if (!IsSpawned || !IsOwner || items == null || bucket.PickedUpBy != movement || !bucket.HasWater) return false;
+            int index = Array.IndexOf(items, bucket);
+            if (index < 0) return false;
+            PourBucketRpc(index);
+            return true;
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void PourBucketRpc(int index)
+        {
+            var host = ServerFacilities();
+            if (host == null || activeMode != 0 || cleaningIndex >= 0 || index < 0 || index >= host.items.Length ||
+                index >= host.SharedItems.Count || host.items[index] is not Bucket bucket) return;
+            var state = host.SharedItems[index];
+            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId || !bucket.Pour(movement, host.RemoveMess)) return;
+            host.PublishShared();
         }
 
         /// <summary>A walker's machine kicks a resting hard stool: it simulates the flight like a throw and the host relays it.</summary>

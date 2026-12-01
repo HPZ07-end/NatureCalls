@@ -1,5 +1,7 @@
 # 测试与跨平台验证
 
+2026-12-02 Gallery 道具回归：`GalleryClothCanFastenTheCurtainAndTheScreenCanBeMoved` 通过实际拾取、绑扎、解开、开合及放置操作检查单件手持约束。`GalleryValveIsolatesItsRoomAndBucketCanFillAndPour` 检查马赛克阀门、对应洗手台和马桶的同支路接线、其他房间供水，以及接水、倾倒和空桶落地。高处取物回归覆盖高伸型直接拾取、矮快型在地面和跳起时均够不到、搬凳放下并跳上去后拾取。场景测试生成四张去顶棚布局图和四张第一人称截图，单进程测试不代替跨电脑联机。
+
 2026-12-02 Gallery 离线入口：`GalleryIsClickableAfterWalkingIntoTheLocalToilet` 通过角色碰撞体走入本地隔间，低头触发水面大厅，验证「单人离线测试」和六张地图、随机地图都可被指针命中，冲水后进入 `gallery` 并恢复操作。`GalleryToiletsCanBeReachedUsedAndFlushed` 验证五个马桶可走近、入座、离座和使用实体按钮冲水，含马赛克房的开放式马桶。按键手感、跨设备与真实 Relay 联机须另行验收。
 
 2026-11-26 准备房扩容与转场：新增退出用例检查打开途中取消、恢复移动和防止立即重新俯视，原 LAN 建房用例验证关闭界面保留连接。四地图离线用例检查最终冲水后暂不加载、人物缩小，再等待地图相机绑定、淡入结束及本地操作恢复。当前 PlayMode 52 Passed + 1 Relay Ignored、EditMode 34/34；但截图发现新俯视取景裁切底部状态文字，按用户要求暂停，不能以自动测试通过替代视觉验收。详见 [转场记录](records/lobby-departure-2026-11-26.md)。

@@ -15,6 +15,9 @@ namespace NatureCalls.Facility
         public bool IsBlocked => PlumbingRules.IsBlocked(Accumulation);
         public event Action<IWaterFixture> BackflowOccurred;
         public int SharedEntryCount => 1;
+        public WaterValve SupplyValve;
+        public bool HasSupply => SupplyValve == null || SupplyValve.Open;
+        public bool CanClear => IsBlocked && (SupplyValve == null || !SupplyValve.Open);
         public IReadOnlyList<IWaterFixture> Fixtures => fixtures;
         public void SetFixtures(IEnumerable<MonoBehaviour> values)
         {
@@ -29,7 +32,7 @@ namespace NatureCalls.Facility
         }
         private void Update()
         {
-            if (!authority || !IsBlocked || fixtures.Count == 0) return;
+            if (!authority || !HasSupply || !IsBlocked || fixtures.Count == 0) return;
             // 暂定，待用户确认：每秒 1/45，Unity frame sampling is bounded to one event per second.
             if (UnityEngine.Random.value < Time.deltaTime / PlumbingRules.BackflowDenominator) TriggerBackflow();
         }

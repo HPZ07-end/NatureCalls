@@ -137,7 +137,7 @@ namespace NatureCalls.Network
             var context = new InteractionContext(player, clientId, false, null, busy);
             if (!interactable.CanInteract(context) || !interactable.Perform(context)) return;
             PublishShared();
-            PublishPickedUpItems();
+            PublishItemTransfers();
         }
 
         /// <summary>Server: writes every shared entry that differs from the list (seeds the list on first call).</summary>
@@ -152,16 +152,23 @@ namespace NatureCalls.Network
                 }
         }
 
-        // An interaction may hand the player an item (e.g. a dispenser); mirror it into the item list.
-        private void PublishPickedUpItems()
+        // A station can take or hand back an item, for example the curtain tie or a dispenser.
+        private void PublishItemTransfers()
         {
             if (items == null) return;
             for (int i = 0; i < items.Length; i++)
             {
-                var carrier = items[i].PickedUpBy;
-                if (carrier == null || SharedItems[i].Mode == ItemSnapshot.Carried) continue;
+                var item = items[i];
+                var carrier = item.PickedUpBy;
+                if (carrier == null)
+                {
+                    if (item.Stored && SharedItems[i].Mode == ItemSnapshot.Carried)
+                        SharedItems[i] = Snapshot(item, ItemSnapshot.Stored, 0);
+                    continue;
+                }
+                if (SharedItems[i].Mode == ItemSnapshot.Carried) continue;
                 var network = carrier.GetComponent<NetworkObject>();
-                SharedItems[i] = Snapshot(items[i], ItemSnapshot.Carried, network != null ? network.OwnerClientId : 0);
+                SharedItems[i] = Snapshot(item, ItemSnapshot.Carried, network != null ? network.OwnerClientId : 0);
             }
         }
 
