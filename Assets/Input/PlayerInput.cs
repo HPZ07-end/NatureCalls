@@ -41,7 +41,7 @@ namespace NatureCalls.Input
         public int PaperRemainingUses => HeldItem is PaperRoll roll ? roll.RemainingUses : 0;
         public IInteractable Focus { get; private set; }
         public string FocusPrompt { get; private set; } = "";
-        public string FPrompt => DressingRoomStool.CarriedBy(movement) != null ? "F  放下凳子" :
+        public string FPrompt => DressingRoomStool.CarriedBy(movement) != null || HeldItem is StepStool ? "F  放下凳子" :
             Unwiped ? (HeldItem is PaperRoll ? "F  擦拭" : "F  用手擦拭") : HeldItem is Mop ? "F  长按清理" : "";
         public Vector3 TargetCenter => toilet != null ? toilet.TargetCenter : urinal != null ? urinal.TargetCenter : CurrentLanding;
         public float TargetRadius => NeedsRules.TargetRadius;
@@ -215,10 +215,10 @@ namespace NatureCalls.Input
             if (Phase == Stage.Urinating) return false; // no pooping while peeing
             movement.RefreshVentPosture();
             if (IsToileting || movement.IsTraversing || posture.State != PostureState.Standing || requested >= 0 || Phase == Stage.Cleaning) return false;
-            var stall = StallDoor.Containing(movement);
-            if (stall != null && stall.Toilet != null)
+            var fixture = Toilet.AtPlayer(movement);
+            if (fixture != null)
             {
-                toilet = stall.Toilet; urinal = null; requested = Time.time;
+                toilet = fixture; urinal = null; requested = Time.time;
                 bool started = Online ? facilities.RequestSeat(toilet) : BeginGranted(toilet, null);
                 if (!started) requested = -1;
                 return started;
@@ -249,10 +249,9 @@ namespace NatureCalls.Input
                 return true;
             }
             if (IsToileting || movement.IsTraversing || posture.State != PostureState.Standing || requested >= 0 || Phase == Stage.Cleaning) return false;
-            toilet = null; urinal = null;
-            var stall = StallDoor.Containing(movement);
-            if (stall != null && stall.Toilet != null) toilet = stall.Toilet;
-            else foreach (var candidate in FindObjectsByType<Urinal>(FindObjectsSortMode.None)) if (candidate.Contains(movement)) { urinal = candidate; break; }
+            toilet = Toilet.AtPlayer(movement); urinal = null;
+            if (toilet == null)
+                foreach (var candidate in FindObjectsByType<Urinal>(FindObjectsSortMode.None)) if (candidate.Contains(movement)) { urinal = candidate; break; }
             requested = Time.time; urineMode = true;
             bool started = Online ? (toilet != null ? facilities.RequestUrination(toilet) : urinal != null ? facilities.RequestUrinal(urinal) : facilities.RequestOutside(true)) : BeginGranted(toilet, urinal);
             if (!started) requested = -1;
@@ -541,12 +540,6 @@ namespace NatureCalls.Input
         {
             if (movement.IsTraversing) return false;
             RefreshFocus();
-            if (Focus == null)
-            {
-                var context = Context();
-                Focus = InteractionRegistry.All.Where(item => item is Item && item.CanInteract(context))
-                    .OrderBy(item => Vector3.Distance(item.AimPoint, movement.transform.position)).FirstOrDefault();
-            }
             if (Focus == null) return false;
             if (needs != null && needs.Vomiting && Focus is not StallDoor && Focus is not Toilet) return false;
             if (!Focus.Perform(Context())) return false;
@@ -561,6 +554,9 @@ namespace NatureCalls.Input
             if (needs != null && needs.Vomiting) return false;
             var stool = DressingRoomStool.CarriedBy(movement);
             if (stool != null) return stool.Place(movement);
+            if (HeldItem is Bucket { HasWater: true } filled) return Online ? facilities.RequestPourBucket(filled) : filled.Pour(movement);
+            if (HeldItem is Item item && item is IPlaceableItem placeable)
+                return Online ? facilities.RequestPlaceItem(item) : placeable.Place(movement);
             if (Unwiped)
             {
                 if (HeldItem is PaperRoll paper)
@@ -600,6 +596,7 @@ namespace NatureCalls.Input
         {
             if (needs != null && needs.Vomiting) return false;
             var carried = Item.FindCarriedBy(movement);
+            if (carried is IPlaceableItem placeable) return Online ? facilities.RequestPlaceItem(carried) : placeable.Place(movement);
             return carried != null && (facilities != null && facilities.IsSpawned
                 ? facilities.RequestThrow(carried, movement.transform.forward) : carried.Throw(movement, movement.transform.forward));
         }

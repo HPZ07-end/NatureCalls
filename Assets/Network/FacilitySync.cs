@@ -121,12 +121,53 @@ namespace NatureCalls.Network
         // (no round trip), streams its motion through the host, and hands it back once it comes to rest.
         public bool RequestThrow(Item roll, Vector3 direction)
         {
+            if (roll is IPlaceableItem) return RequestPlaceItem(roll);
             if (!IsSpawned || !IsOwner || items == null) return false;
             var index = Array.IndexOf(items, roll);
             if (index < 0 || !roll.Throw(movement, direction)) return false;
             var body = roll.GetComponent<Rigidbody>();
             ThrowItemRpc(index, roll.transform.position, roll.transform.rotation, body != null ? body.linearVelocity : Vector3.zero);
             return true;
+        }
+
+        public bool RequestPlaceItem(Item item)
+        {
+            if (!IsSpawned || !IsOwner || items == null || item.PickedUpBy != movement || item is not IPlaceableItem) return false;
+            var index = Array.IndexOf(items, item);
+            if (index < 0) return false;
+            PlaceItemRpc(index);
+            return true;
+        }
+
+        [Rpc(SendTo.Server)]
+        private void PlaceItemRpc(int index, RpcParams rpc = default)
+        {
+            var host = ServerFacilities();
+            if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 ||
+                index >= host.items.Length || index >= host.SharedItems.Count || host.items[index] is not IPlaceableItem placeable) return;
+            var state = host.SharedItems[index];
+            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId || !placeable.Place(movement)) return;
+            host.SharedItems[index] = Facilities.Snapshot(host.items[index], ItemSnapshot.Landed, 0);
+        }
+
+        public bool RequestPourBucket(Bucket bucket)
+        {
+            if (!IsSpawned || !IsOwner || items == null || bucket.PickedUpBy != movement || !bucket.HasWater) return false;
+            int index = Array.IndexOf(items, bucket);
+            if (index < 0) return false;
+            PourBucketRpc(index);
+            return true;
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void PourBucketRpc(int index)
+        {
+            var host = ServerFacilities();
+            if (host == null || activeMode != 0 || cleaningIndex >= 0 || index < 0 || index >= host.items.Length ||
+                index >= host.SharedItems.Count || host.items[index] is not Bucket bucket) return;
+            var state = host.SharedItems[index];
+            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId || !bucket.Pour(movement, host.RemoveMess)) return;
+            host.PublishShared();
         }
 
         /// <summary>A walker's machine kicks a resting hard stool: it simulates the flight like a throw and the host relays it.</summary>
@@ -186,8 +227,7 @@ namespace NatureCalls.Network
             var host = ServerFacilities();
             if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.toilets.Length || host.toilets[index].IsOccupied) return;
             var toilet = host.toilets[index];
-            var stall = toilet.GetComponentInParent<StallDoor>();
-            if (stall != null && !stall.Contains(movement)) return;
+            if (!toilet.Contains(movement)) return;
             if (activeMode != 0 || posture.IsCrawling) return;
             activeMode = urine ? (byte)4 : (byte)1; activeIndex = index; began = Time.time;
             GetComponent<PlayerNeeds>().Toileting = true;
@@ -336,7 +376,7 @@ namespace NatureCalls.Network
         private void BeginOutsideRpc(bool urine, RpcParams rpc = default)
         {
             if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId || activeMode != 0 || posture.IsCrawling ||
-                StallDoor.Containing(movement) != null) return;
+                StallDoor.Containing(movement) != null || Toilet.AtPlayer(movement) != null) return;
             if (Facilities.Current == null || Facilities.Current.urinals.Any(u => u.Contains(movement))) return;
             activeMode = urine ? (byte)5 : (byte)3; began = Time.time; GetComponent<PlayerNeeds>().Toileting = true;
             OutsideGrantedRpc();
@@ -404,7 +444,7 @@ namespace NatureCalls.Network
             if (Time.time - began < duration - .1f || Vector3.Distance(position, movement.transform.position) > 3.5f) return; // the aim may land up to ~3 m away
             Toilet toilet = activeMode == 1 || activeMode == 4 ? host.toilets[activeIndex] : null;
             Urinal urinal = activeMode == 2 ? host.urinals[activeIndex] : null;
-            if (toilet != null && (!toilet.IsOccupied || toilet.Occupant != movement || (activeMode == 1 && !toilet.GetComponentInParent<StallDoor>().Contains(movement)))) return;
+            if (toilet != null && (!toilet.IsOccupied || toilet.Occupant != movement || (activeMode == 1 && !toilet.Contains(movement)))) return;
             if (urinal != null && (!urinal.IsOccupied || urinal.Occupant != movement || !urinal.Contains(movement))) return;
             if (activeMode == 4 || activeMode == 5) Input.PlayerInput.ApplyUrination(movement, toilet, null, accuracy, position);
             else Input.PlayerInput.ApplyResult(movement, toilet, urinal, accuracy, position, activeIndex);

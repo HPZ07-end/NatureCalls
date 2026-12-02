@@ -12,6 +12,8 @@ namespace NatureCalls.Facility
     {
         public Transform Anchor;
         public Transform Interior;
+        [Tooltip("Optional standing area for a map toilet without a stall door.")]
+        public BoxCollider OpenUseArea;
         public Movement Occupant { get; private set; }
         public bool IsOccupied => Occupant != null;
         [SerializeField] private Pipe pipe;
@@ -31,9 +33,9 @@ namespace NatureCalls.Facility
         public override Transform Target => transform;
         public override Vector3 AimPoint => transform.position + transform.up * .55f - transform.forward * .12f;
         public override bool CanInteract(InteractionContext context) => Interaction.InReach(context, Target) &&
-            ((Item.FindCarriedBy(context.Player) is Plunger && IsBackflow && ConnectedPipe != null && ConnectedPipe.IsBlocked) ||
+            ((Item.FindCarriedBy(context.Player) is Plunger && IsBackflow && ConnectedPipe != null && ConnectedPipe.CanClear) ||
              (RoleRegistry.IsSaboteur(context.Player) && Item.FindCarriedBy(context.Player) is PaperRoll && !IsBroken && Cooldown.Ready(context.Player, this)) ||
-             ((!IsBroken && Item.FindCarriedBy(context.Player) is Plunger && ConnectedPipe != null && ConnectedPipe.IsBlocked && (!IsOccupied || Occupant == context.Player))));
+             ((!IsBroken && Item.FindCarriedBy(context.Player) is Plunger && ConnectedPipe != null && ConnectedPipe.CanClear && (!IsOccupied || Occupant == context.Player))));
         public override string Prompt(InteractionContext context) => "E  疏通";
         public override bool Perform(InteractionContext context)
         {
@@ -43,7 +45,7 @@ namespace NatureCalls.Facility
                 if (!Cooldown.Claim(context.Player, this, 20f) || pipe == null) return false;
                 pipe.AddSabotagePaper(); paper.gameObject.SetActive(false); return true;
             }
-            if (Item.FindCarriedBy(context.Player) is Plunger && pipe != null && pipe.IsBlocked)
+            if (Item.FindCarriedBy(context.Player) is Plunger && pipe != null && pipe.CanClear)
             { if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this); return pipe.ClearAndReport(); }
             return false;
         }
@@ -122,6 +124,25 @@ namespace NatureCalls.Facility
         public void ReleaseOwner(ulong clientId) { if (OwnerId() == clientId + 1) Occupant = null; }
 
         public bool CanSeat(Movement player) => Anchor != null && player != null && (Occupant == null || Occupant == player);
+        public bool Contains(Movement player)
+        {
+            if (player == null) return false;
+            var stall = GetComponentInParent<StallDoor>();
+            if (stall != null) return stall.Contains(player);
+            if (OpenUseArea == null || !OpenUseArea.enabled) return false;
+            var feet = OpenUseArea.transform.InverseTransformPoint(player.transform.position);
+            var delta = feet - OpenUseArea.center;
+            var half = OpenUseArea.size * .5f;
+            return Mathf.Abs(delta.x) <= half.x && Mathf.Abs(delta.y) <= half.y && Mathf.Abs(delta.z) <= half.z;
+        }
+
+        public static Toilet AtPlayer(Movement player)
+        {
+            var stall = StallDoor.Containing(player);
+            if (stall != null && stall.Toilet != null) return stall.Toilet;
+            return FindObjectsByType<Toilet>(FindObjectsSortMode.None)
+                .FirstOrDefault(candidate => candidate.OpenUseArea != null && candidate.Contains(player));
+        }
 
         public Vector3 TargetCenter => Interior != null && Interior != transform ? Interior.position : EstimatedBowl();
 

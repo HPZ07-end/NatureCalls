@@ -30,6 +30,8 @@ namespace NatureCalls.Facility
         [Min(.1f)] public float InteractionDistance = 1.5f;
         public string PromptLabel;
         [Min(0)] public float PickupHeightOffset;
+        [Tooltip("Check the standing reach of the character above this item's room floor.")]
+        public Transform StandingReachFloor;
         [Min(.1f)] public float ThrowSpeed = 4f;
         [Min(0)] public float ThrowUpwardSpeed = 1.5f;
         public Movement PickedUpBy { get; private set; }
@@ -40,9 +42,20 @@ namespace NatureCalls.Facility
         private float followReceived;
         public bool IsPickedUp => PickedUpBy != null;
 
-        public bool CanPickup(Movement player) => !Stored && RemainingUses != 0 && !IsPickedUp && player != null &&
+        public virtual bool CanPickup(Movement player) => !Stored && RemainingUses != 0 && !IsPickedUp && player != null &&
             Vector3.Distance(player.transform.position + Vector3.up * PickupHeightOffset, transform.position) <= InteractionDistance &&
+            CanReachHeight(player) &&
             CountCarriedBy(player) < CarryCapacityPerPlayer;
+
+        private bool CanReachHeight(Movement player)
+        {
+            if (StandingReachFloor == null) return true;
+            var height = transform.position.y - StandingReachFloor.position.y;
+            if (height <= player.Profile.ReachHeight) return true;
+            if (player.GetComponent<Posture>().State != PostureState.Standing) return false;
+            return StepStool.FindSupport(player, out var top) &&
+                transform.position.y - top <= player.Profile.ReachHeight;
+        }
 
         public static int CountCarriedBy(Movement player)
         {

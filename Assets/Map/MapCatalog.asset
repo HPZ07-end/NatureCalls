@@ -28,3 +28,9 @@ MonoBehaviour:
   - DisplayName: "\u540E\u5BA4"
     ScenePath: Assets/Scenes/Map3.unity
     RoundSeconds: 180
+  - DisplayName: gallery
+    ScenePath: Assets/Scenes/Gallery.unity
+    RoundSeconds: 180
+  - DisplayName: Palace
+    ScenePath: Assets/Scenes/Palace.unity
+    RoundSeconds: 180

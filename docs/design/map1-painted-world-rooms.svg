@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1164" height="940" viewBox="0 0 1164 940" role="img" aria-labelledby="title description">
+<title id="title">Map1 四个房间俯视布局</title>
+<desc id="description">每间房都从下边进入。宫廷房两间隔间和帷幕，市井房有补给以及两处小便池，柔光房有镜面和屏风，扭曲房绕墙段抵达隔间。</desc>
+<defs>
+  <marker id="arrow" markerWidth="9" markerHeight="8" viewBox="0 0 9 8" refX="8" refY="4" orient="auto-start-reverse"><path d="M0 0 L9 4 L0 8 Z" fill="#5b5245"/></marker>
+  <marker id="supply" markerWidth="9" markerHeight="8" viewBox="0 0 9 8" refX="8" refY="4" orient="auto"><path d="M0 0 L9 4 L0 8 Z" fill="#285d78"/></marker>
+  <marker id="drain" markerWidth="9" markerHeight="8" viewBox="0 0 9 8" refX="8" refY="4" orient="auto"><path d="M0 0 L9 4 L0 8 Z" fill="#6a5942"/></marker>
+</defs>
+<style>
+text{font-family:'Microsoft YaHei','Noto Sans CJK SC','PingFang SC',sans-serif;fill:#2c2923}
+.heading{font-weight:700;font-size:34px}.sub{font-size:18px;fill:#575044}.room{font-weight:700;font-size:25px}
+.label{font-size:17px;font-weight:600}.small{font-size:15px}.caption{font-size:15px;fill:#575044}
+</style>
+<rect x="0" y="0" width="1164" height="940" rx="0" fill="#f7f3eb" stroke="none" stroke-width="1"/>
+<text x="28" y="49" class="heading" text-anchor="start">Map1 四个房间俯视布局</text><text x="28" y="78" class="sub" text-anchor="start">每间房的下侧朝向公共走廊。箭头标出画外的主要观看方向。</text>
+<g transform="translate(28 103)">
+  <rect x="0" y="0" width="545" height="375" rx="12" fill="#fffcf6" stroke="#d6cdbf" stroke-width="1"/>
+  <rect x="20" y="17" width="42" height="34" rx="6" fill="#f3e3df" stroke="#8a454a" stroke-width="1"/><text x="41" y="41" class="label" text-anchor="middle">冠</text>
+  <text x="74" y="42" class="room" text-anchor="start">宫廷房</text><text x="74" y="65" class="caption" text-anchor="start">《王座上的体面》</text>
+  <rect x="22" y="85" width="501" height="227" rx="0" fill="#f3e3df" stroke="none" stroke-width="1"/>
+  <path d="M221 312 H22 V85 H523 V312 H329" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M275 308 V186" fill="none" stroke="#aaa08f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 8"/>
+ <path d="M72 181 V95 h116 v86" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M72 181 h20 m76 0 h20" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M92 181 v-28 M92 153 q29 0 33 28" fill="none" stroke="#7b6d5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="102" y="105" width="68" height="30" rx="6" fill="#fffdf8" stroke="#786d5e" stroke-width="1.5"/><text x="136" y="126" class="label" text-anchor="middle">马桶</text>
+  <text x="130" y="178" class="small" text-anchor="middle">隔间门</text><path d="M204 181 V95 h116 v86" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M204 181 h20 m76 0 h20" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M224 181 v-28 M224 153 q29 0 33 28" fill="none" stroke="#7b6d5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="234" y="105" width="68" height="30" rx="6" fill="#fffdf8" stroke="#786d5e" stroke-width="1.5"/><text x="268" y="126" class="label" text-anchor="middle">马桶</text>
+  <text x="262" y="178" class="small" text-anchor="middle">隔间门</text>
+ <rect x="385" y="102" width="107" height="36" rx="6" fill="#fffdf8" stroke="#8a454a" stroke-width="1.5"/><text x="438.5" y="126" class="label" text-anchor="middle">金饰底座</text>
+ <path d="M63 199 H219 M291 199 H383" fill="none" stroke="#8a454a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="11 6"/>
+ <text x="66" y="194" class="small" text-anchor="start">帷幕</text><text x="255" y="194" class="small" text-anchor="middle">帷幕开口</text>
+ <rect x="39" y="233" width="93" height="44" rx="6" fill="#fffdf8" stroke="#8a454a" stroke-width="1.5"/><text x="85.5" y="261" class="label" text-anchor="middle">洗手台</text><rect x="399" y="219" width="93" height="44" rx="6" fill="#fffdf8" stroke="#8a454a" stroke-width="1.5"/><text x="445.5" y="247" class="label" text-anchor="middle">屏风</text>
+ <rect x="140" y="234" width="82" height="36" rx="6" fill="#fffdf8" stroke="#8a454a" stroke-width="1.5"/><text x="181" y="258" class="label" text-anchor="middle">地垫</text>
+ <text x="320" y="254" class="label" text-anchor="start">群像站位</text>
+  <path d="M275 354 V327" fill="none" stroke="#5b5245" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="259" y="350" class="caption" text-anchor="end">走廊入口</text>
+  <text x="291" y="350" class="caption" text-anchor="start">画外视线</text>
+  </g>
+<g transform="translate(591 103)">
+  <rect x="0" y="0" width="545" height="375" rx="12" fill="#fffcf6" stroke="#d6cdbf" stroke-width="1"/>
+  <rect x="20" y="17" width="42" height="34" rx="6" fill="#f1e7d6" stroke="#805f34" stroke-width="1"/><text x="41" y="41" class="label" text-anchor="middle">砖</text>
+  <text x="74" y="42" class="room" text-anchor="start">市井房</text><text x="74" y="65" class="caption" text-anchor="start">《街坊的公共厕所》</text>
+  <rect x="22" y="85" width="501" height="227" rx="0" fill="#f1e7d6" stroke="none" stroke-width="1"/>
+  <path d="M221 312 H22 V85 H523 V312 H329" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M275 306 V197 H169" fill="none" stroke="#aaa08f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 8"/>
+ <path d="M63 182 V96 h122 v86" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M63 182 h20 m82 0 h20" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M83 182 v-28 M83 154 q29 0 33 28" fill="none" stroke="#7b6d5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="93" y="106" width="74" height="30" rx="6" fill="#fffdf8" stroke="#786d5e" stroke-width="1.5"/><text x="130" y="127" class="label" text-anchor="middle">马桶</text>
+  <text x="124" y="179" class="small" text-anchor="middle">隔间门</text>
+ <text x="273" y="112" class="small" text-anchor="start">涂鸦背墙</text>
+ <rect x="303" y="129" width="82" height="39" rx="6" fill="#fffdf8" stroke="#805f34" stroke-width="1.5"/><text x="344" y="154.5" class="label" text-anchor="middle">小便池</text><rect x="393" y="129" width="82" height="39" rx="6" fill="#fffdf8" stroke="#805f34" stroke-width="1.5"/><text x="434" y="154.5" class="label" text-anchor="middle">小便池</text>
+ <rect x="35" y="251" width="88" height="38" rx="6" fill="#fffdf8" stroke="#805f34" stroke-width="1.5"/><text x="79" y="276" class="label" text-anchor="middle">工具箱</text><rect x="130" y="251" width="100" height="38" rx="6" fill="#fffdf8" stroke="#805f34" stroke-width="1.5"/><text x="180" y="276" class="label" text-anchor="middle">补给架</text>
+ <rect x="407" y="241" width="93" height="44" rx="6" fill="#fffdf8" stroke="#805f34" stroke-width="1.5"/><text x="453.5" y="269" class="label" text-anchor="middle">洗手台</text>
+ <rect x="405" y="185" width="86" height="34" rx="6" fill="#fffdf8" stroke="#805f34" stroke-width="1.5"/><text x="448" y="208" class="label" text-anchor="middle">地漏</text><path d="M477 228 q-18 -2 -25 -8" fill="none" stroke="#41738b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+ <path d="M204 135 H276 v43 h99" fill="none" stroke="#8c6942" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" /><text x="215" y="161" class="small" text-anchor="start">外露接头</text>
+  <path d="M275 354 V327" fill="none" stroke="#5b5245" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="259" y="350" class="caption" text-anchor="end">走廊入口</text>
+  <text x="291" y="350" class="caption" text-anchor="start">画外视线</text>
+  </g>
+<g transform="translate(28 495)">
+  <rect x="0" y="0" width="545" height="375" rx="12" fill="#fffcf6" stroke="#d6cdbf" stroke-width="1"/>
+  <rect x="20" y="17" width="42" height="34" rx="6" fill="#e7efe8" stroke="#3f6c63" stroke-width="1"/><text x="41" y="41" class="label" text-anchor="middle">窗</text>
+  <text x="74" y="42" class="room" text-anchor="start">柔光房</text><text x="74" y="65" class="caption" text-anchor="start">《午后的盥洗间》</text>
+  <rect x="22" y="85" width="501" height="227" rx="0" fill="#e7efe8" stroke="none" stroke-width="1"/>
+  <path d="M221 312 H22 V85 H523 V312 H329" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M275 307 H141 V195" fill="none" stroke="#aaa08f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 8"/>
+ <path d="M62 182 V96 h122 v86" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M62 182 h20 m82 0 h20" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M82 182 v-28 M82 154 q29 0 33 28" fill="none" stroke="#7b6d5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="92" y="106" width="74" height="30" rx="6" fill="#fffdf8" stroke="#786d5e" stroke-width="1.5"/><text x="129" y="127" class="label" text-anchor="middle">马桶</text>
+  <text x="123" y="179" class="small" text-anchor="middle">隔间门</text>
+ <rect x="343" y="98" width="113" height="35" rx="6" fill="#fffdf8" stroke="#3f6c63" stroke-width="1.5"/><text x="399.5" y="121.5" class="label" text-anchor="middle">镜子及镜架</text>
+ <rect x="343" y="140" width="113" height="43" rx="6" fill="#fffdf8" stroke="#3f6c63" stroke-width="1.5"/><text x="399.5" y="167.5" class="label" text-anchor="middle">洗手台</text>
+ <path d="M499 111 V214" fill="none" stroke="#8a454a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="11 6"/>
+ <text x="490" y="228" class="small" text-anchor="end">窗帘</text>
+ <rect x="196" y="206" width="103" height="40" rx="6" fill="#fffdf8" stroke="#3f6c63" stroke-width="1.5"/><text x="247.5" y="232" class="label" text-anchor="middle">屏风</text>
+ <path d="M438 186 Q457 224 435 250 M408 298 Q412 276 425 270" fill="none" stroke="#41738b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/>
+ <rect x="378" y="252" width="104" height="34" rx="6" fill="#fffdf8" stroke="#3f6c63" stroke-width="1.5"/><text x="430" y="275" class="label" text-anchor="middle">地漏</text>
+ <text x="357" y="219" class="small" text-anchor="start">瓷砖缝导水</text>
+  <path d="M275 354 V327" fill="none" stroke="#5b5245" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="259" y="350" class="caption" text-anchor="end">走廊入口</text>
+  <text x="291" y="350" class="caption" text-anchor="start">画外视线</text>
+  </g>
+<g transform="translate(591 495)">
+  <rect x="0" y="0" width="545" height="375" rx="12" fill="#fffcf6" stroke="#d6cdbf" stroke-width="1"/>
+  <rect x="20" y="17" width="42" height="34" rx="6" fill="#ebe4ef" stroke="#634f70" stroke-width="1"/><text x="41" y="41" class="label" text-anchor="middle">弯</text>
+  <text x="74" y="42" class="room" text-anchor="start">扭曲房</text><text x="74" y="65" class="caption" text-anchor="start">《憋不住的走廊》</text>
+  <rect x="22" y="85" width="501" height="227" rx="0" fill="#ebe4ef" stroke="none" stroke-width="1"/>
+  <path d="M272 312 H22 V85 H523 V312 H380" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M326 304 V239 L347 191" fill="none" stroke="#aaa08f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 8"/>
+ <path d="M306 181 V95 h119 v86" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M306 181 h20 m79 0 h20" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M326 181 v-28 M326 153 q29 0 33 28" fill="none" stroke="#7b6d5e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" />
+  <rect x="336" y="105" width="71" height="30" rx="6" fill="#fffdf8" stroke="#786d5e" stroke-width="1.5"/><text x="371.5" y="126" class="label" text-anchor="middle">马桶</text>
+  <text x="365.5" y="178" class="small" text-anchor="middle">隔间门</text>
+ <path d="M52 119 H87 Q111 119 112 148 V158 Q114 180 140 181 H232" fill="none" stroke="#6c5478" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+ <path d="M94 122 l-5 17 M156 171 l-5 17 M220 171 l-5 17" fill="none" stroke="#826991" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+ <text x="56" y="211" class="label" text-anchor="start">弯管与支架</text>
+ <path d="M22 229 H214 L248 201" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" />
+ <text x="227" y="252" class="small" text-anchor="end">凸墙段</text>
+ <rect x="56" y="260" width="93" height="44" rx="6" fill="#fffdf8" stroke="#634f70" stroke-width="1.5"/><text x="102.5" y="288" class="label" text-anchor="middle">洗手台</text><rect x="426" y="192" width="83" height="38" rx="6" fill="#fffdf8" stroke="#634f70" stroke-width="1.5"/><text x="467.5" y="217" class="label" text-anchor="middle">隔板</text>
+ <text x="365" y="271" class="small" text-anchor="start">折线路径</text>
+
+  <path d="M326 354 V327" fill="none" stroke="#5b5245" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#arrow)"/>
+  <text x="310" y="350" class="caption" text-anchor="end">走廊入口</text>
+  <text x="342" y="350" class="caption" text-anchor="start">画外视线</text>
+  </g>
+<path d="M30 902 H64" fill="none" stroke="#4c453e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" /><text x="76" y="908" class="caption" text-anchor="start">墙体</text>
+<path d="M165 902 H201" fill="none" stroke="#8a454a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="11 6"/><text x="212" y="908" class="caption" text-anchor="start">帷幕或窗帘</text>
+<path d="M359 902 H397" fill="none" stroke="#aaa08f" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 8"/><text x="409" y="908" class="caption" text-anchor="start">主要通行路径</text>
+<path d="M565 902 H603" fill="none" stroke="#41738b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/><text x="615" y="908" class="caption" text-anchor="start">导水方向</text>
+<text x="1130" y="908" class="caption" text-anchor="end">功能位置示意，尺寸以灰盒为准</text>
+</svg>

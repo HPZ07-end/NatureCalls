@@ -13,14 +13,24 @@ namespace NatureCalls.Facility
         public bool HasWater(Movement player) => water.Contains(player);
         public override float Distance => Interaction.ReachDistance;
         public System.Collections.Generic.IEnumerable<IInteractable> Interactables { get { yield return this; } }
-        public override bool CanInteract(InteractionContext context) => Interaction.InReach(context, transform) && context.Player != null && !IsBroken &&
-            (RoleRegistry.IsSaboteur(context.Player) || context.Player.GetComponent<PlayerNeeds>()?.HandsDirty == true);
-        public override string Prompt(InteractionContext context) => RoleRegistry.IsSaboteur(context.Player) ? (HasWater(context.Player) ? "E  洒水" : "E  接水") : "E  洗手";
+        public override bool CanInteract(InteractionContext context) => Interaction.InReach(context, transform) && !IsBroken &&
+            (pipe == null || pipe.HasSupply) && (Item.FindCarriedBy(context.Player) is Bucket ||
+                RoleRegistry.IsSaboteur(context.Player) || context.Player.GetComponent<PlayerNeeds>()?.HandsDirty == true);
+        public override string Prompt(InteractionContext context) => Item.FindCarriedBy(context.Player) is Bucket bucket
+            ? bucket.HasWater ? "E  倒入洗手台" : "E  用水桶接水"
+            : RoleRegistry.IsSaboteur(context.Player) ? (HasWater(context.Player) ? "E  洒水" : "E  接水") : "E  洗手";
         public override bool Perform(InteractionContext context)
         {
+            if (!CanInteract(context)) return false;
+            if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
+            if (Item.FindCarriedBy(context.Player) is Bucket bucket)
+            {
+                if (pipe != null && pipe.IsBlocked) { Backflow(); return true; }
+                bucket.SetFilled(!bucket.HasWater);
+                return true;
+            }
             if (RoleRegistry.IsSaboteur(context.Player))
             {
-                if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
                 if (HasWater(context.Player))
                 {
                     if (!Cooldown.Claim(context.Player, this, 15f)) return false;
@@ -30,11 +40,8 @@ namespace NatureCalls.Facility
                 else water.Add(context.Player);
                 return true;
             }
-            if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
             context.Player.GetComponent<PlayerNeeds>()?.WashHands(); return true;
         }
         public void Backflow() => MessSinkRegistry.Current?.AddMess(Core.MessKind.Backflow, transform.position);
-        // 接水：需要手持水桶，水桶由清洁装置实现。暂留接口位置。
-        public bool TryFillBucket() => false;
     }
 }

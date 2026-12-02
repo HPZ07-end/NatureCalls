@@ -1,5 +1,22 @@
 # 测试与跨平台验证
 
+2026-12-02 Palace 美术版：`PalaceHasCoveredZonesAndThePlayerCanWalkBothRoutes` 使用测试坐标覆盖家具摆放后原规划路线通行及标高，断言场景无路线节点或 LineRenderer。保留三梯上下、离线点击 Palace、现有离线与单进程 LAN Host 加载回归。Windows Unity 6000.3.26f1 PlayMode 5/5、ProjectTests EditMode 6/6，场景生成与 Validate 通过。Blender 源文件重开核对 33 个 FBX。见 [Palace 技术和验证记录](PALACE.md)。
+
+
+2026-12-02 Palace 选图与楼梯：新增 `PalaceThreeStairsConnectLowerFoyerToSalonLibraryAndDining`，使用 Movement.Move 走完三梯上下与平台门洞，并验证标高。原 Palace 巡逻测试增加沿途高度断言。大厅新增 Palace 离线加载、单进程 LAN Host 加载与返回，以及走入实际本地隔间后点击 Palace、冲水确认的回归；与 Gallery 共享水面选项边界/射线检查，现为七图加随机项。Windows Unity 6000.3.26f1 PlayMode 6/6、ProjectTests EditMode 6/6 通过，XML 与日志见 [Palace](PALACE.md)。没有以单进程 Host 结果代替双设备联机，未执行构建与真人键鼠验收。
+
+
+2026-12-02 Palace：`PalaceHasCoveredZonesAndThePlayerCanWalkBothRoutes` 加载独立 Palace 场景，检查 15 个有效天花板与地面、四个出生点、实际玩家 CharacterController 沿两条路线穿越门洞，以及外墙阻挡。`python scripts/unity.py palace` 在 Unity API 生成后检查各门洞胶囊净空与路线逐段胶囊扫描，输出去顶棚平面与含顶棚第一人称截图至 `Artifacts/PalacePreview/`。专项 PlayMode 1/1、Python 单测 48/48 通过；全仓库检查失败于任务前已有 `work/pr50-merge/` 目录被当作缺失文件。记录见 [Palace](PALACE.md)。这是空间验收，不代表 NPC、物品交互或联机通过。
+
+
+2026-12-02 Gallery 宫廷房盥洗区、马桶间和油画表现。原有宫廷房测试增查洗手盆深度与排水口、门扇宽度和两侧拉手，并走进隔间按 E 拿纸。`GalleryPalaceUsesLocalPigmentMaterialsForDryDirtAndWetTraces` 验证干污、湿污与水痕使用各自的调色材质，以及宫廷房以外的水痕仍使用通用材质。测试生成洗手盆、隔间门开关和污痕近景。
+
+2026-12-02 Gallery 宫廷房重排。`GalleryPalaceHasCollectibleVanityPropsAndAnAccessibleDressingRoom` 检查方形主厅、浴缸与壁龛贴合、盆沿高度、均衡型视线范围内的镜面、五件摆件拾取、步行进入换装间及拿取扳手。`GalleryPalaceDoorwayAndBathScreensSlideAndTheDoorwayCanBeFastened` 检查布面屏风位于门口、布条绑扎和取回、浴缸屏风的双向平移中间帧与开合终点。`GalleryToiletsCanBeReachedUsedAndFlushed` 检查宫廷小门从关闭到打开后能走进马桶间。布局、盥洗台、均衡型镜面和浴缸画面见 `Artifacts/GalleryPreview/`。
+
+2026-12-02 Gallery 道具回归：`GalleryClothCanFastenTheCurtainAndTheScreenCanBeMoved` 通过实际拾取、绑扎、解开、开合及放置操作检查单件手持约束。`GalleryValveIsolatesItsRoomAndBucketCanFillAndPour` 检查马赛克阀门、对应洗手台和马桶的同支路接线、其他房间供水，以及接水、倾倒和空桶落地。高处取物回归覆盖高伸型直接拾取、矮快型在地面和跳起时均够不到、搬凳放下并跳上去后拾取。场景测试生成四张去顶棚布局图和四张第一人称截图，单进程测试不代替跨电脑联机。
+
+2026-12-02 Gallery 离线入口：`GalleryIsClickableAfterWalkingIntoTheLocalToilet` 通过角色碰撞体走入本地隔间，低头触发水面大厅，验证「单人离线测试」和六张地图、随机地图都可被指针命中，冲水后进入 `gallery` 并恢复操作。`GalleryToiletsCanBeReachedUsedAndFlushed` 验证五个马桶可走近、入座、离座和使用实体按钮冲水，含马赛克房的开放式马桶。按键手感、跨设备与真实 Relay 联机须另行验收。
+
 2026-11-26 准备房扩容与转场：新增退出用例检查打开途中取消、恢复移动和防止立即重新俯视，原 LAN 建房用例验证关闭界面保留连接。四地图离线用例检查最终冲水后暂不加载、人物缩小，再等待地图相机绑定、淡入结束及本地操作恢复。当前 PlayMode 52 Passed + 1 Relay Ignored、EditMode 34/34；但截图发现新俯视取景裁切底部状态文字，按用户要求暂停，不能以自动测试通过替代视觉验收。详见 [转场记录](records/lobby-departure-2026-11-26.md)。
 
 2026-11-26 水面视图 E 冲水回归：#40 改用准星交互后，水面视图（角色停住、鼠标放开）按 E 无人处理，真实 Build 无法创建或加入房间；原测试直接调用 `TryFlush(ray)`，未经过按键。修复后 E 对鼠标指针下的冲水按钮生效，新用例 `ToiletLobbyEKeyFlushesButtonUnderPointer` 用虚拟鼠标（临时忽略窗口焦点，批处理模式下 `Application.isFocused` 恒为 false、设备事件会被丢弃）验证指针偏离时不冲水、指向按钮时冲水并建房。按键本身在批处理下无法驱动，需在真实窗口手动确认。
@@ -40,7 +57,7 @@ python3 -m unittest discover -s scripts/tests -v
 
 每次 Editor 命令生成独立 `Artifacts/<UTC时间-标识-命令>/`，保存 `editor.log`、`process.log`、`summary.json`；测试生成 `results.xml`。必须检查进程退出、完成回执和非空 XML，至少有一项 Passed，且其余用例仅允许明确标记 `Skipped` + `Ignored`；输出与 summary.json 分别列出 total/passed/ignored。Ignored 不算失败，也不算通过或已验收；缺失结果、零通过、Failed、Inconclusive、未标记 Ignored 的跳过、套件失败或许可失败仍判失败。PlayMode/构建使用图形设备，需要可用桌面环境；不要给测试额外加 `-quit` 造成提前退出。
 
-脚本发现 `Temp/UnityLockfile` 或 `Artifacts/unity.lock` 时拒绝运行；不自动删锁或强行退出 Editor。崩溃后由人确认进程退出与未保存内容后手工恢复。
+`Artifacts/unity.lock` 存在时脚本拒绝运行。`Temp/UnityLockfile` 经脚本确认没有 Unity Editor 或文件持有者后，才作为残锁清理，结果记入 `Artifacts/stale-lock.txt`。Windows 通过 Restart Manager 检查持有者，并用独占句柄执行清理。只要有进程占用或无法确认，脚本就停止。先保存并关闭 GUI，再重试。
 
 ## 基础覆盖范围
 
@@ -128,7 +145,7 @@ Actions 的 `repository` 在 Linux/macOS/Windows 运行仓库检查与 Python �
 
 所有非服务器 Editor 动作（包括 test、validate、setup 和桌面构建）启动时显式传入 `-standaloneBuildSubtarget Player`；普通动作按主机选择 macOS 的 `osxuniversal`、Windows 的 `Win64`（Linux 为 `Linux64`），桌面构建按其目标选择。无需组员手工切回 Build Profiles。
 
-`build-server` 仍用 Linux64/Server 编译。在其进程结束后，无论构建成功或失败，Python 的 finally 都在同一项目锁内用独立 Editor 进程恢复本机桌面 Player，并调用 `Automation.ValidatePlayer` 检查 activeBuildTarget、Player 子目标与 `UNITY_SERVER` 已关闭。恢复日志位于当次 Artifacts 的 `restore/`，完成回执为 `restore/validate.ok`，summary.json 记录恢复命令、退出码和状态；只有构建及恢复都成功才报告通过。使用独立进程是为了让启动时完成目标切换和重编译，避免在 batchmode executeMethod 中切换目标。恢复失败会报告失败；若崩溃残留 UnityLockfile，拒绝恢复且不删锁，按前述锁规则人工处理。强制终止 Python/断电不保证 finally 执行，下次非服务器命令仍会显式选择 Player。
+`build-server` 仍用 Linux64/Server 编译。在其进程结束后，无论构建成功或失败，Python 的 finally 都在同一项目锁内用独立 Editor 进程恢复本机桌面 Player，并调用 `Automation.ValidatePlayer` 检查 activeBuildTarget、Player 子目标与 `UNITY_SERVER` 已关闭。恢复日志位于当次 Artifacts 的 `restore/`，完成回执为 `restore/validate.ok`，summary.json 记录恢复命令、退出码和状态；只有构建及恢复都成功才报告通过。使用独立进程是为了让启动时完成目标切换和重编译，避免在 batchmode executeMethod 中切换目标。恢复失败会报告失败。若崩溃残留 UnityLockfile，恢复步骤按前述锁规则检查，确认无占用后方可继续。强制终止 Python/断电不保证 finally 执行，下次非服务器命令仍会显式选择 Player。
 
 回归顺序：`build-server` → 无过滤 `test-playmode` → `test-editmode` → `build-macos`（Windows 为 `build-windows`）→ `server.py <当次构建>` → `multiplayer.py <同一构建>`。每一步读取自己的完成回执、XML/JSON 与退出码，不以构建前的测试结果代表构建后的验证。
 

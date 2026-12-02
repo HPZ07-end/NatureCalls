@@ -4,6 +4,7 @@ namespace NatureCalls.Facility
     public interface IWaterFixture
     {
         Pipe ConnectedPipe { get; }
+        void SetPipe(Pipe pipe);
         void Backflow();
     }
 }

@@ -64,9 +64,10 @@ namespace NatureCalls.UI
             for (int index = 0; index < Water.Length; index++)
             {
                 if (Doors[index] != null && Doors[index].State != StallDoorState.Open && !Doors[index].IsInside(player)) continue;
-                var delta = Water[index].position - Camera.transform.position;
+                var gaze = player.ViewRay;
+                var delta = Water[index].position - gaze.origin;
                 if (Vector3.Distance(player.transform.position, Approach[index].position) < 1.25f &&
-                    Vector3.Dot(Camera.transform.forward, delta.normalized) > .96f) found = index;
+                    Vector3.Dot(gaze.direction, delta.normalized) > .96f) found = index;
             }
             if (found != candidate) { candidate = found; dwell = 0; }
             if (found == blockedMode && found >= 0) return;
@@ -102,7 +103,12 @@ namespace NatureCalls.UI
             }
             Camera.transform.SetPositionAndRotation(target, targetRotation); Camera.fieldOfView = opening ? 35 : originalFov;
             Transitioning = false;
-            if (opening) { Lobby.PreferLan = Mode == 0; View.CodeInput.text = ""; Lobby.OpenLobby(); }
+            if (opening)
+            {
+                Lobby.PreferLan = Mode == 0;
+                View.CodeInput.text = "";
+                Lobby.OpenLobby();
+            }
             else
             {
                 Focused = false; World.Camera.Brain.enabled = true; World.OfflinePlayer.SetControl(true);
@@ -231,14 +237,39 @@ namespace NatureCalls.UI
             Label(map.Find("Title").GetComponent<Text>(), 0, 182, 320, 52, 34);
             bool confirming = Lobby.AwaitingMapConfirmation;
             Label(View.MapHint, 0, confirming ? 10 : 136, confirming ? 400 : 360, confirming ? 200 : 40, confirming ? 34 : 24);
-            At(View.MapOptions, 0, -8, 320, 250);
-            if (View.MapOptions.TryGetComponent<VerticalLayoutGroup>(out var layout)) layout.spacing = 6;
-            foreach (Transform option in View.MapOptions)
-            {
-                if (option.TryGetComponent<LayoutElement>(out var element)) element.preferredHeight = 44;
-                var text = option.GetComponentInChildren<Text>(true); if (text != null) text.fontSize = 28;
-            }
+            ArrangeMapOptions();
             Item(View.MapBack, 0, -176, 220, 46, 24);
+        }
+
+        private bool mapOptionsArranged;
+        private void ArrangeMapOptions()
+        {
+            if (mapOptionsArranged) return;
+            mapOptionsArranged = true;
+            At(View.MapOptions, 0, 0, 360, 240);
+            if (View.MapOptions.TryGetComponent<VerticalLayoutGroup>(out var layout)) layout.enabled = false;
+
+            // Lay out even the currently hidden rows. All map links are built in LobbyController.Awake;
+            // the labels and their transparent hit surfaces must share one position inside the bowl.
+            var options = Lobby.MapButtons;
+            int rows = (options.Count + 1) / 2;
+            if (rows == 0) return;
+            float rowHeight = Mathf.Min(46, 188f / rows);
+            for (int i = 0; i < options.Count; i++)
+            {
+                bool single = i % 2 == 0 && i == options.Count - 1;
+                float x = single ? 0 : (i % 2 == 0 ? -91 : 91);
+                float y = -12 + ((rows - 1) * .5f - i / 2) * rowHeight;
+                var option = options[i];
+                Item(option, x, y, single ? 170 : 166, rowHeight - 3, 27);
+                var label = option.GetComponentInChildren<Text>(true);
+                label.rectTransform.anchorMin = Vector2.zero;
+                label.rectTransform.anchorMax = Vector2.one;
+                label.rectTransform.offsetMin = Vector2.zero;
+                label.rectTransform.offsetMax = Vector2.zero;
+                label.horizontalOverflow = HorizontalWrapMode.Overflow;
+                label.verticalOverflow = VerticalWrapMode.Overflow;
+            }
         }
         private static void Centre(GameObject group, float width, float height) => At((RectTransform)group.transform, 0, 0, width, height);
         private static void At(RectTransform rect, float x, float y, float width, float height)
