@@ -7,8 +7,10 @@ namespace NatureCalls.Facility
     {
         public GameObject OpenLeaves, DrawnLeaves, TieRibbon;
         public Transform TiePoint;
+        public ScreenSlide Slide;
         public bool Drawn { get; private set; }
         private bool tied;
+        private bool receivedSnapshot;
         public int SharedEntryCount => 1;
         public override float Distance => Interaction.ReachDistance;
         public IEnumerable<IInteractable> Interactables { get { yield return this; } }
@@ -48,9 +50,14 @@ namespace NatureCalls.Facility
             return true;
         }
 
-        private void SetDrawn(bool value)
+        private void SetDrawn(bool value, bool immediately = false)
         {
             Drawn = value;
+            if (Slide != null)
+            {
+                Slide.SetOpen(!value, immediately);
+                return;
+            }
             OpenLeaves.SetActive(!value);
             DrawnLeaves.SetActive(value);
         }
@@ -62,7 +69,12 @@ namespace NatureCalls.Facility
         }
 
         public SharedFacilityValue ReadShared(int index) => new((ushort)((Drawn ? 1 : 0) | (tied ? 2 : 0)));
-        public void ApplyShared(int index, SharedFacilityValue value) { SetDrawn((value.State & 1) != 0); SetTied((value.State & 2) != 0); }
+        public void ApplyShared(int index, SharedFacilityValue value)
+        {
+            SetDrawn((value.State & 1) != 0, immediately: !receivedSnapshot);
+            SetTied((value.State & 2) != 0);
+            receivedSnapshot = true;
+        }
         public void ReleaseOwner(ulong clientId) { }
     }
 }

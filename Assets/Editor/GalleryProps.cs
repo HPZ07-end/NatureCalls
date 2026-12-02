@@ -107,53 +107,6 @@ namespace NatureCalls.Editor
             placed.transform.localPosition = position;
         }
 
-        private static void BuildCurtains(Transform room, Material oak, Material gilt)
-        {
-            var rod = Node(room, "Curtain assembly", new Vector3(0,0,4.31f));
-            var open = ArtModel(rod, "RococoCurtain", Vector3.zero);
-            open.localScale = new Vector3(1.42f,1,1);
-            var drawn = Node(rod, "Drawn curtain leaves", Vector3.zero);
-            var velvet = Surface("Crimson velvet", "#801C26");
-            var fold = Surface("Crimson fold highlight", "#A32D31");
-            foreach (int side in new[] { -1, 1 })
-            {
-                Block(rod, "Carved curtain support", new Vector3(side*2.83f,1.15f,.019f), new Vector3(.15f,2.3f,.17f), oak);
-                Block(drawn, "Velvet leaf", new Vector3(side*1.59f,1.14f,0), new Vector3(1.80f,2.13f,.04f), velvet, false);
-                for (int i = 0; i < 12; i++)
-                {
-                    var x = side*(.76f + i*.148f);
-                    Block(drawn, "Velvet fold", new Vector3(x,1.16f,-.022f), new Vector3(.046f,2.09f,.031f), i%2==0 ? fold : velvet, false);
-                }
-            }
-            Block(rod, "Gilt rail", new Vector3(0,2.28f,0), new Vector3(5.84f,.050f,.046f), gilt, false);
-            drawn.gameObject.SetActive(false);
-            var target = Node(rod, "Curtain tieback", new Vector3(-1.71f,1.04f,-.095f));
-            var shape = target.gameObject.AddComponent<BoxCollider>();
-            shape.isTrigger = true;
-            shape.size = new Vector3(.34f,.42f,.21f);
-            var curtain = target.gameObject.AddComponent<Curtain>();
-            curtain.OpenLeaves = open.gameObject;
-            curtain.DrawnLeaves = drawn.gameObject;
-            curtain.TiePoint = target;
-            curtain.TieRibbon = Block(target, "Fastened linen", new Vector3(0,0,-.09f), new Vector3(.22f,.056f,.048f),
-                Surface("Curtain linen", "#E8C692"), false).gameObject;
-            curtain.TieRibbon.SetActive(false);
-        }
-
-        private static void DrawPalaceBorder(Transform room, Material gilt, Material rose)
-        {
-            foreach (int sign in new[] { -1, 1 })
-            {
-                Block(room, "Marble inlay", new Vector3(sign*3.64f,.004f,3.58f), new Vector3(.068f,.007f,6.13f), gilt, false);
-                Block(room, "Marble inlay", new Vector3(0,.004f,3.58f+sign*3.06f), new Vector3(7.28f,.007f,.068f), gilt, false);
-                for (int i = 0; i < 10; i++)
-                {
-                    var motif = Block(room,"Inlaid petal",new Vector3(sign*3.64f,.009f,.75f+i*.61f),new Vector3(.116f,.007f,.116f),rose,false);
-                    motif.localRotation = Quaternion.Euler(0,45,0);
-                }
-            }
-        }
-
         private static void ConfigureParkDetails(Transform room, Material timber)
         {
             var copper = Surface("Park patinated copper", "#835538");

@@ -1,5 +1,18 @@
 # 测试与跨平台验证
 
+2026-12-02 Palace 美术版：`PalaceHasCoveredZonesAndThePlayerCanWalkBothRoutes` 使用测试坐标覆盖家具摆放后原规划路线通行及标高，断言场景无路线节点或 LineRenderer。保留三梯上下、离线点击 Palace、现有离线与单进程 LAN Host 加载回归。Windows Unity 6000.3.26f1 PlayMode 5/5、ProjectTests EditMode 6/6，场景生成与 Validate 通过。Blender 源文件重开核对 33 个 FBX。见 [Palace 技术和验证记录](PALACE.md)。
+
+
+2026-12-02 Palace 选图与楼梯：新增 `PalaceThreeStairsConnectLowerFoyerToSalonLibraryAndDining`，使用 Movement.Move 走完三梯上下与平台门洞，并验证标高。原 Palace 巡逻测试增加沿途高度断言。大厅新增 Palace 离线加载、单进程 LAN Host 加载与返回，以及走入实际本地隔间后点击 Palace、冲水确认的回归；与 Gallery 共享水面选项边界/射线检查，现为七图加随机项。Windows Unity 6000.3.26f1 PlayMode 6/6、ProjectTests EditMode 6/6 通过，XML 与日志见 [Palace](PALACE.md)。没有以单进程 Host 结果代替双设备联机，未执行构建与真人键鼠验收。
+
+
+2026-12-02 Palace：`PalaceHasCoveredZonesAndThePlayerCanWalkBothRoutes` 加载独立 Palace 场景，检查 15 个有效天花板与地面、四个出生点、实际玩家 CharacterController 沿两条路线穿越门洞，以及外墙阻挡。`python scripts/unity.py palace` 在 Unity API 生成后检查各门洞胶囊净空与路线逐段胶囊扫描，输出去顶棚平面与含顶棚第一人称截图至 `Artifacts/PalacePreview/`。专项 PlayMode 1/1、Python 单测 48/48 通过；全仓库检查失败于任务前已有 `work/pr50-merge/` 目录被当作缺失文件。记录见 [Palace](PALACE.md)。这是空间验收，不代表 NPC、物品交互或联机通过。
+
+
+2026-12-02 Gallery 宫廷房盥洗区、马桶间和油画表现。原有宫廷房测试增查洗手盆深度与排水口、门扇宽度和两侧拉手，并走进隔间按 E 拿纸。`GalleryPalaceUsesLocalPigmentMaterialsForDryDirtAndWetTraces` 验证干污、湿污与水痕使用各自的调色材质，以及宫廷房以外的水痕仍使用通用材质。测试生成洗手盆、隔间门开关和污痕近景。
+
+2026-12-02 Gallery 宫廷房重排。`GalleryPalaceHasCollectibleVanityPropsAndAnAccessibleDressingRoom` 检查方形主厅、浴缸与壁龛贴合、盆沿高度、均衡型视线范围内的镜面、五件摆件拾取、步行进入换装间及拿取扳手。`GalleryPalaceDoorwayAndBathScreensSlideAndTheDoorwayCanBeFastened` 检查布面屏风位于门口、布条绑扎和取回、浴缸屏风的双向平移中间帧与开合终点。`GalleryToiletsCanBeReachedUsedAndFlushed` 检查宫廷小门从关闭到打开后能走进马桶间。布局、盥洗台、均衡型镜面和浴缸画面见 `Artifacts/GalleryPreview/`。
+
 2026-12-02 Gallery 道具回归：`GalleryClothCanFastenTheCurtainAndTheScreenCanBeMoved` 通过实际拾取、绑扎、解开、开合及放置操作检查单件手持约束。`GalleryValveIsolatesItsRoomAndBucketCanFillAndPour` 检查马赛克阀门、对应洗手台和马桶的同支路接线、其他房间供水，以及接水、倾倒和空桶落地。高处取物回归覆盖高伸型直接拾取、矮快型在地面和跳起时均够不到、搬凳放下并跳上去后拾取。场景测试生成四张去顶棚布局图和四张第一人称截图，单进程测试不代替跨电脑联机。
 
 2026-12-02 Gallery 离线入口：`GalleryIsClickableAfterWalkingIntoTheLocalToilet` 通过角色碰撞体走入本地隔间，低头触发水面大厅，验证「单人离线测试」和六张地图、随机地图都可被指针命中，冲水后进入 `gallery` 并恢复操作。`GalleryToiletsCanBeReachedUsedAndFlushed` 验证五个马桶可走近、入座、离座和使用实体按钮冲水，含马赛克房的开放式马桶。按键手感、跨设备与真实 Relay 联机须另行验收。

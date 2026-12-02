@@ -89,7 +89,7 @@ namespace NatureCalls.Tests
             {
                 var loaded = SceneManager.GetSceneAt(index);
                 if (loaded != empty && loaded.isLoaded && (loaded.path == ScenePath || loaded.path == "Assets/Scenes/Playground.unity" ||
-                    loaded.path == "Assets/Scenes/MapLayoutPrototype.unity" || loaded.path == "Assets/Scenes/Map1.unity" || loaded.path == "Assets/Scenes/Map2.unity" || loaded.path == "Assets/Scenes/Gallery.unity"))
+                    loaded.path == "Assets/Scenes/MapLayoutPrototype.unity" || loaded.path == "Assets/Scenes/Map1.unity" || loaded.path == "Assets/Scenes/Map2.unity" || loaded.path == "Assets/Scenes/Gallery.unity" || loaded.path == "Assets/Scenes/Palace.unity"))
                     yield return SceneManager.UnloadSceneAsync(loaded);
             }
             yield return null;
@@ -843,11 +843,20 @@ namespace NatureCalls.Tests
             OfflineMap(3, "Assets/Scenes/Map2.unity");
 
         [UnityTest]
+        public IEnumerator LobbyLoadsPalaceWithFirstPersonAndOutfit() =>
+            OfflineMap(6, "Assets/Scenes/Palace.unity");
+
+        [UnityTest]
         public IEnumerator LobbyLoadsGalleryWithFirstPersonAndOutfit() =>
             OfflineMap(5, "Assets/Scenes/Gallery.unity");
 
         [UnityTest]
-        public IEnumerator GalleryIsClickableAfterWalkingIntoTheLocalToilet()
+        public IEnumerator GalleryIsClickableAfterWalkingIntoTheLocalToilet() => ClickableMapAfterWalkingIntoTheLocalToilet("gallery", "Assets/Scenes/Gallery.unity");
+
+        [UnityTest]
+        public IEnumerator PalaceIsClickableAfterWalkingIntoTheLocalToilet() => ClickableMapAfterWalkingIntoTheLocalToilet("Palace", "Assets/Scenes/Palace.unity");
+
+        private IEnumerator ClickableMapAfterWalkingIntoTheLocalToilet(string mapName, string mapPath)
         {
             var player = world.OfflinePlayer;
             yield return Teleport(player, door.StandingPoint.position);
@@ -880,9 +889,9 @@ namespace NatureCalls.Tests
             yield return null;
             Assert.That(lobby.IsMapPanelOpen, Is.True);
             Canvas.ForceUpdateCanvases();
-            CaptureRoom(world.Camera.Output, "gallery-clickable-map-list.png");
+            CaptureRoom(world.Camera.Output, mapName+"-clickable-map-list.png");
             var options = lobby.MapButtons;
-            Assert.That(options.Count, Is.EqualTo(7));
+            Assert.That(options.Count, Is.EqualTo(8));
             foreach (var option in options)
             {
                 var label = option.GetComponentInChildren<Text>();
@@ -894,13 +903,13 @@ namespace NatureCalls.Tests
                     Is.LessThan(room.WaterRadius * .85f), option.name + " must fit inside the bowl");
                 Assert.That(FloatingTarget(option, world.Camera.Output).target, Is.SameAs(option), option.name);
             }
-            var gallery = options.Single(option => option.GetComponentInChildren<Text>().text == "gallery");
+            var gallery = options.Single(option => option.GetComponentInChildren<Text>().text == mapName);
             ClickFloating(gallery, world.Camera.Output);
             yield return null;
             Assert.That(lobby.AwaitingMapConfirmation, Is.True);
-            Assert.That(view.MapHint.text, Does.Contain("gallery"));
+            Assert.That(view.MapHint.text, Does.Contain(mapName));
             Assert.That(room.TryFlush(FlushRay(room)), Is.True);
-            yield return AwaitPlayableMap("Assets/Scenes/Gallery.unity");
+            yield return AwaitPlayableMap(mapPath);
             Assert.That(Match.Mode, Is.EqualTo(MatchMode.Offline));
 
             void WalkToward(Vector3 point)
@@ -1032,6 +1041,10 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator HostLoadsMap1AndPublishesCrawlingPosture() =>
             HostMap(2, "Assets/Scenes/Map1.unity");
+
+        [UnityTest]
+        public IEnumerator HostLoadsPalaceThroughMapSelection() =>
+            HostMap(6, "Assets/Scenes/Palace.unity");
 
         [UnityTest]
         public IEnumerator HostLoadsGalleryThroughMapSelection() =>

@@ -420,6 +420,178 @@ for y,x in [(.20,.055),(.26,-.054),(.32,.044),(.37,-.038)]:
     leaf.rotation_euler.y = -.54 if x>0 else .62
 export('PopBotanicalFrame')
 
+
+def palace_rings(name, rings, material):
+    obj = join_rings(name, rings, material)
+    uv = obj.data.uv_layers.new()
+    count = len(rings[0])
+    for face in obj.data.polygons:
+        column = face.index % count
+        for loop in face.loop_indices:
+            index = obj.data.loops[loop].vertex_index
+            u = index % count
+            if u == 0 and column == count - 1:
+                u = count
+            uv.data[loop].uv = (u / count, (index // count) / (len(rings) - 1))
+    return obj
+
+
+def faceted_ring(width, depth, z):
+    return [(x*width, y*depth, z) for x, y in
+            [(-.68,-1),(.68,-1),(1,-.65),(1,.65),(.68,1),(-.68,1),(-1,.65),(-1,-.65)]]
+
+
+# The sink reference has an octagonal plinth, fluted green column, and a wide bevelled basin.
+palace_rings('Jade pedestal', [faceted_ring(w, d, z) for w,d,z in [
+    (.216,.17,.015),(.216,.17,.052),(.196,.158,.075),(.177,.147,.112),(.164,.127,.159),
+    (.114,.104,.595),(.133,.122,.648),(.172,.143,.687),(.178,.149,.715)]], 'Sage')
+for x in (-1, 1):
+    tube('Glazed moulding',[(x*.104,-.158,.135),(x*.071,-.106,.59),(x*.084,-.13,.655)],.012,'Leaf')
+palace_rings('Jade basin apron', [rounded_loop(w,d,z) for w,d,z in [
+    (.29,.175,.657),(.40,.209,.683),(.507,.253,.749),(.554,.280,.825),(.558,.281,.854)]], 'Sage')
+palace_rings('Jade basin lip', [rounded_loop(w,d,z) for w,d,z in [
+    (.558,.281,.854),(.552,.278,.873),(.524,.259,.882),(.453,.205,.881),(.430,.186,.865)]], 'Leaf')
+palace_rings('Jade basin bowl', [rounded_loop(w,d,z) for w,d,z in [
+    (.430,.186,.865),(.403,.170,.824),(.354,.150,.770),(.275,.118,.722),
+    (.168,.084,.697),(.040,.036,.687),(.023,.021,.684)]], 'Moss')
+cone('Brass drain flange', (0,0,.687), .034,.034,.009,'Gold')
+cone('Recessed waste aperture', (0,0,.694), .016,.016,.004,'Dark')
+for i in range(6):
+    a=i*pi/3
+    cone('Drain perforation', (.023*cos(a), .023*sin(a), .693), .003,.003,.003,'Dark',8)
+for x in (-.302,.302):
+    cone('Brass escutcheon',(x,-.213,.882),.051,.039,.024,'Gold')
+    cone('Tap stem',(x,-.213,.924),.028,.018,.067,'Gold')
+    tube('Cross handle',[(x-.043,-.213,.961),(x+.043,-.213,.961)],.012,'Gold')
+    tube('Cross handle',[(x,-.177,.961),(x,-.249,.961)],.012,'Gold')
+tube('Arched brass spout',[(0,-.217,.884),(0,-.218,.975),(0,-.148,1.020),(0,-.052,.989),(0,-.029,.935)],.021,'Gold')
+export('RococoPedestalSink')
+
+
+for name, tint, width, depth, height in [
+    ('RococoAmberPerfume','Copper',.055,.036,.129),
+    ('RococoRosePerfume','Rose',.043,.032,.173),
+    ('RococoJadeJar','Sage',.057,.049,.064),
+    ('RococoIvoryCream','Ivory',.047,.042,.089),
+    ('RococoVioletSerum','Lilac',.026,.025,.114)]:
+    is_jar = name.endswith(('Jar','Cream'))
+    if is_jar:
+        cone('Glazed jar',(0,0,height*.39),width,width*.97,height*.77,tint,24)
+        cone('Gold lid',(0,0,height*.90),width*1.04,width*.91,height*.23,'Gold',24)
+    else:
+        box('Rounded bottle',(0,0,height*.41),(2*width,2*depth,height*.82),tint,.011)
+        cone('Collar',(0,0,height*.85),width*.38,width*.36,height*.13,'Gold',16)
+        bead('Bottle stopper',(0,0,height*.96),(width*.45,depth*.64,height*.124),'Crystal',12)
+    box('Unlettered label',(0,-depth-.001,height*.48),(width*.92,.004,height*.29),'Ivory',.002)
+    export(name)
+
+palace_rings('Bath porcelain', [rounded_loop(w,d,z) for w,d,z in [
+    (1.23,.58,.15),(1.31,.63,.28),(1.37,.70,.48),(1.41,.723,.64),(1.39,.721,.702),
+    (1.30,.63,.700),(1.24,.568,.57),(1.15,.51,.31),(.05,.03,.25)]], 'Porcelain')
+tube('Gilt rolled rim',rounded_loop(1.39,.721,.692),.017,'Gold',True)
+for x in (-1.05,1.05):
+    for y in (-.46,.46):
+        bead('Cast claw foot',(x,y,.09),(.115,.108,.097),'Gold',16)
+tube('Swan neck mixer',[(-.50,.648,.70),(-.50,.647,.915),(-.50,.55,.955),(-.50,.456,.871)],.024,'Gold')
+for x in (-.68,-.32):
+    cone('Bath tap',(x,.642,.742),.048,.036,.075,'Gold')
+    tube('Tap handle',[(x-.04,.642,.791),(x+.04,.642,.791)],.011,'Gold')
+for x in (-.91,0,.91):
+    for side in (-1,1):
+        tube('Scrolled bath garnish',[(x+side*u,-.625- .065*sin((z-.21)*4.2),z)
+             for u,z in [(0,.245),(.095,.269),(.148,.358),(.093,.413),(.047,.377)]],.012,'Gold')
+export('RococoBathtub')
+
+for name, color in [('RococoBathStool','Rose'),('RococoDressingStool','Walnut')]:
+    box('Upholstered seat',(0,0,.386),(.52,.40,.109),color,.068)
+    for sx in (-1,1):
+        for sy in (-1,1):
+            tube('Carved cabriole leg',[(sx*.21,sy*.153,.025),(sx*.166,sy*.120,.138),
+                 (sx*.223,sy*.175,.256),(sx*.204,sy*.15,.347)],.033,'Walnut')
+            bead('Foot gilding',(sx*.212,sy*.155,.038),(.045,.041,.033),'Gold',12)
+    tube('Gilt seat welt',rounded_loop(.244,.186,.357),.013,'Gold',True)
+    export(name)
+
+for y in (-.083,.083):
+    box('Screen gilded border',(.355,y*.16,.99),(.689,.048,1.84),'Gold',.016)
+    box('Painted screen silk',(.355,y*.26,1.00),(.626,.048,1.74),'Ivory',.016)
+    for height in (.48,1.01,1.50):
+        tube('Embroidered stem',[(.35,y*.59,height-.15),(.33,y*.59,height),(.37,y*.59,height+.15)],.008,'Gold')
+        for side in (-1,1):
+            bead('Silk leaf',(.355+side*.062,y*.61,height-.035*side),(.056,.007,.024),'Sage',12)
+    box('Lower crimson panel',(.355,y*.43,.25),(.574,.015,.25),'Rose',.011)
+for x in (.036,.67):
+    cone('Screen finial',(x,0,1.96),.037,.013,.12,'Gold')
+export('RococoBathScreenLeaf')
+
+for x in (-.55,.55):
+    tube('Clothes rail footing',[(x,-.23,.047),(x,0,.049),(x,.23,.047)],.030,'Walnut')
+    tube('Clothes rail post',[(x,0,.055),(x,0,1.74)],.029,'Walnut')
+    bead('Rail finial',(x,0,1.76),(.056,.056,.069),'Gold',12)
+tube('Clothes rail',[( -.55,0,1.71),(.55,0,1.71)],.021,'Gold')
+for x in (-.31,.01,.32):
+    tube('Clothes hanger hook',[(x+.024,0,1.68),(x-.013,0,1.747),(x-.048,0,1.695),(x,0,1.625)],.006,'Copper')
+    tube('Walnut clothes hanger',[(x,0,1.625),(x-.154,0,1.527),(x+.154,0,1.527),(x,0,1.625)],.011,'Walnut')
+export('RococoClothesRail')
+
+# Raised gold leafwork for the mirror crest and the boiserie.
+for side in (-1,1):
+    for seed, z, length in [(0,.02,.83),(1,.13,.61),(2,.25,.38)]:
+        stroke = [(side*(.035+length*u), -.031-.035*sin(pi*u),
+                   z + .24*sin(u*pi) - .12*u) for u in [i/12 for i in range(13)]]
+        tube('Acanthus scroll rib',stroke,.020,'Gold')
+        for i in range(2,11,2):
+            x,y,h = stroke[i]
+            leaf = bead('Carved gilt acanthus leaf',(x,y-.008,h+.063),(.091,.021,.043),'Gold',12)
+            leaf.rotation_euler.y = side*(.51-i*.086)
+        x,y,h = stroke[-1]
+        curl = [(x+side*(.096-a*.009)*cos(a),y-.011,h+( .096-a*.009)*sin(a))
+                for a in [i*pi/14 for i in range(28)]]
+        tube('Rocaille curled end',curl,.013,'Gold')
+for i in range(9):
+    a = .29*pi + i*.055*pi
+    x,z = .236*cos(a), .08+.31*sin(a)
+    tube('Fan shell ridge',[(0,-.086,.002),(x*.46,-.14,z*.53),(x,-.092,z)],.015,'Gold')
+    bead('Pearled shell edge',(x,-.094,z),(.024,.013,.019),'Ivory',10)
+bead('Shell base', (0,-.105,.056),(.080,.033,.046),'Copper',14)
+export('RococoRocaille')
+
+box('Painted door slab', (0,0,1.048), (1.015,.087,2.04), 'Ivory',.020)
+for side in (-1,1):
+    for x in (-.484,.484):
+        box('Fluted vertical stile', (x,side*.062,1.051), (.046,.033,2.03),'Walnut',.009)
+        tube('Gilt stile bead', [(x,side*.083,.055),(x,side*.083,2.052)],.008,'Gold')
+    for z in (.052,1.047,2.055):
+        box('Gilt cross rail',(0,side*.061,z),(1.00,.027,.048),'Gold',.008)
+    for z in (.37,1.40):
+        xy = rounded_loop(.389,.317,z)
+        outline = [(x,side*.077,z+y) for x,y,_ in xy]
+        tube('Swept panel gold moulding',outline,.015,'Gold',True)
+        tube('Ivory inner moulding',[(x*.914,side*.075,z+(h-z)*.89) for x,_,h in outline],.011,'Ivory',True)
+export('RococoWcDoor')
+
+box('Scalloped lock backplate',(0,0,0),(.109,.028,.219),'Gold',.021)
+for z in (-.08,.08):
+    bead('Ornamental lock stud',(0,-.018,z),(.016,.009,.016),'Copper',12)
+tube('Gilt curved pull',[(-.050,-.024,.06),(-.067,-.087,.039),(0,-.103,.013),
+     (.071,-.086,.035),(.085,-.027,.068)],.016,'Gold')
+bead('Lock keyhole',(0,-.017,-.041),(.012,.007,.022),'Dark',12)
+export('RococoWcPull')
+
+box('Ivory paper rest',(0,-.087,.017),(.26,.235,.036),'Ivory',.016)
+box('Gilt half gallery',(0,-.196,.039),(.27,.022,.024),'Gold',.006)
+for x in (-.094,.094):
+    tube('Carved paper rest bracket',[(x,.01,-.101),(x,-.048,-.088),(x,-.115,-.042),(x,-.147,-.017)],.017,'Gold')
+export('RococoPaperRest')
+
+bead('Supply wall escutcheon',(0,-.040,.28),(.068,.032,.074),'Gold',16)
+tube('Cistern supply pipe',[(0,-.04,.28),(0,.035,.28),(0,.068,.36),(0,.068,.60),
+     (.090,.097,.68),(.24,.19,.68)],.018,'Copper')
+tube('Cistern connector nut',[(.208,.168,.68),(.245,.192,.68)],.028,'Gold')
+tube('Stop valve cross',[(-.049,.100,.48),(.049,.100,.48)],.012,'Gold')
+bead('Stop valve nut',(0,.081,.471),(.034,.023,.036),'Gold',12)
+export('RococoWcSupply')
+
 if EXPORT_ONLY - {name for name, _ in assets}:
     raise ValueError('Unknown Gallery model export: ' + ', '.join(sorted(EXPORT_ONLY - {name for name, _ in assets})))
 

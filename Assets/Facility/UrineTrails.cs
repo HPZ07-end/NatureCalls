@@ -88,6 +88,8 @@ namespace NatureCalls.Facility
                 if (!joined) continue;
                 var line = Line(used++);
                 var points = Order(group);
+                var pigment = PaintedMessAppearance.At(points[points.Count / 2], MessKind.Puddle);
+                line.sharedMaterial = pigment != null ? pigment : MessArt.Current?.Urine;
                 line.positionCount = points.Count;
                 for (int i = 0; i < points.Count; i++) line.SetPosition(i, points[i] + Vector3.up * Lift);
                 line.enabled = true;
@@ -127,8 +129,6 @@ namespace NatureCalls.Facility
                 line.widthMultiplier = Width; line.numCapVertices = 8; line.numCornerVertices = 6;
                 line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; line.receiveShadows = false;
                 line.generateLightingData = true; // proper normals so the lit urine material is not shaded dark
-                var art = MessArt.Current;
-                if (art != null && art.Urine != null) line.sharedMaterial = art.Urine;
                 lines.Add(line);
             }
             return lines[index];

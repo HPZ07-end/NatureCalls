@@ -93,6 +93,8 @@ namespace NatureCalls.Facility
         private void Dress(Mesh mesh, Material[] materials, Vector3 position, Quaternion rotation, float scale)
         {
             if (mesh == null) return;
+            var pigment = PaintedMessAppearance.At(position, Kind);
+            if (pigment != null && materials.Length != 0) materials[0] = pigment;
             filter.sharedMesh = mesh;
             meshRenderer.sharedMaterials = materials;
             Look.transform.SetPositionAndRotation(position, rotation);

@@ -1,0 +1,124 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Linq;
+using NatureCalls.Map;
+using NatureCalls.Player;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using PlayerInput = NatureCalls.Input.PlayerInput;
+
+namespace NatureCalls.Tests
+{
+    public sealed class PalaceTests
+    {
+        [UnityTest]
+        public IEnumerator PalaceThreeStairsConnectLowerFoyerToSalonLibraryAndDining()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/Palace.unity",new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var world=Object.FindFirstObjectByType<Playground>();
+            var player=world.OfflinePlayer;
+            player.GetComponent<PlayerInput>().enabled=false;
+            var controller=player.GetComponent<CharacterController>();
+            var stairs=GameObject.Find("Palace").transform.Find("Entrance stairs");
+            foreach(float x in new[]{0f,-9.5f,9.5f})
+            {
+                var flight=stairs.Find(x==0?"Central stair":x<0?"West stair":"East stair");
+                Assert.That(flight.Cast<Transform>().Count(t=>t.name.StartsWith("Step ")),Is.EqualTo(12));
+                controller.enabled=false;player.transform.SetPositionAndRotation(new Vector3(x,.04f,1.2f),Quaternion.identity);controller.enabled=true;
+                Walk(player,new Vector3(x,1.8f,5.9f));
+                Walk(player,new Vector3(x,1.8f,8));
+                float roomX=x==0?0:x<0?-13:14;
+                Walk(player,new Vector3(roomX,1.8f,8));
+                Assert.That(Physics.Raycast(player.ViewOrigin,Vector3.up,5),Is.True,"Rooms above stairs keep their ceilings.");
+                Walk(player,new Vector3(x,1.8f,8));
+                Walk(player,new Vector3(x,1.8f,5.9f));
+                Walk(player,new Vector3(x,0,1.2f));
+            }
+            Match.End();
+        }
+
+        private static void Walk(Movement player,Vector3 target)
+        {
+            for(int i=0;i<600;i++)
+            {
+                var delta=Vector3.ProjectOnPlane(target-player.transform.position,Vector3.up);
+                if(delta.magnitude<.06f)break;
+                var local=player.transform.InverseTransformDirection(Vector3.ClampMagnitude(delta*8,1));
+                player.Move(new Vector2(local.x,local.z),.02f);
+            }
+            for(int i=0;i<20;i++)player.Move(Vector2.zero,.02f);
+            Assert.That(Vector3.Distance(Vector3.ProjectOnPlane(player.transform.position-target,Vector3.up),Vector3.zero),Is.LessThan(.1f),"Blocked walking to "+target);
+            Assert.That(player.transform.position.y,Is.EqualTo(target.y).Within(.12f),"Stair height at "+target);
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceHasCoveredZonesAndThePlayerCanWalkBothRoutes()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/Palace.unity",new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var root=GameObject.Find("Palace").transform;
+            var world=Object.FindFirstObjectByType<Playground>();
+            Assert.That(world.Spawns.Length,Is.EqualTo(4));
+            Assert.That(world.OfflinePlayer,Is.Not.Null);
+            var roofs=root.GetComponentsInChildren<Transform>().Where(t=>t.name=="Ceiling").ToArray();
+            Assert.That(roofs.Length,Is.EqualTo(15));
+            foreach(var roof in roofs)
+            {
+                Assert.That(roof.GetComponent<Renderer>().enabled,Is.True);
+                var p=new Vector3(roof.position.x,roof.position.y-roof.localScale.y/2-2,roof.parent.name=="Entrance hall"?1.2f:roof.position.z);
+                Assert.That(Physics.Raycast(p,Vector3.up,out var hit,6),Is.True,roof.parent.name);
+                Assert.That(hit.collider.transform,Is.EqualTo(roof));
+                Assert.That(Physics.Raycast(p,Vector3.down,4),Is.True,roof.parent.name);
+            }
+            var player=world.OfflinePlayer;
+            player.GetComponent<PlayerInput>().enabled=false;
+            player.enabled=false;
+            var controller=player.GetComponent<CharacterController>();
+            foreach(var spawn in world.Spawns)
+            {
+                Assert.That(Physics.Raycast(spawn.position+Vector3.up,Vector3.down,1.2f),Is.True);
+                Assert.That(Physics.CheckCapsule(spawn.position+Vector3.up*.35f,spawn.position+Vector3.up*1.5f,.29f),Is.False);
+            }
+            Assert.That(root.GetComponentsInChildren<LineRenderer>(true),Is.Empty,"Route markings must not appear anywhere in the Palace scene.");
+            Assert.That(root.Find("Audience patrol route"),Is.Null);
+            Assert.That(root.Find("Service route"),Is.Null);
+            foreach(var (name, points) in new[]
+            {
+                ("Audience", new[]{new Vector2(0,1.2f),new Vector2(0,1.8f),new Vector2(0,5.8f),new Vector2(0,11),new Vector2(9.5f,11),new Vector2(9.5f,8),new Vector2(14,8),new Vector2(14,10),new Vector2(19.5f,10),new Vector2(19.5f,30),new Vector2(-19.5f,30),new Vector2(-19.5f,10),new Vector2(-13,10),new Vector2(-13,8),new Vector2(-9.5f,8),new Vector2(-9.5f,5.8f),new Vector2(-9.5f,1.8f),new Vector2(-9.5f,1.2f),new Vector2(0,1.2f)}),
+                ("Service", new[]{new Vector2(-19.5f,24),new Vector2(-19.5f,30),new Vector2(19.5f,30),new Vector2(19.5f,25.5f),new Vector2(15,25.5f),new Vector2(15,20.5f),new Vector2(9.5f,20.5f),new Vector2(9.5f,30),new Vector2(6.5f,30),new Vector2(6.5f,20)})
+            })
+            {
+                controller.enabled=false;
+                player.transform.position=Waypoint(points[0]);
+                controller.enabled=true;
+                for(int i=1;i<points.Length;i++)
+                {
+                    var target=Waypoint(points[i]);
+                    var delta=target-player.transform.position;
+                    delta.y=0;
+                    int steps=Mathf.CeilToInt(delta.magnitude/.12f);
+                    var step=delta/steps;
+                    for(int j=0;j<steps;j++)controller.Move(step+Vector3.down*.08f);
+                    var actual=player.transform.position;
+                    Assert.That(actual.y,Is.EqualTo(target.y).Within(.16f),name+" height at waypoint "+i);
+                    actual.y=target.y;
+                    Assert.That(Vector3.Distance(actual,target),Is.LessThan(.15f),name+" waypoint "+i);
+                }
+            }
+
+            static Vector3 Waypoint(Vector2 p) => new Vector3(p.x,p.y>=5.6f ? 1.84f : .04f,p.y);
+            // The outer wall must also stop the real controller.
+            controller.enabled=false;player.transform.position=new Vector3(0,.04f,1);controller.enabled=true;
+            for(int i=0;i<40;i++)controller.Move(new Vector3(0,-.01f,-.1f));
+            Assert.That(player.transform.position.z,Is.GreaterThan(.3f));
+            Match.End();
+        }
+    }
+}
+#endif

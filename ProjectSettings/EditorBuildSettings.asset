@@ -29,5 +29,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Gallery.unity
     guid: 09ebe8b710086084198c16964073672d
+  - enabled: 1
+    path: Assets/Scenes/Palace.unity
+    guid: e0d04ecf0ca933d4fb0c102958792264
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

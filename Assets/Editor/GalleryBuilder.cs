@@ -71,33 +71,36 @@ namespace NatureCalls.Editor
             RegisterMap();
             AssetDatabase.SaveAssets();
             Verify(scene);
-            Debug.Log("GALLERY_SCENE_OK | four rooms plus corridor | five toilets | two high rolls | two step stools");
+            Debug.Log("GALLERY_SCENE_OK | four rooms plus corridor | four toilets | two high rolls | two step stools");
         }
 
         private static void BuildRoom(Transform shell, Style style, float x, int side)
         {
             var room = Node(shell, style.ToString(), new Vector3(x, 0, side * CorridorHalf));
             if (side == -1) room.localRotation = Quaternion.Euler(0, 180, 0);
-            var height = style == Style.Rococo ? 4.25f : 3.32f;
+            if (style == Style.Rococo)
+            {
+                BuildPalace(room);
+                return;
+            }
+            const float height = 3.32f;
             var width = style == Style.PopArt ? 6.40f : 2 * HalfWidth;
             var depth = style == Style.PopArt ? 5.75f : Depth;
             var wall = style switch
             {
-                Style.Rococo => Surface("Rococo plaster", "#F0D8AF"),
                 Style.Impressionism => Surface("Park ochre plaster", "#E4AC68", Pattern("Impressionism"), new Vector2(2, 2)),
                 Style.Expressionism => Surface("Expressionist waves", "#FFFFFF", Pattern("Expressionism"), new Vector2(1, 1)),
                 _ => Surface("Pop cream", "#EDC399")
             };
             var floor = style switch
             {
-                Style.Rococo => Surface("Palace marble", "#EBC6A3", Pattern("PalaceStone"), new Vector2(3, 2)),
                 Style.Impressionism => Surface("Park terracotta tile", "#FFFFFF", Pattern("Terracotta"), new Vector2(4, 3)),
                 Style.Expressionism => Surface("Indigo wave tiles", "#FFFFFF", Pattern("Indigo"), new Vector2(1, 1)),
                 _ => Surface("Aqua mosaic tile", "#FFFFFF", Pattern("Mosaic"), new Vector2(5, 4))
             };
             Block(room, "Floor", new Vector3(0, -.12f, depth / 2), new Vector3(width, .24f, depth), floor);
             Block(room, "Ceiling", new Vector3(0, height + .11f, depth / 2), new Vector3(width, .22f, depth),
-                style == Style.Expressionism ? Surface("Plum ceiling", "#644269") : Surface(style + " ceiling", style == Style.Rococo ? "#F4DDB9" : "#DCCBAD"));
+                style == Style.Expressionism ? Surface("Plum ceiling", "#644269") : Surface(style + " ceiling", "#DCCBAD"));
             Block(room, "Rear wall", new Vector3(0, height / 2, depth - .11f), new Vector3(width, height, .22f), wall);
             for (int sign = -1; sign <= 1; sign += 2)
             {
@@ -113,53 +116,10 @@ namespace NatureCalls.Editor
 
             switch (style)
             {
-                case Style.Rococo: Rococo(room, height); break;
                 case Style.Impressionism: Impressionism(room); break;
                 case Style.Expressionism: Expressionism(room); break;
                 case Style.PopArt: PopArt(room, height); break;
             }
-        }
-
-        private static void Rococo(Transform room, float height)
-        {
-            var oak = Surface("Gilt stall wood", "#654037");
-            var gilt = Surface("Moulded gold", "#BF8847");
-            var rose = Surface("Rose lacquer panel", "#A15C64");
-            Stall(room, "Palace left stall", -1.10f, oak);
-            Stall(room, "Palace right stall", 1.13f, oak);
-            var chandelier = ArtModel(room, "RococoChandelier", new Vector3(0, height -.015f, 2.80f));
-            chandelier.localScale = Vector3.one * 1.27f;
-            Lamp(room, "Chandelier warm light", new Vector3(0, height -1.25f, 2.80f), "#FFCE91", 2.7f, 6.5f);
-            BuildCurtains(room, oak, gilt);
-            Sink(room, new Vector3(-4.51f, 0, 3.32f), -90);
-            ArtModel(room, "RococoMirror", new Vector3(-4.88f,1.11f,3.32f), -90);
-            foreach (float z in new[] { 2.76f, 3.91f })
-                ArtModel(room, "RococoSconce", new Vector3(-4.89f, 1.63f, z), -90);
-            ArtModel(room, "TowelRail", new Vector3(-4.91f, .89f, 2.41f), -90);
-            ArtModel(room, "Toiletries", new Vector3(-4.60f, .96f, 3.63f), -90);
-            for (int i = -2; i <= 2; ++i)
-            {
-                var panelX = i * 1.95f;
-                Block(room, "Cream glazed wall panel", new Vector3(panelX, 1.12f, 7.455f), new Vector3(1.78f, 2.06f, .04f),
-                    Surface("Palace glazed tiles", "#EAD0A7", Pattern("Terracotta"), new Vector2(1.3f,1.5f)), false);
-                ArtModel(room, "RococoFrieze", new Vector3(panelX, 2.55f, 7.405f));
-            }
-            foreach (var h in new[] { .15f, 2.45f, 3.76f, 4.04f })
-            {
-                Block(room, "Rear cornice", new Vector3(0, h, 7.38f), new Vector3(10f, .07f, .16f), gilt, false);
-                for (int side = -1; side <= 1; side += 2)
-                    Block(room, "Side cornice", new Vector3(side * 4.985f, h, Depth/2), new Vector3(.16f,.07f,7.28f), gilt, false);
-            }
-            var wallCloth = Surface("Crimson wall damask", "#882B38", Pattern("Damask"), new Vector2(5,3));
-            foreach (int sign in new[] { -1, 1 })
-                Block(room, "Crimson side panel", new Vector3(sign*4.907f,1.31f,3.83f), new Vector3(.065f,2.31f,7.24f), wallCloth, false);
-            DrawPalaceBorder(room, gilt, rose);
-            Rug(room, "Palace velvet rug", new Vector3(-2.88f, .01f, 2.43f), new Vector2(1.24f,1.72f), rose, gilt);
-            PlaceProp<PlaceableItem>(room, "Folding screen", new Vector3(4.14f,0,3.43f), "RococoScreen", "搬起屏风", yaw: 73);
-            Block(room, "Display pedestal", new Vector3(4.24f,.54f, 6.49f), new Vector3(.61f,1.08f,.59f), oak);
-            Block(room, "Pedestal cap", new Vector3(4.24f,1.075f, 6.49f), new Vector3(.66f,.08f,.64f), gilt);
-            PlaceProp<PlaceableItem>(room, "Gilt ornament", new Vector3(4.24f,1.115f,6.49f), "RococoOrnament", "拿取金饰");
-            ConnectPlumbing(room);
         }
 
         private static void ConfigureGardenWall(Transform room, float height, Material wall)
@@ -262,8 +222,13 @@ namespace NatureCalls.Editor
         }
 
         private static void Stall(Transform room, string name, float x, Material shade, bool skew = false)
+            => Stall(room, name, new Vector3(x,0,4.93f), 0, shade, skew, true);
+
+        private static Transform Stall(Transform room, string name, Vector3 position, float yaw,
+            Material shade, bool skew, bool initiallyOpen)
         {
-            var stall = Node(room,name,new Vector3(x,0,4.93f));
+            var stall = Node(room,name,position);
+            stall.localRotation = Quaternion.Euler(0,yaw,0);
             var door = stall.gameObject.AddComponent<StallDoor>();
             var hinge=Node(stall,"Hinge",new Vector3(-.92f,0,0));
             door.DoorLeaf = door.DoorColliderPivot = hinge;
@@ -281,8 +246,9 @@ namespace NatureCalls.Editor
             Block(stall,"Stall back",new Vector3(0,1.09f,2.43f),new Vector3(1.90f,2.18f,.09f),shade);
             ToiletAt(stall,new Vector3(0,0,1.84f), warped: skew);
             using var serialized = new SerializedObject(door);
-            serialized.FindProperty("initialState").enumValueIndex = (int)StallDoorState.Open;
+            serialized.FindProperty("initialState").enumValueIndex = (int)(initiallyOpen ? StallDoorState.Open : StallDoorState.Closed);
             serialized.ApplyModifiedPropertiesWithoutUndo();
+            return stall;
         }
 
         private static void ToiletAt(Transform root, Vector3 location, bool open = false, bool warped = false)
@@ -449,7 +415,7 @@ namespace NatureCalls.Editor
                 if(Physics.CheckCapsule(point+Vector3.down*.66f,point+Vector3.up*.45f,.28f))
                     throw new InvalidOperationException(style+" has a blocked main aisle");
             }
-            if (gallery.GetComponentsInChildren<Toilet>().Length!=5 || gallery.GetComponentsInChildren<StepStool>().Length!=2)
+            if (gallery.GetComponentsInChildren<Toilet>().Length!=4 || gallery.GetComponentsInChildren<StepStool>().Length!=2)
                 throw new InvalidOperationException("Gallery fixture count does not match its layout.");
         }
 
