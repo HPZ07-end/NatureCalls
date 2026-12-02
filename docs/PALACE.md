@@ -129,3 +129,8 @@ Reason:
 
 Human Approval:
 - 2026-12-03 本会话用户「在palace中修复门固定无法按E打开和关闭的问题，修复完传github」。
+
+
+## 2026-12-03 通用维修点
+
+新增水龙头可复用 Prefab、马桶三独立点、吊灯和壁炉配置接线。用户完整 I/D/S 分类见 Glossary；本轮实现范围、迁移边界、实际测试和 Semantic Diff 见 [维修实现](REPAIR.md)。增量入口为 `py -3 scripts/unity.py palace-repairs`。

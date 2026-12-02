@@ -15,6 +15,15 @@ namespace NatureCalls.Tests
 {
     public sealed class PalaceTests
     {
+        [UnityTearDown]
+        public IEnumerator Unload()
+        {
+            Match.End();
+            var scene=SceneManager.GetSceneByPath("Assets/Scenes/Palace.unity");
+            if(!scene.isLoaded)yield break;
+            if(SceneManager.sceneCount==1)SceneManager.CreateScene("Palace test cleanup");
+            yield return SceneManager.UnloadSceneAsync(scene);
+        }
         [UnityTest]
         public IEnumerator PalaceDoorsCanBeTargetedOpenedAndClosedFromBothSides()
         {
@@ -121,7 +130,7 @@ namespace NatureCalls.Tests
             {
                 Assert.That(roof.GetComponent<Renderer>().enabled,Is.True);
                 var p=new Vector3(roof.position.x,roof.position.y-roof.localScale.y/2-2,roof.parent.name=="Entrance hall"?1.2f:roof.position.z);
-                Assert.That(Physics.Raycast(p,Vector3.up,out var hit,6),Is.True,roof.parent.name);
+                Assert.That(Physics.Raycast(p,Vector3.up,out var hit,6,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore),Is.True,roof.parent.name);
                 Assert.That(hit.collider.transform,Is.EqualTo(roof));
                 Assert.That(Physics.Raycast(p,Vector3.down,4),Is.True,roof.parent.name);
             }
@@ -134,7 +143,7 @@ namespace NatureCalls.Tests
                 Assert.That(Physics.Raycast(spawn.position+Vector3.up,Vector3.down,1.2f),Is.True);
                 Assert.That(Physics.CheckCapsule(spawn.position+Vector3.up*.35f,spawn.position+Vector3.up*1.5f,.29f),Is.False);
             }
-            Assert.That(root.GetComponentsInChildren<LineRenderer>(true),Is.Empty,"Route markings must not appear anywhere in the Palace scene.");
+            Assert.That(root.GetComponentsInChildren<LineRenderer>(true).Where(line=>line.GetComponentInParent<RepairPoint>()==null),Is.Empty,"Only facility effects may use lines; route markings must not appear.");
             Assert.That(root.Find("Audience patrol route"),Is.Null);
             Assert.That(root.Find("Service route"),Is.Null);
             foreach(var (name, points) in new[]

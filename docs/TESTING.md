@@ -1,3 +1,5 @@
+2026-12-03 通用维修点：RepairPointTests 覆盖水龙头工具、状态/进度、中断、独占和独立点；HostRepairsPalaceFaucetThroughServerRequests 走真实 FacilitySync RPC 并检查服务器共享完成计数。最终综合 10/10、ProjectTests EditMode 6/6，附原 Palace 路线和门回归；日志与范围见 [维修实现](REPAIR.md)。
+
 2026-12-03 Palace 门：新增 `PalaceDoorsCanBeTargetedOpenedAndClosedFromBothSides`，检查每扇门两侧准星、反复开关、超距拒绝和共享快照恢复。Palace PlayMode 6/6、ProjectTests EditMode 6/6，日志与未验收项见 [Palace](PALACE.md)。
 
 # 测试与跨平台验证

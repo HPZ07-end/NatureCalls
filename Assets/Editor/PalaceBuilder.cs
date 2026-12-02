@@ -120,6 +120,7 @@ namespace NatureCalls.Editor
             foreach(var o in Openings)Node(doors,o.Name+$" ({o.Width:0.#} m)",o.Position);
             PrepareArt();
             Furnish(root);
+            PalaceRepairSetup.ConfigureScene(scene);
             var spawns=Node(root,"Spawn points",Vector3.zero);
             var world=new GameObject("Playground").AddComponent<Map.Playground>();
             world.PlayerPrefab=AssetDatabase.LoadAssetAtPath<GameObject>(PlayerAppearanceSetup.PlayerPath);

@@ -1054,7 +1054,10 @@ namespace NatureCalls.Tests
         public IEnumerator HostLoadsMap2AndGrantsSewerDescent() =>
             HostMap(3, "Assets/Scenes/Map2.unity");
 
-        private IEnumerator HostMap(int mapIndex, string mapPath)
+        [UnityTest]
+        public IEnumerator HostRepairsPalaceFaucetThroughServerRequests() => HostMap(6,"Assets/Scenes/Palace.unity",true);
+
+        private IEnumerator HostMap(int mapIndex, string mapPath, bool repairFaucet = false)
         {
             var outfit = (LocalProfile.OutfitIndex + 3) % world.OfflinePlayer.GetComponent<PlayerAppearance>().Catalog.Count;
             LocalProfile.SetAppearance(PlayerBodyType.Tall, outfit);
@@ -1132,6 +1135,29 @@ namespace NatureCalls.Tests
 
             // The global round clock and the needs start once everyone is on the map.
             Assert.That(room.RoundRemaining, Is.InRange(0, Match.RoundSeconds + MatchRules.CleanupSeconds + MatchRules.RevealSeconds));
+            if (repairFaucet)
+            {
+                var movement=avatar.GetComponent<Movement>();
+                var sync=avatar.GetComponent<FacilitySync>();
+                var faucet=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).Single(p=>p.InitiallyBroken);
+                var wrench=Object.FindFirstObjectByType<Wrench>();
+                yield return Teleport(movement,wrench.transform.position+Vector3.forward*.5f);
+                Assert.That(sync.RequestPickup(wrench),Is.True);yield return null;
+                Assert.That(wrench.PickedUpBy,Is.EqualTo(movement));
+                yield return Teleport(movement,faucet.AimPoint+Vector3.forward*.7f-Vector3.up*Movement.StandingEyeHeight);
+                Assert.That(sync.RequestInteract(faucet),Is.True);yield return null;
+                Assert.That(faucet.State,Is.EqualTo(RepairState.Repairing));
+                Assert.That(faucet.Repairer,Is.EqualTo(avatar.OwnerClientId+1));
+                Assert.That(sync.RequestInteract(faucet),Is.True);yield return null;
+                float repairDeadline=Time.realtimeSinceStartup+8;
+                while(faucet.State==RepairState.Repairing && Time.realtimeSinceStartup<repairDeadline)yield return null;
+                Assert.That(faucet.State,Is.EqualTo(RepairState.Normal));
+                yield return new WaitForSeconds(.2f);
+                Assert.That(Facilities.Current.TryGetShared(faucet,0,out var repairEntry),Is.True);
+                Assert.That(repairEntry.State,Is.EqualTo((ushort)RepairState.Normal));
+                Assert.That(Facilities.Current.TryGetShared(faucet,2,out var countEntry),Is.True);
+                Assert.That(countEntry.State,Is.EqualTo(1));
+            }
             yield return null;
             Assert.That(ClockLabel().enabled, Is.True, "The map HUD shows the round clock.");
             var needs = avatar.GetComponent<PlayerNeeds>();
