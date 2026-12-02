@@ -541,7 +541,7 @@ namespace NatureCalls.Input
             if (movement.IsTraversing) return false;
             RefreshFocus();
             if (Focus == null) return false;
-            if (needs != null && needs.Vomiting && Focus is not StallDoor && Focus is not Toilet) return false;
+            if (needs != null && needs.Vomiting && Focus is not StallDoor && Focus is not Door && Focus is not Toilet) return false;
             if (!Focus.Perform(Context())) return false;
             GetComponent<PlayerAppearance>()?.PlayReach();
             var avatar = GetComponent<Network.Avatar>();

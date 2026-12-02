@@ -1,3 +1,5 @@
+2026-12-03 Palace 门：新增 `PalaceDoorsCanBeTargetedOpenedAndClosedFromBothSides`，检查每扇门两侧准星、反复开关、超距拒绝和共享快照恢复。Palace PlayMode 6/6、ProjectTests EditMode 6/6，日志与未验收项见 [Palace](PALACE.md)。
+
 # 测试与跨平台验证
 
 2026-12-02 Palace 美术版：`PalaceHasCoveredZonesAndThePlayerCanWalkBothRoutes` 使用测试坐标覆盖家具摆放后原规划路线通行及标高，断言场景无路线节点或 LineRenderer。保留三梯上下、离线点击 Palace、现有离线与单进程 LAN Host 加载回归。Windows Unity 6000.3.26f1 PlayMode 5/5、ProjectTests EditMode 6/6，场景生成与 Validate 通过。Blender 源文件重开核对 33 个 FBX。见 [Palace 技术和验证记录](PALACE.md)。

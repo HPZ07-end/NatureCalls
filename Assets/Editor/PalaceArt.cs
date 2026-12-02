@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using NatureCalls.Facility;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -14,6 +15,7 @@ namespace NatureCalls.Editor
         private const string ArtPath = "Assets/Art/Palace";
         private static readonly Dictionary<string, GameObject> ArtPrefabs = new();
         private static readonly Dictionary<string, Material> ArtMaterials = new();
+        private static readonly HashSet<string> RoomDoors = new();
         // FBX maps the authored front (-Y) to +Z. These pieces use a -Z front in the placement plan.
         private static readonly HashSet<string> ForwardFacing = new()
         {
@@ -78,6 +80,7 @@ namespace NatureCalls.Editor
         {
             ArtPrefabs.Clear();
             ArtMaterials.Clear();
+            RoomDoors.Clear();
             foreach (string folder in new[] { "Materials", "Prefabs" })
                 if (!AssetDatabase.IsValidFolder(ArtPath + "/" + folder)) AssetDatabase.CreateFolder(ArtPath, folder);
 
@@ -208,8 +211,8 @@ namespace NatureCalls.Editor
 
             var foyer = art.Find("Entrance hall");
             Rug(foyer,"EntryMedallion",0,1.09f,2.1f,1.7f,0);
-            Place(foyer,"Door",new Vector3(-.51f,0,.19f),180,new Vector3(1.07f,1.33f,1));
-            Place(foyer,"Door",new Vector3(.51f,0,.19f),180,new Vector3(1.07f,1.33f,1));
+            PlaceDoor(foyer,"Entrance west",new Vector3(-1.01f,0,.19f),0,1.0f,3.27f,false);
+            PlaceDoor(foyer,"Entrance east",new Vector3(1.01f,0,.19f),180,1.0f,3.27f,false);
             Place(foyer,"DoorFrame",new Vector3(0,0,.19f),180,new Vector3(2.24f,3.35f,1.6f));
             Prop(foyer,"Bench",-5.2f,.47f,180,0);
             Prop(foyer,"Bench",5.2f,.47f,180,0);
@@ -371,8 +374,13 @@ namespace NatureCalls.Editor
                     edge = door.Center + door.Width / 2 + .27f;
                     if (door.Width < 2.05f && (service || wet) && edge + 1.0f < end)
                     {
-                        // Open leaf lies against the adjacent wall, outside the clear aperture.
-                        Place(parent,"Door",At(edge+.48f,0,.19f),yaw);
+                        if (RoomDoors.Add(door.Name))
+                        {
+                            float doorYaw = door.AlongX ? 0 : 90;
+                            var along = Quaternion.Euler(0,doorYaw,0)*Vector3.right;
+                            PlaceDoor(parent,door.Name,door.Position-along*(door.Width/2-.06f),
+                                doorYaw,door.Width-.12f,DoorHeight-.06f,true);
+                        }
                     }
                 }
                 Decorate(edge,end-.22f);
@@ -407,6 +415,23 @@ namespace NatureCalls.Editor
                     }
                 }
             }
+        }
+
+        private static void PlaceDoor(Transform parent, string name, Vector3 hinge, float yaw,
+            float width, float height, bool initiallyOpen)
+        {
+            var root = Node(parent, name + " door", hinge);
+            root.localRotation = Quaternion.Euler(0,yaw,0);
+            var pivot = Node(root,"Hinge",Vector3.zero);
+            Place(pivot,"Door",new Vector3(width/2,0,0),180,new Vector3(width/.93f,height/2.46f,1));
+            var panel = pivot.gameObject.AddComponent<BoxCollider>();
+            panel.center = new Vector3(width/2,height/2,0);
+            panel.size = new Vector3(width,height,.23f);
+            var door = root.gameObject.AddComponent<Door>();
+            door.Leaf = pivot;
+            door.Panel = panel;
+            door.InitiallyOpen = initiallyOpen;
+            door.SetOpen(initiallyOpen);
         }
 
         private static bool IsExterior(Zone zone,int side)
