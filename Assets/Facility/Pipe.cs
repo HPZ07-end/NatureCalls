@@ -32,6 +32,7 @@ namespace NatureCalls.Facility
         }
         private void Update()
         {
+            if(Map.PalaceRound.Current!=null)return;
             if (!authority || !HasSupply || !IsBlocked || fixtures.Count == 0) return;
             // 暂定，待用户确认：每秒 1/45，Unity frame sampling is bounded to one event per second.
             if (UnityEngine.Random.value < Time.deltaTime / PlumbingRules.BackflowDenominator) TriggerBackflow();

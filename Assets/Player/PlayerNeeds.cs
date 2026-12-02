@@ -96,6 +96,7 @@ namespace NatureCalls.Player
 
         private void Update()
         {
+            if(Map.PalaceRound.Current!=null)return;
             var appearance = GetComponent<PlayerAppearance>();
             var bodyType = appearance != null ? appearance.BodyType : LocalProfile.BodyType;
             if (Ticking)
@@ -183,12 +184,14 @@ namespace NatureCalls.Player
         public float CleaningSpeedMultiplier => InEndurance ? 1.4f : 1f;
         public MovementModifier GetModifier(Movement player)
         {
+            if(Map.PalaceRound.Current!=null)return new MovementModifier(1,0,false,false);
             float high = NeedsRules.Highest(Bladder, Bowel);
             return new MovementModifier((NeedsRules.BlocksRun(high) ? .8f : 1f) * (InEndurance ? 1.25f : 1f) * (ComfortBoostRemaining > 0 ? 1.2f : 1f), 0, false, NeedsRules.BlocksJump(high));
         }
         public bool AppliesTo(Movement player) => player == GetComponent<Movement>();
         public bool ModifyInput(Movement player, ref Vector2 input)
         {
+            if(Map.PalaceRound.Current!=null)return false;
             bool changed = false;
             if (IsOutOfControl && lossTarget != null)
             {

@@ -26,7 +26,16 @@ namespace NatureCalls.Editor
         {
             if(!AssetDatabase.IsValidFolder(MeshFolder))AssetDatabase.CreateFolder("Assets/Art/Palace","InteractionMeshes");
             var root=GameObject.Find("Palace").transform;
+            Get<Map.PalaceRound>(root);var roundView=Get<UI.PalaceRoundView>(root);
+            const string eyePath="Assets/Materials/Palace/ObserverEye.mat";
+            var eyeMaterial=AssetDatabase.LoadAssetAtPath<Material>(eyePath);
+            if(eyeMaterial==null){eyeMaterial=new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Materials/Palace/ObserverEye.shader"));AssetDatabase.CreateAsset(eyeMaterial,eyePath);}
+            roundView.ObserverMaterial=eyeMaterial;
+            foreach(var repair in root.GetComponentsInChildren<RepairPoint>(true))repair.InitiallyBroken=false;
+            var catalog=AssetDatabase.LoadAssetAtPath<Map.MapCatalog>(LobbyFlowBuilder.MapCatalogPath);
+            if(catalog!=null){for(int i=0;i<catalog.Count;i++)if(catalog[i].ScenePath==PalaceBuilder.ScenePath)catalog[i].RoundSeconds=Map.PalaceRound.Duration;EditorUtility.SetDirty(catalog);}
             var world=Object.FindFirstObjectByType<Map.Playground>();
+            var worldSettings=new SerializedObject(world);worldSettings.FindProperty("startOfflineRoundOnDirectPlay").boolValue=true;worldSettings.ApplyModifiedPropertiesWithoutUndo();
             var art=root.Find("Palace art");
             var props=art.Cast<Transform>().SelectMany(room=>room.Cast<Transform>()).ToArray();
             var switches=new Dictionary<string,int>();
@@ -76,6 +85,9 @@ namespace NatureCalls.Editor
             var shape=Get<BoxCollider>(t);shape.size=size;
             if(visual && t.GetComponent<MeshFilter>()==null)
             {
+                var controls=t.Cast<Transform>().Where(child=>child.name=="Control").ToArray();
+                foreach(var duplicate in controls.Skip(1))Object.DestroyImmediate(duplicate.gameObject);
+                if(controls.Length>0){controls[0].localScale=size;return shape;}
                 var cube=GameObject.CreatePrimitive(PrimitiveType.Cube);cube.name="Control";cube.transform.SetParent(t,false);cube.transform.localScale=size;
                 Object.DestroyImmediate(cube.GetComponent<Collider>());cube.GetComponent<Renderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Palace/Materials/Gilt.mat");
             }

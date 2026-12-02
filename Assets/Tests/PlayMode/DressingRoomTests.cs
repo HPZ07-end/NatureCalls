@@ -1136,12 +1136,13 @@ namespace NatureCalls.Tests
 
 
             // The global round clock and the needs start once everyone is on the map.
-            Assert.That(room.RoundRemaining, Is.InRange(0, Match.RoundSeconds + MatchRules.CleanupSeconds + MatchRules.RevealSeconds));
+            Assert.That(room.RoundRemaining, Is.InRange(0, PalaceRound.Current!=null?PalaceRound.Duration:Match.RoundSeconds + MatchRules.CleanupSeconds + MatchRules.RevealSeconds));
             if (repairFaucet)
             {
                 var movement=avatar.GetComponent<Movement>();
                 var sync=avatar.GetComponent<FacilitySync>();
-                var faucet=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).Single(p=>p.InitiallyBroken);
+                var faucet=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(p=>p.name=="FaucetPoint" && p.AffectedSink.transform.parent.name=="WC");
+                Assert.That(faucet.Break(),Is.True);
                 var wrench=Object.FindFirstObjectByType<Wrench>();
                 yield return Teleport(movement,wrench.transform.position+Vector3.forward*.5f);
                 Assert.That(sync.RequestPickup(wrench),Is.True);yield return null;
@@ -1181,7 +1182,8 @@ namespace NatureCalls.Tests
                 Assert.That(flower.PickedUpBy,Is.SameAs(movement));Assert.That(flower.GetComponent<HeldItemVisual>().Visual,Is.Not.Null);
             }
             yield return null;
-            Assert.That(ClockLabel().enabled, Is.True, "The map HUD shows the round clock.");
+            if(PalaceRound.Current==null)Assert.That(ClockLabel().enabled, Is.True, "The map HUD shows the round clock.");
+            else Assert.That(Object.FindFirstObjectByType<PalaceRoundView>(),Is.Not.Null);
             var needs = avatar.GetComponent<PlayerNeeds>();
             Assert.That(needs.Ticking, Is.True, "The host runs every player's needs.");
             float elapsedNeeds = Mathf.Max(0, 20 - (float)room.RoundRemaining);
@@ -1199,6 +1201,22 @@ namespace NatureCalls.Tests
             yield return new WaitForSeconds(.2f);
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(mapPath), "A threshold does not end the versus match.");
             Assert.That(room.VersusPhase.Value, Is.EqualTo(MatchPhase.Playing));
+            if(PalaceRound.Current!=null)
+            {
+                var round=PalaceRound.Current;
+                Assert.That(round.IsAuthority,Is.True);Assert.That(round.PlannedVisits,Is.InRange(2,3));
+                Assert.That(MatchDirector.EventSerial,Is.Zero);
+                round.RecordMess();round.Advance(round.ObserverStarts[0]+2-round.Elapsed);Facilities.Current.PublishShared();
+                Assert.That(Facilities.Current.TryGetShared(round,3,out var collapse),Is.True);Assert.That(collapse.State,Is.GreaterThan(0));
+                Assert.That(Facilities.Current.TryGetShared(round,4,out var observer),Is.True);Assert.That(observer.State,Is.EqualTo(10000));
+                Assert.That(Facilities.Current.TryGetShared(round,6,out var visits),Is.True);Assert.That(visits.State,Is.InRange(2,3));
+                round.Advance(PalaceRound.Duration);
+                Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Succeeded));
+                yield return null;room.ReturnFromPalace();
+                deadline=Time.realtimeSinceStartup+4;
+                while(SceneManager.GetActiveScene().path!=ScenePath && Time.realtimeSinceStartup<deadline)yield return null;
+                Assert.That(SceneManager.GetActiveScene().path,Is.EqualTo(ScenePath));Assert.That(room.Phase.Value,Is.EqualTo(LobbyPhase.Waiting));yield break;
+            }
             // Force the shortened match end, then observe Ended before the 8-second settlement hold.
             LobbyRoom.SettlementDurationSeconds = 0;
             room.EndForTests(MatchWinner.Keepers);

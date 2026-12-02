@@ -28,6 +28,7 @@ namespace NatureCalls.UI
 
         private void Update()
         {
+            if(PalaceRound.Current!=null){SetBarsHidden(true);return;}
             if (world == null) world = FindFirstObjectByType<Playground>();
             var target = world != null && world.Camera != null ? world.Camera.Target : null;
             var needs = target != null ? target.GetComponent<PlayerNeeds>() : null;

@@ -16,7 +16,7 @@ namespace NatureCalls.Facility
         {
             if(!CanInteract(c))return false;
             if(c.Online)return c.Requests!=null && c.Requests.RequestInteract(this);
-            IsOpen=!IsOpen;return true;
+            IsOpen=!IsOpen;Map.PalaceRound.Current?.RecordUse(this);return true;
         }
         private void Update()
         {

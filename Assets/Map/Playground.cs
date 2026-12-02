@@ -54,14 +54,14 @@ namespace NatureCalls.Map
             if (Match.Mode == MatchMode.Offline && OfflinePlayer != null)
             {
                 RoleRegistry.Clear();
-                RoleRegistry.Set(OfflinePlayer, MatchDirector.ForceSaboteur || MatchDirector.CommandLineSaboteur ? PlayerRole.Saboteur : PlayerRole.Keeper);
+                RoleRegistry.Set(OfflinePlayer, PalaceRound.Current==null && (MatchDirector.ForceSaboteur || MatchDirector.CommandLineSaboteur) ? PlayerRole.Saboteur : PlayerRole.Keeper);
                 OfflinePlayer.GetComponent<PlayerNeeds>()?.BeginRound(Random.value);
             }
         }
         private void Update()
         {
             var needs = Match.Mode == MatchMode.Offline && OfflinePlayer != null ? OfflinePlayer.GetComponent<PlayerNeeds>() : null;
-            if (Match.Mode == MatchMode.Offline) Match.SetTidiness(MatchRules.Tidiness(DirtField.Total()));
+            if (PalaceRound.Current==null && Match.Mode == MatchMode.Offline) Match.SetTidiness(MatchRules.Tidiness(DirtField.Total()));
             Match.TickOfflineRound();
         }
 
@@ -84,6 +84,7 @@ namespace NatureCalls.Map
             mess.SetSource(source);
             if (kind == MessKind.Backflow && toiletIndex >= 0 && toiletIndex < stableToilets.Length) stableToilets[toiletIndex].SetBackflowShared(true);
             messes.Add(mess);
+            PalaceRound.Current?.RecordMess();
             MatchStats.Count(MatchStatKind.MessProduced);
             if (kind == MessKind.Accident) MatchStats.Count(MatchStatKind.Accident);
             if (kind == MessKind.Vomit) MatchStats.Count(MatchStatKind.Vomit);

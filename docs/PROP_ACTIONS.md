@@ -6,7 +6,7 @@
 
 E 操作准星所指且可触及的道具：椅子、扶手椅、沙发、长凳和浴缸坐入；床躺下；柜子开关双门；窗帘开合；水龙头开关；墙边金色开关控制对应灯具；壁炉开关；小物件与桌架搬起。坐躺期间 E 起身，恢复进入前的位置和朝向；若站位被挡则暂不释放占用，避免站入家具内部。手中物件用 F 放置，沿用既有 R 丢掷/摆放分派，一次只持一件。
 
-马桶接入现有 C/V 如厕过程、占用与起身释放，保留原来的自由摆位规则。WC 水箱拉手 E 冲水，实际清空碗内内容并播放旋流。水龙头开启且无故障时，洗手台可继续使用原洗手/水桶接水动作。初始漏水水龙头先按上轮维修规则修好，再开启正常水流。
+马桶接入现有 C/V 如厕过程、占用与起身释放，保留原来的自由摆位规则。WC 水箱拉手 E 冲水，实际清空碗内内容并播放旋流。水龙头开启且无故障时，洗手台可继续使用原洗手/水桶接水动作。PalaceRound 接入后各维修点初始正常，首次随机故障时先按维修规则修好，再开启正常水流（见 PALACE_RUNTIME.md）。
 
 现有模型的操作覆盖：Chair、Armchair、Sofa、Bench、Bed、Bath 使用家具姿态；Cabinet、Wardrobe 使用双柜门；CoffeeTable、DiningTable、Desk、Worktable、Bookcase、StorageRack、Flowers、Barrel、Crate、Candelabrum 使用单件搬放；Window 的布面使用 Curtain/ScreenSlide；Sconce、Chandelier、Fireplace 使用开关；Mirror 真实反射；Sink、Toilet、Cistern 使用水设施与如厕交互。原 Palace Door 保持开关。缺失的图鉴物品没有凭空补模；建筑地板、墙板、门框等不变成拾取物。
 

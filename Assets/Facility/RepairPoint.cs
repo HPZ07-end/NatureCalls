@@ -81,6 +81,7 @@ namespace NatureCalls.Facility
         public void Advance(float seconds)
         {
             if (!IsAuthority || State != RepairState.Repairing) return;
+            if(Map.PalaceRound.Current?.Ended==true || worker!=null && worker.GetComponent<Posture>().IsResting){Interrupt();return;}
             if (!CanWork(worker)) { Interrupt(); return; }
             Progress = Mathf.Clamp01(Progress + Mathf.Max(0, seconds) / Mathf.Max(.1f, Config.Duration));
             if (Progress < 1) return;

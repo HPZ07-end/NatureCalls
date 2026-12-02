@@ -22,7 +22,7 @@ namespace NatureCalls.Player
         public static MatchWinner Winner { get; internal set; }
         public static string EndReason { get; internal set; } = "";
         public static MatchSettlement Settlement { get; internal set; }
-        public static bool Versus => Phase == MatchPhase.Reveal || Phase == MatchPhase.Playing;
+        public static bool Versus => Map.PalaceRound.Current==null && (Phase == MatchPhase.Reveal || Phase == MatchPhase.Playing);
         public static float OffsetFor(Movement player) => player != null && offsets.TryGetValue(player, out var offset) ? offset : 0f;
         public static void SetOffset(Movement player, float offset) { if (player != null) offsets[player] = offset; }
         public static float BowelMultiplier(Movement player) => Phase == MatchPhase.Playing ? Schedule.Multiplier(Elapsed, OffsetFor(player)) : 1f;

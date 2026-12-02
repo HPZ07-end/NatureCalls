@@ -23,7 +23,7 @@ namespace NatureCalls.Facility
         {
             if(!CanInteract(c))return false;
             if(c.Online)return c.Requests!=null && c.Requests.RequestInteract(this);
-            IsOn=!IsOn;Refresh();return true;
+            IsOn=!IsOn;Refresh();Map.PalaceRound.Current?.RecordUse(this);return true;
         }
         private void LateUpdate()=>Refresh();
         private void Refresh()

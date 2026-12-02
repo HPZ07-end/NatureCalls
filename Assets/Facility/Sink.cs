@@ -24,6 +24,7 @@ namespace NatureCalls.Facility
         {
             if (!CanInteract(context)) return false;
             if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
+            Map.PalaceRound.Current?.RecordUse(this);
             if (Item.FindCarriedBy(context.Player) is Bucket bucket)
             {
                 if (pipe != null && pipe.IsBlocked) { Backflow(); return true; }

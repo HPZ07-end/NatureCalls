@@ -116,6 +116,7 @@ namespace NatureCalls.Input
         private void OnApplicationFocus(bool focused) { if (!focused) Unlock(); }
         private void Update()
         {
+            if(PalaceRound.Current?.Ended==true)return;
             if (requested >= 0 && Time.time > requested + 2) requested = -1;
             RefreshAimPhase();
             if (!movement.Controlled)
@@ -211,6 +212,7 @@ namespace NatureCalls.Input
         }
         public bool TryToilet()
         {
+            if(PalaceRound.Current?.Ended==true)return false;
             if (needs != null && needs.Vomiting) return false;
             // Second C: the stool comes out now (looking down first is optional, it only shows the bowl).
             if (Phase == Stage.Squatting || Phase == Stage.Aiming) { if (Releasing) return false; BeginRelease(); return true; }
@@ -236,6 +238,7 @@ namespace NatureCalls.Input
         }
         public bool TryUrinate()
         {
+            if(PalaceRound.Current?.Ended==true)return false;
             if(posture.IsResting)return false;
             if (needs != null && needs.Vomiting) return false;
             // Second V: the stream starts and must run to the end.
@@ -541,6 +544,7 @@ namespace NatureCalls.Input
         /// <summary>E performs the facility selected by the crosshair (first person) or by proximity (seated, squatting, crawling, aiming).</summary>
         public bool TryInteract()
         {
+            if(PalaceRound.Current?.Ended==true)return false;
             if (movement.IsTraversing) return false;
             var resting=movement.GetComponent<FurniturePose>();
             if(resting!=null && resting.Seat!=null)return resting.Seat.Perform(Context());
@@ -556,6 +560,7 @@ namespace NatureCalls.Input
 
         public bool TryAction()
         {
+            if(PalaceRound.Current?.Ended==true)return false;
             if (needs != null && needs.Vomiting) return false;
             var stool = DressingRoomStool.CarriedBy(movement);
             if (stool != null) return stool.Place(movement);

@@ -33,4 +33,4 @@ MonoBehaviour:
     RoundSeconds: 180
   - DisplayName: Palace
     ScenePath: Assets/Scenes/Palace.unity
-    RoundSeconds: 180
+    RoundSeconds: 600

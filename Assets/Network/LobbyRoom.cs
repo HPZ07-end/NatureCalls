@@ -282,6 +282,14 @@ namespace NatureCalls.Network
                 player.GetComponent<NetworkObject>().SpawnAsPlayerObject(member.ClientId, true);
             }
             // The global round clock and everyone's needs start once everyone is on the map.
+            if(PalaceRound.Current!=null)
+            {
+                RoundEndTime.Value=NetworkManager.ServerTime.Time+PalaceRound.Duration;
+                VersusPhase.Value=MatchPhase.Playing;VersusElapsed.Value=0;Roles.Clear();nextRandomEvent=-1;
+                foreach(var member in Members)Roles.Add(new MatchRoleEntry{ClientId=member.ClientId,Role=PlayerRole.Keeper});
+                foreach(var player in FindObjectsByType<NeedsSync>(FindObjectsSortMode.None))player.BeginNeeds();
+                PalaceRound.Current.BeginRound();return;
+            }
             RoundEndTime.Value = NetworkManager.ServerTime.Time + RevealDurationSeconds + Match.RoundSeconds + CleanupDurationSeconds;
             VersusPhase.Value = MatchPhase.Reveal; VersusElapsed.Value = 0; VersusTidiness.Value = 100; nextRandomEvent = NetworkManager.ServerTime.Time + UnityEngine.Random.Range(MatchRules.RandomEventMinSeconds, MatchRules.RandomEventMaxSeconds);
             Roles.Clear();
@@ -295,6 +303,12 @@ namespace NatureCalls.Network
             if (IsServer && Phase.Value == LobbyPhase.Departing && Time.unscaledTime > departureDeadline)
             { EndRound("转场等待超时，已返回准备房，请重试。"); return; }
             if (Phase.Value != LobbyPhase.InGame) return;
+            if(PalaceRound.Current!=null)
+            {
+                if(IsServer && PalaceRound.Current.Phase!=PalaceRoundPhase.Waiting)
+                {VersusElapsed.Value=PalaceRound.Current.Elapsed;VersusPhase.Value=PalaceRound.Current.Ended?MatchPhase.Ended:MatchPhase.Playing;}
+                return;
+            }
             ApplyPublishedMatch();
             if (!IsServer) return;
             if (settlementPending) { if (NetworkManager.ServerTime.Time >= settlementUntil) EndRoundNow(); return; }
@@ -334,6 +348,12 @@ namespace NatureCalls.Network
 
         // The round is over: everyone goes back to the DressingRoom and stays in the room for another round.
         private void EndRound(string message) { MatchContext.EndReason = message; EndRoundNow(); }
+        public void ReturnFromPalace()=>ReturnFromPalaceRpc();
+        [Rpc(SendTo.Server,InvokePermission=RpcInvokePermission.Everyone)]
+        private void ReturnFromPalaceRpc(RpcParams rpc=default)
+        {
+            if(PalaceRound.Current?.Ended==true && TryGetMember(rpc.Receive.SenderClientId,out _))EndRound(PalaceRound.Current.ResultText);
+        }
 
         private void EndRoundNow()
         {

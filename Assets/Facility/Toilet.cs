@@ -169,6 +169,7 @@ namespace NatureCalls.Facility
             if (!CanSeat(player)) return false;
             Occupant = player;
             player.Enter(Anchor);
+            if(Map.Match.Mode!=Map.MatchMode.Networked)Map.PalaceRound.Current?.RecordUse(this);
             return true;
         }
 
