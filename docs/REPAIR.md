@@ -36,7 +36,7 @@ WC 南侧附近放置可拾取的扳手、疏通器、螺丝刀，复用原 Item
 
 先保存并关闭同工程 Unity GUI，再运行 `py -3 scripts/unity.py palace-repairs`，通过 Unity API 增量更新原 Palace 场景，保留原对象、场景与已有配置/Prefab GUID。完整 `palace` 生成入口也调用相同接线。不要手改 YAML。
 
-任务起点 `e11e7d3901177d0c343019ab0ffc51f66a7eee64`，公共 `origin/dev` 为 `27ff40dfd8b5591e3b56886e74264cf883e64497`，分支 `feat/palace-repair-points`。Windows x86_64，Unity 6000.3.26f1。
+任务起点 `e11e7d3901177d0c343019ab0ffc51f66a7eee64`，起始公共 `origin/dev` 为 `27ff40dfd8b5591e3b56886e74264cf883e64497`；提交时公共分支已通过 PR #60 集成原 Gallery/Palace 美术，最终核对并确认 `f841078b583527f33728e015b9bb89b3c9590e4a`，其 Glossary 与本任务继承的美术基线一致，无新增语义冲突，分支 `feat/palace-repair-points`。Windows x86_64，Unity 6000.3.26f1。
 
 场景生成与 Validate 通过：`Artifacts/20261202T171811Z-818e25-palace-repairs/`。PlayMode 首轮 4/6：全场初始故障导致 Host 立刻结束、楼顶射线命中维修触发器；修正后第二轮 5/6，剩余失败为旧测试把漏水 LineRenderer 也当路线标记。改为只禁止维修效果以外的线后，最终专项 7/7 通过：`Artifacts/20261202T171950Z-a401ab-test-playmode/`。
 
