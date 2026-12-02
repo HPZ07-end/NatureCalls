@@ -109,8 +109,10 @@ namespace NatureCalls.Facility
                     .OrderBy(value => value.distance))
                 {
                     if (self != null && value.transform.IsChildOf(self)) continue;
-                    var target = candidates.FirstOrDefault(item => item is InteractableComponent component
-                        ? component.Owns(value.transform) : value.transform == item.Target || value.transform.IsChildOf(item.Target));
+                    var target = candidates.Where(item => item is InteractableComponent component
+                        ? component.Owns(value.transform) : value.transform == item.Target || value.transform.IsChildOf(item.Target))
+                        .OrderByDescending(item => { int depth=0; for(var node=item.Target;node!=null;node=node.parent)depth++; return depth; })
+                        .ThenBy(item=>item.Priority).FirstOrDefault();
                     if (target != null) return target;
                 }
                 // Crosshair tolerance: about 6 degrees around the view ray, and only for targets already in reach

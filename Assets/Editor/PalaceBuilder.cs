@@ -129,6 +129,7 @@ namespace NatureCalls.Editor
             world.Camera=CopyCamera(scene);
             RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;RenderSettings.ambientLight=new Color(.44f,.43f,.42f);RenderSettings.fog=false;
             LobbyFlowBuilder.AddMatchHud();
+            PalacePropSetup.ConfigureScene(scene);
             Verify();
             RegisterMap();
             AssetDatabase.SaveAssets();

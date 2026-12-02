@@ -1,4 +1,5 @@
 using NatureCalls.Core;
+using System.Linq;
 using UnityEngine;
 
 namespace NatureCalls.Player
@@ -16,6 +17,22 @@ namespace NatureCalls.Player
         public PlayerBodyType BodyType { get; private set; }
         public bool HasRiggedBody => rigs != null && rigs.Length == 3;
         public Animator ActiveAnimator => HasRiggedBody ? rigs[(int)BodyType] : null;
+        public static Transform FindBone(Animator animator, HumanBodyBones bone)
+        {
+            if(animator==null)return null;
+            if(animator.isHuman)return animator.GetBoneTransform(bone);
+            // compat: the shipped three character rigs use named Generic bones.
+            string name=bone switch
+            {
+                HumanBodyBones.Hips=>"Pelvis",HumanBodyBones.Head=>"Head",
+                HumanBodyBones.RightHand=>"Hand.R",HumanBodyBones.LeftHand=>"Hand.L",
+                HumanBodyBones.RightUpperArm=>"UpperArm.R",HumanBodyBones.RightLowerArm=>"Forearm.R",
+                HumanBodyBones.LeftUpperLeg=>"Thigh.L",HumanBodyBones.RightUpperLeg=>"Thigh.R",
+                HumanBodyBones.LeftLowerLeg=>"Calf.L",HumanBodyBones.RightLowerLeg=>"Calf.R",
+                HumanBodyBones.LeftFoot=>"Foot.L",HumanBodyBones.RightFoot=>"Foot.R",_=>bone.ToString()
+            };
+            return animator.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==name);
+        }
         public Renderer OutfitRenderer { get; private set; }
 
         private static readonly int SpeedParameter = Animator.StringToHash("Speed");
@@ -76,11 +93,11 @@ namespace NatureCalls.Player
             var delta = position - previousPosition;
             previousPosition = position;
             delta.y = 0;
-            var airborne = movement.Controlled ? movement.Airborne : remoteAirborne;
+            var airborne = !posture.IsResting && (movement.Controlled ? movement.Airborne : remoteAirborne);
             var squatting = posture.IsSquatting;
             // Remote planar movement already arrives through NetworkTransform.
             var dt = Time.deltaTime;
-            var targetSpeed = squatting || delta.sqrMagnitude > .25f || dt <= 0 ? 0 : delta.magnitude / dt;
+            var targetSpeed = squatting || posture.IsResting || delta.sqrMagnitude > .25f || dt <= 0 ? 0 : delta.magnitude / dt;
             speed = Mathf.Lerp(speed, Mathf.Min(movement.Speed, targetSpeed), 1 - Mathf.Exp(-18 * dt));
             var animator = ActiveAnimator;
             animator.SetFloat(SpeedParameter, speed / movement.Speed);

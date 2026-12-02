@@ -134,3 +134,8 @@ Human Approval:
 ## 2026-12-03 通用维修点
 
 新增水龙头可复用 Prefab、马桶三独立点、吊灯和壁炉配置接线。用户完整 I/D/S 分类见 Glossary；本轮实现范围、迁移边界、实际测试和 Semantic Diff 见 [维修实现](REPAIR.md)。增量入口为 `py -3 scripts/unity.py palace-repairs`。
+
+
+## 2026-12-03 道具动作
+
+现有可交互模型接入坐躺、搬放、柜门/窗帘/灯具/龙头开关、如厕冲水及镜中持物。控制和占用状态、三体型截图、服务器请求回归及 Semantic Diff 见 [道具动作](PROP_ACTIONS.md)。

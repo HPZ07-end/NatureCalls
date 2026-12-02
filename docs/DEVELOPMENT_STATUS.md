@@ -1,3 +1,5 @@
+2026-12-03 Palace 现有道具交互（`feat/palace-prop-actions`，起点 `516b4be`）：椅子/沙发/长凳/浴缸坐入、床躺卧、柜门和窗帘开关、灯/壁炉/龙头开关、C/V 如厕及水箱 E 冲水、小物拾取和桌架搬放。新增独立 Seated/Lying 状态、三体型骨骼动作/过渡和恢复控制；手持模型绑定右手并在真实镜面可见，单件限制沿用原 Item。Unity API 增量生成和 Validate、Windows Unity 6000.3.26f1 PlayMode 15/15（含真实 Host RPC 与旧设施回归）、ProjectTests EditMode 6/6、Python 48/48 通过。仓库检查仅原有 work/pr50-merge/ 目录误报。实际截图已检查；双设备、构建、部署和真人键鼠未验收。Semantic-Diff: changed；记录见 [道具动作](PROP_ACTIONS.md)。
+
 2026-12-03 Palace 通用维修点第一轮（`feat/palace-repair-points`，起点 `e11e7d3`）：记录用户十一区域 I/D/S 分类，新增配置驱动 RepairPoint 三态、工具检查、自动进度、外部/离开/失去工具/断线中断、独占和服务器共享。厕所水龙头可用扳手修复漏水并恢复 Sink；马桶三独立点、吊灯及壁炉复用配置与功能绑定。现有美术模块加分类标签，但未把全图鉴物件都实现为可操作物。场景增量生成/Validate、PlayMode 综合 10/10（含 Host 真实维修 RPC 与旧设施回归）、ProjectTests EditMode 6/6、Python 48/48 通过。仓库检查仅原有 work/pr50-merge/ 目录误报。真实双端、观众 AI、完整任务目标和全部图鉴交互未执行。Semantic-Diff: changed；范围和详细限制见 [维修实现](REPAIR.md)。
 
 2026-12-03 Palace 门交互修复（分支 `fix/palace-door-interaction`，起点 `6936052`）：原静态门扇接入 E 开关、铰链和随动碰撞；打开后仍可瞄准关门且不挡窄走廊。复用统一交互与服务器设施状态同步，隔间门锁门规则保留。Windows Unity 6000.3.26f1 场景生成/Validate、PlayMode 6/6、ProjectTests EditMode 6/6 均通过。真人键鼠、双客户端门同步、构建和部署未执行。Semantic-Diff: changed（Palace），用户本会话明确要求；详见 [Palace 修复记录](PALACE.md)。

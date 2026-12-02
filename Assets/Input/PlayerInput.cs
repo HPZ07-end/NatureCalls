@@ -186,6 +186,8 @@ namespace NatureCalls.Input
         {
             if (movement == null || movement.IsTraversing) { Focus = null; FocusPrompt = ""; return; }
             var context = Context();
+            var rest=movement.GetComponent<FurniturePose>();
+            if(rest!=null && rest.Seat!=null){Focus=rest.Seat;FocusPrompt=rest.Seat.Prompt(context);return;}
             // First person: the crosshair (view ray). Seated, squatting, crawling or aiming: nearest by proximity.
             Ray? view = (posture.State == PostureState.Standing || IsToileting) && !movement.IsCrawling
                 ? movement.ViewRay : null;
@@ -234,6 +236,7 @@ namespace NatureCalls.Input
         }
         public bool TryUrinate()
         {
+            if(posture.IsResting)return false;
             if (needs != null && needs.Vomiting) return false;
             // Second V: the stream starts and must run to the end.
             if (Phase == Stage.Urinating) { if (UrineFlowing) return false; UrineFlowing = true; wetCount = 0; return true; }
@@ -533,12 +536,14 @@ namespace NatureCalls.Input
             cleaning = null; cleanElapsed = 0; Phase = Stage.None;
         }
 
-        private InteractionContext Context() => new InteractionContext(movement, Online ? facilities.OwnerClientId : 0, Online, facilities, Phase != Stage.None);
+        private InteractionContext Context() => new InteractionContext(movement, Online ? facilities.OwnerClientId : 0, Online, facilities, Phase != Stage.None || posture.IsResting);
 
         /// <summary>E performs the facility selected by the crosshair (first person) or by proximity (seated, squatting, crawling, aiming).</summary>
         public bool TryInteract()
         {
             if (movement.IsTraversing) return false;
+            var resting=movement.GetComponent<FurniturePose>();
+            if(resting!=null && resting.Seat!=null)return resting.Seat.Perform(Context());
             RefreshFocus();
             if (Focus == null) return false;
             if (needs != null && needs.Vomiting && Focus is not StallDoor && Focus is not Door && Focus is not Toilet) return false;

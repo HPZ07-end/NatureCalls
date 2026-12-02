@@ -1,0 +1,180 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.IO;
+using System.Linq;
+using NatureCalls.Core;
+using NatureCalls.Facility;
+using NatureCalls.Map;
+using NatureCalls.Player;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using PlayerInput=NatureCalls.Input.PlayerInput;
+
+namespace NatureCalls.Tests
+{
+    public sealed class PalaceActionTests
+    {
+        private Playground world;
+        private Movement player;
+        private PlayerInput input;
+        private InteractionContext Context=>new(player,0,false,null);
+        [UnitySetUp]
+        public IEnumerator Load()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/Palace.unity",new LoadSceneParameters(LoadSceneMode.Single));yield return null;
+            world=Object.FindFirstObjectByType<Playground>();player=world.OfflinePlayer;input=player.GetComponent<PlayerInput>();input.enabled=false;
+            Directory.CreateDirectory("Artifacts/PalaceActions");
+        }
+        [UnityTearDown]
+        public IEnumerator Unload()
+        {
+            Match.End();var scene=SceneManager.GetSceneByPath("Assets/Scenes/Palace.unity");
+            if(!scene.isLoaded)yield break;if(SceneManager.sceneCount==1)SceneManager.CreateScene("Action test cleanup");
+            yield return SceneManager.UnloadSceneAsync(scene);
+        }
+        private void Place(Vector3 p,Vector3 target)
+        {
+            var controller=player.GetComponent<CharacterController>();controller.enabled=false;player.transform.position=p;player.LookAt(target);controller.enabled=true;Physics.SyncTransforms();
+        }
+        [UnityTest]
+        public IEnumerator SitLieAndBathUseIndependentBodyPosesAndRestoreControl()
+        {
+            var appearance=player.GetComponent<PlayerAppearance>();
+            foreach(var body in new[]{PlayerBodyType.Swift,PlayerBodyType.Balanced,PlayerBodyType.Tall})
+            {
+                appearance.SetBodyType(body);yield return null;
+                foreach(string name in new[]{"Armchair","Bed","Bath"})
+                {
+                    var seat=Object.FindObjectsByType<FurnitureSeat>(FindObjectsSortMode.None).First(s=>s.name==name);
+                    var start=seat.Anchor.position+seat.transform.forward*(name=="Bed"?2.3f:name=="Bath"?1.5f:1.1f);start.y=PalaceBuilderFloor;
+                    Place(start,seat.Anchor.position);
+                    Assert.That(seat.Perform(Context),Is.True,name+" enter");yield return new WaitForSeconds(.55f);
+                    var expected=name=="Bed"?PostureState.Lying:PostureState.Seated;
+                    Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(expected));
+                    Assert.That(player.GetComponent<PlayerNeeds>().Toileting,Is.False,"Furniture does not start toileting.");
+                    Assert.That(input.TryToilet(),Is.False);Assert.That(input.TryUrinate(),Is.False);Assert.That(player.Jump(),Is.False);
+                    var position=player.transform.position;player.Move(Vector2.one,.3f);Assert.That(player.transform.position,Is.EqualTo(position));
+                    var animator=appearance.ActiveAnimator;
+                    var hips=PlayerAppearance.FindBone(animator,HumanBodyBones.Hips);
+                    Assert.That(Vector3.Distance(hips.position,seat.Anchor.position),Is.LessThan(.025f));
+                    if(name!="Bed")
+                    {
+                        var upper=PlayerAppearance.FindBone(animator,HumanBodyBones.RightUpperLeg);var lower=PlayerAppearance.FindBone(animator,HumanBodyBones.RightLowerLeg);
+                        Assert.That(Vector3.Dot((lower.position-upper.position).normalized,player.transform.forward),Is.GreaterThan(.9f),"Thigh is seated, not an idle standing pose.");
+                    }
+                    else Assert.That(Mathf.Abs(Vector3.Dot((PlayerAppearance.FindBone(animator,HumanBodyBones.Head).position-hips.position).normalized,Vector3.up)),Is.LessThan(.35f),"Body lies horizontally.");
+                    CapturePose(seat,$"{body}-{name}");
+                    Assert.That(input.TryInteract(),Is.True,"E stands up without needing to look back at the seat.");
+                    Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Standing));
+                    Assert.That(player.GetComponent<CharacterController>().enabled,Is.True);
+                    Assert.That(Vector3.Distance(player.transform.position,start),Is.LessThan(.01f));
+                    Assert.That(seat.Occupant,Is.Null);
+                }
+            }
+        }
+        [UnityTest]
+        public IEnumerator CabinetsMoveActualPanelsAndTapControlsWater()
+        {
+            foreach(var cabinet in Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None))
+            {
+                var point=cabinet.transform.position+cabinet.transform.forward*.8f;point.y=cabinet.transform.position.y+.04f;
+                Place(point,cabinet.AimPoint);
+                Assert.That(cabinet.Hinges.All(h=>h.GetComponentsInChildren<MeshRenderer>().Length>0),Is.True,"Door mesh parts exist.");
+                Assert.That(cabinet.Perform(Context),Is.True,cabinet.name+" feet="+player.transform.position+" box="+cabinet.Shape.bounds+" distance="+Vector3.Distance(player.ViewOrigin,cabinet.Shape.ClosestPoint(player.ViewOrigin)));yield return new WaitForSeconds(.5f);
+                Assert.That(cabinet.Hinges.All(h=>Quaternion.Angle(h.localRotation,Quaternion.identity)>100),Is.True);
+                Assert.That(cabinet.Perform(Context),Is.True,cabinet.name+" feet="+player.transform.position+" box="+cabinet.Shape.bounds+" distance="+Vector3.Distance(player.ViewOrigin,cabinet.Shape.ClosestPoint(player.ViewOrigin)));yield return new WaitForSeconds(.5f);
+                Assert.That(cabinet.Hinges.All(h=>Quaternion.Angle(h.localRotation,Quaternion.identity)<1),Is.True);
+            }
+            var tap=Object.FindObjectsByType<FixtureSwitch>(FindObjectsSortMode.None).First(s=>s.Sink!=null && !s.Sink.IsBroken);
+            var position=tap.Sink.transform.position+tap.Sink.transform.forward*.72f;position.y=PalaceBuilderFloor;
+            Place(position,tap.AimPoint);Assert.That(tap.Perform(Context),Is.True);yield return null;
+            Assert.That(tap.IsOn,Is.True);Assert.That(tap.Effect.activeSelf,Is.True);
+            var bucket=Object.FindFirstObjectByType<Bucket>();bucket.Take(player);
+            Assert.That(tap.Sink.Perform(Context),Is.True);Assert.That(bucket.HasWater,Is.True);
+            Assert.That(tap.Perform(Context),Is.True);yield return null;Assert.That(tap.Effect.activeSelf,Is.False);
+            Assert.That(tap.Sink.Perform(Context),Is.False,"Closed tap cannot supply water.");
+        }
+        [UnityTest]
+        public IEnumerator ToiletUsesRealBowlAndFlushAndReleasesThePlayer()
+        {
+            var toilet=Object.FindFirstObjectByType<Toilet>();
+            Place(toilet.transform.TransformPoint(new Vector3(0,.04f,.72f)),toilet.TargetCenter);
+            Assert.That(Toilet.AtPlayer(player),Is.SameAs(toilet));
+            Assert.That(input.TryToilet(),Is.True);Assert.That(player.Seat,Is.EqualTo(toilet.Anchor));
+            Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Squatting));
+            Assert.That(input.TryToilet(),Is.True);input.TickAim(6,Vector2.zero);yield return null;
+            Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Standing));Assert.That(toilet.IsOccupied,Is.False);
+            toilet.AddBowlStool();toilet.AddBowlUrine();
+            var flush=Object.FindObjectsByType<ToiletFlushButton>(FindObjectsSortMode.None).Single(f=>f.Toilet==toilet);
+            var p=flush.AimPoint+toilet.transform.forward*.55f;p.y=PalaceBuilderFloor;Place(p,flush.AimPoint);
+            Assert.That(flush.Perform(Context),Is.True);Assert.That(toilet.BowlStools,Is.Zero);Assert.That(toilet.BowlUrine,Is.False);Assert.That(toilet.FlushCount,Is.GreaterThan(0));
+        }
+        [UnityTest]
+        public IEnumerator OneHeldItemIsAttachedToHandAndRenderedInTheMirror()
+        {
+            var flower=Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None).First(p=>p.name=="Flowers");
+            var point=flower.transform.position+Vector3.forward*.7f;point.y=PalaceBuilderFloor;Place(point,flower.AimPoint);
+            Assert.That(flower.Pickup(player),Is.True);
+            var second=Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None).First(p=>p!=flower);
+            Assert.That(second.Pickup(player),Is.False);Assert.That(Item.CountCarriedBy(player),Is.EqualTo(1));
+            var mirror=Object.FindObjectsByType<PlanarMirror>(FindObjectsSortMode.None).First(m=>m.transform.parent.name=="Wardrobe");
+            point=mirror.Surface.transform.position-mirror.Surface.transform.forward*1.65f;point.y=PalaceBuilderFloor;Place(point,mirror.Surface.bounds.center);
+            yield return null;yield return null;yield return null;
+            var visual=flower.GetComponent<HeldItemVisual>();Assert.That(visual.Visual,Is.Not.Null);
+            Assert.That(visual.Visual.transform.parent,Is.EqualTo(PlayerAppearance.FindBone(player.GetComponent<PlayerAppearance>().ActiveAnimator,HumanBodyBones.RightHand)));
+            Assert.That(mirror.RenderReflection(),Is.True);
+            Assert.That((mirror.ReflectionCamera.cullingMask & (1<<NatureCalls.Camera.CameraController.LocalBodyLayer))!=0,Is.True);
+            Assert.That(visual.Visual.GetComponentsInChildren<Renderer>().Any(r=>GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(mirror.ReflectionCamera),r.bounds)),Is.True,"Hand-held object is inside the reflected camera frustum.");
+            SaveTexture(mirror.ReflectionCamera.targetTexture,"mirror-held-flower");
+            Capture(world.Camera.Output,"mirror-first-person");
+            Place(new Vector3(0,PalaceBuilderFloor,12),new Vector3(0,PalaceBuilderFloor,16));
+            Assert.That(flower.Place(player),Is.True,"F placement releases the hand.");yield return null;
+            Assert.That(Item.CountCarriedBy(player),Is.Zero);Assert.That(visual.Visual,Is.Null);
+        }
+        private void CapturePose(FurnitureSeat seat,string label)
+        {
+            var go=new GameObject("Action inspection camera");var camera=go.AddComponent<UnityEngine.Camera>();camera.CopyFrom(world.Camera.Output);camera.enabled=false;
+            camera.cullingMask|=1<<NatureCalls.Camera.CameraController.LocalBodyLayer;
+            camera.transform.position=seat.Anchor.position+seat.transform.right*2.6f+seat.transform.forward*1.4f+Vector3.up*1.1f;
+            if(seat.name=="Bath")camera.transform.position=seat.Anchor.position-seat.transform.right*1.8f+seat.transform.forward*.7f+Vector3.up*1.4f;
+            camera.transform.LookAt(seat.Anchor.position+Vector3.up*.25f);Capture(camera,label);Object.Destroy(go);
+        }
+        private static void Capture(UnityEngine.Camera camera,string name)
+        {
+            var texture=RenderTexture.GetTemporary(960,540,24);var old=camera.targetTexture;
+            camera.targetTexture=texture;camera.Render();SaveTexture(texture,name);camera.targetTexture=old;RenderTexture.ReleaseTemporary(texture);
+        }
+        private static void SaveTexture(RenderTexture texture,string name)
+        {
+            var previous=RenderTexture.active;RenderTexture.active=texture;var image=new Texture2D(texture.width,texture.height,TextureFormat.RGB24,false);
+            image.ReadPixels(new Rect(0,0,texture.width,texture.height),0,0);image.Apply();File.WriteAllBytes("Artifacts/PalaceActions/"+name+".png",image.EncodeToPNG());RenderTexture.active=previous;Object.Destroy(image);
+        }
+        private const float PalaceBuilderFloor=1.84f;
+        [UnityTest]
+        public IEnumerator EveryMovableObjectCanBePickedAndPlacedAndCurtainsAndLightsSwitch()
+        {
+            foreach(var item in Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None))
+            {
+                var original=item.transform.position;var rotation=item.transform.rotation;
+                var start=original+Vector3.forward*.65f;start.y=item.transform.parent!=null && item.transform.parent.name=="Entrance hall"?.04f:PalaceBuilderFloor;
+                Place(start,item.AimPoint);Assert.That(item.Pickup(player),Is.True,item.name+" pickup");
+                Place(new Vector3(0,PalaceBuilderFloor,29.5f),new Vector3(5,PalaceBuilderFloor,29.5f));
+                Assert.That(item.Place(player),Is.True,item.name+" placement on clear floor");yield return null;
+                item.Store(original);item.ApplySharedRest(original,rotation);
+            }
+            var curtain=Object.FindFirstObjectByType<Curtain>();Assert.That(curtain,Is.Not.Null);
+            var p=curtain.transform.position+curtain.transform.forward*.7f;p.y=curtain.transform.position.y-.66f+.04f;Place(p,curtain.AimPoint);
+            Assert.That(curtain.Perform(Context),Is.True);yield return new WaitForSeconds(1);Assert.That(curtain.Drawn,Is.True);
+            Assert.That(curtain.Perform(Context),Is.True);yield return new WaitForSeconds(1);Assert.That(curtain.Drawn,Is.False);
+            var light=Object.FindObjectsByType<FixtureSwitch>(FindObjectsSortMode.None).First(s=>s.Label=="灯");
+            p=light.transform.position+Vector3.right*.5f;p.y=light.transform.position.y-1.2f+.04f;Place(p,light.AimPoint);
+            Assert.That(light.Perform(Context),Is.True);yield return null;Assert.That(light.Effect.activeSelf,Is.False);
+            Assert.That(light.EmissiveParts.All(r=>!r.enabled),Is.True);
+        }
+    }
+}
+#endif

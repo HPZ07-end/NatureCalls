@@ -61,6 +61,7 @@ namespace NatureCalls.Editor
         public static void Map3Integration() { NatureCalls.Editor.Map3Integration.Apply(); Validate(); }
         public static void Map3Screenshots() { NatureCalls.Editor.Map3Integration.CaptureCheckScreenshots(); Validate(); }
         public static void PalaceRepairs() => PalaceRepairSetup.Apply();
+        public static void PalaceProps() => PalacePropSetup.Apply();
         public static void Palace() { PalaceBuilder.Build(); Validate(); }
         public static void Gallery() { GalleryBuilder.Apply(); Validate(); }
         public static void GalleryPalace() { GalleryBuilder.UpdatePalace(); Validate(); }

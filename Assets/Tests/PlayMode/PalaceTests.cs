@@ -143,7 +143,7 @@ namespace NatureCalls.Tests
                 Assert.That(Physics.Raycast(spawn.position+Vector3.up,Vector3.down,1.2f),Is.True);
                 Assert.That(Physics.CheckCapsule(spawn.position+Vector3.up*.35f,spawn.position+Vector3.up*1.5f,.29f),Is.False);
             }
-            Assert.That(root.GetComponentsInChildren<LineRenderer>(true).Where(line=>line.GetComponentInParent<RepairPoint>()==null),Is.Empty,"Only facility effects may use lines; route markings must not appear.");
+            Assert.That(root.GetComponentsInChildren<LineRenderer>(true).Where(line=>line.GetComponentInParent<RepairPoint>()==null && line.GetComponentInParent<FixtureSwitch>()==null),Is.Empty,"Only facility effects may use lines; route markings must not appear.");
             Assert.That(root.Find("Audience patrol route"),Is.Null);
             Assert.That(root.Find("Service route"),Is.Null);
             foreach(var (name, points) in new[]

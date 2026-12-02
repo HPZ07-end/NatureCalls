@@ -1056,8 +1056,10 @@ namespace NatureCalls.Tests
 
         [UnityTest]
         public IEnumerator HostRepairsPalaceFaucetThroughServerRequests() => HostMap(6,"Assets/Scenes/Palace.unity",true);
+        [UnityTest]
+        public IEnumerator HostUsesPalacePropsThroughServerRequests() => HostMap(6,"Assets/Scenes/Palace.unity",false,true);
 
-        private IEnumerator HostMap(int mapIndex, string mapPath, bool repairFaucet = false)
+        private IEnumerator HostMap(int mapIndex, string mapPath, bool repairFaucet = false, bool propActions = false)
         {
             var outfit = (LocalProfile.OutfitIndex + 3) % world.OfflinePlayer.GetComponent<PlayerAppearance>().Catalog.Count;
             LocalProfile.SetAppearance(PlayerBodyType.Tall, outfit);
@@ -1158,12 +1160,38 @@ namespace NatureCalls.Tests
                 Assert.That(Facilities.Current.TryGetShared(faucet,2,out var countEntry),Is.True);
                 Assert.That(countEntry.State,Is.EqualTo(1));
             }
+            if(propActions)
+            {
+                var movement=avatar.GetComponent<Movement>();var sync=avatar.GetComponent<FacilitySync>();
+                var seat=Object.FindObjectsByType<FurnitureSeat>(FindObjectsSortMode.None).First(s=>s.name=="Armchair");
+                var point=seat.Anchor.position+seat.transform.forward*1.1f;point.y=1.84f;
+                yield return Teleport(movement,point);
+                Assert.That(sync.RequestInteract(seat),Is.True);yield return new WaitForSeconds(.6f);
+                Assert.That(seat.Occupant,Is.SameAs(movement));Assert.That(avatar.SharedPosture.Value,Is.EqualTo(PostureState.Seated));
+                Assert.That(Facilities.Current.TryGetShared(seat,0,out var occupancy),Is.True);Assert.That(occupancy.Owner,Is.EqualTo(avatar.OwnerClientId+1));
+                Assert.That(sync.RequestInteract(seat),Is.True);yield return new WaitForSeconds(.2f);
+                Assert.That(seat.Occupant,Is.Null);Assert.That(avatar.SharedPosture.Value,Is.EqualTo(PostureState.Standing));
+                var cabinet=Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None).First(c=>c.transform.position.y>1);
+                point=cabinet.transform.position+cabinet.transform.forward*.8f;point.y=1.84f;yield return Teleport(movement,point);
+                Assert.That(sync.RequestInteract(cabinet),Is.True);yield return new WaitForSeconds(.5f);Assert.That(cabinet.IsOpen,Is.True);
+                Assert.That(Facilities.Current.TryGetShared(cabinet,0,out var doorValue),Is.True);Assert.That(doorValue.State,Is.EqualTo(1));
+                var flower=Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None).First(p=>p.name=="Flowers" && p.transform.position.y>1.8f);
+                point=flower.transform.position+Vector3.forward*.7f;point.y=1.84f;yield return Teleport(movement,point);
+                Assert.That(sync.RequestPickup(flower),Is.True);yield return null;yield return null;
+                Assert.That(flower.PickedUpBy,Is.SameAs(movement));Assert.That(flower.GetComponent<HeldItemVisual>().Visual,Is.Not.Null);
+            }
             yield return null;
             Assert.That(ClockLabel().enabled, Is.True, "The map HUD shows the round clock.");
             var needs = avatar.GetComponent<PlayerNeeds>();
             Assert.That(needs.Ticking, Is.True, "The host runs every player's needs.");
             float elapsedNeeds = Mathf.Max(0, 20 - (float)room.RoundRemaining);
             float urgencyBound = Mathf.Min(NeedsRules.UrgencyMax, NeedsRules.InitialUrgencyMax + elapsedNeeds * NeedsRules.UrgencyPerSecond + .1f);
+            if(MatchContext.Versus)
+            {
+                // Urge waves and the bladder replace the legacy single fixed-rate timer.
+                urgencyBound=NeedsRules.UrgencyMax;
+                Assert.That(needs.Urgency,Is.EqualTo(Mathf.Max(needs.Bladder,needs.Bowel)).Within(.001f));
+            }
             Assert.That(needs.Urgency, Is.InRange(0, urgencyBound), "Needs may grow while the map interaction checks run.");
 
             // Reaching a need threshold no longer ends an versus match.

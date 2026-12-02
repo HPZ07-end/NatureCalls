@@ -141,7 +141,7 @@ namespace NatureCalls.Network
         {
             if (!IsServer || player == null || id < 0 || id >= SharedInteractables.Count) return;
             var interactable = SharedInteractables[id];
-            var context = new InteractionContext(player, clientId, false, null, busy);
+            var context = new InteractionContext(player, clientId, false, null, busy || player.GetComponent<Posture>().IsResting);
             if (!interactable.CanInteract(context) || !interactable.Perform(context)) return;
             PublishShared();
             PublishItemTransfers();
