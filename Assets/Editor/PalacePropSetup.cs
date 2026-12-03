@@ -68,6 +68,7 @@ namespace NatureCalls.Editor
                 }
             }
             Toilet(root,props);
+            PalaceRepairSetup.Tools(root);
             // Reuse existing paper and bucket prefabs for actual toileting and water interactions.
             var supplies=Child(root,"Action supplies",Vector3.zero);
             Supply(supplies,"PaperRoll","Assets/Art/Gallery/Props/Paper roll.prefab",new Vector3(7.05f,PalaceBuilder.UpperLevel+.85f,25.45f));

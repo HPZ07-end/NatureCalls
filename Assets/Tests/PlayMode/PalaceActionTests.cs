@@ -155,6 +155,33 @@ namespace NatureCalls.Tests
         }
         private const float PalaceBuilderFloor=1.84f;
         [UnityTest]
+        public IEnumerator RepairToolsAreInsideSeparateCabinetsAndRequireOpening()
+        {
+            var tools=Object.FindObjectsByType<Item>(FindObjectsSortMode.None).Where(i=>i is Wrench || i is Plunger || i is Screwdriver).ToArray();
+            Assert.That(tools.Length,Is.EqualTo(3));
+            Assert.That(tools.Select(i=>i.PickupContainer).Distinct().Count(),Is.EqualTo(3));
+            foreach(var tool in tools)
+            {
+                var cabinet=tool.PickupContainer;Assert.That(cabinet,Is.Not.Null);
+                Assert.That(tool.transform.IsChildOf(cabinet.transform),Is.True);
+                var feet=cabinet.transform.TransformPoint(new Vector3(0,0,.85f));feet.y=PalaceBuilderFloor;
+                Place(feet,tool.AimPoint);Assert.That(tool.CanPickup(player),Is.False,"Closed cabinet: "+tool.name);
+                Assert.That(cabinet.Perform(Context),Is.True);yield return new WaitForSeconds(.6f);
+                var cameraObject=new GameObject("Cabinet inspection camera");var camera=cameraObject.AddComponent<UnityEngine.Camera>();
+                camera.cullingMask&=~(1<<NatureCalls.Camera.CameraController.LocalBodyLayer);
+                camera.transform.position=cabinet.transform.TransformPoint(new Vector3(0,.65f,1.8f));camera.transform.LookAt(cabinet.transform.TransformPoint(new Vector3(0,.5f,0)));
+                Capture(camera,"cabinet-"+tool.GetType().Name);Object.Destroy(cameraObject);
+                Place(feet,tool.AimPoint);Assert.That(tool.CanPickup(player),Is.True,tool.name);
+                Assert.That(InteractionRegistry.Resolve(Context,player.ViewRay),Is.SameAs(tool),"Open cabinet must allow targeting "+tool.name);
+                Assert.That(input.TryInteract(),Is.True);Assert.That(tool.PickedUpBy,Is.SameAs(player));
+                Assert.That(tool.Throw(player,Vector3.forward),Is.True);yield return null;
+                Assert.That(cabinet.Perform(Context),Is.True);
+                var dropped=tool.transform.position;var nearby=dropped-Vector3.forward*.5f;nearby.y=PalaceBuilderFloor;
+                Place(nearby,dropped);Assert.That(tool.Pickup(player),Is.True,"Dropped tool stays available after its original cabinet closes.");
+                tool.Store(dropped);
+            }
+        }
+        [UnityTest]
         public IEnumerator EveryMovableObjectCanBePickedAndPlacedAndCurtainsAndLightsSwitch()
         {
             foreach(var item in Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None))

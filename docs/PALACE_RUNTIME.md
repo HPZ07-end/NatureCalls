@@ -1,5 +1,35 @@
 # Palace 对局实现与验证
 
+## 2026-12-03 巨眼循环与柜内工具修订
+
+用户本轮明确要求：修复联机 Palace 选图；闭眼随机 25–40 秒、睁眼随机 6–10 秒并反复循环；维修工具分别放在柜内。起点 HEAD `dc1aa421c83c126378c0fdc17ae1af840037437f`，fetch 后公共 `origin/dev` 仍为 `f841078b583527f33728e015b9bb89b3c9590e4a`，已执行语义 sync/ack，无新增公共 Glossary 差异。继续当前功能分支修订，没有合并或重写历史，保留原有未跟踪 work 目录。
+
+PalaceRound 在权威端为整局生成独立随机的闭眼间隔与睁眼时长，开局同样先等待 25–40 秒，睁眼的 6–10 秒包含原有各 2 秒渐入/渐出。以本局结束截断最后一段。客户端继续只接收权威 EyeAlpha、访问计数及局内状态，不自行抽随机数；移除旧固定 ObserverDuration 与全局 2–3 次的调度，不增加如厕暂停或新的急迫规则。
+
+PalaceRepairSetup.Tools 经 Unity API 将扳手、疏通器、螺丝刀放入浴室、更衣室、书房的三个柜子，按模型包围盒等比缩放并居中于柜内。初始工具固定，开柜后可取出；取出后沿用 Item 的共享拾取、单件容量、丢掷与放置。Item.PickupContainer 只约束仍在该柜内的初始物品，不影响已拿出后丢在地上的工具。打开的柜体粗碰撞不再拦截柜内物品的交互命中。生成器复用既有柜门及道具资源，不更换场景或资源 GUID。
+
+联机选图：旧 Host 回归直接调用 ChooseMap，新增实际 EventSystem 射线命中及水面按钮点击；原代码在本机 Host 已通过。用户确认问题发生于远程三位数房间号。尝试只读查询课程服务器版本时 SSH 认证失败，尚无证据确认公网服务器版本，不能将旧目录猜测写成已证实根因。用户随后明确要求不再继续处理远程服务器，因此停止此项排查；未修改选图生产逻辑、未连接/重启/部署课程服务器，远程选图仍未解决。远程样式菜单的本机 Host 测试不代表公网三位数房间验收。
+
+验证：Windows x64、Unity 6000.3.26f1。首轮相关 PlayMode 14/15，旧 Host 维修用例直接取关闭柜中的扳手，被新规则拒绝；用例改为真实开柜、校验共享状态后再取工具。最终相关 PlayMode **15/15**（`Artifacts/20261203T031214Z-3847fd-test-playmode/`），完整 EditMode **70/70**（`Artifacts/20261203T031404Z-3ee0c8-test-editmode/`），Python **48/48**。最终工具放到柜底板后的 Unity API 生成/Validate 通过（`Artifacts/20261203T031656Z-a9f0a8-palace-props/`），柜内取出/丢掷/关柜后再拾取及 Host 开柜维修 **2/2**（`Artifacts/20261203T031802Z-cd6a99-test-playmode/`）。已实际查看 `Artifacts/PalaceActions/cabinet-Wrench.png`、`cabinet-Plunger.png`、`cabinet-Screwdriver.png`，确认柜门打开、各件工具放在底板上。git diff --check 通过。未执行新 Player 构建、双设备、公网房间或部署；本机 Host 和共享快照不能冒充这些验收。以下旧记录保留为当时版本的历史实绩。
+
+本次 Semantic-Diff: changed
+
+仓库检查 `scripts/check.py --require-generated` 已执行，失败项仅为任务前已存在的 `Tracked file missing from disk: work/pr50-merge/`；未修改或清理该目录。
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/GameFlow/PalaceRound/Observer
+- NatureCalls/Gameplay/Facility/Item
+
+Removed:
+- none
+
+Reason: 用户指定持续随机巨眼节奏及维修工具分柜放置；采用既有 Observer、Item、HingedContainer 名称，移除旧的 2–3 次调度和地面集中工具摆放，不新建同义职责。
+
+Human Approval: 2026-12-03 本会话用户三项修复要求第 2、3 项；同会话明确停止远程服务器排查。
+
 用户在本会话于 2026-12-03 授权替换 Palace runtime，明确移动增加怀疑值、十分钟成功且其他地图保留旧模式，并确认两个数值全队共享。权威定义见 [Glossary](../GLOSSARY.md) 的 PalaceRound 子树；本文记录实现与验证。
 
 先将既有道具交互提交 `31fb5317922f3de4070807933a8fb8d0ff19a8b3` 推送，并创建 [PR #61](https://github.com/HPZ07-end/NatureCalls/pull/61)。新对局分支 `feat/palace-ten-minute-round` 从该提交继续，公共 dev 同步基线 `f841078b583527f33728e015b9bb89b3c9590e4a`。保留原有未跟踪 work 目录。

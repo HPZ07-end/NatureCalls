@@ -140,17 +140,40 @@ namespace NatureCalls.Editor
             var prefab=PrefabUtility.SaveAsPrefabAsset(root,"Assets/Prefabs/Repair/Faucet.prefab");
             Object.DestroyImmediate(root); return prefab;
         }
-        private static void Tools(Transform root)
+        public static void Tools(Transform root)
         {
+            var cabinets=root.GetComponentsInChildren<HingedContainer>(true);
+            if(cabinets.Length==0)return; // Prop setup creates the working cabinet doors first.
             var old=root.Find("Repair tools"); if(old!=null) Object.DestroyImmediate(old.gameObject);
-            var stand=new GameObject("Repair tools").transform; stand.SetParent(root,false);
+            // Re-running setup replaces only these authored supplies, including unopened cabinet contents.
+            foreach(var item in root.GetComponentsInChildren<Item>(true).Where(i=>i.PickupContainer!=null).ToArray())Object.DestroyImmediate(item.gameObject);
+            Transform Cabinet(string room)=>cabinets.First(c=>c.transform.parent.name==room && c.name=="Cabinet").transform;
+            var stand=Cabinet("Bathroom");
             var wrench=(GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Gallery/Props/Tools-Wrench.prefab"),stand);
-            wrench.transform.localPosition=new Vector3(5.9f,PalaceBuilder.UpperLevel+.07f,19.4f);
+            PlaceTool(wrench,stand);
+            stand=Cabinet("Wardrobe");
             var plunger=(GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Gallery/Props/Tools-DrainAuger.prefab"),stand);
-            plunger.transform.localPosition=new Vector3(6.4f,PalaceBuilder.UpperLevel+.07f,19.4f);
+            PlaceTool(plunger,stand);
+            stand=Cabinet("Library");
             var screwdriver=GameObject.CreatePrimitive(PrimitiveType.Cube); screwdriver.name="Screwdriver prototype";
-            screwdriver.transform.SetParent(stand,false); screwdriver.transform.localPosition=new Vector3(6.9f,PalaceBuilder.UpperLevel+.1f,19.4f);
+            screwdriver.transform.SetParent(stand,false);
+            screwdriver.transform.localRotation=Quaternion.Euler(0,90,0);
             screwdriver.transform.localScale=new Vector3(.05f,.05f,.3f); screwdriver.AddComponent<Screwdriver>().PromptLabel="螺丝刀";
+            PlaceTool(screwdriver,stand);
+        }
+        private static void PlaceTool(GameObject tool,Transform cabinet)
+        {
+            tool.transform.localPosition=new Vector3(0,.3f,0);
+            var item=tool.GetComponent<Item>();item.PickupContainer=cabinet.GetComponent<HingedContainer>();
+            // Fit the complete visible model inside the cabinet, without distorting its proportions.
+            var renderers=tool.GetComponentsInChildren<Renderer>();var bounds=renderers[0].bounds;
+            foreach(var renderer in renderers.Skip(1))bounds.Encapsulate(renderer.bounds);
+            float scale=Mathf.Min(1,.9f/bounds.size.x,.45f/bounds.size.y,.36f/bounds.size.z);
+            tool.transform.localScale*=scale;
+            bounds=renderers[0].bounds;foreach(var renderer in renderers.Skip(1))bounds.Encapsulate(renderer.bounds);
+            // Cabinet mesh has its bottom shelf at .12 m with .12 m thickness.
+            tool.transform.position+=cabinet.TransformPoint(new Vector3(0,.18f+bounds.extents.y,.02f))-bounds.center;
+            var body=tool.GetComponent<Rigidbody>();if(body!=null){body.isKinematic=true;body.useGravity=false;}
         }
     }
 }

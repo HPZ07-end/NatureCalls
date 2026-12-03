@@ -1047,6 +1047,10 @@ namespace NatureCalls.Tests
             HostMap(6, "Assets/Scenes/Palace.unity");
 
         [UnityTest]
+        public IEnumerator HostClicksPalaceInRemoteWaterMenu() =>
+            HostMap(6, "Assets/Scenes/Palace.unity", lobbyMode:1);
+
+        [UnityTest]
         public IEnumerator HostLoadsGalleryThroughMapSelection() =>
             HostMap(5, "Assets/Scenes/Gallery.unity");
 
@@ -1059,10 +1063,15 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator HostUsesPalacePropsThroughServerRequests() => HostMap(6,"Assets/Scenes/Palace.unity",false,true);
 
-        private IEnumerator HostMap(int mapIndex, string mapPath, bool repairFaucet = false, bool propActions = false)
+        private IEnumerator HostMap(int mapIndex, string mapPath, bool repairFaucet = false, bool propActions = false, int lobbyMode=0)
         {
             var outfit = (LocalProfile.OutfitIndex + 3) % world.OfflinePlayer.GetComponent<PlayerAppearance>().Catalog.Count;
             LocalProfile.SetAppearance(PlayerBodyType.Tall, outfit);
+            if(lobbyMode==1)
+            {
+                var waterLobby=Object.FindFirstObjectByType<ToiletLobby>();waterLobby.Enter();waterLobby.Focus(1);
+                while(waterLobby.Transitioning)yield return null;
+            }
             lobby.OpenLobby();
             // A LAN room on this machine: the test must not depend on reaching Unity's Relay service.
             lobby.PreferLan = true;
@@ -1091,7 +1100,17 @@ namespace NatureCalls.Tests
             Assert.That(lobby.IsMapPanelOpen, Is.True);
             ShortenRound(room.Maps, 20, mapIndex);
             LobbyRoom.RevealDurationSeconds = 0;
-            lobby.ChooseMap(mapIndex);
+            if (mapPath == "Assets/Scenes/Palace.unity")
+            {
+                var waterLobby = Object.FindFirstObjectByType<ToiletLobby>();
+                while (waterLobby.Transitioning) yield return null;
+                yield return null;
+                Canvas.ForceUpdateCanvases();
+                foreach (var option in lobby.MapButtons)
+                    Assert.That(FloatingTarget(option, world.Camera.Output).target, Is.SameAs(option), option.name);
+                ClickFloating(lobby.MapButtons[mapIndex], world.Camera.Output);
+            }
+            else lobby.ChooseMap(mapIndex);
             yield return null; yield return null;
             Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.ConfirmingMap));
             Assert.That(room.SelectedMap.Value, Is.EqualTo(mapIndex));
@@ -1144,7 +1163,13 @@ namespace NatureCalls.Tests
                 var faucet=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(p=>p.name=="FaucetPoint" && p.AffectedSink.transform.parent.name=="WC");
                 Assert.That(faucet.Break(),Is.True);
                 var wrench=Object.FindFirstObjectByType<Wrench>();
-                yield return Teleport(movement,wrench.transform.position+Vector3.forward*.5f);
+                var cabinet=wrench.PickupContainer;
+                var approach=cabinet.transform.TransformPoint(new Vector3(0,0,.85f));approach.y=1.84f;
+                yield return Teleport(movement,approach);
+                Assert.That(wrench.CanPickup(movement),Is.False);
+                Assert.That(sync.RequestInteract(cabinet),Is.True);yield return new WaitForSeconds(.6f);
+                Assert.That(cabinet.IsOpen,Is.True);
+                Assert.That(Facilities.Current.TryGetShared(cabinet,0,out var cabinetState),Is.True);Assert.That(cabinetState.State,Is.EqualTo(1));
                 Assert.That(sync.RequestPickup(wrench),Is.True);yield return null;
                 Assert.That(wrench.PickedUpBy,Is.EqualTo(movement));
                 yield return Teleport(movement,faucet.AimPoint+Vector3.forward*.7f-Vector3.up*Movement.StandingEyeHeight);
@@ -1204,12 +1229,12 @@ namespace NatureCalls.Tests
             if(PalaceRound.Current!=null)
             {
                 var round=PalaceRound.Current;
-                Assert.That(round.IsAuthority,Is.True);Assert.That(round.PlannedVisits,Is.InRange(2,3));
+                Assert.That(round.IsAuthority,Is.True);Assert.That(round.PlannedVisits,Is.GreaterThan(10));
                 Assert.That(MatchDirector.EventSerial,Is.Zero);
                 round.RecordMess();round.Advance(round.ObserverStarts[0]+2-round.Elapsed);Facilities.Current.PublishShared();
                 Assert.That(Facilities.Current.TryGetShared(round,3,out var collapse),Is.True);Assert.That(collapse.State,Is.GreaterThan(0));
                 Assert.That(Facilities.Current.TryGetShared(round,4,out var observer),Is.True);Assert.That(observer.State,Is.EqualTo(10000));
-                Assert.That(Facilities.Current.TryGetShared(round,6,out var visits),Is.True);Assert.That(visits.State,Is.InRange(2,3));
+                Assert.That(Facilities.Current.TryGetShared(round,6,out var visits),Is.True);Assert.That(visits.State,Is.EqualTo(round.PlannedVisits));
                 round.Advance(PalaceRound.Duration);
                 Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Succeeded));
                 yield return null;room.ReturnFromPalace();

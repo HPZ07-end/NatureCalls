@@ -41,12 +41,20 @@ namespace NatureCalls.Tests
         {
             Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));Assert.That(round.Remaining,Is.InRange(598,600));
             Assert.That(Match.Mode,Is.EqualTo(MatchMode.Offline));Assert.That(Match.OfflineRemaining,Is.InRange(598,600));
-            Assert.That(round.PlannedVisits,Is.InRange(2,3));Assert.That(round.ObserverStarts.All(t=>t>0 && t+round.ObserverDuration<600),Is.True);
+            Assert.That(round.PlannedVisits,Is.GreaterThan(10));
+            float lastEnd=0;
+            for(int i=0;i<round.PlannedVisits;i++)
+            {
+                Assert.That(round.ObserverStarts[i]-lastEnd,Is.InRange(25,40));
+                Assert.That(round.ObserverDurations[i],Is.InRange(6,10));
+                lastEnd=round.ObserverStarts[i]+round.ObserverDurations[i];
+            }
+            Assert.That(round.ObserverStarts.Distinct().Count(),Is.EqualTo(round.PlannedVisits));
             Assert.That(MatchContext.Versus,Is.False);Assert.That(Object.FindFirstObjectByType<VersusHud>(),Is.Null);
             Assert.That(Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).All(p=>p.State==RepairState.Normal),Is.True);
             round.Advance(570);yield return null;
             Assert.That(Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).All(p=>p.State==RepairState.Broken),Is.True);
-            Assert.That(round.VisitsStarted,Is.EqualTo(round.PlannedVisits));Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));
+            Assert.That(round.VisitsStarted,Is.EqualTo(round.ObserverStarts.Count(t=>t<=round.Elapsed)));Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));
             Assert.That(MatchDirector.EventSerial,Is.Zero,"Old random events are not part of Palace.");
             Assert.That(round.Collapse,Is.Zero,"A maintenance fault is not a player-created mess.");
             var view=Object.FindFirstObjectByType<PalaceRoundView>();Assert.That(view.PlayerMarkers,Is.EqualTo(1));Assert.That(view.FaultMarkers,Is.GreaterThan(0));Capture("map-faults");

@@ -17,7 +17,6 @@ namespace NatureCalls.Map
         public float CollapsePerMess=5;
         public float WearLimit=8;
         public float FrequentUseWindow=12;
-        public float ObserverDuration=14;
         public PalaceRoundPhase Phase {get;private set;}
         public float Elapsed {get;private set;}
         public float Remaining=>Mathf.Max(0,Duration-Elapsed);
@@ -38,7 +37,9 @@ namespace NatureCalls.Map
         private readonly List<WearEntry> wear=new();
         private readonly Dictionary<Movement,Vector3> positions=new();
         private float[] visits=Array.Empty<float>();
+        private float[] visitDurations=Array.Empty<float>();
         public IReadOnlyList<float> ObserverStarts=>visits;
+        public IReadOnlyList<float> ObserverDurations=>visitDurations;
         private void Awake(){Current=this;IsAuthority=Match.Mode!=MatchMode.Networked;}
         private void Start(){if(Match.Mode!=MatchMode.Networked)BeginRound();}
         private void OnDestroy(){foreach(var entry in wear)if(entry.Point!=null)entry.Point.Completed-=OnRepaired;if(Current==this)Current=null;}
@@ -47,8 +48,15 @@ namespace NatureCalls.Map
         {
             if(!IsAuthority || Phase!=PalaceRoundPhase.Waiting)return;
             var random=new System.Random(seed==0?Environment.TickCount:seed);
-            PlannedVisits=random.Next(2,4);visits=new float[PlannedVisits];
-            for(int i=0;i<visits.Length;i++)visits[i]=35+(i+(float)random.NextDouble()*.65f)*((Duration-80)/visits.Length);
+            var starts=new List<float>();var durations=new List<float>();float next=0;
+            while(true)
+            {
+                next+=25+(float)random.NextDouble()*15;
+                if(next>=Duration)break;
+                float open=6+(float)random.NextDouble()*4;
+                starts.Add(next);durations.Add(open);next+=open;
+            }
+            visits=starts.ToArray();visitDurations=durations.ToArray();PlannedVisits=visits.Length;
             wear.Clear();positions.Clear();
             foreach(var point in FindObjectsByType<RepairPoint>(FindObjectsSortMode.None))
             {
@@ -93,11 +101,12 @@ namespace NatureCalls.Map
         {
             if(!IsAuthority || Phase!=PalaceRoundPhase.Playing)return;
             float previous=Elapsed;Elapsed=Mathf.Min(Duration,Elapsed+Mathf.Max(0,seconds));EyeAlpha=0;VisitsStarted=0;
-            foreach(float start in visits)
+            for(int i=0;i<visits.Length;i++)
             {
+                float start=visits[i],duration=visitDurations[i];
                 if(Elapsed>=start)VisitsStarted++;
                 float age=Elapsed-start;
-                if(age>=0 && age<ObserverDuration)EyeAlpha=Mathf.Max(EyeAlpha,Mathf.SmoothStep(0,1,Mathf.Min(age/2,(ObserverDuration-age)/2)));
+                if(age>=0 && age<duration)EyeAlpha=Mathf.Max(EyeAlpha,Mathf.SmoothStep(0,1,Mathf.Min(age/2,(duration-age)/2)));
             }
             foreach(var player in FindObjectsByType<Movement>(FindObjectsSortMode.None))
             {

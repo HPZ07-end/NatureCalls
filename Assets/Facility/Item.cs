@@ -32,6 +32,7 @@ namespace NatureCalls.Facility
         [Min(0)] public float PickupHeightOffset;
         [Tooltip("Check the standing reach of the character above this item's room floor.")]
         public Transform StandingReachFloor;
+        public HingedContainer PickupContainer;
         [Min(.1f)] public float ThrowSpeed = 4f;
         [Min(0)] public float ThrowUpwardSpeed = 1.5f;
         public Movement PickedUpBy { get; private set; }
@@ -43,6 +44,7 @@ namespace NatureCalls.Facility
         public bool IsPickedUp => PickedUpBy != null;
 
         public virtual bool CanPickup(Movement player) => !Stored && RemainingUses != 0 && !IsPickedUp && player != null &&
+            (PickupContainer == null || !transform.IsChildOf(PickupContainer.transform) || PickupContainer.IsOpen) &&
             Vector3.Distance(player.transform.position + Vector3.up * PickupHeightOffset, transform.position) <= InteractionDistance &&
             CanReachHeight(player) &&
             CountCarriedBy(player) < CarryCapacityPerPlayer;
