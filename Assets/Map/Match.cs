@@ -25,7 +25,7 @@ namespace NatureCalls.Map
         public static float RevealDurationSeconds { get; set; } = MatchRules.RevealSeconds;
         public static float RoundSecondsOverrideForTests { set { RoundSeconds = Mathf.Max(0.01f, value); if (phaseStart >= 0) offlineRoundEnd = phaseStart + RevealDurationSeconds + RoundSeconds + CleanupDurationSeconds; } }
         public static void BeginOfflineInCurrentSceneForTests() => BeginOfflineInCurrentScene();
-        public static double OfflineRemaining => Mode == MatchMode.Offline && offlineRoundEnd >= 0 ? RoundClock.Remaining(offlineRoundEnd, Time.timeAsDouble) : -1;
+        public static double OfflineRemaining => Mode != MatchMode.Offline ? -1 : PalaceRound.Current!=null ? PalaceRound.Current.Remaining : offlineRoundEnd >= 0 ? RoundClock.Remaining(offlineRoundEnd, Time.timeAsDouble) : -1;
         public static bool IsPlaying => MatchContext.Phase == MatchPhase.Playing;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -36,7 +36,7 @@ namespace NatureCalls.Map
             Prepare(mode, mapIndex, catalog[mapIndex].RoundSeconds);
             SceneManager.LoadScene(catalog[mapIndex].ScenePath, LoadSceneMode.Single);
         }
-        internal static void BeginOfflineInCurrentScene() { if (Mode == MatchMode.None) Prepare(MatchMode.Offline, -1, MatchRules.DefaultLengthSeconds); }
+        internal static void BeginOfflineInCurrentScene() { if (Mode == MatchMode.None) Prepare(MatchMode.Offline, -1, PalaceRound.Current!=null ? PalaceRound.Duration : MatchRules.DefaultLengthSeconds); }
         private static void Prepare(MatchMode mode, int mapIndex, float roundSeconds)
         {
             Mode = mode; MapIndex = mapIndex; RoundSeconds = Mathf.Max(1f, roundSeconds); offlineRoundEnd = -1; phaseStart = -1; settlementUntil = -1; nextRandomEvent = -1; ReturnMessage = "";
@@ -46,11 +46,13 @@ namespace NatureCalls.Map
         public static void StartOfflineRound()
         {
             if (Mode != MatchMode.Offline || phaseStart >= 0) return;
+            if(PalaceRound.Current!=null){PalaceRound.Current.BeginRound();return;}
             phaseStart = Time.timeAsDouble; offlineRoundEnd = phaseStart + RevealDurationSeconds + RoundSeconds + CleanupDurationSeconds; nextRandomEvent = phaseStart + UnityEngine.Random.Range(MatchRules.RandomEventMinSeconds, MatchRules.RandomEventMaxSeconds);
             MatchContext.Phase = MatchPhase.Reveal; MatchContext.Elapsed = 0; MatchContext.Tidiness = 100;
         }
         public static void TickOfflineRound()
         {
+            if(PalaceRound.Current!=null)return;
             if (Mode != MatchMode.Offline || phaseStart < 0) return;
             var now = Time.timeAsDouble;
             if (MatchContext.Phase == MatchPhase.Ended) { if (settlementUntil >= 0 && now >= settlementUntil) ReturnToDressingRoom(MatchContext.EndReason); return; } var since = now - phaseStart;

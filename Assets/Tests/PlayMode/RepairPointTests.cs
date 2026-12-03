@@ -38,7 +38,8 @@ namespace NatureCalls.Tests
             yield return null;
             var player=Object.FindFirstObjectByType<Playground>().OfflinePlayer;
             var input=player.GetComponent<PlayerInput>();input.enabled=false;
-            var point=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(p=>p.name=="FaucetPoint" && p.InitiallyBroken);
+            var point=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(p=>p.name=="FaucetPoint" && p.AffectedSink.transform.parent.name=="WC");
+            Assert.That(point.Break(),Is.True);
             point.enabled=false;point.enabled=true;
             Place(player,point.AimPoint);
             Assert.That(point.State,Is.EqualTo(RepairState.Broken));

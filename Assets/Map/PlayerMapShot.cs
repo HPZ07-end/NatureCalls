@@ -102,7 +102,20 @@ namespace NatureCalls.Map
             else
             {
                 yield return new WaitForEndOfFrame();
-                ScreenCapture.CaptureScreenshot(output);
+                if(args.Contains("-map-shot-offscreen") && world!=null && world.Camera.Output!=null)
+                {
+                    // Hidden Windows players may skip presenting their backbuffer. Render an explicit
+                    // target so unattended validation can distinguish that from a broken map camera.
+                    Canvas.ForceUpdateCanvases();
+                    var camera=world.Camera.Output;var previous=camera.targetTexture;var active=RenderTexture.active;
+                    var target=RenderTexture.GetTemporary(1280,720,24);
+                    camera.targetTexture=target;camera.Render();RenderTexture.active=target;
+                    var image=new Texture2D(1280,720,TextureFormat.RGB24,false);
+                    image.ReadPixels(new Rect(0,0,1280,720),0,0);image.Apply();System.IO.File.WriteAllBytes(output,image.EncodeToPNG());
+                    camera.targetTexture=previous;RenderTexture.active=active;RenderTexture.ReleaseTemporary(target);Destroy(image);
+                    Debug.Log("MAP_SHOT_OFFSCREEN|"+output);
+                }
+                else ScreenCapture.CaptureScreenshot(output);
             }
             for (int i = 0; i < 10; i++) yield return null;
             Application.Quit();

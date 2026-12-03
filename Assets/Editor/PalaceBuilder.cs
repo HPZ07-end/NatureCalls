@@ -157,6 +157,7 @@ namespace NatureCalls.Editor
             var entry=entries.SingleOrDefault(e=>e.ScenePath==ScenePath);
             if(entry==null){entry=new MapCatalog.Entry{ScenePath=ScenePath};entries.Add(entry);}
             entry.DisplayName="Palace";
+            entry.RoundSeconds=Map.PalaceRound.Duration;
             catalog.SetMaps(entries.ToArray());EditorUtility.SetDirty(catalog);
             EditorBuildSettings.scenes=EditorBuildSettings.scenes.Where(s=>s.path!=ScenePath)
                 .Append(new EditorBuildSettingsScene(ScenePath,true)).ToArray();

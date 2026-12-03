@@ -50,7 +50,7 @@ namespace NatureCalls.Network
             Facilities.Current?.ApplyAllFacilityState();
         }
 
-        private Facilities ServerFacilities() => IsServer ? Facilities.Current : null;
+        private Facilities ServerFacilities() => IsServer && Map.PalaceRound.Current?.Ended!=true ? Facilities.Current : null;
 
         /// <summary>Generic online request for a provider interactable (see Facilities.SharedInteractables). The server re-checks CanInteract.</summary>
         public bool RequestInteract(IInteractable interactable)
@@ -232,6 +232,7 @@ namespace NatureCalls.Network
             activeMode = urine ? (byte)4 : (byte)1; activeIndex = index; began = Time.time;
             GetComponent<PlayerNeeds>().Toileting = true;
             toilet.ApplySharedOccupant(movement);
+              Map.PalaceRound.Current?.RecordUse(toilet);
             host.PublishShared();
             SeatGrantedRpc(index);
         }

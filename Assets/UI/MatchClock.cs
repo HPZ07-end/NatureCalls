@@ -20,6 +20,7 @@ namespace NatureCalls.UI
 
         private void Update()
         {
+            if(PalaceRound.Current!=null){label.enabled=false;return;}
             var remaining = Remaining;
             label.enabled = remaining >= 0;
             if (remaining >= 0) label.text = "剩余时间  " + RoundClock.Format(remaining);

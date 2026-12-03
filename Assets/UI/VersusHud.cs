@@ -58,6 +58,7 @@ namespace NatureCalls.UI
 
         private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            if(PalaceRound.Current!=null)return;
             if (!Application.isEditor && Application.isBatchMode) return; // dedicated server: no HUD
             if (instance != null || FindFirstObjectByType<Playground>() == null) return;
             var go = new GameObject("Versus HUD");
