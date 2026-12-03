@@ -3,6 +3,7 @@ using System.Collections;
 using System.Linq;
 using NatureCalls.Map;
 using NatureCalls.Player;
+using NatureCalls.Facility;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -14,6 +15,63 @@ namespace NatureCalls.Tests
 {
     public sealed class PalaceTests
     {
+        [UnityTearDown]
+        public IEnumerator Unload()
+        {
+            Match.End();
+            var scene=SceneManager.GetSceneByPath("Assets/Scenes/Palace.unity");
+            if(!scene.isLoaded)yield break;
+            if(SceneManager.sceneCount==1)SceneManager.CreateScene("Palace test cleanup");
+            yield return SceneManager.UnloadSceneAsync(scene);
+        }
+        [UnityTest]
+        public IEnumerator PalaceDoorsCanBeTargetedOpenedAndClosedFromBothSides()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/Palace.unity",new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+            var input = player.GetComponent<PlayerInput>();
+            input.enabled = false;
+            var controller = player.GetComponent<CharacterController>();
+            var doors = Object.FindObjectsByType<Door>(FindObjectsSortMode.None);
+            Assert.That(doors.Length,Is.GreaterThan(2));
+            Assert.That(GameObject.Find("Palace").GetComponentsInChildren<Transform>()
+                .Where(t=>t.name=="Door").All(t=>t.GetComponentInParent<Door>()!=null),Is.True,
+                "Every visible Palace door must have an interaction.");
+            foreach (var door in doors)
+            {
+                foreach (int side in new[]{-1,1})
+                {
+                    foreach (bool open in new[]{false,true,false})
+                    {
+                        door.SetOpen(open);
+                        var target = door.Panel.bounds.center;
+                        target.y = door.transform.position.y + Movement.StandingEyeHeight;
+                        var normal = door.Leaf.forward * side;
+                        controller.enabled = false;
+                        player.transform.position = target + normal*.65f - Vector3.up*Movement.StandingEyeHeight;
+                        player.LookAt(target);
+                        controller.enabled = true;
+                        Physics.SyncTransforms();
+                        Assert.That(InteractionRegistry.Resolve(new InteractionContext(player,0,false,null),player.ViewRay),
+                            Is.SameAs(door),door.name+" crosshair, open="+open+", side="+side);
+                        Assert.That(input.TryInteract(),Is.True,door.name);
+                        Assert.That(door.IsOpen,Is.EqualTo(!open));
+                        Assert.That(door.Panel.enabled,Is.True,"Open leaf stays aimable and collision follows the hinge.");
+                        door.ApplyShared(0,new SharedFacilityValue((ushort)(open?1:0)));
+                        Assert.That(door.IsOpen,Is.EqualTo(open),"Peer snapshot restores the door pose.");
+                    }
+                }
+                controller.enabled = false;
+                player.transform.position = door.transform.position + Vector3.up*10;
+                controller.enabled = true;
+                Assert.That(door.Perform(new InteractionContext(player,0,false,null)),Is.False,"Out of reach must be rejected.");
+                door.SetOpen(door.InitiallyOpen);
+            }
+            Match.End();
+        }
+
         [UnityTest]
         public IEnumerator PalaceThreeStairsConnectLowerFoyerToSalonLibraryAndDining()
         {
@@ -72,7 +130,7 @@ namespace NatureCalls.Tests
             {
                 Assert.That(roof.GetComponent<Renderer>().enabled,Is.True);
                 var p=new Vector3(roof.position.x,roof.position.y-roof.localScale.y/2-2,roof.parent.name=="Entrance hall"?1.2f:roof.position.z);
-                Assert.That(Physics.Raycast(p,Vector3.up,out var hit,6),Is.True,roof.parent.name);
+                Assert.That(Physics.Raycast(p,Vector3.up,out var hit,6,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore),Is.True,roof.parent.name);
                 Assert.That(hit.collider.transform,Is.EqualTo(roof));
                 Assert.That(Physics.Raycast(p,Vector3.down,4),Is.True,roof.parent.name);
             }
@@ -85,7 +143,7 @@ namespace NatureCalls.Tests
                 Assert.That(Physics.Raycast(spawn.position+Vector3.up,Vector3.down,1.2f),Is.True);
                 Assert.That(Physics.CheckCapsule(spawn.position+Vector3.up*.35f,spawn.position+Vector3.up*1.5f,.29f),Is.False);
             }
-            Assert.That(root.GetComponentsInChildren<LineRenderer>(true),Is.Empty,"Route markings must not appear anywhere in the Palace scene.");
+            Assert.That(root.GetComponentsInChildren<LineRenderer>(true).Where(line=>line.GetComponentInParent<RepairPoint>()==null && line.GetComponentInParent<FixtureSwitch>()==null),Is.Empty,"Only facility effects may use lines; route markings must not appear.");
             Assert.That(root.Find("Audience patrol route"),Is.Null);
             Assert.That(root.Find("Service route"),Is.Null);
             foreach(var (name, points) in new[]

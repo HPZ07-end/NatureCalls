@@ -6,6 +6,7 @@ namespace NatureCalls.Facility
     /// <summary>Small, ray-addressable flush control. The toilet body is not a flush target.</summary>
     public sealed class ToiletFlushButton : InteractableComponent, IInteractableProvider
     {
+        public bool SnapOnStart = true;
         [SerializeField] private Toilet toilet;
         public Toilet Toilet => toilet != null ? toilet : GetComponentInParent<Toilet>();
         public override int Priority => 110;
@@ -25,7 +26,7 @@ namespace NatureCalls.Facility
         }
         public void SetToilet(Toilet value) => toilet = value;
 
-        private void Start() => SnapToModel();
+        private void Start() { if(SnapOnStart)SnapToModel(); }
 
         /// <summary>
         /// The scenes place this target at one fixed offset per toilet, which misses the real button on most models

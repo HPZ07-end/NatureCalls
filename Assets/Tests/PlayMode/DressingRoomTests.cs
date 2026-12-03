@@ -1054,7 +1054,12 @@ namespace NatureCalls.Tests
         public IEnumerator HostLoadsMap2AndGrantsSewerDescent() =>
             HostMap(3, "Assets/Scenes/Map2.unity");
 
-        private IEnumerator HostMap(int mapIndex, string mapPath)
+        [UnityTest]
+        public IEnumerator HostRepairsPalaceFaucetThroughServerRequests() => HostMap(6,"Assets/Scenes/Palace.unity",true);
+        [UnityTest]
+        public IEnumerator HostUsesPalacePropsThroughServerRequests() => HostMap(6,"Assets/Scenes/Palace.unity",false,true);
+
+        private IEnumerator HostMap(int mapIndex, string mapPath, bool repairFaucet = false, bool propActions = false)
         {
             var outfit = (LocalProfile.OutfitIndex + 3) % world.OfflinePlayer.GetComponent<PlayerAppearance>().Catalog.Count;
             LocalProfile.SetAppearance(PlayerBodyType.Tall, outfit);
@@ -1132,12 +1137,61 @@ namespace NatureCalls.Tests
 
             // The global round clock and the needs start once everyone is on the map.
             Assert.That(room.RoundRemaining, Is.InRange(0, Match.RoundSeconds + MatchRules.CleanupSeconds + MatchRules.RevealSeconds));
+            if (repairFaucet)
+            {
+                var movement=avatar.GetComponent<Movement>();
+                var sync=avatar.GetComponent<FacilitySync>();
+                var faucet=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).Single(p=>p.InitiallyBroken);
+                var wrench=Object.FindFirstObjectByType<Wrench>();
+                yield return Teleport(movement,wrench.transform.position+Vector3.forward*.5f);
+                Assert.That(sync.RequestPickup(wrench),Is.True);yield return null;
+                Assert.That(wrench.PickedUpBy,Is.EqualTo(movement));
+                yield return Teleport(movement,faucet.AimPoint+Vector3.forward*.7f-Vector3.up*Movement.StandingEyeHeight);
+                Assert.That(sync.RequestInteract(faucet),Is.True);yield return null;
+                Assert.That(faucet.State,Is.EqualTo(RepairState.Repairing));
+                Assert.That(faucet.Repairer,Is.EqualTo(avatar.OwnerClientId+1));
+                Assert.That(sync.RequestInteract(faucet),Is.True);yield return null;
+                float repairDeadline=Time.realtimeSinceStartup+8;
+                while(faucet.State==RepairState.Repairing && Time.realtimeSinceStartup<repairDeadline)yield return null;
+                Assert.That(faucet.State,Is.EqualTo(RepairState.Normal));
+                yield return new WaitForSeconds(.2f);
+                Assert.That(Facilities.Current.TryGetShared(faucet,0,out var repairEntry),Is.True);
+                Assert.That(repairEntry.State,Is.EqualTo((ushort)RepairState.Normal));
+                Assert.That(Facilities.Current.TryGetShared(faucet,2,out var countEntry),Is.True);
+                Assert.That(countEntry.State,Is.EqualTo(1));
+            }
+            if(propActions)
+            {
+                var movement=avatar.GetComponent<Movement>();var sync=avatar.GetComponent<FacilitySync>();
+                var seat=Object.FindObjectsByType<FurnitureSeat>(FindObjectsSortMode.None).First(s=>s.name=="Armchair");
+                var point=seat.Anchor.position+seat.transform.forward*1.1f;point.y=1.84f;
+                yield return Teleport(movement,point);
+                Assert.That(sync.RequestInteract(seat),Is.True);yield return new WaitForSeconds(.6f);
+                Assert.That(seat.Occupant,Is.SameAs(movement));Assert.That(avatar.SharedPosture.Value,Is.EqualTo(PostureState.Seated));
+                Assert.That(Facilities.Current.TryGetShared(seat,0,out var occupancy),Is.True);Assert.That(occupancy.Owner,Is.EqualTo(avatar.OwnerClientId+1));
+                Assert.That(sync.RequestInteract(seat),Is.True);yield return new WaitForSeconds(.2f);
+                Assert.That(seat.Occupant,Is.Null);Assert.That(avatar.SharedPosture.Value,Is.EqualTo(PostureState.Standing));
+                var cabinet=Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None).First(c=>c.transform.position.y>1);
+                point=cabinet.transform.position+cabinet.transform.forward*.8f;point.y=1.84f;yield return Teleport(movement,point);
+                Assert.That(sync.RequestInteract(cabinet),Is.True);yield return new WaitForSeconds(.5f);Assert.That(cabinet.IsOpen,Is.True);
+                Assert.That(Facilities.Current.TryGetShared(cabinet,0,out var doorValue),Is.True);Assert.That(doorValue.State,Is.EqualTo(1));
+                var flower=Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None).First(p=>p.name=="Flowers" && p.transform.position.y>1.8f);
+                point=flower.transform.position+Vector3.forward*.7f;point.y=1.84f;yield return Teleport(movement,point);
+                Assert.That(sync.RequestPickup(flower),Is.True);yield return null;yield return null;
+                Assert.That(flower.PickedUpBy,Is.SameAs(movement));Assert.That(flower.GetComponent<HeldItemVisual>().Visual,Is.Not.Null);
+            }
             yield return null;
             Assert.That(ClockLabel().enabled, Is.True, "The map HUD shows the round clock.");
             var needs = avatar.GetComponent<PlayerNeeds>();
             Assert.That(needs.Ticking, Is.True, "The host runs every player's needs.");
             float elapsedNeeds = Mathf.Max(0, 20 - (float)room.RoundRemaining);
             float urgencyBound = Mathf.Min(NeedsRules.UrgencyMax, NeedsRules.InitialUrgencyMax + elapsedNeeds * NeedsRules.UrgencyPerSecond + .1f);
+            if(MatchContext.Versus)
+            {
+                // Urge waves and the bladder replace the legacy single fixed-rate timer.
+                urgencyBound=NeedsRules.UrgencyMax;
+                Assert.That(needs.Urgency,Is.EqualTo(Mathf.Max(needs.Bladder,needs.Bowel)).Within(.001f));
+            }
             Assert.That(needs.Urgency, Is.InRange(0, urgencyBound), "Needs may grow while the map interaction checks run.");
 
             // Reaching a need threshold no longer ends an versus match.

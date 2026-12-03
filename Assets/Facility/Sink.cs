@@ -9,12 +9,13 @@ namespace NatureCalls.Facility
         public Pipe ConnectedPipe => pipe;
         public void SetPipe(Pipe value) => pipe = value;
         public bool IsBroken { get; set; }
+        public FixtureSwitch SupplySwitch;
         private static readonly System.Collections.Generic.HashSet<Movement> water = new();
         public bool HasWater(Movement player) => water.Contains(player);
         public override float Distance => Interaction.ReachDistance;
         public System.Collections.Generic.IEnumerable<IInteractable> Interactables { get { yield return this; } }
         public override bool CanInteract(InteractionContext context) => Interaction.InReach(context, transform) && !IsBroken &&
-            (pipe == null || pipe.HasSupply) && (Item.FindCarriedBy(context.Player) is Bucket ||
+            (pipe == null || pipe.HasSupply) && (SupplySwitch == null || SupplySwitch.IsOn) && (Item.FindCarriedBy(context.Player) is Bucket ||
                 RoleRegistry.IsSaboteur(context.Player) || context.Player.GetComponent<PlayerNeeds>()?.HandsDirty == true);
         public override string Prompt(InteractionContext context) => Item.FindCarriedBy(context.Player) is Bucket bucket
             ? bucket.HasWater ? "E  倒入洗手台" : "E  用水桶接水"

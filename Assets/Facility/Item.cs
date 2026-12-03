@@ -8,7 +8,7 @@ namespace NatureCalls.Facility
     public abstract class Item : InteractableComponent
     {
         private Scene mapScene;
-        protected virtual void Awake() => mapScene = gameObject.scene;
+        protected virtual void Awake() { mapScene = gameObject.scene; if(GetComponent<HeldItemVisual>()==null)gameObject.AddComponent<HeldItemVisual>(); }
         private void Detach()
         {
             transform.SetParent(null, true);

@@ -1,3 +1,9 @@
+2026-12-03 PalaceActionTests 覆盖三体型坐椅/躺床/浴缸姿态及控制恢复、如厕冲水、全部可搬物拾放和单件限制、柜门/窗帘/灯/龙头、镜面持物。HostUsesPalacePropsThroughServerRequests 验证真实家具占用/起身、姿态、柜门和拾取请求；附维修及旧设施回归。最终 PlayMode 15/15、ProjectTests EditMode 6/6，截图、失败修复和未验收项见 [道具动作](PROP_ACTIONS.md)。
+
+2026-12-03 通用维修点：RepairPointTests 覆盖水龙头工具、状态/进度、中断、独占和独立点；HostRepairsPalaceFaucetThroughServerRequests 走真实 FacilitySync RPC 并检查服务器共享完成计数。最终综合 10/10、ProjectTests EditMode 6/6，附原 Palace 路线和门回归；日志与范围见 [维修实现](REPAIR.md)。
+
+2026-12-03 Palace 门：新增 `PalaceDoorsCanBeTargetedOpenedAndClosedFromBothSides`，检查每扇门两侧准星、反复开关、超距拒绝和共享快照恢复。Palace PlayMode 6/6、ProjectTests EditMode 6/6，日志与未验收项见 [Palace](PALACE.md)。
+
 # 测试与跨平台验证
 
 2026-12-02 Palace 美术版：`PalaceHasCoveredZonesAndThePlayerCanWalkBothRoutes` 使用测试坐标覆盖家具摆放后原规划路线通行及标高，断言场景无路线节点或 LineRenderer。保留三梯上下、离线点击 Palace、现有离线与单进程 LAN Host 加载回归。Windows Unity 6000.3.26f1 PlayMode 5/5、ProjectTests EditMode 6/6，场景生成与 Validate 通过。Blender 源文件重开核对 33 个 FBX。见 [Palace 技术和验证记录](PALACE.md)。

@@ -96,3 +96,46 @@ Human Approval:
 - 2026-12-02 本会话用户「现在我要实现gallery玩法下的宫殿风」请求，明确要求新建 Palace、先完成空间划分并延后物品和装饰；随后要求「将该场景接入选图」及中央、左右楼梯与不同楼层的连接。
 
 此声明只覆盖本任务新增的 Palace；工作区已有 Gallery、Curtain 等语义修改应保留其原审批与独立记录。
+## 2026-12-03 Palace 门 E 交互修复
+
+任务起点 `69360528f223d298de1c71c94143d41df2738890`，公共 `origin/dev` 为 `27ff40dfd8b5591e3b56886e74264cf883e64497`。修复分支 `fix/palace-door-interaction` 基于尚未集成的 Palace/Gallery 美术分支，保留其内容和已有未跟踪 `work/`。
+
+静态 Door 模型原先没有交互组件和门扇碰撞。现将原有门扇接入 `Facility/Door`、`InteractionRegistry` 与 `ISharedFacilityState`/`IInteractableProvider`；在线请求复用 `FacilitySync.RequestInteract` 和服务器校验，不另建同步通道。`StallDoor` 保留隔间锁门职责，没有移除既有名称。房间门放回对应门洞、绕铰链转动；关闭时阻挡，打开后碰撞改为 trigger，仍可瞄准关门且不占用窄走廊。入口背景双扇门可各自开关，地图外墙边界保留。呕吐期间按既有允许开关门的规则接入。
+
+场景及接线由 Unity API 生成，保留场景与已有资源 GUID。生成器重建产生较大的场景序列化差异；没有改动 Blender、模型、纹理或第三方资产。
+
+Windows x86_64 / Unity 6000.3.26f1：
+
+- Palace 生成及 Validate 通过：`Artifacts/20261202T165455Z-1d9c22-palace/`。
+- PlayMode 6/6 通过：`Artifacts/20261202T165542Z-f47acb-test-playmode/`。覆盖所有可见门两侧准星选择、反复开关、超距拒绝、共享快照还原，原路线及三梯通行、离线和单进程 LAN Host 选图。
+- ProjectTests EditMode 6/6 通过：`Artifacts/20261202T165635Z-8af3dc-test-editmode/`。两份 XML 均非空，Unity 进程退出码均为 0。
+- 中间失败已保留：首次生成因门初始姿态挡住门洞；第二次因新增测试误用静态眼高常量而编译失败；首轮 PlayMode 5/6，打开的实体门扇阻挡服务走廊。以上均已修正并重跑通过。
+- Python 脚本单测 48/48 通过；全仓库检查仅因任务前已有的未跟踪嵌套仓库 `work/pr50-merge/` 被当成缺失文件而失败，未修改该目录或检查器。`git diff --check` 通过。
+- 未执行打包、部署、真人键鼠、双设备 LAN/Relay。单进程 Host 进图和共享快照断言不能代替真实两客户端的门同步验收。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Content/Map/Palace
+
+Removed:
+- none
+
+Reason:
+- 将 Palace 原静态门接入用户要求的 E 开关交互，沿用既有输入及设施共享状态契约。
+
+Human Approval:
+- 2026-12-03 本会话用户「在palace中修复门固定无法按E打开和关闭的问题，修复完传github」。
+
+
+## 2026-12-03 通用维修点
+
+新增水龙头可复用 Prefab、马桶三独立点、吊灯和壁炉配置接线。用户完整 I/D/S 分类见 Glossary；本轮实现范围、迁移边界、实际测试和 Semantic Diff 见 [维修实现](REPAIR.md)。增量入口为 `py -3 scripts/unity.py palace-repairs`。
+
+
+## 2026-12-03 道具动作
+
+现有可交互模型接入坐躺、搬放、柜门/窗帘/灯具/龙头开关、如厕冲水及镜中持物。控制和占用状态、三体型截图、服务器请求回归及 Semantic Diff 见 [道具动作](PROP_ACTIONS.md)。

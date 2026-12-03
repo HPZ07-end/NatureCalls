@@ -20,7 +20,7 @@ namespace NatureCalls.Facility
         public override string Prompt(InteractionContext context)
         {
             if (tied) return "E  解开并取回布条";
-            if (!Drawn && Item.FindCarriedBy(context.Player) is ClothStrip) return "E  用布条固定帷幕";
+            if (!Drawn && TiePoint != null && Item.FindCarriedBy(context.Player) is ClothStrip) return "E  用布条固定帷幕";
             return Drawn ? "E  拉开帷幕" : "E  合拢帷幕";
         }
 
@@ -41,7 +41,7 @@ namespace NatureCalls.Facility
                 }
                 return false;
             }
-            if (!Drawn && Item.FindCarriedBy(context.Player) is ClothStrip carried)
+            if (!Drawn && TiePoint != null && Item.FindCarriedBy(context.Player) is ClothStrip carried)
             {
                 carried.Store(TiePoint.position);
                 SetTied(true);
@@ -65,7 +65,7 @@ namespace NatureCalls.Facility
         private void SetTied(bool value)
         {
             tied = value;
-            TieRibbon.SetActive(value);
+            if(TieRibbon!=null)TieRibbon.SetActive(value);
         }
 
         public SharedFacilityValue ReadShared(int index) => new((ushort)((Drawn ? 1 : 0) | (tied ? 2 : 0)));

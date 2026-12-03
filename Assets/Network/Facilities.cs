@@ -40,6 +40,13 @@ namespace NatureCalls.Network
         // consecutively over (source, local index), so every peer derives the same ids from the same map.
         private ISharedFacilityState[] sharedSources = Array.Empty<ISharedFacilityState>();
         private int[] sharedFirstId = Array.Empty<int>();
+        private float nextRepairSnapshot;
+        private void Update()
+        {
+            if (!IsSpawned || !IsServer || Time.unscaledTime < nextRepairSnapshot) return;
+            nextRepairSnapshot = Time.unscaledTime + .1f;
+            PublishShared();
+        }
         /// <summary>Provider interactables reachable through the generic FacilitySync.RequestInteract, in hierarchy order.</summary>
         internal List<IInteractable> SharedInteractables { get; } = new();
 
@@ -134,7 +141,7 @@ namespace NatureCalls.Network
         {
             if (!IsServer || player == null || id < 0 || id >= SharedInteractables.Count) return;
             var interactable = SharedInteractables[id];
-            var context = new InteractionContext(player, clientId, false, null, busy);
+            var context = new InteractionContext(player, clientId, false, null, busy || player.GetComponent<Posture>().IsResting);
             if (!interactable.CanInteract(context) || !interactable.Perform(context)) return;
             PublishShared();
             PublishItemTransfers();

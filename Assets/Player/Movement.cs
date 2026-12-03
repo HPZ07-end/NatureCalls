@@ -28,10 +28,12 @@ namespace NatureCalls.Player
         private const float CrawlingSpeed = 1.8f;
         private const float CrawlingStep = .08f;
         public float Pitch { get; private set; }
-        public Quaternion ViewRotation => Quaternion.Euler(Pitch, transform.eulerAngles.y, 0);
+        public float RestLookYaw { get; private set; }
+        public Quaternion ViewRotation => Quaternion.Euler(Pitch, transform.eulerAngles.y + RestLookYaw, 0);
         /// <summary>Eye heights matching the first-person camera rig (CameraController.EyeHeight and its crawl height).</summary>
         public const float StandingEyeHeight = 1.65f, CrawlingEyeHeight = .63f;
-        public Vector3 ViewOrigin => transform.position + Vector3.up * (IsCrawling ? CrawlingEyeHeight : StandingEyeHeight);
+        public Vector3 ViewOrigin => posture != null && posture.IsResting && GetComponent<FurniturePose>() is FurniturePose rest && rest.Seat != null
+            ? rest.EyePosition : transform.position + Vector3.up * (IsCrawling ? CrawlingEyeHeight : StandingEyeHeight);
         /// <summary>The first-person view ray, valid in the same frame as a look change (the camera follows it in LateUpdate).</summary>
         public Ray ViewRay => new Ray(ViewOrigin, ViewRotation * Vector3.forward);
         private CharacterController controller;
@@ -93,7 +95,8 @@ namespace NatureCalls.Player
         public void Look(Vector2 delta)
         {
             if (!Controlled || posture.IsSquatting || Immobile) return;
-            transform.Rotate(Vector3.up, delta.x * Sensitivity, Space.World);
+            if (posture.IsResting) RestLookYaw = Mathf.Clamp(RestLookYaw + delta.x * Sensitivity,-80,80);
+            else { RestLookYaw = 0; transform.Rotate(Vector3.up, delta.x * Sensitivity, Space.World); }
             Pitch = Mathf.Clamp(Pitch - delta.y * Sensitivity, -PitchLimit, PitchLimit);
         }
         /// <summary>Head pitch only (positive looks down); used for the toileting look-down while the body stays put.</summary>
@@ -107,7 +110,7 @@ namespace NatureCalls.Player
         }
         public void Move(Vector2 direction, float deltaTime)
         {
-            if (!Controlled || !controller.enabled || IsTraversing) return;
+            if (!Controlled || !controller.enabled || IsTraversing || posture.IsResting) return;
             LastMoveInput = direction; LastInputMagnitude = direction.magnitude;
             RefreshVentPosture();
             if (MovementEffectRegistry.ForcedInput(this, ref direction)) { LastMoveInput = direction; LastInputMagnitude = direction.magnitude; }
@@ -191,6 +194,7 @@ namespace NatureCalls.Player
         }
         private void ApplyPosture(PostureState state)
         {
+            if(state==PostureState.Standing)RestLookYaw=0;
             bool squat = state == PostureState.Squatting;
             bool crawl = state == PostureState.Crawling;
             controller.height = crawl ? CrawlingHeight : squat ? SquattingHeight : StandingHeight;
@@ -219,7 +223,7 @@ namespace NatureCalls.Player
 
         internal void RefreshVentPosture()
         {
-            if (!Controlled || !controller.enabled || posture.IsSquatting || Aiming || Immobile) return;
+            if (!Controlled || !controller.enabled || posture.IsSquatting || posture.IsResting || Aiming || Immobile) return;
             if (MovementEffectRegistry.ForceCrawl(this))
             { posture.Set(PostureState.Crawling); return; }
             if (posture.IsCrawling && HasStandingClearance())
