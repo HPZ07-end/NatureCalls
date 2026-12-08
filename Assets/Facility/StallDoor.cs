@@ -48,6 +48,7 @@ namespace NatureCalls.Facility
             depthAxis = DepthAxis();
             AddAimPanel();
             SetState(initialState);
+            ApplyDoorRotation();
         }
 
         public bool CanInteract(Movement player)
@@ -206,14 +207,28 @@ namespace NatureCalls.Facility
         private void SetState(StallDoorState value)
         {
             State = value;
-            var offset = value == StallDoorState.Open ? Quaternion.Euler(0, OpenAngle, 0) : Quaternion.identity;
-            DoorLeaf.localRotation = leafClosedRotation * offset;
-            DoorColliderPivot.localRotation = colliderClosedRotation * offset;
+            if (Map.PalaceRound.Current == null) ApplyDoorRotation();
             // An open leaf is already visually out of the way. Keeping its box collider active can still
             // block the narrow doorway, even after the panel has swung alongside the partition.
             var blocker = DoorColliderPivot.GetComponent<Collider>();
             if (blocker != null) blocker.enabled = value != StallDoorState.Open;
             Physics.SyncTransforms();
+        }
+
+        private Quaternion DoorOffset => State == StallDoorState.Open ? Quaternion.Euler(0, OpenAngle, 0) : Quaternion.identity;
+        private void ApplyDoorRotation()
+        {
+            DoorLeaf.localRotation = leafClosedRotation * DoorOffset;
+            DoorColliderPivot.localRotation = colliderClosedRotation * DoorOffset;
+        }
+
+        private void Update()
+        {
+            if (Map.PalaceRound.Current == null) return;
+            float degrees = 310f * Time.deltaTime;
+            var offset = DoorOffset;
+            DoorLeaf.localRotation = Quaternion.RotateTowards(DoorLeaf.localRotation, leafClosedRotation * offset, degrees);
+            DoorColliderPivot.localRotation = Quaternion.RotateTowards(DoorColliderPivot.localRotation, colliderClosedRotation * offset, degrees);
         }
     }
 }

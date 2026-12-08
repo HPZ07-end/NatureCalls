@@ -1,3 +1,9 @@
+2026-12-09 Palace 手脚控制修订。单手鼠标前推抬手、后拉收手，空中松手自然下垂。第一人称使用角色原有手臂网格，按实际身体侧别绑定对应骨骼，并约束手掌与肘部活动范围。左右脚按 A/D 时分别抬起，按住时长决定步幅。Unity 6000.3.26f1 Windows x64 Validate、EditMode 70/70、筛选 PlayMode 37 通过（Relay 1 忽略）、Python 48/48，已查看第一人称抬手截图。仓库检查只报告原有的 `work/pr50-merge/` 路径问题。真人手感、双设备联机、新 Player 构建和部署未执行。Semantic-Diff: changed。[Palace 角色操作试玩](design/character-controls.md)
+
+2026-12-09 Palace 角色操作修订。按住 S 下蹲，双键下划脱裤，手触及门和物品即开合或拾取，其他设施用手吸附后操作，小物品前挥松开后受物理引擎控制。移除 C/V 排泄和 E/F/R 绑定。左下角实时显示尿意和便意。Unity 6000.3.26f1 Windows x64 Validate、EditMode 70/70、筛选 PlayMode 36 通过（Relay 1 忽略）、Python 48/48，已检查实际 HUD 截图。真人手感、双设备联机、新 Player 构建和部署未执行。Semantic-Diff: changed。键位与验证记录见 [Palace 角色操作试玩](design/character-controls.md)。
+
+2026-12-09 Palace 角色操作试玩（`codex/palace-character-controls`，基线 `eed85bf5dec793134f7d22bf3493bd02654838d4`，已 fetch/sync/ack）。接入 A/D 交替迈步、双手抓放与持纸擦拭、空格和左 Shift 忍耐，Palace 取消跳跃。Unity 6000.3.26f1 Windows x64 的 Validate、EditMode 70/70、筛选 PlayMode 36 通过（另有 1 项 Relay 被忽略）、Python 48/48。PlayMode 覆盖虚拟键鼠及现有本机 Host 路径。仓库检查只报告既有 `work/pr50-merge/` 路径问题。真人键鼠手感、双设备联机、新 Player 构建和部署未执行。键位、验证记录及 Semantic Diff 见 [Palace 角色操作试玩](design/character-controls.md)。
+
 2026-12-03 Palace 巨眼节奏与柜内维修工具（当前 `feat/palace-ten-minute-round`，起点 `dc1aa421`，公共 dev `f841078b` 已 fetch/sync/ack）：巨眼改为闭眼随机 25–40 秒、睁眼随机 6–10 秒循环，由服务器统一随机和共享；浴室柜放扳手、更衣室柜放疏通器、书房柜放螺丝刀，开柜后取用，取出后丢下仍可拾取。Unity API 生成/Validate、相关 PlayMode 15/15、完整 EditMode 70/70、Python 48/48、最终底板摆放与 Host 开柜维修复验 2/2 通过，实际检查三柜截图。联机水面按钮真实点击在本机 Host 通过；用户确认远程三位数房间存在问题，SSH 只读查询因认证失败未能核实版本，用户随后要求停止远程处理，故此项未解决，未部署/重启服务器。未执行新构建、双设备或公网验收。Semantic-Diff: changed；详细记录见 [Palace 对局](PALACE_RUNTIME.md)。
 
 2026-12-03 Palace 十分钟对局（`feat/palace-ten-minute-round`，起点 `31fb531`）：PR #61 已先行上传此前道具交互。新增实时地图、首次随机故障与修后使用磨损、全局 2–3 次天花板巨眼、全队共享怀疑值/崩坏值和成功/失败界面；服务器统一计时和共享状态，其他地图保留旧模式。增长和磨损参数为首轮可调值。最终生成/Validate、PlayMode 20/20、完整 EditMode 70/70、Python 48/48 和 Windows 构建通过；实际 Player 离屏截图确认场景与新 HUD。仓库检查仅已有 work 目录误报；未验收真实双端、真人操作或部署。验证记录和 Semantic Diff 见 [Palace 对局](PALACE_RUNTIME.md)。

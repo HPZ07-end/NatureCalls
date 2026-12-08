@@ -9,6 +9,7 @@
 | [DEVELOPMENT](DEVELOPMENT.md) | Mac/Windows 安装、首次打开工程、IDE 与阅读代码顺序 |
 | [PLAYGROUND](PLAYGROUND.md) | M1 Playground 操作、组件边界、镜头参数、本地双客户端、Relay 配置 |
 | [PLAYER](PLAYER.md) | Player Prefab 结构、外观接口与跨场景契约 |
+| [Palace 角色操作试玩](design/character-controls.md) | 双脚迈步、下蹲和脱裤、触碰设施、挥手抛掷与实时忍耐图示 |
 
 ## 规范与流程
 

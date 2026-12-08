@@ -99,14 +99,13 @@ namespace NatureCalls.Tests
             Assert.That(tap.Sink.Perform(Context),Is.False,"Closed tap cannot supply water.");
         }
         [UnityTest]
-        public IEnumerator ToiletUsesRealBowlAndFlushAndReleasesThePlayer()
+        public IEnumerator PalaceDisablesReliefAndKeepsPhysicalFlushing()
         {
             var toilet=Object.FindFirstObjectByType<Toilet>();
             Place(toilet.transform.TransformPoint(new Vector3(0,.04f,.72f)),toilet.TargetCenter);
             Assert.That(Toilet.AtPlayer(player),Is.SameAs(toilet));
-            Assert.That(input.TryToilet(),Is.True);Assert.That(player.Seat,Is.EqualTo(toilet.Anchor));
-            Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Squatting));
-            Assert.That(input.TryToilet(),Is.True);input.TickAim(6,Vector2.zero);yield return null;
+            Assert.That(input.TryToilet(),Is.False);Assert.That(input.TryUrinate(),Is.False);
+            yield return null;
             Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Standing));Assert.That(toilet.IsOccupied,Is.False);
             toilet.AddBowlStool();toilet.AddBowlUrine();
             var flush=Object.FindObjectsByType<ToiletFlushButton>(FindObjectsSortMode.None).Single(f=>f.Toilet==toilet);

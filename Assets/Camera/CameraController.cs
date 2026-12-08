@@ -49,7 +49,8 @@ namespace NatureCalls.Camera
             Target = target;
             posture = target.GetComponent<Posture>();
             // Register both variants so switching the mirror preview preserves first-person hiding.
-            body = target.Body.GetComponentsInChildren<Renderer>(true);
+            var arms = target.GetComponent<PlayerAppearance>()?.PalaceArms;
+            body = target.Body.GetComponentsInChildren<Renderer>(true).Where(renderer => renderer != arms).ToArray();
             originalBodyLayers = body.Select(renderer => renderer.gameObject).Distinct()
                 .ToDictionary(item => item, item => item.layer);
             foreach (var item in originalBodyLayers.Keys) item.layer = LocalBodyLayer;

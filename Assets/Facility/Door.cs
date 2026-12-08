@@ -21,6 +21,15 @@ namespace NatureCalls.Facility
         private void Awake()
         {
             SetOpen(InitiallyOpen);
+            ApplyRotation();
+        }
+
+        private Quaternion TargetRotation => Quaternion.Euler(0, IsOpen ? OpenAngle : 0, 0);
+        private void ApplyRotation() => Leaf.localRotation = TargetRotation;
+        private void Update()
+        {
+            if (Map.PalaceRound.Current != null)
+                Leaf.localRotation = Quaternion.RotateTowards(Leaf.localRotation, TargetRotation, 310f * Time.deltaTime);
         }
 
         public override bool CanInteract(InteractionContext context)
@@ -43,7 +52,7 @@ namespace NatureCalls.Facility
         {
             IsOpen = value;
             // Leaf is a dedicated hinge pivot: identity is its authored closed pose.
-            Leaf.localRotation = Quaternion.Euler(0, value ? OpenAngle : 0, 0);
+            if (Map.PalaceRound.Current == null) ApplyRotation();
             // Match StallDoor: an open leaf remains a ray target without narrowing the passage.
             Panel.isTrigger = value;
             Physics.SyncTransforms();

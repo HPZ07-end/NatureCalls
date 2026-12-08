@@ -4,9 +4,9 @@
 
 ## 使用方式
 
-E 操作准星所指且可触及的道具：椅子、扶手椅、沙发、长凳和浴缸坐入；床躺下；柜子开关双门；窗帘开合；水龙头开关；墙边金色开关控制对应灯具；壁炉开关；小物件与桌架搬起。坐躺期间 E 起身，恢复进入前的位置和朝向；若站位被挡则暂不释放占用，避免站入家具内部。手中物件用 F 放置，沿用既有 R 丢掷/摆放分派，一次只持一件。
+拖动左键或右键，用对应的手触及家具或设施。房门、柜门和道具在拖动中触及就开合或拿起；其他设施吸附后用同一只手短点确认。坐躺期间可用空手短点起身，站位被挡时等待净空。手持道具时短点放下，挥手时松开可抛出小件。一次只携带一件物品。完整键位见 [Palace 角色操作试玩](design/character-controls.md)。
 
-马桶接入现有 C/V 如厕过程、占用与起身释放，保留原来的自由摆位规则。WC 水箱拉手 E 冲水，实际清空碗内内容并播放旋流。水龙头开启且无故障时，洗手台可继续使用原洗手/水桶接水动作。PalaceRound 接入后各维修点初始正常，首次随机故障时先按维修规则修好，再开启正常水流（见 PALACE_RUNTIME.md）。
+用手触及水箱拉手后短点冲水，清空碗内内容并播放旋流。水龙头开启且无故障时，洗手台可继续洗手或给水桶接水。各维修点初始正常，首次随机故障时先按维修规则修好，再开启正常水流。[Palace 对局](PALACE_RUNTIME.md)
 
 现有模型的操作覆盖：Chair、Armchair、Sofa、Bench、Bed、Bath 使用家具姿态；Cabinet、Wardrobe 使用双柜门；CoffeeTable、DiningTable、Desk、Worktable、Bookcase、StorageRack、Flowers、Barrel、Crate、Candelabrum 使用单件搬放；Window 的布面使用 Curtain/ScreenSlide；Sconce、Chandelier、Fireplace 使用开关；Mirror 真实反射；Sink、Toilet、Cistern 使用水设施与如厕交互。原 Palace Door 保持开关。缺失的图鉴物品没有凭空补模；建筑地板、墙板、门框等不变成拾取物。
 
@@ -16,7 +16,7 @@ E 操作准星所指且可触及的道具：椅子、扶手椅、沙发、长凳
 
 角色现有三个 Animator 使用 Generic 骨骼，新增 `PlayerAppearance.FindBone` 统一处理骨骼查询。Humanoid 可用标准骨骼索引；compat 路径按现有 Pelvis、Thigh、Calf、UpperArm、Forearm、Hand 等名称取骨骼。未来仅在三款资源均完成 Humanoid 迁移并通过同等测试后，才可移除 Generic 名称兼容。坐姿实际弯曲大腿和膝盖，躺姿实际旋转身体并定位骨盆，不以缩放胶囊冒充姿势。支持 Swift、Balanced、Tall。
 
-`Item` 的物理实体仍归地图保存，携带时隐藏，避免玩家销毁顺带销毁物品。`HeldItemVisual` 单独复制同一 Mesh/材质绑定右手，并调整手臂持物姿势，不复制碰撞、脚本或刚体。大型展示模型按不超过约 0.65 m 的最大尺寸缩放，放回场景仍使用原尺寸；不改变物品容量和摆放碰撞。第一人称隐藏的本地模型层被镜面相机包含，因此镜中可见人物和手上物品。切换体型后重新绑定当前手骨，放置/丢掷/销毁时清理展示模型。
+`Item` 的物理实体归地图保存，携带时隐藏，避免玩家销毁时一并销毁物品。`HeldItemVisual` 复制同一 Mesh 和材质作为持物外观。Palace 本地试玩按抓取的手展示物品，远端沿用右手显示。大型展示模型的最大尺寸约为 0.65 m，放回场景仍使用原尺寸。切换体型后重新绑定手骨，放置、丢掷或销毁时清理展示模型。
 
 `HingedContainer` 负责开合状态。原 Blender 家具按材质合并了门和柜体，Editor 通过 Unity Mesh API 将门面三角形拆成左右独立网格并建立铰链，原柜体保留主体部分。未改原 FBX 或 Blender 源文件。`FixtureSwitch` 复用通用共享设施状态，控制正常水流、光源和火焰网格；维修故障保持优先，不因开灯/开水绕过损坏状态。
 

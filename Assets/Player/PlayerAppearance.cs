@@ -27,6 +27,7 @@ namespace NatureCalls.Player
                 HumanBodyBones.Hips=>"Pelvis",HumanBodyBones.Head=>"Head",
                 HumanBodyBones.RightHand=>"Hand.R",HumanBodyBones.LeftHand=>"Hand.L",
                 HumanBodyBones.RightUpperArm=>"UpperArm.R",HumanBodyBones.RightLowerArm=>"Forearm.R",
+                HumanBodyBones.LeftUpperArm=>"UpperArm.L",HumanBodyBones.LeftLowerArm=>"Forearm.L",
                 HumanBodyBones.LeftUpperLeg=>"Thigh.L",HumanBodyBones.RightUpperLeg=>"Thigh.R",
                 HumanBodyBones.LeftLowerLeg=>"Calf.L",HumanBodyBones.RightLowerLeg=>"Calf.R",
                 HumanBodyBones.LeftFoot=>"Foot.L",HumanBodyBones.RightFoot=>"Foot.R",_=>bone.ToString()
@@ -34,6 +35,16 @@ namespace NatureCalls.Player
             return animator.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==name);
         }
         public Renderer OutfitRenderer { get; private set; }
+        public Renderer PalaceArms => palaceMeshes.Arms;
+        private readonly PalaceArmMeshes palaceMeshes = new();
+        private Limb leftArm, rightArm, leftLeg, rightLeg;
+
+        private readonly struct Limb
+        {
+            public readonly Transform Upper, Lower, End;
+            public Limb(Transform upper, Transform lower, Transform end) { Upper = upper; Lower = lower; End = end; }
+            public bool Valid => Upper != null && Lower != null && End != null;
+        }
 
         private static readonly int SpeedParameter = Animator.StringToHash("Speed");
         private static readonly int GroundedParameter = Animator.StringToHash("Grounded");
@@ -43,6 +54,7 @@ namespace NatureCalls.Player
         private MaterialPropertyBlock tintBlock;
         private Movement movement;
         private Posture posture;
+        private Input.PlayerInput input;
         private CharacterController capsule;
         private Vector3 previousPosition;
         private Vector3 bodyOrigin;
@@ -51,6 +63,11 @@ namespace NatureCalls.Player
         private Color tint;
         private bool hasTint;
         private bool remoteAirborne;
+        public bool PalacePantsLowered { get; private set; }
+        private float pantsAnimationStarted;
+        private Transform leftTrouserLeg, rightTrouserLeg;
+        private Mesh trouserCuff;
+        private Material trouserFabric;
 
         private void Awake()
         {
@@ -59,6 +76,7 @@ namespace NatureCalls.Player
             if (!HasRiggedBody) return;
             movement = GetComponent<Movement>();
             posture = GetComponent<Posture>();
+            input = GetComponent<Input.PlayerInput>();
             capsule = GetComponent<CharacterController>();
             previousPosition = transform.position;
             bodyOrigin = body.localPosition;
@@ -74,11 +92,46 @@ namespace NatureCalls.Player
                 foreach (var rig in rigs)
                     rig.transform.parent.gameObject.SetActive(rig == ActiveAnimator);
                 OutfitRenderer = ActiveAnimator.GetComponentInChildren<SkinnedMeshRenderer>();
+                var animator = ActiveAnimator;
+                leftArm = FindLimb(animator, HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand);
+                rightArm = FindLimb(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand);
+                leftLeg = FindLimb(animator, HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot);
+                rightLeg = FindLimb(animator, HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot);
+                // Some imported rigs name the sides from the mesh's authored forward direction.
+                // Order the whole chains by the controllable character's actual left and right.
+                OrderBySide(ref leftArm, ref rightArm);
+                OrderBySide(ref leftLeg, ref rightLeg);
             }
             if (hasTint) ApplyColor(tint);
         }
 
         public void SetRemoteAirborne(bool airborne) => remoteAirborne = airborne;
+        private static Limb FindLimb(Animator animator, HumanBodyBones upper, HumanBodyBones lower, HumanBodyBones end) =>
+            new(FindBone(animator, upper), FindBone(animator, lower), FindBone(animator, end));
+
+        private void OrderBySide(ref Limb left, ref Limb right)
+        {
+            if (!left.Valid || !right.Valid) return;
+            if (Vector3.Dot(right.Upper.position - left.Upper.position, transform.right) < 0)
+                (left, right) = (right, left);
+        }
+
+        internal Transform GetPalaceHandBone(bool left) => (left ? leftArm : rightArm).End;
+
+        internal bool TryGetPalaceArm(bool left, out Vector3 shoulder, out float length)
+        {
+            var arm = left ? leftArm : rightArm;
+            shoulder = arm.Valid ? arm.Upper.position : Vector3.zero;
+            length = arm.Valid ? Vector3.Distance(shoulder, arm.Lower.position) + Vector3.Distance(arm.Lower.position, arm.End.position) : 0;
+            return length > .12f;
+        }
+
+        public void LowerPalacePants()
+        {
+            if (PalacePantsLowered) return;
+            PalacePantsLowered = true;
+            pantsAnimationStarted = Time.time;
+        }
 
         public void PlayReach()
         {
@@ -100,7 +153,8 @@ namespace NatureCalls.Player
             var targetSpeed = squatting || posture.IsResting || delta.sqrMagnitude > .25f || dt <= 0 ? 0 : delta.magnitude / dt;
             speed = Mathf.Lerp(speed, Mathf.Min(movement.Speed, targetSpeed), 1 - Mathf.Exp(-18 * dt));
             var animator = ActiveAnimator;
-            animator.SetFloat(SpeedParameter, speed / movement.Speed);
+            bool palaceLocal = input != null && input.PalaceTrial && movement.Controlled;
+            animator.SetFloat(SpeedParameter, palaceLocal ? 0f : speed / movement.Speed);
             animator.SetBool(GroundedParameter, !airborne);
             animator.SetBool(SquattingParameter, squatting);
             animator.SetBool(CrawlingParameter, posture.IsCrawling);
@@ -111,6 +165,123 @@ namespace NatureCalls.Player
                 QueryTriggerInteraction.Ignore))
                 floorOffset = floor.point.y - position.y;
             body.localPosition = bodyOrigin + body.parent.InverseTransformVector(Vector3.up * floorOffset);
+            if (palaceLocal)
+            {
+                palaceMeshes.SetSource(OutfitRenderer as SkinnedMeshRenderer, leftArm.Upper, rightArm.Upper);
+                if (input.TryGetPalaceHandPose(true, out var left)) PoseHand(leftArm, left, -1);
+                if (input.TryGetPalaceHandPose(false, out var right)) PoseHand(rightArm, right, 1);
+                if (input.TryGetPalaceFoot(out int foot, out float reach))
+                {
+                    var leg = foot < 0 ? leftLeg : rightLeg;
+                    if (leg.Valid)
+                    {
+                        var stride = transform.forward * (.32f * reach) + transform.up * (.14f * Mathf.Sqrt(reach));
+                        PoseLimb(leg, leg.End.position + stride, transform.forward + transform.right * (foot * .12f));
+                    }
+                }
+            }
+            else if (palaceMeshes.Arms != null) palaceMeshes.Clear();
+            if (PalacePantsLowered) AnimatePalacePants();
+        }
+
+        private void AnimatePalacePants()
+        {
+            if (OutfitRenderer == null || OutfitRenderer.sharedMaterial == null) return;
+            var leftHip = leftLeg.Upper;
+            var rightHip = rightLeg.Upper;
+            var leftKnee = leftLeg.Lower;
+            var rightKnee = rightLeg.Lower;
+            if (leftHip == null || rightHip == null || leftKnee == null || rightKnee == null) return;
+            if (leftTrouserLeg == null)
+            {
+                trouserFabric = new Material(OutfitRenderer.sharedMaterial) { mainTexture = null, color = new Color(.19f, .16f, .26f) };
+                trouserCuff = BuildTrouserCuff();
+                leftTrouserLeg = MakeTrouserLeg("Left lowered trouser leg");
+                rightTrouserLeg = MakeTrouserLeg("Right lowered trouser leg");
+            }
+            float progress = Mathf.Clamp01((Time.time - pantsAnimationStarted) / .47f);
+            float travelled = Mathf.SmoothStep(.08f, .88f, progress);
+            leftTrouserLeg.gameObject.layer = rightTrouserLeg.gameObject.layer = OutfitRenderer.gameObject.layer;
+            var left = PlaceTrouserLeg(leftTrouserLeg, leftHip, leftKnee, travelled);
+            var right = PlaceTrouserLeg(rightTrouserLeg, rightHip, rightKnee, travelled);
+            if (progress >= 1f) return;
+            PoseHand(leftArm, left - transform.right * .1f + transform.forward * .15f, -1);
+            PoseHand(rightArm, right + transform.right * .1f + transform.forward * .15f, 1);
+        }
+
+        private Transform MakeTrouserLeg(string label)
+        {
+            var part = new GameObject(label, typeof(MeshFilter), typeof(MeshRenderer));
+            part.transform.SetParent(body, false);
+            part.GetComponent<MeshFilter>().sharedMesh = trouserCuff;
+            part.GetComponent<MeshRenderer>().sharedMaterial = trouserFabric;
+            return part.transform;
+        }
+
+        private Vector3 PlaceTrouserLeg(Transform fabric, Transform hip, Transform knee, float position)
+        {
+            var leg = hip.position - knee.position;
+            var center = Vector3.Lerp(hip.position, knee.position, position);
+            fabric.SetPositionAndRotation(center, Quaternion.FromToRotation(Vector3.up, leg));
+            fabric.localScale = Vector3.one * (leg.magnitude * .83f / Mathf.Max(.01f, body.lossyScale.x));
+            return center;
+        }
+
+        private static Mesh BuildTrouserCuff()
+        {
+            const int sides = 16, rings = 5;
+            var vertices = new Vector3[sides * rings];
+            var triangles = new int[sides * (rings - 1) * 6];
+            for (int row = 0; row < rings; row++)
+            for (int side = 0; side < sides; side++)
+            {
+                float angle = side * (2f * Mathf.PI / sides);
+                float radius = (row == 0 || row == rings - 1 ? .32f : .38f) + .025f * Mathf.Sin(side * 3 + row * 2);
+                int index = row * sides + side;
+                vertices[index] = new Vector3(Mathf.Cos(angle) * radius, (row - 2) * .105f, Mathf.Sin(angle) * radius);
+                if (row == rings - 1) continue;
+                int next = row * sides + (side + 1) % sides;
+                int triangle = index * 6;
+                triangles[triangle] = index;
+                triangles[triangle + 1] = index + sides;
+                triangles[triangle + 2] = next;
+                triangles[triangle + 3] = next;
+                triangles[triangle + 4] = index + sides;
+                triangles[triangle + 5] = next + sides;
+            }
+            var mesh = new Mesh { name = "Lowered trouser folds", vertices = vertices, triangles = triangles };
+            mesh.RecalculateNormals();
+            return mesh;
+        }
+
+        private void OnDestroy()
+        {
+            palaceMeshes.Clear();
+            if (trouserCuff != null) Destroy(trouserCuff);
+            if (trouserFabric != null) Destroy(trouserFabric);
+        }
+
+        private void PoseHand(Limb arm, Vector3 target, int side) =>
+            PoseLimb(arm, target, transform.right * side - transform.up * .6f - transform.forward * .1f);
+
+        private static void PoseLimb(Limb limb, Vector3 target, Vector3 bendHint)
+        {
+            if (!limb.Valid) return;
+            var origin = limb.Upper.position;
+            var toward = target - origin;
+            var direction = toward.normalized;
+            var bend = Vector3.ProjectOnPlane(bendHint, direction).normalized;
+            if (toward.sqrMagnitude < .0001f || bend.sqrMagnitude < .001f) return;
+            float upperLength = Vector3.Distance(origin, limb.Lower.position);
+            float lowerLength = Vector3.Distance(limb.Lower.position, limb.End.position);
+            if (upperLength <= .001f || lowerLength <= .001f) return;
+            float distance = Mathf.Clamp(toward.magnitude, Mathf.Abs(upperLength - lowerLength) + .001f, upperLength + lowerLength - .001f);
+            float along = (upperLength * upperLength - lowerLength * lowerLength + distance * distance) / (2f * distance);
+            float sideways = Mathf.Sqrt(Mathf.Max(0f, upperLength * upperLength - along * along));
+            var joint = origin + direction * along + bend * sideways;
+            var end = origin + direction * distance;
+            limb.Upper.rotation = Quaternion.FromToRotation(limb.Lower.position - origin, joint - origin) * limb.Upper.rotation;
+            limb.Lower.rotation = Quaternion.FromToRotation(limb.End.position - limb.Lower.position, end - limb.Lower.position) * limb.Lower.rotation;
         }
 
         public void ApplyIdentityColor(Color color)
@@ -141,6 +312,7 @@ namespace NatureCalls.Player
             {
                 // Slot 1 uses a grayscale brush atlas for the recolorable cloth.
                 OutfitRenderer.SetPropertyBlock(tintBlock, 1);
+                if (palaceMeshes.Arms != null) palaceMeshes.Arms.SetPropertyBlock(tintBlock, 1);
                 return;
             }
             // Legacy primitive player used by the standalone map builder.

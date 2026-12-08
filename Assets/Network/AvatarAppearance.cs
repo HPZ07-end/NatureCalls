@@ -13,6 +13,8 @@ namespace NatureCalls.Network
         // Server-write; -1 (direct play without a Lobby room) shows the identity color instead.
         public NetworkVariable<int> OutfitIndex = new(-1);
         public NetworkVariable<PlayerBodyType> BodyType = new(PlayerBodyType.Balanced);
+        private readonly NetworkVariable<bool> palacePants = new(false,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private PlayerAppearance appearance;
         private static readonly Color[] Colors = { new(.12f, .5f, .9f), new(.95f, .35f, .15f), new(.65f, .3f, .85f), new(.15f, .75f, .4f) };
 
@@ -23,6 +25,8 @@ namespace NatureCalls.Network
             ColorIndex.OnValueChanged += AppearanceChanged;
             OutfitIndex.OnValueChanged += AppearanceChanged;
             BodyType.OnValueChanged += BodyTypeChanged;
+            palacePants.OnValueChanged += PalacePantsChanged;
+            if (palacePants.Value) appearance.LowerPalacePants();
             RefreshAppearance();
             if (IsOwner && OutfitIndex.Value < 0) SetDirectBodyTypeRpc(LocalProfile.BodyType);
             name = "Player " + (ColorIndex.Value + 1) + (IsOwner ? " (you)" : " (remote)");
@@ -30,6 +34,12 @@ namespace NatureCalls.Network
 
         private void AppearanceChanged(int previous, int current) => RefreshAppearance();
         private void BodyTypeChanged(PlayerBodyType previous, PlayerBodyType current) => RefreshAppearance();
+        private void PalacePantsChanged(bool previous, bool lowered) { if (lowered) appearance.LowerPalacePants(); }
+
+        internal void PublishPalacePants()
+        {
+            if (IsSpawned && IsOwner && Map.PalaceRound.Current != null) palacePants.Value = true;
+        }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void SetDirectBodyTypeRpc(PlayerBodyType bodyType)
@@ -51,6 +61,7 @@ namespace NatureCalls.Network
             ColorIndex.OnValueChanged -= AppearanceChanged;
             OutfitIndex.OnValueChanged -= AppearanceChanged;
             BodyType.OnValueChanged -= BodyTypeChanged;
+            palacePants.OnValueChanged -= PalacePantsChanged;
         }
     }
 }

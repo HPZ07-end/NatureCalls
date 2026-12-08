@@ -10,7 +10,30 @@ namespace NatureCalls.Facility
         public bool IsOpen {get;private set;}
         public int SharedEntryCount=>1;
         // The coarse body collider must not intercept clicks on contents after opening.
-        public override bool Owns(Transform hit)=>!IsOpen && base.Owns(hit);
+        public override bool Owns(Transform hit)
+        {
+            if (!IsOpen) return base.Owns(hit);
+            foreach (var hinge in Hinges)
+                if (hinge != null && hit.IsChildOf(hinge)) return true;
+            return false;
+        }
+        private void Start()
+        {
+            if (Map.PalaceRound.Current == null) return;
+            foreach (var hinge in Hinges)
+            {
+                if (hinge == null || hinge.GetComponent<Collider>() != null) continue;
+                var meshes = hinge.GetComponentsInChildren<MeshFilter>();
+                if (meshes.Length == 0) continue;
+                // Cabinet door meshes are generated in their hinge-local coordinates.
+                var bounds = meshes[0].sharedMesh.bounds;
+                foreach (var mesh in meshes) bounds.Encapsulate(mesh.sharedMesh.bounds);
+                var touch = hinge.gameObject.AddComponent<BoxCollider>();
+                touch.center = bounds.center;
+                touch.size = bounds.size;
+                touch.isTrigger = true;
+            }
+        }
         public IEnumerable<IInteractable> Interactables {get{yield return this;}}
         public override bool CanInteract(InteractionContext c)=>c.Player!=null && !c.Busy && Vector3.Distance(c.Player.ViewOrigin,Shape.ClosestPoint(c.Player.ViewOrigin))<=Distance;
         public override string Prompt(InteractionContext c)=>IsOpen ? "E  关柜门" : "E  开柜门";

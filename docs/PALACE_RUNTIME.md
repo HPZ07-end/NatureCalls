@@ -1,5 +1,7 @@
 # Palace 对局实现与验证
 
+Palace 的当前键位与试玩范围见 [角色操作试玩](design/character-controls.md)。
+
 ## 2026-12-03 巨眼循环与柜内工具修订
 
 用户本轮明确要求：修复联机 Palace 选图；闭眼随机 25–40 秒、睁眼随机 6–10 秒并反复循环；维修工具分别放在柜内。起点 HEAD `dc1aa421c83c126378c0fdc17ae1af840037437f`，fetch 后公共 `origin/dev` 仍为 `f841078b583527f33728e015b9bb89b3c9590e4a`，已执行语义 sync/ack，无新增公共 Glossary 差异。继续当前功能分支修订，没有合并或重写历史，保留原有未跟踪 work 目录。
