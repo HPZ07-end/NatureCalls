@@ -1205,6 +1205,30 @@ namespace NatureCalls.Tests
                 point=flower.transform.position+Vector3.forward*.7f;point.y=1.84f;yield return Teleport(movement,point);
                 Assert.That(sync.RequestPickup(flower),Is.True);yield return null;yield return null;
                 Assert.That(flower.PickedUpBy,Is.SameAs(movement));Assert.That(flower.GetComponent<HeldItemVisual>().Visual,Is.Not.Null);
+                yield return Teleport(movement,new Vector3(0,1.84f,12));
+                movement.LookAt(new Vector3(0,2.4f,16));
+                Assert.That(sync.RequestDrop(flower,movement.transform.position+Vector3.up+Vector3.forward*.6f,Vector3.forward*2+Vector3.up),Is.True);
+                yield return null;yield return null;
+                Assert.That(flower.IsPickedUp,Is.False);
+                Assert.That(Enumerable.Range(0,Facilities.Current.SharedItems.Count).Any(i=>Facilities.Current.SharedItems[i].Mode==ItemSnapshot.Flying && Facilities.Current.SharedItems[i].Simulator==avatar.OwnerClientId+1),Is.True,"Hand-release flight is published by the authority.");
+                var bucket=Object.FindFirstObjectByType<Bucket>();
+                point=bucket.transform.position+Vector3.forward*.6f;point.y=1.84f;
+                yield return Teleport(movement,point);
+                Assert.That(sync.RequestPickup(bucket),Is.True);yield return null;yield return null;
+                Assert.That(bucket.PickedUpBy,Is.SameAs(movement));
+                yield return Teleport(movement,new Vector3(0,1.84f,12));
+                movement.LookAt(new Vector3(0,2.4f,16));
+                bucket.SetFilled(true); // Filled-water fixture; selection is validated by the real RPC.
+                int messCount=Facilities.Current.SharedMesses.Count;
+                Assert.That(sync.RequestPourBucket(bucket,movement.transform.position+Vector3.forward*4),Is.True);
+                yield return null;yield return null;
+                Assert.That(bucket.HasWater,Is.True,"The server rejects an unreachable selected surface.");
+                Assert.That(Facilities.Current.SharedMesses.Count,Is.EqualTo(messCount));
+                var selectedGround=movement.transform.position+Vector3.forward*.75f;
+                Assert.That(sync.RequestPourBucket(bucket,selectedGround),Is.True);yield return null;yield return null;
+                Assert.That(bucket.HasWater,Is.False);
+                Assert.That(Facilities.Current.SharedMesses.Count,Is.EqualTo(messCount+1));
+                Assert.That(Vector3.Distance(Facilities.Current.SharedMesses[messCount].Position,selectedGround),Is.LessThan(.12f));
             }
             yield return null;
             if(PalaceRound.Current==null)Assert.That(ClockLabel().enabled, Is.True, "The map HUD shows the round clock.");

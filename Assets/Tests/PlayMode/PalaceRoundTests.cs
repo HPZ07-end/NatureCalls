@@ -177,8 +177,12 @@ namespace NatureCalls.Tests
             {
                 Keys(foot);
                 yield return Frames(hold);
+                var releasedAt = player.transform.position;
                 Keys();
-                yield return Frames(rest);
+                yield return null;
+                Assert.That(Vector3.Distance(player.transform.position, releasedAt), Is.LessThan(.002f), "Release stops capsule movement on the next input update.");
+                yield return Frames(rest - 1);
+                Assert.That(Vector3.Distance(player.transform.position, releasedAt), Is.LessThan(.002f), "Foot landing does not finish a body stride or replay queued input.");
             }
 
             try
@@ -202,19 +206,26 @@ namespace NatureCalls.Tests
                 Assert.That(player.transform.position.z, Is.GreaterThan(origin + .02f), $"A advances the body. Airborne={player.Airborne}");
                 Assert.That(legs[0].position.y, Is.GreaterThan(ankle + .022f), "A lifts the left foot.");
                 Assert.That(Vector3.Distance(legs[1].position, support), Is.LessThan(.045f), "The other foot supports the step.");
+                var firstRelease = player.transform.position;
                 Keys();
-                yield return Frames(15);
+                yield return null;
+                Assert.That(Vector3.Distance(player.transform.position, firstRelease), Is.LessThan(.002f));
+                yield return Frames(14);
                 Assert.That(legs[0].position.y, Is.EqualTo(ankle).Within(.025f), "The swing foot returns to the floor.");
                 yield return Frames(10);
                 for (int i = 1; i < 10; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 6, 24);
                 float shortDistance = player.transform.position.z - origin;
-                Assert.That(shortDistance, Is.EqualTo(2.50f).Within(.125f));
+                Assert.That(shortDistance, Is.EqualTo(.696f).Within(.03f));
 
                 origin = player.transform.position.z;
                 for (int i = 0; i < 10; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 26, 18);
                 float longDistance = player.transform.position.z - origin;
-                Assert.That(longDistance, Is.EqualTo(7f).Within(.35f));
-                Assert.That(longDistance / (10 * .44f), Is.GreaterThanOrEqualTo(1.55f));
+                Assert.That(longDistance, Is.EqualTo(4.6f).Within(.06f));
+
+                origin = player.transform.position.z;
+                for (int i = 0; i < 4; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 16, 18);
+                float mediumDistance = player.transform.position.z - origin;
+                Assert.That(mediumDistance, Is.EqualTo(1.04f).Within(.04f));
 
                 origin = player.transform.position.z;
                 Keys(Key.A);
@@ -223,11 +234,11 @@ namespace NatureCalls.Tests
                 yield return Frames(3);
                 Keys();
                 yield return Frames(24);
-                Assert.That(player.transform.position.z - origin, Is.EqualTo(.25f).Within(.02f), "Mid-step S applies to the next foot.");
+                Assert.That(player.transform.position.z - origin, Is.EqualTo(.0696f).Within(.01f), "Mid-step S applies to the next foot.");
                 origin = player.transform.position.z;
                 for (int i = 0; i < 4; i++) yield return Stroke(i % 2 == 0 ? Key.D : Key.A, 6, 24);
                 float backwardDistance = origin - player.transform.position.z;
-                Assert.That(backwardDistance, Is.EqualTo(.75f).Within(.04f));
+                Assert.That(backwardDistance, Is.EqualTo(.2088f).Within(.02f));
 
                 Keys(Key.W);
                 yield return Frames(2);
@@ -238,12 +249,31 @@ namespace NatureCalls.Tests
                 origin = player.transform.position.z;
                 yield return Stroke(Key.A, 6, 13);
                 yield return Stroke(Key.D, 3, 29);
-                Assert.That(player.transform.position.z - origin, Is.EqualTo(.50f).Within(.035f), "The queued tap retains its original short duration.");
+                Assert.That(player.transform.position.z - origin, Is.EqualTo(.0696f).Within(.01f), "Releasing all keys discards the pending next foot.");
+
+                origin = player.transform.position.z;
+                yield return Stroke(Key.D, 6, 18);
+                Keys(Key.A);
+                yield return Frames(16);
+                Assert.That(player.transform.position.z - origin, Is.GreaterThan(.17f), "The held next foot starts when pressed within the 60 ms buffer.");
+                var bufferedRelease = player.transform.position;
+                Keys();
+                yield return Frames(30);
+                Assert.That(Vector3.Distance(player.transform.position, bufferedRelease), Is.LessThan(.002f));
+
+                Keys(Key.D);
+                yield return Frames(6);
+                var earlyRelease = player.transform.position;
+                Keys(Key.A);
+                yield return Frames(40);
+                Assert.That(Vector3.Distance(player.transform.position, earlyRelease), Is.LessThan(.002f), "An input more than 60 ms early expires even when held.");
+                Keys();
+                yield return Frames(30);
 
                 origin = player.transform.position.z;
                 for (int i = 0; i < 40; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 6, i % 2 == 0 ? 6 : 7);
                 float rapidDistance = player.transform.position.z - origin;
-                Assert.That(rapidDistance, Is.InRange(.5f, 4.75f), "Eight taps per second respect the landing cadence.");
+                Assert.That(rapidDistance, Is.InRange(.05f, 1.5f), "Eight taps per second respect the landing cadence.");
                 yield return Frames(35);
 
                 var feet = player.transform.position;
@@ -261,7 +291,7 @@ namespace NatureCalls.Tests
                 yield return Frames(4);
                 Assert.That(player.GetComponent<Posture>().State, Is.EqualTo(PostureState.Standing));
                 Debug.Log(System.FormattableString.Invariant(
-                    $"PALACE_WALK_MEASURED|short10={shortDistance:F3}|long10={longDistance:F3}|back4={backwardDistance:F3}|rapid5s={rapidDistance:F3}"));
+                    $"PALACE_WALK_MEASURED|short10={shortDistance:F3}|medium4={mediumDistance:F3}|long10={longDistance:F3}|back4={backwardDistance:F3}|rapid5s={rapidDistance:F3}"));
             }
             finally
             {
@@ -415,9 +445,17 @@ namespace NatureCalls.Tests
                 yield return null;
                 SendMouse(new MouseState { delta = new Vector2(0, 125f) }.WithButton(MouseButton.Right));
                 yield return null;
-                Assert.That(door.IsOpen, Is.True, "Dragging a hand onto the door operates it before release.");
+                Assert.That(door.IsOpen, Is.False, "Reaching selects the door without operating it.");
+                Assert.That(input.PalaceHandTarget(false), Is.SameAs(door));
+                Assert.That(input.PalaceHandPrompt(false), Does.Contain("短点"));
+                SendMouse(new MouseState());
+                yield return null;
+                Assert.That(door.IsOpen, Is.False, "Ending a drag does not confirm the action.");
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
                 SendMouse(new MouseState());
                 yield return new WaitForSeconds(.36f);
+                Assert.That(door.IsOpen, Is.True);
                 Assert.That(Quaternion.Angle(door.Leaf.localRotation, Quaternion.Euler(0, door.OpenAngle, 0)), Is.LessThan(1f));
                 Object.Destroy(doorRoot);
                 yield return new WaitForSeconds(.55f);
@@ -452,8 +490,12 @@ namespace NatureCalls.Tests
                 SendMouse(new MouseState { delta = new Vector2(0, 100f) }.WithButton(MouseButton.Right));
                 yield return null;
                 input.TryGetPalaceHand(false, out var paperHand, out _, out _);
-                Assert.That(roll.PickedUpBy, Is.EqualTo(player),
-                    $"The hand picks up on contact during the drag, at {paperHand}. Paper was set at {paperPosition}.");
+                Assert.That(roll.PickedUpBy, Is.Null, "A reachable item waits for confirmation.");
+                Assert.That(input.PalaceHandTarget(false), Is.SameAs(roll), $"Hand {paperHand}, paper {paperPosition}.");
+                SendMouse(new MouseState());
+                yield return null;
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
                 SendMouse(new MouseState());
                 yield return null;
                 Assert.That(player.Pitch, Is.EqualTo(pitch).Within(.1f));
@@ -504,6 +546,10 @@ namespace NatureCalls.Tests
                 Assert.That(roll.IsPickedUp, Is.False, "Releasing at the end of a forward flick throws the paper.");
                 var velocity = roll.GetComponent<Rigidbody>().linearVelocity;
                 Assert.That(Vector3.Dot(velocity, forward), Is.GreaterThan(1f));
+                var launch = roll.transform.position;
+                yield return new WaitForSeconds(.1f);
+                Assert.That(Vector3.Dot(roll.transform.position - launch, forward), Is.GreaterThan(.08f), "The released item travels through the scene.");
+                Assert.That(roll.GetComponent<Rigidbody>().linearVelocity.y, Is.LessThan(velocity.y - .5f), "Gravity curves the throw after release.");
             }
             finally
             {
@@ -515,6 +561,153 @@ namespace NatureCalls.Tests
                 settings.backgroundBehavior = background;
                 settings.editorInputBehaviorInPlayMode = editorInput;
                 settings.updateMode = updateMode;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceHeldToolsConfirmRepairWaterAndCleaningWithoutDropping()
+        {
+            var input = player.GetComponent<PlayerInput>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var settings = InputSystem.settings;
+            var updateMode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editorInput = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = new Vector3(0, 30, 0);
+            floor.transform.localScale = new Vector3(12, .2f, 12);
+            var fixture = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fixture.transform.localScale = Vector3.one * .14f;
+            fixture.SetActive(false);
+            GameObject tapObject = null, repairObject = null;
+            input.CaptureMouse = false;
+            input.enabled = true;
+
+            void Mouse(bool down, Vector2 delta = default)
+            {
+                InputSystem.Update();
+                var state = new MouseState { delta = delta };
+                if (down) state = state.WithButton(MouseButton.Right);
+                InputState.Change(mouse, state);
+                mouse.MakeCurrent();
+            }
+            IEnumerator Reach()
+            {
+                Mouse(true); yield return null;
+                for (int i = 0; i < 25; i++) { Mouse(true, new Vector2(0, 5)); yield return null; }
+                Mouse(false); yield return null;
+            }
+            IEnumerator Confirm(IInteractable target)
+            {
+                Assert.That(input.PalaceHandTarget(false), Is.SameAs(target), input.PalaceHandPrompt(false));
+                Mouse(true); yield return null;
+                Mouse(false); yield return null;
+            }
+            try
+            {
+                Place(new Vector3(0, 30.1f, 0), new Vector3(0, 31, 10));
+                yield return new WaitForSeconds(.2f);
+                yield return Reach();
+                input.TryGetPalaceHand(false, out var contact, out _, out _);
+                yield return new WaitForSeconds(.55f);
+
+                var bucket = Object.FindFirstObjectByType<Bucket>();
+                bucket.Take(player);
+                yield return null;
+                var sink = fixture.AddComponent<Sink>();
+                fixture.transform.position = contact + player.transform.forward * .04f;
+                fixture.SetActive(true);
+                tapObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                tapObject.transform.SetPositionAndRotation(fixture.transform.position, Quaternion.identity);
+                tapObject.transform.localScale = Vector3.one * .14f;
+                fixture.SetActive(false);
+                var tap = tapObject.AddComponent<FixtureSwitch>();
+                tap.Shape = tapObject.GetComponent<Collider>(); tap.Sink = sink; tap.Label = "水龙头";
+                sink.SupplySwitch = tap;
+                yield return Reach();
+                Assert.That(tap.IsOn, Is.False, "Holding a bucket does not operate the faucet during a drag.");
+                yield return Confirm(tap);
+                Assert.That(tap.IsOn, Is.True);
+                Assert.That(bucket.PickedUpBy, Is.SameAs(player), "Facility confirmation must not drop the held tool.");
+
+                tapObject.transform.position += Vector3.right * 5;
+                fixture.SetActive(true); Physics.SyncTransforms();
+                yield return null;
+                yield return Confirm(sink);
+                Assert.That(bucket.HasWater, Is.True);
+                yield return Confirm(sink);
+                Assert.That(bucket.HasWater, Is.False, "The same sink accepts the filled bucket.");
+                fixture.SetActive(false);
+                bucket.SetFilled(true);
+                yield return new WaitForSeconds(.55f);
+                Mouse(true); yield return null;
+                Mouse(true, new Vector2(0, -95)); yield return null;
+                Mouse(false); yield return null;
+                Assert.That(input.PalaceHandPrompt(false), Does.Contain("倒水"));
+                Mouse(true); yield return null;
+                Mouse(false); yield return null;
+                Assert.That(bucket.HasWater, Is.False, "The hand-selected ground receives the bucket water.");
+                Assert.That(bucket.PickedUpBy, Is.SameAs(player));
+                foreach (var puddle in Object.FindObjectsByType<Mess>(FindObjectsSortMode.None)) world.RemoveMess(puddle.Index);
+                bucket.SetFilled(true);
+                Assert.That(bucket.PourAt(player, player.transform.position + Vector3.forward * 4), Is.False, "Out-of-reach surface requests are rejected.");
+                Assert.That(bucket.HasWater, Is.True);
+                bucket.ApplySharedRest(new Vector3(5, 31, 5), Quaternion.identity);
+                yield return new WaitForSeconds(.55f);
+
+                var wrench = Object.FindFirstObjectByType<Wrench>();
+                wrench.Take(player); yield return null;
+                repairObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                repairObject.transform.position = contact + player.transform.forward * .04f;
+                repairObject.transform.localScale = Vector3.one * .14f;
+                var repair = repairObject.AddComponent<RepairPoint>();
+                repair.Config = Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(p => p.Config != null && p.Config.RequiredTool == RepairToolKind.Wrench).Config;
+                repair.HitArea = repairObject.GetComponent<Collider>();
+                Assert.That(repair.Break(), Is.True);
+                yield return Reach();
+                Assert.That(repair.State, Is.EqualTo(RepairState.Broken));
+                yield return Confirm(repair);
+                Assert.That(repair.State, Is.EqualTo(RepairState.Repairing));
+                Assert.That(wrench.PickedUpBy, Is.SameAs(player));
+                repair.Advance(repair.Config.Duration);
+                Assert.That(repair.State, Is.EqualTo(RepairState.Normal));
+                repairObject.SetActive(false);
+                wrench.ApplySharedRest(new Vector3(5, 31, 4), Quaternion.identity);
+                yield return new WaitForSeconds(.55f);
+
+                var mop = Object.FindFirstObjectByType<Mop>();
+                Assert.That(mop, Is.Not.Null, "Palace supplies a usable mop.");
+                mop.Take(player); yield return null;
+                int index = world.AddMess(MessKind.Dropping, new Vector3(contact.x, 30.1f, .30f));
+                var mess = Object.FindObjectsByType<Mess>(FindObjectsSortMode.None).Single(m => m.Index == index);
+                // Cleaning targets use the existing pooled Mess, which intentionally has no collider.
+                Mouse(true); yield return null;
+                Mouse(true, new Vector2(0, -95)); yield return null;
+                Mouse(false); yield return null;
+                Assert.That(input.PalaceHandPrompt(false), Does.Contain("清洁"));
+                Mouse(true); yield return new WaitForSeconds(.3f);
+                Assert.That(input.CleaningProgress, Is.GreaterThan(.01f));
+                Mouse(false); yield return null;
+                Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.None));
+                Assert.That(mess.gameObject.activeSelf, Is.True, "Release interrupts cleaning without removing the mess.");
+                Mouse(true); yield return new WaitForSeconds(NeedsRules.CleaningSeconds + .3f);
+                Assert.That(mess.gameObject.activeSelf, Is.False);
+                Assert.That(mop.PickedUpBy, Is.SameAs(player));
+                Mouse(false); yield return null;
+            }
+            finally
+            {
+                input.enabled = false;
+                InputSystem.RemoveDevice(mouse);
+                settings.updateMode = updateMode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editorInput;
+                Object.Destroy(floor); Object.Destroy(fixture);
+                if (tapObject != null) Object.Destroy(tapObject);
+                if (repairObject != null) Object.Destroy(repairObject);
             }
         }
 

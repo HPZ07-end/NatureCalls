@@ -164,23 +164,26 @@ namespace NatureCalls.Network
             host.SharedItems[index] = Facilities.Snapshot(host.items[index], ItemSnapshot.Landed, 0);
         }
 
-        public bool RequestPourBucket(Bucket bucket)
+        public bool RequestPourBucket(Bucket bucket, Vector3? point = null)
         {
             if (!IsSpawned || !IsOwner || items == null || bucket.PickedUpBy != movement || !bucket.HasWater) return false;
+            if (point.HasValue && Map.PalaceRound.Current == null) return false;
             int index = Array.IndexOf(items, bucket);
             if (index < 0) return false;
-            PourBucketRpc(index);
+            PourBucketRpc(index, point.GetValueOrDefault(), point.HasValue);
             return true;
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        private void PourBucketRpc(int index)
+        private void PourBucketRpc(int index, Vector3 point, bool selected)
         {
             var host = ServerFacilities();
             if (host == null || activeMode != 0 || cleaningIndex >= 0 || index < 0 || index >= host.items.Length ||
                 index >= host.SharedItems.Count || host.items[index] is not Bucket bucket) return;
             var state = host.SharedItems[index];
-            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId || !bucket.Pour(movement, host.RemoveMess)) return;
+            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId) return;
+            bool poured = selected ? Map.PalaceRound.Current != null && bucket.PourAt(movement, point, host.RemoveMess) : bucket.Pour(movement, host.RemoveMess);
+            if (!poured) return;
             host.PublishShared();
         }
 

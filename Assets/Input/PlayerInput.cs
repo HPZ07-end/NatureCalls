@@ -222,6 +222,7 @@ namespace NatureCalls.Input
 
         private void CancelPalaceInput()
         {
+            if (PalaceTrial) CancelCleaning();
             if (HoldingUrine || HoldingBowel) SetPalaceHolding(0);
             HoldingUrine = HoldingBowel = false;
             palace.Cancel();
@@ -237,7 +238,7 @@ namespace NatureCalls.Input
         {
             var hand = left ? palace.Left : palace.Right;
             point = hand.Point;
-            ready = hand.Target != null || hand.Rail != null;
+            ready = hand.Target != null || hand.CleanTarget != null || hand.PourPoint.HasValue || hand.Rail != null;
             gripping = hand.Grip != null || (hand == carryingHand && trialItem != null && trialItem.PickedUpBy == movement);
             return PalaceTrial && enabled && movement.Controlled && (Captured || !CaptureMouse) && hand.Visible;
         }
@@ -273,20 +274,25 @@ namespace NatureCalls.Input
         {
             var hand = left ? palace.Left : palace.Right;
             if (hand.Grip != null) return "松开扶手";
-            if (hand == carryingHand && trialItem != null && trialItem.PickedUpBy == movement) return "握住";
+            if (hand.CleanTarget != null) return Phase == Stage.Cleaning ? $"清洁 {CleaningProgress:P0}" : "按住清洁";
+            if (hand.PourPoint.HasValue && trialItem is Bucket bucket) return bucket.HasWater ? "短点倒水" : "水桶已空 · 短点放置";
             if (hand.Rail != null) return "短点扶住";
-            if (hand.Target == null) return "";
+            if (hand.Target == null) return hand == carryingHand && trialItem != null && trialItem.PickedUpBy == movement
+                ? trialItem is PlaceableItem { FloorOnly: true } ? "短点放置" : "短点放下 · 挥手松开投掷" : posture.IsResting ? "短点起身" : "";
             string prompt = hand.Target.Prompt(Context()).Trim();
             if (prompt.StartsWith("E ")) prompt = prompt.Substring(1).TrimStart();
-            if (PalaceControls.ActivatesOnContact(hand.Target)) return prompt;
+            if (hand.Target is RepairPoint repair && (repair.State == RepairState.Repairing || !repair.Config.Accepts(HeldItem))) return prompt;
             if (hand.Target is IHoldInteractable) return "按住 " + prompt;
             return "短点 " + prompt;
         }
+
+        public IInteractable PalaceHandTarget(bool left) => (left ? palace.Left : palace.Right).Target;
 
         private void UpdatePalaceHands(Mouse mouse, Vector2 delta)
         {
             if (palace.PantsGesture(mouse.leftButton.isPressed, mouse.rightButton.isPressed, delta, out int pantsDirection))
             {
+                CancelCleaning();
                 if (pantsDirection != 0)
                 {
                     bool lowered = pantsDirection > 0;
@@ -316,7 +322,27 @@ namespace NatureCalls.Input
             if (wipe) TryWipe(heldHere as PaperRoll);
             if (heldHere != null)
             {
-                if (!active || hand.Contact == heldHere || (!tap && throwVelocity == Vector3.zero)) return;
+                if (!active) { CancelCleaning(); return; }
+                if (heldHere is Mop)
+                {
+                    bool cleanHeld = hand.Pressed && !hand.Dragged && hand.CleanTarget != null;
+                    if (Phase == Stage.Cleaning && (cleaning != hand.CleanTarget || !cleanHeld)) CancelCleaning();
+                    if (cleanHeld && Phase != Stage.Cleaning) { BeginCleaning(hand.CleanTarget); PlayFacilityReach(); }
+                    ContinueCleaning(cleanHeld, Time.deltaTime);
+                    if (hand.CleanTarget != null || Phase == Stage.Cleaning) return;
+                }
+                if (throwVelocity == Vector3.zero && hand.Target != null)
+                {
+                    PerformPalaceTarget(hand, context, tap);
+                    return;
+                }
+                if (tap && heldHere is Bucket { HasWater: true } bucket && hand.PourPoint.HasValue)
+                {
+                    bool poured = Online ? facilities.RequestPourBucket(bucket, hand.PourPoint.Value) : bucket.PourAt(movement, hand.PourPoint.Value);
+                    if (poured) PlayFacilityReach();
+                    return;
+                }
+                if (hand.Contact == heldHere || (!tap && throwVelocity == Vector3.zero)) return;
                 if (heldHere is IPlaceableItem placeable && (throwVelocity == Vector3.zero || heldHere is PlaceableItem { FloorOnly: true }))
                 {
                     if (Online) facilities.RequestPlaceItem(heldHere);
@@ -336,22 +362,28 @@ namespace NatureCalls.Input
                 return;
             }
 
+            if (hand.Target == null && tap && posture.IsResting) hand.Target = GetComponent<FurniturePose>()?.Seat;
+            PerformPalaceTarget(hand, context, tap);
+        }
+
+        private void PerformPalaceTarget(PalaceControls.Hand hand, InteractionContext context, bool tap)
+        {
             var target = hand.Target;
-            if (target == null && tap && posture.IsResting) target = GetComponent<FurniturePose>()?.Seat;
             if (target == null || hand.Contact != null) { hand.ContactSeconds = 0; return; }
-            bool automatic = PalaceControls.ActivatesOnContact(target);
-            bool touching = hand.Pressed && (hand.Dragged || target is IHoldInteractable);
-            bool activate = automatic ? touching && hand.Dragged : tap;
+            bool touching = hand.Pressed && !hand.Dragged;
+            bool activate = tap;
             if (target is IHoldInteractable hold)
             {
                 if (hand.HoldTarget != target) { hand.HoldTarget = target; hand.ContactSeconds = 0; }
                 hand.ContactSeconds = touching ? hand.ContactSeconds + Time.deltaTime : 0;
                 activate = hand.ContactSeconds >= hold.HoldSeconds;
             }
+            var heldBefore = HeldItem;
             if (!activate || !target.Perform(context)) return;
             hand.Contact = target;
             PlayFacilityReach();
-            if (target is not Item item) return;
+            var item = target as Item ?? (heldBefore == null ? HeldItem : null);
+            if (item == null) return;
             carryingHand = hand;
             trialItem = item;
             pickupPendingUntil = Time.unscaledTime + .5f;
