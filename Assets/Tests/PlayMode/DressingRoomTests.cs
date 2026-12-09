@@ -1219,6 +1219,19 @@ namespace NatureCalls.Tests
                 yield return Teleport(movement,new Vector3(0,1.84f,12));
                 movement.LookAt(new Vector3(0,2.4f,16));
                 bucket.SetFilled(true); // Filled-water fixture; selection is validated by the real RPC.
+                var waterSink=Object.FindObjectsByType<Sink>(FindObjectsSortMode.None).First(s=>!s.IsBroken);
+                point=waterSink.transform.position+waterSink.transform.forward*.65f;point.y=1.84f;
+                yield return Teleport(movement,point);
+                if(waterSink.SupplySwitch!=null && !waterSink.SupplySwitch.IsOn){sync.RequestInteract(waterSink.SupplySwitch);yield return null;yield return null;}
+                bucket.SetFilled(false);
+                for(int fill=0;fill<6;fill++){sync.RequestPalaceWater(waterSink,1);yield return new WaitForSeconds(.1f);}
+                sync.RequestPalaceWater(waterSink,2);yield return null;
+                float stoppedWater=bucket.WaterLitres;
+                Assert.That(stoppedWater,Is.InRange(.35f,.85f));
+                yield return new WaitForSeconds(.4f);
+                Assert.That(bucket.WaterLitres,Is.EqualTo(stoppedWater).Within(.02f),"Cancel stops authority-side filling and retains partial water.");
+                bucket.SetFilled(true);
+                yield return Teleport(movement,new Vector3(0,1.84f,12));movement.LookAt(new Vector3(0,2.4f,16));
                 int messCount=Facilities.Current.SharedMesses.Count;
                 Assert.That(sync.RequestPourBucket(bucket,movement.transform.position+Vector3.forward*4),Is.True);
                 yield return null;yield return null;
@@ -1226,9 +1239,14 @@ namespace NatureCalls.Tests
                 Assert.That(Facilities.Current.SharedMesses.Count,Is.EqualTo(messCount));
                 var selectedGround=movement.transform.position+Vector3.forward*.75f;
                 Assert.That(sync.RequestPourBucket(bucket,selectedGround),Is.True);yield return null;yield return null;
-                Assert.That(bucket.HasWater,Is.False);
+                Assert.That(bucket.WaterLitres,Is.EqualTo(2).Within(.01f));
                 Assert.That(Facilities.Current.SharedMesses.Count,Is.EqualTo(messCount+1));
                 Assert.That(Vector3.Distance(Facilities.Current.SharedMesses[messCount].Position,selectedGround),Is.LessThan(.12f));
+                int dirty=Facilities.Current.AddMess(MessKind.Backflow,selectedGround);
+                bucket.SetFilled(true);
+                Assert.That(sync.RequestPourBucket(bucket,selectedGround),Is.True);yield return null;yield return null;
+                Assert.That(Facilities.Current.SharedMesses[dirty].Rinsed,Is.True,"Prewash state is shared, without removing the spill.");
+                Assert.That(Facilities.Current.SharedMesses[dirty].Kind,Is.EqualTo(MessKind.Backflow));
                 Assert.That(sync.RequestDrop(bucket,movement.transform.position+Vector3.up+Vector3.forward*.6f),Is.True);
                 yield return null;yield return null;
                 var reliefInput=avatar.GetComponent<NatureCalls.Input.PlayerInput>();
@@ -1274,6 +1292,12 @@ namespace NatureCalls.Tests
                 point=flush.AimPoint+toilet.transform.forward*.55f;point.y=1.84f;yield return Teleport(movement,point);
                 Assert.That(sync.RequestInteract(flush),Is.True);yield return null;yield return null;
                 Assert.That(toilet.BowlPaper,Is.Zero);Assert.That(toilet.BowlStools,Is.Zero);
+                toilet.Water.Tank=6;toilet.Water.Load=100;toilet.Water.Pollution=100;
+                for(int charge=0;charge<11;charge++){sync.RequestPalaceWater(flush,1);yield return new WaitForSeconds(.1f);}
+                sync.RequestPalaceWater(flush,0);yield return null;yield return null;
+                Assert.That(toilet.Water.Load,Is.EqualTo(40));
+                Assert.That(Facilities.Current.TryGetShared(toilet,4,out var loadState),Is.True);Assert.That(loadState.State,Is.EqualTo(4000));
+                Assert.That(toilet.StrongFlushSerial,Is.GreaterThan(0));
             }
             yield return null;
             if(PalaceRound.Current==null)Assert.That(ClockLabel().enabled, Is.True, "The map HUD shows the round clock.");

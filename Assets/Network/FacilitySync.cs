@@ -32,7 +32,7 @@ namespace NatureCalls.Network
     /// Player-owned requests; the server validates them and publishes results through Facilities.
     /// </summary>
     [RequireComponent(typeof(NetworkObject), typeof(Movement), typeof(Posture))]
-    public sealed class FacilitySync : NetworkBehaviour, IFacilityRequests, IClientOwner
+    public sealed partial class FacilitySync : NetworkBehaviour, IFacilityRequests, IClientOwner
     {
         public ulong ClientId => OwnerClientId;
         private Movement movement;
@@ -182,7 +182,7 @@ namespace NatureCalls.Network
                 index >= host.SharedItems.Count || host.items[index] is not Bucket bucket) return;
             var state = host.SharedItems[index];
             if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId) return;
-            bool poured = selected ? Map.PalaceRound.Current != null && bucket.PourAt(movement, point, host.RemoveMess) : bucket.Pour(movement, host.RemoveMess);
+            bool poured = selected ? Map.PalaceRound.Current != null && bucket.PourAt(movement, point, host.RemoveMess, host.RinseMess) : bucket.Pour(movement, host.RemoveMess);
             if (!poured) return;
             host.PublishShared();
         }
@@ -562,14 +562,14 @@ namespace NatureCalls.Network
             var world = FindFirstObjectByType<Map.Playground>();
             if (Time.time - cleaningHeartbeat > .5f || world == null || cleaningIndex >= world.Messes.Count || world.Messes[cleaningIndex] == null || !world.Messes[cleaningIndex].CanClean(movement))
             { cleaningIndex = -1; return; }
-            if (Time.time - cleaningBegan < NeedsRules.CleaningSeconds) return;
+            if (Time.time - cleaningBegan < world.Messes[cleaningIndex].CleaningSeconds) return;
             foreach (var index in world.PuddleTrail(cleaningIndex)) ServerFacilities().RemoveMess(index); // a urine trail goes in one wipe
             GetComponent<PlayerNeeds>().AddDisgust(NeedsRules.CleaningDisgust);
             cleaningIndex = -1;
         }
         private void Update()
         {
-            if (IsSpawned) { ReportFlights(); TickCleaning();
+            if (IsSpawned) { ReportFlights(); TickCleaning(); TickPalaceWater();
                 if (IsServer && activeMode != 0 && Time.time - began > NeedsRules.ToiletingSeconds + 5) ClearUse();
             }
         }

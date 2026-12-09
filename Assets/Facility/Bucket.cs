@@ -6,12 +6,16 @@ namespace NatureCalls.Facility
 {
     public sealed class Bucket : PlaceableItem, ISharedFacilityState
     {
-        public bool HasWater { get; private set; }
+        public float WaterLitres { get; private set; }
+        public bool HasWater => WaterLitres > .001f;
         public int SharedEntryCount => 1;
-        public SharedFacilityValue ReadShared(int index) => new((ushort)(HasWater ? 1 : 0));
-        public void ApplyShared(int index, SharedFacilityValue value) => HasWater = value.State != 0;
+        public SharedFacilityValue ReadShared(int index) => new((ushort)System.Math.Round(WaterLitres * 100));
+        public void ApplyShared(int index, SharedFacilityValue value) => WaterLitres = value.State / 100f;
         public void ReleaseOwner(ulong clientId) { }
-        public void SetFilled(bool value) => HasWater = value;
+        public void SetFilled(bool value) => WaterLitres = value ? 3 : 0;
+
+        public float AddWater(float amount) { float taken = Mathf.Clamp(amount, 0, 3 - WaterLitres); WaterLitres += taken; return taken; }
+        public void TakeWater(float amount) => WaterLitres = Mathf.Max(0, WaterLitres - Mathf.Max(0, amount));
 
         public bool Pour(Movement player, System.Action<int> removeSharedMess = null)
         {
@@ -23,7 +27,7 @@ namespace NatureCalls.Facility
         }
 
         /// <summary>Palace hand selection supplies the surface; the authority rechecks distance and ground.</summary>
-        public bool PourAt(Movement player, Vector3 point, System.Action<int> removeSharedMess = null)
+        public bool PourAt(Movement player, Vector3 point, System.Action<int> removeSharedMess = null, System.Action<int> rinseSharedMess = null)
         {
             if (!HasWater || player == null || PickedUpBy != player || MessSinkRegistry.Current == null) return false;
             var delta = point - player.transform.position;
@@ -36,11 +40,19 @@ namespace NatureCalls.Facility
                     QueryTriggerInteraction.Ignore) is { } hits)
                 foreach (var hit in hits)
                     if (!hit.transform.IsChildOf(player.transform) && hit.collider != floor.collider && hit.collider.GetComponentInParent<Mess>() == null) return false;
-            return PourOnSurface(player, floor.point, removeSharedMess);
+            return PourOnSurface(player, floor.point, removeSharedMess, rinseSharedMess);
         }
 
-        private bool PourOnSurface(Movement player, Vector3 point, System.Action<int> removeSharedMess)
+        private bool PourOnSurface(Movement player, Vector3 point, System.Action<int> removeSharedMess, System.Action<int> rinseSharedMess = null)
         {
+            if (Map.PalaceRound.Current != null)
+            {
+                if (WaterLitres < .999f) return false;
+                foreach (var value in FindObjectsByType<Mess>(FindObjectsSortMode.None))
+                    if (value.Kind == MessKind.Backflow && Vector3.Distance(value.transform.position, point) < .65f)
+                    { TakeWater(1); if (rinseSharedMess != null) rinseSharedMess(value.Index); else value.Rinse(); return true; }
+                TakeWater(1); MessSinkRegistry.Current.AddMess(MessKind.Puddle, point); return true;
+            }
             var mess = MessSinkRegistry.Current;
             var heavy = System.Array.Find(FindObjectsByType<Mess>(FindObjectsSortMode.None), value =>
                 (value.Kind == MessKind.Accident || value.Kind == MessKind.Vomit || value.Kind == MessKind.Dropping) &&

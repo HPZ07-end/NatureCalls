@@ -29,6 +29,10 @@ namespace NatureCalls.Input
             internal IInteractable Target;
             internal IInteractable Contact;
             internal IInteractable HoldTarget;
+            internal IInteractable WaterTarget;
+            internal float WaterSince, WaterNext, PlungeTravel;
+            internal int PlungeDirection;
+            internal bool PlungeDown;
             internal Mess CleanTarget;
             internal Vector3? PourPoint;
             internal Collider Rail;
@@ -373,7 +377,7 @@ namespace NatureCalls.Input
                 // Pooled Mess deliberately has no collider; select its cleaning area without adding physics obstacles.
                 foreach (var mess in UnityEngine.Object.FindObjectsByType<Mess>(FindObjectsSortMode.None))
                 {
-                    if (!mess.CanClean(player)) continue;
+                    if (!mess.CanClean(player) && !(held is Mop && mess.Kind == NatureCalls.Core.MessKind.Backflow && !mess.Rinsed)) continue;
                     float along = Vector3.Dot(mess.transform.position - ray.origin, ray.direction);
                     if (along < 0 || along > reach || along > distance + .08f ||
                         Vector3.Distance(mess.transform.position, ray.GetPoint(along)) > .18f) continue;

@@ -460,6 +460,36 @@ namespace NatureCalls.Tests
                 Object.Destroy(doorRoot);
                 yield return new WaitForSeconds(.55f);
 
+                var waterToilet = Object.FindFirstObjectByType<Toilet>();
+                doorRoot = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                doorRoot.name = "Reachable flush test control";
+                doorRoot.transform.position = doorContact + player.transform.forward * .055f;
+                doorRoot.transform.localScale = Vector3.one * .14f;
+                var flushControl = doorRoot.AddComponent<ToiletFlushButton>();
+                flushControl.SnapOnStart = false;
+                flushControl.SetToilet(waterToilet);
+                waterToilet.Water.Tank = 6;
+                waterToilet.Water.Pollution = 100;
+                Physics.SyncTransforms();
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, 125f) }.WithButton(MouseButton.Right));
+                yield return null;
+                Assert.That(input.PalaceHandTarget(false), Is.SameAs(flushControl));
+                SendMouse(new MouseState());
+                yield return null;
+                Assert.That(waterToilet.Water.Pollution, Is.EqualTo(100), "Reaching does not flush.");
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return new WaitForSeconds(.6f);
+                Assert.That(waterToilet.Water.Pollution, Is.EqualTo(100), "Charging waits for release.");
+                SendMouse(new MouseState());
+                yield return null;
+                Assert.That(waterToilet.Water.Pollution, Is.Zero);
+                Assert.That(waterToilet.Water.Load, Is.EqualTo(50));
+                Assert.That(waterToilet.Water.Tank, Is.InRange(2.9f, 3.2f));
+                Object.Destroy(doorRoot);
+                yield return new WaitForSeconds(.55f);
+
                 var roll = Object.FindFirstObjectByType<PaperRoll>();
                 Assert.That(roll, Is.Not.Null);
                 var forward = player.transform.forward;
@@ -643,10 +673,12 @@ namespace NatureCalls.Tests
                 tapObject.transform.position += Vector3.right * 5;
                 fixture.SetActive(true); Physics.SyncTransforms();
                 yield return null;
-                yield return Confirm(sink);
-                Assert.That(bucket.HasWater, Is.True);
-                yield return Confirm(sink);
-                Assert.That(bucket.HasWater, Is.False, "The same sink accepts the filled bucket.");
+                Assert.That(input.PalaceHandTarget(false),Is.SameAs(sink));
+                Mouse(true); yield return new WaitForSeconds(.4f); Mouse(false); yield return null;
+                Assert.That(bucket.WaterLitres, Is.GreaterThan(.1f));
+                float partialWater=bucket.WaterLitres;
+                Mouse(true); yield return new WaitForSeconds(.4f); Mouse(false); yield return null;
+                Assert.That(bucket.WaterLitres, Is.GreaterThan(partialWater), "A partial bucket retains its water and continues filling.");
                 fixture.SetActive(false);
                 bucket.SetFilled(true);
                 yield return new WaitForSeconds(.55f);
@@ -656,7 +688,7 @@ namespace NatureCalls.Tests
                 Assert.That(input.PalaceHandPrompt(false), Does.Contain("倒水"));
                 Mouse(true); yield return null;
                 Mouse(false); yield return null;
-                Assert.That(bucket.HasWater, Is.False, "The hand-selected ground receives the bucket water.");
+                Assert.That(bucket.WaterLitres, Is.EqualTo(2).Within(.01f), "One litre is poured; the remainder stays in the bucket.");
                 Assert.That(bucket.PickedUpBy, Is.SameAs(player));
                 foreach (var puddle in Object.FindObjectsByType<Mess>(FindObjectsSortMode.None)) world.RemoveMess(puddle.Index);
                 bucket.SetFilled(true);
@@ -861,6 +893,56 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator PalaceWaterConservesTransfersAndSeparatesUncloggingFromCleaning()
+        {
+            var input=player.GetComponent<PlayerInput>();
+            var bucket=Object.FindFirstObjectByType<Bucket>();
+            var sink=Object.FindObjectsByType<Sink>(FindObjectsSortMode.None).First(s=>!s.IsBroken);
+            var toilet=Object.FindFirstObjectByType<Toilet>();
+            bucket.Take(player);bucket.SetFilled(false);
+            if(sink.SupplySwitch!=null)sink.SupplySwitch.ApplyShared(0,new SharedFacilityValue(1));
+            var p=sink.transform.position+sink.transform.forward*.6f;p.y=1.84f;Place(p,sink.AimPoint);
+            var context=new InteractionContext(player,0,false,null);
+            Assert.That(PalaceWaterAction.CanHold(sink,new InteractionContext(player,0,false,null,true)),Is.False,"Busy players cannot continue water actions.");
+            for(int i=0;i<150;i++)PalaceWaterAction.Advance(sink,context,.01f);
+            Assert.That(bucket.WaterLitres,Is.EqualTo(1.5f).Within(.01f));
+            p=toilet.transform.position+toilet.transform.forward*.55f;p.y=1.84f;Place(p,toilet.TargetCenter);
+            Assert.That(toilet.Perform(context),Is.True,"A short selection opens the tank cover.");
+            toilet.Water.Tank=5.25f;
+            float total=toilet.Water.Tank+bucket.WaterLitres;
+            toilet.FillFrom(bucket,3);
+            Assert.That(toilet.Water.Tank,Is.EqualTo(6));Assert.That(bucket.WaterLitres,Is.EqualTo(.75f).Within(.01f));
+            Assert.That(toilet.Water.Tank+bucket.WaterLitres,Is.EqualTo(total).Within(.001f));
+            Assert.That(toilet.Water.Load,Is.Zero,"Refilling does not unclog.");
+            toilet.Water.Tank=6;toilet.Water.Pollution=100;toilet.Water.Load=100;
+            yield return null;
+            var rotation=world.Camera.Output.transform.rotation;
+            Assert.That(toilet.PalaceFlush(1),Is.True);
+            Assert.That(toilet.Water.Load,Is.EqualTo(40));Assert.That(toilet.Water.Pollution,Is.Zero);
+            yield return new WaitForSeconds(.2f);
+            Assert.That(Quaternion.Angle(world.Camera.Output.transform.rotation,rotation),Is.LessThan(.01f),"Room movement does not rotate the player's camera.");
+            var mess=Object.FindObjectsByType<Mess>(FindObjectsSortMode.None).First(m=>m.Kind==MessKind.Backflow);
+            var point=mess.transform.position-Vector3.up*.11f;
+            p=point+Vector3.forward*.55f;p.y=1.84f;Place(p,point);
+            bucket.SetFilled(true);
+            Assert.That(bucket.PourAt(player,point),Is.True,"The selected spill can be prewashed.");
+            Assert.That(bucket.WaterLitres,Is.EqualTo(2));Assert.That(mess.Rinsed,Is.True);Assert.That(mess.gameObject.activeSelf,Is.True);
+            bucket.ApplySharedRest(p+Vector3.right*2,Quaternion.identity);
+            var mop=Object.FindFirstObjectByType<Mop>();mop.Take(player);
+            Assert.That(input.BeginCleaning(mess),Is.True);
+            input.ContinueCleaning(true,3.9f);Assert.That(mess.gameObject.activeSelf,Is.True);
+            input.ContinueCleaning(true,.2f);Assert.That(mess.gameObject.activeSelf,Is.False);
+            Assert.That(toilet.Water.Load,Is.EqualTo(40),"Mopping does not unclog the toilet.");
+            mop.ApplySharedRest(p+Vector3.right*2,Quaternion.identity);
+            var plunger=Object.FindFirstObjectByType<Plunger>();plunger.Take(player);
+            p=toilet.transform.position+toilet.transform.forward*.6f;p.y=1.84f;Place(p,toilet.TargetCenter);
+            toilet.Water.Load=100;toilet.Water.Pollution=50;
+            for(int i=0;i<4;i++){Assert.That(toilet.Plunge(player),Is.True);yield return new WaitForSeconds(.7f);}
+            Assert.That(toilet.Water.Load,Is.Zero);Assert.That(toilet.Water.Pollution,Is.EqualTo(50),"Unclogging does not flush the contents.");
+            Capture("water-and-unclogging");
+        }
+
+        [UnityTest]
         public IEnumerator TenMinutesRandomInitialFaultsAndNoLegacyEvents()
         {
             Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));Assert.That(round.Remaining,Is.InRange(598,600));
@@ -898,6 +980,9 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator RepairedFixturesFailFromCountAndFrequencyInsteadOfAnotherTimer()
         {
+            // This test jumps the clock after teleporting to a repair point. Keep observer
+            // movement out of the wear test; it has its own dedicated regression below.
+            round.SuspicionPerMeter = 0;
             var point=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(p=>p.AffectedSink!=null);
             Assert.That(point.Break(),Is.True);var wrench=Object.FindFirstObjectByType<Wrench>();wrench.Take(player);
             var feet=point.AffectedSink.transform.position+point.AffectedSink.transform.forward*.85f;feet.y=1.84f;Place(feet,point.AimPoint);

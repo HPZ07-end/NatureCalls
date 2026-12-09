@@ -94,7 +94,7 @@ namespace NatureCalls.Tests
             Place(position,tap.AimPoint);Assert.That(tap.Perform(Context),Is.True);yield return null;
             Assert.That(tap.IsOn,Is.True);Assert.That(tap.Effect.activeSelf,Is.True);
             var bucket=Object.FindFirstObjectByType<Bucket>();bucket.Take(player);
-            Assert.That(tap.Sink.Perform(Context),Is.True);Assert.That(bucket.HasWater,Is.True);
+            for(int n=0;n<300;n++)PalaceWaterAction.Advance(tap.Sink,Context,.01f);Assert.That(bucket.WaterLitres,Is.EqualTo(3).Within(.01f));
             Assert.That(tap.Perform(Context),Is.True);yield return null;Assert.That(tap.Effect.activeSelf,Is.False);
             Assert.That(tap.Sink.Perform(Context),Is.False,"Closed tap cannot supply water.");
         }

@@ -168,7 +168,7 @@ namespace NatureCalls.Input
             {
                 if (kind == MessKind.DirtyToilet) MessSinkRegistry.Current?.AddMess(kind, target.TargetCenter, index, player);
                 target.AddBowlStool();
-                StoolOutput.Bowl(target, state.NextStoolKind);
+                // Palace clogging is governed by actual flushes, not the legacy stool-load path.
             }
             state.MarkUnwiped(null); // Palace keeps this state when the player walks away.
             state.SetPaperRequired(kind == MessKind.None ? (splash ? 3 : 2) : 4);

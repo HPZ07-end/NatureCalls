@@ -67,9 +67,9 @@ namespace NatureCalls.Input
         }
         public Vector3 CurrentLanding { get; private set; }
         public float Elapsed => Phase == Stage.Cleaning ? cleanElapsed : accuracy?.Elapsed ?? 0;
-        public float Duration => Phase == Stage.Cleaning ? NeedsRules.CleaningSeconds : accuracy?.Duration ?? 0;
+        public float Duration => Phase == Stage.Cleaning ? cleaning?.CleaningSeconds ?? NeedsRules.CleaningSeconds : accuracy?.Duration ?? 0;
         public float CurrentAccuracy => accuracy?.Value ?? 0;
-        public float CleaningProgress => Phase == Stage.Cleaning ? Mathf.Clamp01(cleanElapsed / NeedsRules.CleaningSeconds) : 0;
+        public float CleaningProgress => Phase == Stage.Cleaning ? Mathf.Clamp01(cleanElapsed / (cleaning?.CleaningSeconds ?? NeedsRules.CleaningSeconds)) : 0;
         private Toilet toilet;
         private Urinal urinal;
         private Accuracy accuracy;
@@ -231,6 +231,7 @@ namespace NatureCalls.Input
 
         private void CancelPalaceInput()
         {
+            CancelPalaceWater();
             RestorePalaceToiletCollision();
             if (PalaceTrial && IsToileting) CancelPalaceToileting();
             if (PalaceTrial) CancelCleaning();
@@ -284,14 +285,21 @@ namespace NatureCalls.Input
         public string PalaceHandPrompt(bool left)
         {
             var hand = left ? palace.Left : palace.Right;
+            if (hand.WaterTarget is ToiletFlushButton charging)
+            {
+                float held=Time.time-hand.WaterSince;int tier=PalaceFlushState.Tier(held);
+                return (tier==0?"轻冲":tier==1?"正常冲":"强冲")+$" · {held:0.00} 秒 · "+charging.Toilet.WaterPrompt;
+            }
             if (hand.Grip != null) return "松开扶手";
+            if (hand.CleanTarget is { Kind: MessKind.Backflow, Rinsed: false }) return "先用水桶冲洗，再用拖把清理";
             if (hand.CleanTarget != null) return Phase == Stage.Cleaning ? $"清洁 {CleaningProgress:P0}" : "按住清洁";
-            if (hand.PourPoint.HasValue && trialItem is Bucket bucket) return bucket.HasWater ? "短点倒水" : "水桶已空 · 短点放置";
+            if (hand.PourPoint.HasValue && trialItem is Bucket bucket) return bucket.WaterLitres >= 1 ? $"短点倒水 · {bucket.WaterLitres:0.0}/3 L" : $"水量不足 · {bucket.WaterLitres:0.0}/3 L · 短点放置";
             if (hand.Rail != null) return "短点扶住";
             if (hand.Target == null) return hand == carryingHand && trialItem != null && trialItem.PickedUpBy == movement
                 ? trialItem is PlaceableItem { FloorOnly: true } ? "短点放置" : "短点放下 · 挥手松开投掷" : posture.IsResting ? "短点起身" : "";
             string prompt = hand.Target.Prompt(Context()).Trim();
             if (prompt.StartsWith("E ")) prompt = prompt.Substring(1).TrimStart();
+            if (hand.Target is ToiletFlushButton || hand.Target is Sink && HeldItem is Bucket || hand.Target is Toilet && HeldItem is Bucket or Plunger) return prompt;
             if (hand.Target is RepairPoint repair && (repair.State == RepairState.Repairing || !repair.Config.Accepts(HeldItem))) return prompt;
             if (hand.Target is IHoldInteractable) return "按住 " + prompt;
             return "短点 " + prompt;
@@ -304,6 +312,7 @@ namespace NatureCalls.Input
             if (palace.PantsGesture(mouse.leftButton.isPressed, mouse.rightButton.isPressed, delta, out int pantsDirection))
             {
                 CancelCleaning();
+                CancelPalaceWater();
                 if (pantsDirection != 0 && !IsToileting)
                 {
                     bool lowered = pantsDirection > 0;
@@ -331,12 +340,13 @@ namespace NatureCalls.Input
                 active && held == null && Time.unscaledTime >= pickupPendingUntil,
                 active && Unwiped && !IsToileting && GetComponent<PlayerAppearance>().PalacePantsAmount >= .95f && heldHere is PaperRoll, out bool wipe, out var throwVelocity);
             if (wipe) TryWipe(heldHere as PaperRoll);
+            if (HandlePalaceWater(hand, delta, context)) return;
             if (heldHere != null)
             {
                 if (!active) { CancelCleaning(); return; }
                 if (heldHere is Mop)
                 {
-                    bool cleanHeld = hand.Pressed && !hand.Dragged && hand.CleanTarget != null;
+                    bool cleanHeld = hand.Pressed && !hand.Dragged && hand.CleanTarget != null && hand.CleanTarget.CanClean(movement);
                     if (Phase == Stage.Cleaning && (cleaning != hand.CleanTarget || !cleanHeld)) CancelCleaning();
                     if (cleanHeld && Phase != Stage.Cleaning) { BeginCleaning(hand.CleanTarget); PlayFacilityReach(); }
                     ContinueCleaning(cleanHeld, Time.deltaTime);
@@ -383,7 +393,7 @@ namespace NatureCalls.Input
             if (target == null || hand.Contact != null) { hand.ContactSeconds = 0; return; }
             bool touching = hand.Pressed && !hand.Dragged;
             bool activate = tap;
-            if (target is IHoldInteractable hold)
+            if (target is IHoldInteractable hold && !(PalaceTrial && target is Toilet && HeldItem is Bucket))
             {
                 if (hand.HoldTarget != target) { hand.HoldTarget = target; hand.ContactSeconds = 0; }
                 hand.ContactSeconds = touching ? hand.ContactSeconds + Time.deltaTime : 0;
@@ -767,13 +777,13 @@ namespace NatureCalls.Input
         {
             if (Phase != Stage.Cleaning) return;
             if (!held || cleaning == null || !cleaning.gameObject.activeSelf || !cleaning.CanClean(movement)) { CancelCleaning(); return; }
-            cleanElapsed = NeedsRules.TickCleaning(cleanElapsed, seconds * (needs != null ? needs.CleaningSpeedMultiplier : 1f), true);
+            cleanElapsed = Mathf.Min(cleaning.CleaningSeconds, cleanElapsed + Mathf.Max(0, seconds) * (needs != null ? needs.CleaningSpeedMultiplier : 1f));
             if (Online)
             {
                 if (Time.time >= nextCleanReport) { facilities.RequestClean(cleaning.Index, true); nextCleanReport = Time.time + .1f; }
                 return; // Server removes the object; clients never award cleaning themselves.
             }
-            if (cleanElapsed + .001f < NeedsRules.CleaningSeconds) return;
+            if (cleanElapsed + .001f < cleaning.CleaningSeconds) return;
             var map = FindFirstObjectByType<Playground>();
             if (map != null) foreach (var index in map.PuddleTrail(cleaning.Index)) map.RemoveMess(index); // a urine trail goes in one wipe
             needs?.AddDisgust(NeedsRules.CleaningDisgust);
