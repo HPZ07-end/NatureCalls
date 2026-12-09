@@ -832,6 +832,13 @@ namespace NatureCalls.Tests
                 input.enabled = true;
                 Keys(Key.LeftCtrl); yield return null;
                 Place(aligned, toilet.TargetCenter);
+                float urinePitch = player.Pitch;
+                player.SetPitch(0);
+                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true), Is.False);
+                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true, urinePitch), Is.True, "The authority can validate transmitted pitch without a remote camera.");
+                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true, float.NaN), Is.False);
+                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true, 180), Is.False);
+                player.SetPitch(urinePitch);
                 Keys(Key.LeftCtrl, Key.Space, Key.V);
                 yield return null;
                 Keys(Key.LeftCtrl, Key.Space);

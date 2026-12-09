@@ -227,25 +227,26 @@ namespace NatureCalls.Network
             if (!IsSpawned || !IsOwner || toilets == null) return false;
             var index = Array.IndexOf(toilets, toilet);
             if (index < 0 || toilet.IsOccupied) return false;
-            SeatToiletRpc(index);
+            SeatToiletRpc(index, false, movement.Pitch);
             return true;
         }
         public bool RequestUrination(Toilet toilet)
         {
             if (!IsSpawned || !IsOwner || toilets == null) return false;
             int index = Array.IndexOf(toilets, toilet); if (index < 0 || toilet.IsOccupied) return false;
-            SeatToiletRpc(index, true); return true;
+            SeatToiletRpc(index, true, movement.Pitch); return true;
         }
 
         // The host checks the seat is free and the player stands in its stall, then lets the owner sit down.
         [Rpc(SendTo.Server)]
-        private void SeatToiletRpc(int index, bool urine = false, RpcParams rpc = default)
+        private void SeatToiletRpc(int index, bool urine = false, float lookPitch = 0, RpcParams rpc = default)
         {
             var host = ServerFacilities();
             if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.toilets.Length || host.toilets[index].IsOccupied) return;
             var toilet = host.toilets[index];
             if (!toilet.Contains(movement)) return;
-            if (Map.PalaceRound.Current != null && !Input.PlayerInput.CanBeginPalaceToileting(movement, toilet, urine)) return;
+            if (Map.PalaceRound.Current != null && (!float.IsFinite(lookPitch) || Mathf.Abs(lookPitch) > movement.PitchLimit ||
+                !Input.PlayerInput.CanBeginPalaceToileting(movement, toilet, urine, lookPitch))) return;
             if (activeMode != 0 || posture.IsCrawling) return;
             activeMode = urine ? (byte)4 : (byte)1; activeIndex = index; began = Time.time;
             GetComponent<PlayerNeeds>().Toileting = true;

@@ -1280,8 +1280,10 @@ namespace NatureCalls.Tests
             else Assert.That(Object.FindFirstObjectByType<PalaceRoundView>(),Is.Not.Null);
             var needs = avatar.GetComponent<PlayerNeeds>();
             Assert.That(needs.Ticking, Is.True, "The host runs every player's needs.");
-            float elapsedNeeds = Mathf.Max(0, 20 - (float)room.RoundRemaining);
-            float urgencyBound = Mathf.Min(NeedsRules.UrgencyMax, NeedsRules.InitialUrgencyMax + elapsedNeeds * NeedsRules.UrgencyPerSecond + .1f);
+            var palaceClock = PalaceRound.Current;
+            float elapsedNeeds = palaceClock != null ? palaceClock.Elapsed : Mathf.Max(0, 20 - (float)room.RoundRemaining);
+            float growthRate = palaceClock != null ? Mathf.Max(NeedsRules.BladderPerSecond, NeedsRules.BowelPerSecond) * avatar.GetComponent<Movement>().Profile.UrgencyRateScale : NeedsRules.UrgencyPerSecond;
+            float urgencyBound = Mathf.Min(NeedsRules.UrgencyMax, NeedsRules.InitialUrgencyMax + elapsedNeeds * growthRate + .1f);
             if(MatchContext.Versus)
             {
                 // Urge waves and the bladder replace the legacy single fixed-rate timer.

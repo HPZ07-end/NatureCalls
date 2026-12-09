@@ -29,7 +29,7 @@
 
 复用 PlayerInput、PalaceControls、Toilet、PaperRoll、PlayerNeeds、ToiletingFx、FacilitySync、Facilities、NeedsSync 和原动画骨骼。PlayerInput.PalaceToileting 是同一个 PlayerInput 的部分类型；PalaceToiletRules 只保存批准的纯数值边界，Core 不引用 Unity。旧地图的 C/V、按 F 一次整批擦拭与旧如厕阶段作为 legacy 行为保留，本阶段不迁移或删除。
 
-联机开始仍经 FacilitySync.RequestSeat/RequestUrination，服务器校验裤子、姿态、身体位置、设施状态和占用，再下发许可；结算校验实际时长，服务器重新计算大便落点档位。溅身选择由权威端生成并传给本地表现，避免擦拭次数与溅水画面各自随机。擦拭 RPC 每次只消耗一份，校验纸、脱裤状态、未在排泄以及请求间隔。Toilet 增加一个共享纸量条目，沿用设施共享表，所有联机端需使用同版代码。
+联机开始仍经 FacilitySync.RequestSeat/RequestUrination，服务器校验裤子、姿态、身体位置、设施状态和占用，再下发许可；结算校验实际时长，服务器重新计算大便落点档位。小便请求携带瞄准俯角，服务器拒绝非有限值和超出角色视角限制的值，再结合该玩家的身体位置与水平朝向重建射线；不依赖没有同步的远端镜头俯角。溅身选择由权威端生成并传给本地表现，避免擦拭次数与溅水画面各自随机。擦拭 RPC 每次只消耗一份，校验纸、脱裤状态、未在排泄以及请求间隔。Toilet 增加一个共享纸量条目，沿用设施共享表，所有联机端需使用同版代码。
 
 原马桶模型使用包住碗口的整块碰撞体。在 Palace 脱裤下蹲进入可用区后，仅对本角色忽略该马桶的粗碰撞，避免完成排泄时把人挤出擦拭区；地板、墙体和其他设施仍碰撞。离开包围盒后恢复该碰撞，停用输入时也恢复。站起净空检查尊重已忽略的碰撞对，避免被碗口占位盒困在蹲姿。落地污物位置不取该占位盒顶面。
 
@@ -61,7 +61,9 @@ Human Approval:
 
 ## 验证记录
 
-Windows x64，Unity 6000.3.26f1。最终 PlayMode 筛选 66 项：65 通过，Relay 1 按配置忽略（`Artifacts/20261209T130005Z-a1513f-test-playmode/results.xml`）；完整 EditMode 74/74（`Artifacts/20261209T130328Z-20382b-test-editmode/results.xml`）；Validate 通过（`Artifacts/20261209T130344Z-d7878b-validate/validate.ok`）；Python 48/48。仓库检查仅报告任务前已有 `work/pr50-merge/` 路径问题，未修改该目录或检查器。
+Windows x64，Unity 6000.3.26f1。主功能综合 PlayMode 筛选 66 项：65 通过，Relay 1 按配置忽略（`Artifacts/20261209T130005Z-a1513f-test-playmode/results.xml`）；完整 EditMode 74/74（`Artifacts/20261209T130328Z-20382b-test-editmode/results.xml`）；Validate 通过（`Artifacts/20261209T130344Z-d7878b-validate/validate.ok`）；Python 48/48。仓库检查仅报告任务前已有 `work/pr50-merge/` 路径问题，未修改该目录或检查器。
+
+主功能提交 `2812f5cb376452fd8b55467eb09b74f2ab8a372b` 后补充联机俯角校验：专项 PlayMode 14 通过、Relay 1 忽略（`Artifacts/20261209T131018Z-d81679-test-playmode/results.xml`），当前源码 Validate 通过（`Artifacts/20261209T131115Z-e7670b-validate/validate.ok`）。用例在玩家自身俯角为零时仍能用请求俯角验证目标，并拒绝 NaN/越界值；复验完整闭环、Host RPC 和旧 Playground。同期修正 Host 测试错误地用 20 秒测试局长减去 Palace 十分钟剩余时间计算需求上界的历史假设，改读实际 Palace.Elapsed 和对应增长率。补丁 Semantic-Diff: none，不改变如厕规则，也不代表真实第二客户端验收。
 
 虚拟键鼠验证衣物/对准拒绝、C/V 开始、5/3 秒计时、重复按键不提前完成、需求分别清空、2/3/4 次擦拭需求、每卷 12 份、有效来回每次只消耗一份、提裤和正常冲水清空碗内纸与污物。实际角色在排泄结束、擦拭和站起时不会被马桶占位碰撞挤走或困住。本机 Host 真实 RPC 验证有裤拒绝、提前结算拒绝、擦拭重复请求限速、提裤拒绝擦拭、纸量与碗内纸共享及最终冲水；既有手部交互、步幅、三体型动画、维修、旧地图如厕表现和污物回归同时通过。
 

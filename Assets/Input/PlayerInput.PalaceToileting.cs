@@ -61,7 +61,7 @@ namespace NatureCalls.Input
             return distance <= target.TargetRadius ? 1 : distance <= target.TargetRadius * 1.6f ? (NeedsRules.PerfectAccuracy + NeedsRules.FloorAccuracy) / 2f : 0;
         }
 
-        public static bool CanBeginPalaceToileting(Movement player, Toilet target, bool urine)
+        public static bool CanBeginPalaceToileting(Movement player, Toilet target, bool urine, float? lookPitch = null)
         {
             if (PalaceRound.Current == null || PalaceRound.Current.Ended || player == null || target == null ||
                 player.IsTraversing || player.Immobile || player.Airborne || target.IsBroken || target.IsBackflow ||
@@ -70,7 +70,10 @@ namespace NatureCalls.Input
                 player.GetComponent<Posture>().IsResting) return false;
             if (urine)
             {
-                var ray = player.ViewRay;
+                if (lookPitch.HasValue && (!float.IsFinite(lookPitch.Value) || Mathf.Abs(lookPitch.Value) > player.PitchLimit)) return false;
+                // Remote cameras are local-only. The request supplies pitch; body yaw/position still come from the player.
+                var ray = lookPitch.HasValue ? new Ray(player.ViewOrigin,
+                    Quaternion.Euler(lookPitch.Value, player.transform.eulerAngles.y, 0) * Vector3.forward) : player.ViewRay;
                 float along = Vector3.Dot(target.TargetCenter - ray.origin, ray.direction);
                 return along > 0 && along < 3 && Vector3.Distance(ray.GetPoint(along), target.TargetCenter) <= target.TargetRadius * 1.2f;
             }
