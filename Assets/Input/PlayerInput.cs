@@ -283,12 +283,13 @@ namespace NatureCalls.Input
 
         private void UpdatePalaceHands(Mouse mouse, Vector2 delta)
         {
-            if (palace.PantsGesture(mouse.leftButton.isPressed, mouse.rightButton.isPressed, delta, out bool lowerPants))
+            if (palace.PantsGesture(mouse.leftButton.isPressed, mouse.rightButton.isPressed, delta, out int pantsDirection))
             {
-                if (lowerPants)
+                if (pantsDirection != 0)
                 {
-                    GetComponent<PlayerAppearance>()?.LowerPalacePants();
-                    GetComponent<AvatarAppearance>()?.PublishPalacePants();
+                    bool lowered = pantsDirection > 0;
+                    GetComponent<PlayerAppearance>()?.SetPalacePants(lowered);
+                    GetComponent<AvatarAppearance>()?.PublishPalacePants(lowered);
                 }
                 return;
             }

@@ -26,7 +26,7 @@ namespace NatureCalls.Network
             OutfitIndex.OnValueChanged += AppearanceChanged;
             BodyType.OnValueChanged += BodyTypeChanged;
             palacePants.OnValueChanged += PalacePantsChanged;
-            if (palacePants.Value) appearance.LowerPalacePants();
+            appearance.SetPalacePants(palacePants.Value);
             RefreshAppearance();
             if (IsOwner && OutfitIndex.Value < 0) SetDirectBodyTypeRpc(LocalProfile.BodyType);
             name = "Player " + (ColorIndex.Value + 1) + (IsOwner ? " (you)" : " (remote)");
@@ -34,11 +34,11 @@ namespace NatureCalls.Network
 
         private void AppearanceChanged(int previous, int current) => RefreshAppearance();
         private void BodyTypeChanged(PlayerBodyType previous, PlayerBodyType current) => RefreshAppearance();
-        private void PalacePantsChanged(bool previous, bool lowered) { if (lowered) appearance.LowerPalacePants(); }
+        private void PalacePantsChanged(bool previous, bool lowered) => appearance.SetPalacePants(lowered);
 
-        internal void PublishPalacePants()
+        internal void PublishPalacePants(bool lowered)
         {
-            if (IsSpawned && IsOwner && Map.PalaceRound.Current != null) palacePants.Value = true;
+            if (IsSpawned && IsOwner && Map.PalaceRound.Current != null) palacePants.Value = lowered;
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]

@@ -70,10 +70,12 @@ namespace NatureCalls.Player
         private bool hasTint;
         private bool remoteAirborne;
         public bool PalacePantsLowered { get; private set; }
-        private float pantsAnimationStarted;
-        private Transform leftTrouserLeg, rightTrouserLeg;
-        private Mesh trouserCuff;
-        private Material trouserFabric;
+        private readonly PalaceClothing clothing = new();
+        private float pantsAmount, crouchAmount;
+        public float PalacePantsAmount => pantsAmount;
+        public Renderer PalaceLegs => clothing.Legs;
+        public Renderer PalaceTrousers => clothing.Trousers;
+        public float PalaceCrouchAmount => crouchAmount;
 
         private void Awake()
         {
@@ -134,12 +136,8 @@ namespace NatureCalls.Player
             return length > .12f;
         }
 
-        public void LowerPalacePants()
-        {
-            if (PalacePantsLowered) return;
-            PalacePantsLowered = true;
-            pantsAnimationStarted = Time.time;
-        }
+        public void LowerPalacePants() => SetPalacePants(true);
+        public void SetPalacePants(bool lowered) => PalacePantsLowered = lowered;
 
         public void PlayReach()
         {
@@ -155,7 +153,8 @@ namespace NatureCalls.Player
             previousPosition = position;
             delta.y = 0;
             var airborne = !posture.IsResting && (movement.Controlled ? movement.Airborne : remoteAirborne);
-            var squatting = posture.IsSquatting;
+            bool palace = Map.PalaceRound.Current != null;
+            var squatting = posture.IsSquatting && !palace;
             // Remote planar movement already arrives through NetworkTransform.
             var dt = Time.deltaTime;
             var targetSpeed = squatting || posture.IsResting || delta.sqrMagnitude > .25f || dt <= 0 ? 0 : delta.magnitude / dt;
@@ -173,6 +172,16 @@ namespace NatureCalls.Player
                 QueryTriggerInteraction.Ignore))
                 floorOffset = floor.point.y - position.y;
             body.localPosition = bodyOrigin + body.parent.InverseTransformVector(Vector3.up * floorOffset);
+            if (palace)
+            {
+                var skin = OutfitRenderer as SkinnedMeshRenderer;
+                if (clothing.Legs == null || skin != clothing.Legs.transform.parent.GetComponent<SkinnedMeshRenderer>())
+                {
+                    palaceMeshes.Clear();
+                    clothing.Bind(skin, leftLeg.Upper, rightLeg.Upper, leftLeg.End, rightLeg.End);
+                }
+                AnimatePalaceCrouch(dt);
+            }
             if (palaceLocal)
             {
                 palaceMeshes.SetSource(OutfitRenderer as SkinnedMeshRenderer, leftArm.Upper, rightArm.Upper);
@@ -181,7 +190,7 @@ namespace NatureCalls.Player
                 AnimatePalaceStep(dt);
             }
             else if (palaceMeshes.Arms != null) palaceMeshes.Clear();
-            if (PalacePantsLowered) AnimatePalacePants();
+            if (palace) AnimatePalacePants(dt);
         }
 
         private void AnimatePalaceStep(float seconds)
@@ -268,81 +277,39 @@ namespace NatureCalls.Player
             return target;
         }
 
-        private void AnimatePalacePants()
+        private void AnimatePalaceCrouch(float seconds)
         {
-            if (OutfitRenderer == null || OutfitRenderer.sharedMaterial == null) return;
-            var leftHip = leftLeg.Upper;
-            var rightHip = rightLeg.Upper;
-            var leftKnee = leftLeg.Lower;
-            var rightKnee = rightLeg.Lower;
-            if (leftHip == null || rightHip == null || leftKnee == null || rightKnee == null) return;
-            if (leftTrouserLeg == null)
-            {
-                trouserFabric = new Material(OutfitRenderer.sharedMaterial) { mainTexture = null, color = new Color(.19f, .16f, .26f) };
-                trouserCuff = BuildTrouserCuff();
-                leftTrouserLeg = MakeTrouserLeg("Left lowered trouser leg");
-                rightTrouserLeg = MakeTrouserLeg("Right lowered trouser leg");
-            }
-            float progress = Mathf.Clamp01((Time.time - pantsAnimationStarted) / .47f);
-            float travelled = Mathf.SmoothStep(.08f, .88f, progress);
-            leftTrouserLeg.gameObject.layer = rightTrouserLeg.gameObject.layer = OutfitRenderer.gameObject.layer;
-            var left = PlaceTrouserLeg(leftTrouserLeg, leftHip, leftKnee, travelled);
-            var right = PlaceTrouserLeg(rightTrouserLeg, rightHip, rightKnee, travelled);
-            if (progress >= 1f) return;
-            PoseHand(leftArm, left - transform.right * .1f + transform.forward * .15f, -1);
-            PoseHand(rightArm, right + transform.right * .1f + transform.forward * .15f, 1);
+            crouchAmount = Mathf.MoveTowards(crouchAmount, posture.IsSquatting ? 1 : 0, seconds / .28f);
+            if (!leftLeg.Valid || !rightLeg.Valid || crouchAmount <= 0) return;
+            float amount = Mathf.SmoothStep(0, 1, crouchAmount);
+            var left = leftLeg.End.position;
+            var right = rightLeg.End.position;
+            var leftRotation = leftLeg.End.rotation;
+            var rightRotation = rightLeg.End.rotation;
+            float legLength = Vector3.Distance(leftLeg.Upper.position, leftLeg.Lower.position)
+                + Vector3.Distance(leftLeg.Lower.position, leftLeg.End.position);
+            body.position += -transform.up * (legLength * .46f * amount) - transform.forward * (.09f * amount);
+            PoseLimb(leftLeg, left - transform.right * (.055f * amount), transform.forward - transform.right * .28f);
+            PoseLimb(rightLeg, right + transform.right * (.055f * amount), transform.forward + transform.right * .28f);
+            leftLeg.End.rotation = leftRotation;
+            rightLeg.End.rotation = rightRotation;
         }
 
-        private Transform MakeTrouserLeg(string label)
+        private void AnimatePalacePants(float seconds)
         {
-            var part = new GameObject(label, typeof(MeshFilter), typeof(MeshRenderer));
-            part.transform.SetParent(body, false);
-            part.GetComponent<MeshFilter>().sharedMesh = trouserCuff;
-            part.GetComponent<MeshRenderer>().sharedMaterial = trouserFabric;
-            return part.transform;
-        }
-
-        private Vector3 PlaceTrouserLeg(Transform fabric, Transform hip, Transform knee, float position)
-        {
-            var leg = hip.position - knee.position;
-            var center = Vector3.Lerp(hip.position, knee.position, position);
-            fabric.SetPositionAndRotation(center, Quaternion.FromToRotation(Vector3.up, leg));
-            fabric.localScale = Vector3.one * (leg.magnitude * .83f / Mathf.Max(.01f, body.lossyScale.x));
-            return center;
-        }
-
-        private static Mesh BuildTrouserCuff()
-        {
-            const int sides = 16, rings = 5;
-            var vertices = new Vector3[sides * rings];
-            var triangles = new int[sides * (rings - 1) * 6];
-            for (int row = 0; row < rings; row++)
-            for (int side = 0; side < sides; side++)
-            {
-                float angle = side * (2f * Mathf.PI / sides);
-                float radius = (row == 0 || row == rings - 1 ? .32f : .38f) + .025f * Mathf.Sin(side * 3 + row * 2);
-                int index = row * sides + side;
-                vertices[index] = new Vector3(Mathf.Cos(angle) * radius, (row - 2) * .105f, Mathf.Sin(angle) * radius);
-                if (row == rings - 1) continue;
-                int next = row * sides + (side + 1) % sides;
-                int triangle = index * 6;
-                triangles[triangle] = index;
-                triangles[triangle + 1] = index + sides;
-                triangles[triangle + 2] = next;
-                triangles[triangle + 3] = next;
-                triangles[triangle + 4] = index + sides;
-                triangles[triangle + 5] = next + sides;
-            }
-            var mesh = new Mesh { name = "Lowered trouser folds", vertices = vertices, triangles = triangles };
-            mesh.RecalculateNormals();
-            return mesh;
+            pantsAmount = Mathf.MoveTowards(pantsAmount, PalacePantsLowered ? 1 : 0, seconds / .65f);
+            clothing.Animate(Mathf.SmoothStep(0, 1, pantsAmount));
+            if (pantsAmount <= 0 || pantsAmount >= 1 || !leftLeg.Valid || !rightLeg.Valid) return;
+            var left = Vector3.Lerp(leftLeg.Upper.position, leftLeg.End.position, pantsAmount);
+            var right = Vector3.Lerp(rightLeg.Upper.position, rightLeg.End.position, pantsAmount);
+            PoseHand(leftArm, left - transform.right * .09f + transform.forward * .14f, -1);
+            PoseHand(rightArm, right + transform.right * .09f + transform.forward * .14f, 1);
         }
 
         private void OnDestroy()
         {
             palaceMeshes.Clear();
-            if (trouserCuff != null) Destroy(trouserCuff);
-            if (trouserFabric != null) Destroy(trouserFabric);
+            clothing.Clear();
         }
 
         private void PoseHand(Limb arm, Vector3 target, int side) =>

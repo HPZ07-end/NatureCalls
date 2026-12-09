@@ -75,9 +75,9 @@ namespace NatureCalls.Input
             Left.Grip = Right.Grip = null;
         }
 
-        internal bool PantsGesture(bool left, bool right, Vector2 delta, out bool lowerPants)
+        internal bool PantsGesture(bool left, bool right, Vector2 delta, out int pantsDirection)
         {
-            lowerPants = false;
+            pantsDirection = 0;
             if (!left && !right)
             {
                 bool ended = chord;
@@ -95,7 +95,11 @@ namespace NatureCalls.Input
             if (left && right && !pantsMoved)
             {
                 chordTravel += delta;
-                pantsMoved = lowerPants = chordTravel.y < -55f && -chordTravel.y > Mathf.Abs(chordTravel.x);
+                if (Mathf.Abs(chordTravel.y) > 55f && Mathf.Abs(chordTravel.y) > Mathf.Abs(chordTravel.x))
+                {
+                    pantsDirection = chordTravel.y < 0 ? 1 : -1;
+                    pantsMoved = true;
+                }
             }
             return true;
         }

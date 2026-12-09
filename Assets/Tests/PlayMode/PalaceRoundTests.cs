@@ -58,6 +58,48 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator PalaceLooksDownAtFullBodyAndRaisesTrousersForEveryRig()
+        {
+            var appearance = player.GetComponent<PlayerAppearance>();
+            Place(new Vector3(0, 1.84f, 12), new Vector3(0, 2.5f, 15));
+            foreach (var type in new[] { PlayerBodyType.Swift, PlayerBodyType.Balanced, PlayerBodyType.Tall })
+            {
+                appearance.SetBodyType(type);
+                player.SetPitch(75);
+                yield return new WaitForSeconds(.4f);
+                Assert.That(world.Camera.Output.cullingMask & (1 << NatureCalls.Camera.CameraController.LocalBodyLayer), Is.Not.Zero);
+                appearance.SetPalacePants(true);
+                yield return new WaitForSeconds(.75f);
+                Assert.That(appearance.PalacePantsAmount, Is.EqualTo(1));
+                var legs = appearance.PalaceLegs as SkinnedMeshRenderer;
+                var pants = appearance.PalaceTrousers as SkinnedMeshRenderer;
+                Assert.That(legs, Is.Not.Null);
+                Assert.That(legs.sharedMesh.GetIndexCount(0), Is.GreaterThan(0), "Bare legs are part of the actual character mesh.");
+                Assert.That(legs.sharedMesh.GetIndexCount(1), Is.GreaterThan(0), "Underwear fully covers the upper leg region.");
+                var bounds = appearance.OutfitRenderer.bounds;
+                foreach (var corner in new[] { bounds.min, bounds.max, bounds.center })
+                {
+                    var screen = world.Camera.Output.WorldToViewportPoint(corner);
+                    Assert.That(screen.z, Is.GreaterThan(0));
+                    Assert.That(screen.x, Is.InRange(0, 1));
+                    Assert.That(screen.y, Is.InRange(0, 1));
+                }
+                Capture("body-trousers-off-" + type);
+                player.GetComponent<Posture>().Set(PostureState.Squatting);
+                yield return new WaitForSeconds(.4f);
+                Assert.That(appearance.PalaceCrouchAmount, Is.EqualTo(1));
+                Capture("body-crouch-" + type);
+                appearance.SetPalacePants(false);
+                yield return new WaitForSeconds(.75f);
+                Assert.That(appearance.PalacePantsAmount, Is.Zero);
+                Capture("body-trousers-on-" + type);
+                player.GetComponent<Posture>().Set(PostureState.Standing);
+                yield return new WaitForSeconds(.4f);
+                Assert.That(appearance.PalaceCrouchAmount, Is.Zero);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PalaceWalkingMeasuresStrideCadenceAndLanding()
         {
             var input = player.GetComponent<PlayerInput>();
@@ -383,7 +425,14 @@ namespace NatureCalls.Tests
                 SendMouse(new MouseState());
                 yield return null;
                 Assert.That(roll.PickedUpBy, Is.EqualTo(player), "The two-button gesture does not release held items.");
-                Assert.That(appearance.Body.Find("Left lowered trouser leg"), Is.Not.Null);
+                Assert.That(appearance.PalaceLegs, Is.Not.Null);
+                SendMouse(new MouseState().WithButton(MouseButton.Left).WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, 80f) }.WithButton(MouseButton.Left).WithButton(MouseButton.Right));
+                yield return null;
+                Assert.That(appearance.PalacePantsLowered, Is.False);
+                SendMouse(new MouseState());
+                yield return null;
 
                 needs.MarkUnwiped(null);
                 needs.SetPaperRequired(1);
