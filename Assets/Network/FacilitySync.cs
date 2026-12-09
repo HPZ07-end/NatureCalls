@@ -226,14 +226,14 @@ namespace NatureCalls.Network
         {
             if (!IsSpawned || !IsOwner || toilets == null) return false;
             var index = Array.IndexOf(toilets, toilet);
-            if (index < 0 || toilet.IsOccupied) return false;
+            if (index < 0 || toilet.IsOccupied && !(toilet.PalaceSeated && toilet.Occupant==movement)) return false;
             SeatToiletRpc(index, false, movement.Pitch);
             return true;
         }
         public bool RequestUrination(Toilet toilet)
         {
             if (!IsSpawned || !IsOwner || toilets == null) return false;
-            int index = Array.IndexOf(toilets, toilet); if (index < 0 || toilet.IsOccupied) return false;
+            int index = Array.IndexOf(toilets, toilet); if (index < 0 || toilet.IsOccupied && !(toilet.PalaceSeated && toilet.Occupant==movement)) return false;
             SeatToiletRpc(index, true, movement.Pitch); return true;
         }
 
@@ -242,7 +242,7 @@ namespace NatureCalls.Network
         private void SeatToiletRpc(int index, bool urine = false, float lookPitch = 0, RpcParams rpc = default)
         {
             var host = ServerFacilities();
-            if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.toilets.Length || host.toilets[index].IsOccupied) return;
+            if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.toilets.Length || (host.toilets[index].IsOccupied && !(host.toilets[index].PalaceSeated && host.toilets[index].Occupant==movement))) return;
             var toilet = host.toilets[index];
             if (!toilet.Contains(movement)) return;
             if (Map.PalaceRound.Current != null && (!float.IsFinite(lookPitch) || Mathf.Abs(lookPitch) > movement.PitchLimit ||
@@ -498,7 +498,7 @@ namespace NatureCalls.Network
         {
             var host = ServerFacilities();
             if (host != null && activeMode == 2 && activeIndex >= 0) host.urinals[activeIndex].Release(movement);
-            if (host != null) { foreach (var toilet in host.toilets) toilet.Release(movement); host.PublishShared(); }
+            if (host != null) { foreach (var toilet in host.toilets) if(!toilet.PalaceSeated)toilet.Release(movement); host.PublishShared(); }
             activeMode = 0; activeIndex = -1;
             GetComponent<PlayerNeeds>().Toileting = false;
         }

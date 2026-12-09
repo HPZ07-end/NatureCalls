@@ -170,13 +170,13 @@ namespace NatureCalls.Input
                     FocusPrompt = "";
                     if (!usingHands)
                     {
-                        if (IsToileting) { movement.transform.Rotate(Vector3.up, delta.x * movement.Sensitivity, Space.World); movement.SetPitch(movement.Pitch - delta.y * movement.Sensitivity); }
+                        if (IsToileting && !posture.IsResting) { movement.transform.Rotate(Vector3.up, delta.x * movement.Sensitivity, Space.World); movement.SetPitch(movement.Pitch - delta.y * movement.Sensitivity); }
                         else movement.Look(delta);
                     }
                     if (toggle.WasPressedThisFrame()) TryToilet();
                     if (urinate.WasPressedThisFrame()) TryUrinate();
                     var displacement = palace.Step(keyboard, movement.transform.forward, Time.timeAsDouble, canStayStepping && (!crouch || IsToileting));
-                    if (IsToileting) { Shuffle(new Vector2(Vector3.Dot(displacement, movement.transform.right), Vector3.Dot(displacement, movement.transform.forward)), 1); TickPalaceToileting(Time.deltaTime); }
+                    if (IsToileting) { if(!posture.IsResting) Shuffle(new Vector2(Vector3.Dot(displacement, movement.transform.right), Vector3.Dot(displacement, movement.transform.forward)), 1); TickPalaceToileting(Time.deltaTime); }
                     else movement.MovePalaceStep(displacement, Time.deltaTime);
                     if (mouse != null && (wasCaptured || !CaptureMouse) && !movement.IsTraversing)
                         UpdatePalaceHands(mouse, delta);
@@ -296,9 +296,10 @@ namespace NatureCalls.Input
             if (hand.PourPoint.HasValue && trialItem is Bucket bucket) return bucket.WaterLitres >= 1 ? $"短点倒水 · {bucket.WaterLitres:0.0}/3 L" : $"水量不足 · {bucket.WaterLitres:0.0}/3 L · 短点放置";
             if (hand.Rail != null) return "短点扶住";
             if (hand.Target == null) return hand == carryingHand && trialItem != null && trialItem.PickedUpBy == movement
-                ? trialItem is PlaceableItem { FloorOnly: true } ? "短点放置" : "短点放下 · 挥手松开投掷" : posture.IsResting ? "短点起身" : "";
+                ? trialItem is PlaceableItem { FloorOnly: true } ? "短点放置" : "短点放下 · 挥手松开投掷" : posture.IsResting ? GetComponent<FurniturePose>()?.ExitPrompt ?? "短点起身" : "";
             string prompt = hand.Target.Prompt(Context()).Trim();
             if (prompt.StartsWith("E ")) prompt = prompt.Substring(1).TrimStart();
+            if (hand.Target is FurnitureSeat seat && seat.Occupant==movement)return prompt;
             if (hand.Target is ToiletFlushButton || hand.Target is Sink && HeldItem is Bucket || hand.Target is Toilet && HeldItem is Bucket or Plunger) return prompt;
             if (hand.Target is RepairPoint repair && (repair.State == RepairState.Repairing || !repair.Config.Accepts(HeldItem))) return prompt;
             if (hand.Target is IHoldInteractable) return "按住 " + prompt;
@@ -316,6 +317,7 @@ namespace NatureCalls.Input
                 if (pantsDirection != 0 && !IsToileting)
                 {
                     bool lowered = pantsDirection > 0;
+                    if(!lowered && GetComponent<FurniturePose>()?.Toilet!=null)return;
                     GetComponent<PlayerAppearance>()?.SetPalacePants(lowered);
                     GetComponent<AvatarAppearance>()?.PublishPalacePants(lowered);
                 }
@@ -383,7 +385,16 @@ namespace NatureCalls.Input
                 return;
             }
 
-            if (hand.Target == null && tap && posture.IsResting) hand.Target = GetComponent<FurniturePose>()?.Seat;
+            if (hand.Target == null && tap && posture.IsResting)
+            {
+                var pose=GetComponent<FurniturePose>();
+                if(pose?.Toilet is {} toiletSeat)
+                {
+                    if(!IsToileting){if(Online)facilities.RequestPalaceSeat(toiletSeat,true);else toiletSeat.Stand(movement);}
+                    return;
+                }
+                hand.Target=pose?.Seat;
+            }
             PerformPalaceTarget(hand, context, tap);
         }
 

@@ -45,22 +45,26 @@ namespace NatureCalls.Input
                 if (!PalaceTrial) return "";
                 if (IsToileting) return $"{(urineMode ? "小便" : "大便")}中  {Elapsed:F1}/{Duration:F0} 秒";
                 if (Unwiped) return $"尚需擦拭 {needs.PaperRequired} 次 · 厕纸 {PaperRemainingUses} 份";
-                var target = Toilet.AtPlayer(movement);
-                if (target == null) return "";
-                if (target.IsBroken) return "马桶损坏 · 先维修";
-                if (target.IsBackflow) return "马桶倒灌 · 先清理";
-                if (!target.CanSeat(movement)) return "马桶正在被使用";
-                if (GetComponent<PlayerAppearance>().PalacePantsAmount < .95f) return "双键下拉脱裤 · 等待外裤完全脱下";
-                if (movement.Airborne) return "等待双脚落地后再按 C";
-                if (CanBeginPalaceToileting(movement, target, false)) return "已对准 · C 开始大便";
-                if (CanBeginPalaceToileting(movement, target, true)) return "已对准 · V 开始小便";
-                return posture.IsSquatting ? "臀部未对准开口 · 松开 Ctrl 调整位置后再蹲下" : "左 Ctrl 下蹲后按 C · 左 Shift 才是憋便";
+                var pose=GetComponent<FurniturePose>();
+                var target=pose?.Toilet ?? Toilet.AtPlayer(movement);
+                if(target==null)return "";
+                if(target.Occupant==movement && target.PalaceSeated)
+                {
+                    if(!target.SeatReady)return "入座/起身中";
+                    if(GetComponent<PlayerAppearance>().PalacePantsAmount<.95f)return "已坐好 · 双键下拉脱裤，再按 C 排便";
+                    return "C 大便 · V 小便 · 擦净后空手短点空白起身";
+                }
+                if(target.IsBroken)return "马桶损坏 · 先维修";
+                if(target.IsBackflow)return "马桶倒灌 · 先清理";
+                if(target.IsOccupied)return "马桶正在被使用";
+                return target.CanSit(movement) ? "C 坐上马桶" : "靠近并看向马桶 · C 入座";
             }
         }
 
         // Shared by the local input and server: no hand target and no teleport onto the seat.
         public static float PalaceBowelAccuracy(Movement player, Toilet target)
         {
+            if(target.PalaceSeated && target.Occupant==player)return 1;
             float distance = Vector3.ProjectOnPlane(player.transform.position - player.transform.forward * NeedsRules.ButtOffset - target.TargetCenter, Vector3.up).magnitude;
             return distance <= target.TargetRadius ? 1 : distance <= target.TargetRadius * 1.6f ? (NeedsRules.PerfectAccuracy + NeedsRules.FloorAccuracy) / 2f : 0;
         }
@@ -71,7 +75,8 @@ namespace NatureCalls.Input
                 player.IsTraversing || player.Immobile || player.Airborne || target.IsBroken || target.IsBackflow ||
                 !target.Contains(player) || !target.CanSeat(player) || player.GetComponent<PlayerNeeds>()?.Vomiting == true ||
                 player.GetComponent<PlayerAppearance>() is not { PalacePantsLowered: true } ||
-                player.GetComponent<Posture>().IsResting) return false;
+                (player.GetComponent<Posture>().IsResting && !(target.PalaceSeated && target.Occupant==player))) return false;
+            if(target.PalaceSeated && target.Occupant==player)return target.SeatReady && player.GetComponent<FurniturePose>()?.Settled==true;
             if (urine)
             {
                 if (lookPitch.HasValue && (!float.IsFinite(lookPitch.Value) || Mathf.Abs(lookPitch.Value) > player.PitchLimit)) return false;
@@ -81,24 +86,21 @@ namespace NatureCalls.Input
                 float along = Vector3.Dot(target.TargetCenter - ray.origin, ray.direction);
                 return along > 0 && along < 3 && Vector3.Distance(ray.GetPoint(along), target.TargetCenter) <= target.TargetRadius * 1.2f;
             }
-            return player.GetComponent<Posture>().IsSquatting &&
-                Vector3.ProjectOnPlane(player.transform.position - player.transform.forward * NeedsRules.ButtOffset - target.TargetCenter, Vector3.up).magnitude <= target.TargetRadius * 1.6f;
+            return false; // Palace bowel relief requires an actual reserved seat.
         }
 
         private bool TryStartPalaceToileting(bool urine)
         {
-            if (IsToileting || Phase == Stage.Cleaning || requested >= 0 ||
-                GetComponent<PlayerAppearance>().PalacePantsAmount < .95f) return false;
-            var target = Toilet.AtPlayer(movement);
-            // A crouch request normally waits for the swing foot. Explicit Ctrl+C
-            // must apply that pose before the local/server start eligibility check.
-            if (!urine && target != null && UnityEngine.InputSystem.Keyboard.current?.leftCtrlKey.isPressed == true)
+            if (IsToileting || Phase == Stage.Cleaning || requested >= 0) return false;
+            var pose=GetComponent<FurniturePose>();
+            var target=pose?.Toilet ?? Toilet.AtPlayer(movement);
+            if(!urine && pose?.Toilet==null)
             {
+                if(target==null || !target.CanSit(movement))return false;
                 palace.CancelStep();
-                movement.SetPalaceCrouching(true);
-                UpdatePalaceToiletCollision();
+                return Online ? facilities.RequestPalaceSeat(target,false) : target.Sit(movement);
             }
-            if (!CanBeginPalaceToileting(movement, target, urine)) return false;
+            if (GetComponent<PlayerAppearance>().PalacePantsAmount<.95f || !CanBeginPalaceToileting(movement,target,urine))return false;
             urineMode = urine;
             if (Online)
             {
@@ -114,9 +116,10 @@ namespace NatureCalls.Input
         {
             requested = -1;
             if (!CanBeginPalaceToileting(movement, target, urine)) return false;
-            toilet = target; urinal = null; urineMode = urine; seatedUrine = false;
+            toilet = target; urinal = null; urineMode = urine; seatedUrine = target.PalaceSeated && target.Occupant==movement;
             PalaceButtSplash = splash;
             target.ApplySharedOccupant(movement);
+            // compat: Stage.Squatting is the legacy bowel-process label; Palace body posture remains Seated.
             Phase = urine ? Stage.Urinating : Stage.Squatting;
             UrineFlowing = urine; wetCount = 0; dropAnnounced = false;
             accuracy = new Accuracy(urine ? PalaceUrineSeconds : PalaceBowelSeconds);
@@ -146,7 +149,7 @@ namespace NatureCalls.Input
             else
             {
                 ApplyPalaceResult(movement, toilet, urineMode, result, FloorUnder(CurrentLanding), PalaceButtSplash);
-                toilet.Release(movement);
+                if(!toilet.PalaceSeated)toilet.Release(movement);
             }
             needs.Toileting = false;
             Phase = Stage.None; releaseRemaining = -1; UrineFlowing = false;
@@ -155,7 +158,7 @@ namespace NatureCalls.Input
 
         private void CancelPalaceToileting()
         {
-            if (Online) facilities.RequestCancelPalaceToileting(); else toilet?.Release(movement);
+            if (Online) facilities.RequestCancelPalaceToileting(); else if(toilet!=null && !toilet.PalaceSeated)toilet.Release(movement);
             needs.Toileting = false; Phase = Stage.None; releaseRemaining = -1;
             UrineFlowing = false; movement.Aiming = false; toilet = null; urineMode = false;
         }

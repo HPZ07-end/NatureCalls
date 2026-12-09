@@ -32,7 +32,7 @@ namespace NatureCalls.Player
         public Quaternion ViewRotation => Quaternion.Euler(Pitch, transform.eulerAngles.y + RestLookYaw, 0);
         /// <summary>Eye heights matching the first-person camera rig (CameraController.EyeHeight and its crawl height).</summary>
         public const float StandingEyeHeight = 1.65f, CrawlingEyeHeight = .63f;
-        public Vector3 ViewOrigin => posture != null && posture.IsResting && GetComponent<FurniturePose>() is FurniturePose rest && rest.Seat != null
+        public Vector3 ViewOrigin => posture != null && posture.IsResting && GetComponent<FurniturePose>() is FurniturePose rest && rest.Active
             ? rest.EyePosition : transform.position + Vector3.up * (IsCrawling ? CrawlingEyeHeight : IsPalaceCrouching ? 1.05f : StandingEyeHeight);
         private bool IsPalaceCrouching => posture.IsSquatting && Seat == null && Map.PalaceRound.Current != null;
         /// <summary>The first-person view ray, valid in the same frame as a look change (the camera follows it in LateUpdate).</summary>

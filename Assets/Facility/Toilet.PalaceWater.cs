@@ -15,6 +15,7 @@ namespace NatureCalls.Facility
         private void Start() { if (Map.PalaceRound.Current != null) gameObject.AddComponent<PalaceWaterView>(); }
         private void Update()
         {
+            TickSeat();
             if (waterAuthority && Map.PalaceRound.Current is { Ended: false } && !IsBroken && (pipe == null || pipe.HasSupply)) Water.Refill(Time.deltaTime);
         }
         public bool PalaceFlush(float held)

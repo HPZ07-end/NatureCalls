@@ -193,6 +193,15 @@ namespace NatureCalls.Player
             if (palace) AnimatePalacePants(dt);
         }
 
+        // Furniture applies its pelvis offset after the base character animation.
+        // Resolve hands again so a seated hand stays at the input interaction point.
+        internal void RefreshSeatedHands()
+        {
+            if(input==null || !input.enabled || !movement.Controlled || !input.PalaceTrial || pantsAmount>0 && pantsAmount<1)return;
+            if(input.TryGetPalaceHandPose(true,out var left))PoseHand(leftArm,left,-1);
+            if(input.TryGetPalaceHandPose(false,out var right))PoseHand(rightArm,right,1);
+        }
+
         private void AnimatePalaceStep(float seconds)
         {
             if (!leftLeg.Valid || !rightLeg.Valid || movement.Airborne || posture.State != PostureState.Standing)
