@@ -511,19 +511,16 @@ namespace NatureCalls.Network
         private void WipeRpc(bool requirePaper, RpcParams rpc = default)
         {
             var host = ServerFacilities(); var needs = GetComponent<PlayerNeeds>();
-            if (host == null || rpc.Receive.SenderClientId != OwnerClientId || !needs.Unwiped) return;
-            bool palace = Map.PalaceRound.Current != null;
-            if (palace && (!requirePaper || needs.Toileting || !GetComponent<PlayerAppearance>().PalacePantsLowered || Time.time - lastPalaceWipe < .4f)) return;
-            // F without paper wipes by hand (approved 2026-11-24); the server decides which, like offline.
+            if (host == null || rpc.Receive.SenderClientId != OwnerClientId || !needs.Unwiped || Map.PalaceRound.Current!=null) return;
+            // legacy: instantaneous wiping remains available outside Palace.
             if (Item.FindCarriedBy(movement) is not PaperRoll roll) { if (!requirePaper) needs.WipeByHand(); return; }
-            int amount = Math.Min(needs.PaperRequired, palace ? Math.Min(1, roll.RemainingUses) : roll.RemainingUses);
+            int amount = Math.Min(needs.PaperRequired, roll.RemainingUses);
             if (amount <= 0 || !roll.Use(amount)) return;
-            if (palace) { needs.ConsumePalacePaper(); lastPalaceWipe = Time.time; } else needs.ConsumePaper(amount);
+            needs.ConsumePaper(amount);
             int index = Array.IndexOf(host.items, roll);
             host.SharedItems[index] = Facilities.Snapshot(roll, ItemSnapshot.Carried, OwnerClientId);
             host.PublishShared();
         }
-        private float lastPalaceWipe = -999;
         public bool RequestToolbox(Toolbox toolbox)
         {
             if (!IsSpawned || !IsOwner || Facilities.Current == null) return false;
@@ -569,7 +566,7 @@ namespace NatureCalls.Network
         }
         private void Update()
         {
-            if (IsSpawned) { ReportFlights(); TickCleaning(); TickPalaceWater();
+            if (IsSpawned) { ReportFlights(); TickCleaning(); TickPalaceWater(); TickPalaceWipe();
                 if (IsServer && activeMode != 0 && Time.time - began > NeedsRules.ToiletingSeconds + 5) ClearUse();
             }
         }

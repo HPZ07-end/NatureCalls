@@ -19,11 +19,6 @@ namespace NatureCalls.Input
             internal float Travel;
             internal bool Pressed;
             internal bool Dragged;
-            internal bool Wiped;
-            internal float WipeTravel;
-            internal int WipeDirection;
-            internal bool WipeReturning;
-            internal float WipeStartedAt;
             internal bool Visible;
             internal bool Initialized;
             internal IInteractable Target;
@@ -229,9 +224,8 @@ namespace NatureCalls.Input
         }
 
         internal bool UpdateHand(Hand hand, ButtonControl button, Vector2 delta, InteractionContext context, Item held,
-            bool canPickUp, bool canWipe, out bool wipe, out Vector3 throwVelocity)
+            bool canPickUp, out Vector3 throwVelocity)
         {
-            wipe = false;
             throwVelocity = Vector3.zero;
             var player = context.Player;
             if (button == null) { hand.Cancel(); return false; }
@@ -253,11 +247,8 @@ namespace NatureCalls.Input
             {
                 hand.Pressed = hand.Visible = true;
                 hand.PressedAt = Time.unscaledTime;
-                hand.Travel = hand.WipeTravel = 0;
-                hand.WipeDirection = 0;
-                hand.WipeReturning = false;
-                hand.WipeStartedAt = Time.unscaledTime;
-                hand.Dragged = hand.Wiped = false;
+                hand.Travel = 0;
+                hand.Dragged = false;
                 hand.Contact = null;
                 hand.HoldTarget = null;
                 hand.ContactSeconds = 0;
@@ -273,25 +264,9 @@ namespace NatureCalls.Input
                 {
                     var metres = delta * (.003f * player.Sensitivity / .12f);
                     // The vertical axis belongs to the body. Camera pitch never turns lifting into a reach down.
-                    float previousX = hand.Offset.x;
                     hand.Offset += new Vector3(metres.x, metres.y, metres.y * .55f);
                     hand.Offset = LimitOffset(hand, hand.Offset, armLength);
-                    float wipeDelta = (hand.Offset.x - previousX) / Mathf.Max(.00001f, .003f * player.Sensitivity / .12f);
-                    bool contact = canWipe && hand.Offset.y <= -armLength * .28f && hand.Side * hand.Offset.x < .14f;
-                    if (!contact) { hand.WipeTravel = 0; hand.WipeDirection = 0; hand.WipeReturning = false; hand.WipeStartedAt = Time.unscaledTime; }
-                    else if (Mathf.Abs(wipeDelta) > .01f)
-                    {
-                        int direction = wipeDelta > 0 ? 1 : -1;
-                        if (hand.WipeDirection != direction)
-                        {
-                            hand.WipeReturning = hand.WipeDirection != 0 && hand.WipeTravel >= 24f;
-                            hand.WipeTravel = 0;
-                            hand.WipeDirection = direction;
-                        }
-                        hand.WipeTravel += Mathf.Abs(wipeDelta);
-                        wipe = hand.WipeReturning && hand.WipeTravel >= 24f && Time.unscaledTime - hand.WipeStartedAt >= .45f;
-                        if (wipe) { hand.WipeReturning = false; hand.WipeTravel = 0; hand.WipeDirection = 0; hand.WipeStartedAt = Time.unscaledTime; }
-                    }
+
                 }
             }
             else if (hand.Target == null && hand.CleanTarget == null && !hand.PourPoint.HasValue && hand.Rail == null && hand.Grip == null)

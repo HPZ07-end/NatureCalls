@@ -1,5 +1,7 @@
 # Palace 坐姿与马桶入座
 
+当前 Palace 擦拭操作见 [按住自动擦拭](palace-auto-wiping.md)：每 0.8 秒一次，无需手动定位和来回拖动；历史手势说明已由该规则替换。
+
 语义仅以 [Glossary](../../GLOSSARY.md) 为准。2026-12-10 用户批准本会话“统一入座和起身、马桶两次 C、坐姿衣物与擦拭、体型遮挡占用同步验证”，要求完成后推送。起点 `3acdf4ae91bf5f9d94b102b3730808fa3f8a852f`，继续 `codex/palace-toileting-flow`；公共 dev `eed85bf5dec793134f7d22bf3493bd02654838d4` 已同步。
 
 ## 当前操作

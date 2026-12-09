@@ -1,5 +1,7 @@
 # Palace 道具动作与人物状态
 
+当前 Palace 擦拭操作见 [按住自动擦拭](design/palace-auto-wiping.md)：每 0.8 秒一次，无需手动定位和来回拖动；历史手势说明已由该规则替换。
+
 当前 Palace 坐姿与两次 C 入座/排便流程见 [坐姿与马桶入座](design/palace-seating.md)；此前下蹲开始方式已由新规则替换。
 
 当前水量、三档冲水、疏通器压拔、溢出预冲洗与拖地的操作和验证见 [水量与清洁阶段](design/palace-water-and-cleanup.md)。

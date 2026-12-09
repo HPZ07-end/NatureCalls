@@ -1287,13 +1287,28 @@ namespace NatureCalls.Tests
                 yield return Teleport(movement,aligned);
                 int originalPaper=paper.RemainingUses;
                 Assert.That(originalPaper,Is.EqualTo(12));
+                IEnumerator HoldPaper(float seconds)
+                {
+                    float until=Time.time+seconds;
+                    while(Time.time<until){sync.RequestPalaceWipe(true);yield return new WaitForSeconds(.1f);}
+                }
                 sync.RequestWipe(true);sync.RequestWipe(true);yield return null;yield return null;
-                Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper-1),"Duplicate wipe requests cannot consume a whole roll at once.");
-                appearance.SetPalacePants(false);yield return new WaitForSeconds(.5f);
-                sync.RequestWipe(true);yield return null;
-                Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper-1),"Wiping with pants up is rejected.");
-                appearance.SetPalacePants(true);
-                for(int wipe=0;wipe<3 && reliefNeeds.Unwiped;wipe++){yield return new WaitForSeconds(.5f);sync.RequestWipe(true);yield return null;}
+                Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper),"The old instant wipe RPC cannot bypass Palace hold timing.");
+                sync.RequestPalaceWipe(true);yield return new WaitForSeconds(.9f);
+                Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper),"A missing heartbeat cancels before a whole wipe completes.");
+                yield return HoldPaper(.4f);sync.RequestPalaceWipe(false);yield return null;
+                Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper));
+                yield return HoldPaper(.5f);
+                Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper),"A new press starts from zero.");
+                yield return HoldPaper(.4f);sync.RequestPalaceWipe(false);yield return null;
+                Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper-1));
+                appearance.SetPalacePants(false);yield return new WaitForSeconds(.7f);
+                yield return HoldPaper(.9f);sync.RequestPalaceWipe(false);yield return null;
+                Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper-1),"Pants-up holding cannot consume paper.");
+                appearance.SetPalacePants(true);yield return new WaitForSeconds(.7f);
+                float wipeDeadline=Time.time+4;
+                while(reliefNeeds.Unwiped && Time.time<wipeDeadline){sync.RequestPalaceWipe(true);yield return new WaitForSeconds(.1f);}
+                sync.RequestPalaceWipe(false);yield return null;
                 Assert.That(reliefNeeds.Unwiped,Is.False);
                 Assert.That(Facilities.Current.TryGetShared(toilet,1,out var bowlPaper),Is.True);
                 Assert.That(bowlPaper.State,Is.EqualTo(originalPaper-paper.RemainingUses));

@@ -555,18 +555,13 @@ namespace NatureCalls.Tests
                 yield return new WaitForSeconds(.7f);
                 int paperBefore = roll.RemainingUses;
                 SendMouse(new MouseState().WithButton(MouseButton.Right));
-                yield return null;
-                SendMouse(new MouseState { delta = new Vector2(0, -100f) }.WithButton(MouseButton.Right));
-                yield return null;
-                SendMouse(new MouseState { delta = new Vector2(30f, 0) }.WithButton(MouseButton.Right));
-                yield return null;
+                yield return new WaitForSeconds(.4f);
+                SendMouse(new MouseState());yield return null;
+                Assert.That(needs.Unwiped,Is.True,"A partial hold does not consume paper.");
+                Assert.That(roll.RemainingUses,Is.EqualTo(paperBefore));
                 SendMouse(new MouseState().WithButton(MouseButton.Right));
-                yield return new WaitForSeconds(.5f);
-                Assert.That(needs.Unwiped, Is.True, "One-way movement is not a full wipe.");
-                SendMouse(new MouseState { delta = new Vector2(-30f, 0) }.WithButton(MouseButton.Right));
-                yield return null;
-                SendMouse(new MouseState());
-                yield return null;
+                yield return new WaitForSeconds(.85f);
+                SendMouse(new MouseState());yield return null;
                 Assert.That(needs.Unwiped, Is.False);
                 Assert.That(roll.RemainingUses, Is.EqualTo(paperBefore - 1));
                 Assert.That(roll.PickedUpBy, Is.EqualTo(player));
@@ -778,16 +773,14 @@ namespace NatureCalls.Tests
             }
             IEnumerator WipeCycle()
             {
-                Mouse(true); yield return null;
-                Mouse(true, new Vector2(0, -90)); yield return null;
-                Mouse(true);yield return new WaitForSeconds(.06f); // Inspect a completed LateUpdate pose, after the drag delta is cleared.
-                Assert.That(input.TryGetPalaceHand(false,out var wipePoint,out _,out _),Is.True);
+                Mouse(true);yield return new WaitForSeconds(.25f);
+                Assert.That(input.PalaceWipeProgress,Is.InRange(.15f,.7f));
+                Assert.That(input.PalaceHandPrompt(false),Does.Contain("自动擦拭"));
+                input.TryGetPalaceHand(false,out var wipePoint,out _,out _);
                 var visibleHand=Item.FindCarriedBy(player).GetComponent<HeldItemVisual>().Visual.transform.parent;
-                Assert.That(Vector3.Distance(visibleHand.position,wipePoint),Is.LessThan(.16f),$"Seated hand={visibleHand.position}, input={wipePoint}; imported left/right names may be reversed.");
-                Mouse(true, new Vector2(30, 0)); yield return null;
-                Mouse(true); yield return new WaitForSeconds(.5f);
-                Mouse(true, new Vector2(-30, 0)); yield return null;
-                Mouse(false); yield return null;
+                Assert.That(Vector3.Distance(visibleHand.position,wipePoint),Is.LessThan(.16f));
+                yield return new WaitForSeconds(.6f);
+                Mouse(false);yield return null;
             }
             var aligned = toilet.TargetCenter + Vector3.forward * NeedsRules.ButtOffset;
             aligned.y = 1.84f;
@@ -944,7 +937,8 @@ namespace NatureCalls.Tests
                 foreach(bool left in new[]{false,true})
                 {
                     input.enabled=false;input.CaptureMouse=false;input.enabled=true;Keys();Mouse(false,left);yield return null;
-                    needs.MarkUnwiped(null);needs.SetPaperRequired(2);paper.ApplyUses(12);
+                    int required=left?4:2;
+                    needs.MarkUnwiped(null);needs.SetPaperRequired(required);paper.ApplyUses(12);
                     Mouse(true,left);yield return null;Mouse(true,left,new Vector2(0,100));yield return null;
                     input.TryGetPalaceHand(left,out var contact,out _,out _);Mouse(false,left);yield return new WaitForSeconds(.55f);
                     paper.ApplySharedRest(contact+player.transform.forward*.045f,Quaternion.identity);Physics.SyncTransforms();
@@ -967,13 +961,34 @@ namespace NatureCalls.Tests
                     Assert.That(low.y,Is.LessThan(high.y-.06f),"The free hand can lower after Escape.");
                     Assert.That(Vector3.Distance(freeBone.position,low),Is.LessThan(.16f),"The visible free arm must not be overridden by the legacy held-item animation.");
                     Mouse(false,!left);yield return null;
-                    Mouse(true,left);yield return null;Mouse(true,left,new Vector2(0,-90));yield return null;
-                    float outward=left?-30:30; // Mirror a real stroke on each side instead of pushing the left wrist through the torso.
-                    Mouse(true,left,new Vector2(outward,0));yield return null;Mouse(true,left);yield return new WaitForSeconds(.5f);
-                    Mouse(true,left,new Vector2(-outward,0));yield return null;Mouse(false,left);yield return null;
-                    Assert.That(paper.RemainingUses,Is.EqualTo(11),$"The same held paper is still usable after Escape; left={left}.");
-                    Assert.That(needs.PaperRequired,Is.EqualTo(1));Assert.That(paper.PickedUpBy,Is.SameAs(player));
-                    paper.ApplySharedRest(front+Vector3.right*2,Quaternion.identity);
+                    Mouse(true,left);yield return new WaitForSeconds(.08f);Mouse(false,left);yield return null;
+                    Assert.That(paper.PickedUpBy,Is.SameAs(player),"An unwiped short click never drops paper.");
+                    Mouse(true,left);yield return new WaitForSeconds(.4f);
+                    input.CaptureMouse=true;Keys(Key.Escape);yield return new WaitForSeconds(.1f);
+                    input.CaptureMouse=false;Keys();Mouse(false,left);yield return null;
+                    Assert.That(paper.RemainingUses,Is.EqualTo(12),"An interrupted partial hold consumes nothing.");
+                    Mouse(true,left);yield return new WaitForSeconds(.5f);
+                    Assert.That(paper.RemainingUses,Is.EqualTo(12),"Partial time is not carried into a fresh press.");
+                    yield return new WaitForSeconds(.36f);
+                    Assert.That(paper.RemainingUses,Is.EqualTo(11));Assert.That(needs.PaperRequired,Is.EqualTo(required-1));
+                    yield return new WaitForSeconds((required-1)*.8f+.05f);
+                    Assert.That(needs.Unwiped,Is.False);Assert.That(paper.RemainingUses,Is.EqualTo(12-required));
+                    yield return new WaitForSeconds(.9f);
+                    Assert.That(paper.RemainingUses,Is.EqualTo(12-required),"Continuing to hold after clean never wastes paper.");
+                    Mouse(false,left);yield return null;Assert.That(paper.PickedUpBy,Is.SameAs(player));
+                    Mouse(true,left);yield return null;Mouse(false,left);yield return null;
+                    Assert.That(paper.PickedUpBy,Is.Null,"A fresh short click can put down paper once clean.");
+                    if(left)
+                    {
+                        paper.ApplyUses(1);paper.Take(player);needs.MarkUnwiped(null);needs.SetPaperRequired(4);
+                        Mouse(true,left);yield return new WaitForSeconds(1.7f);
+                        Assert.That(paper.RemainingUses,Is.Zero);Assert.That(needs.PaperRequired,Is.EqualTo(3));
+                        Assert.That(needs.Unwiped,Is.True,"Running out of paper does not award a clean state.");
+                        yield return new WaitForSeconds(.9f);
+                        Assert.That(needs.PaperRequired,Is.EqualTo(3),"Holding after exhaustion stops without completing more wipes.");
+                        Mouse(false,left);yield return null;
+                    }
+                    if(paper.RemainingUses>0)paper.ApplySharedRest(front+Vector3.right*2,Quaternion.identity);
                 }
             }
             finally

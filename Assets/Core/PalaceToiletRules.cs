@@ -5,6 +5,7 @@ namespace NatureCalls.Core
     {
         public const float InitialTankLitres = 6f, ExtraBowlLitres = 4f;
         public const int PaperPerRoll = 12;
+        public const float WipeSeconds = .8f;
         public static float PartialFlushLoad(float fullLoad, float actualLitres, float requiredLitres) =>
             requiredLitres <= 0 ? 0 : System.Math.Max(0, fullLoad) * System.Math.Clamp(actualLitres / requiredLitres, 0f, 1f);
     }

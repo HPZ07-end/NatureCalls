@@ -232,6 +232,7 @@ namespace NatureCalls.Input
         private void CancelPalaceInput()
         {
             CancelPalaceWater();
+            CancelPalaceWipe();
             RestorePalaceToiletCollision();
             if (PalaceTrial && IsToileting) CancelPalaceToileting();
             if (PalaceTrial) CancelCleaning();
@@ -287,6 +288,13 @@ namespace NatureCalls.Input
         public string PalaceHandPrompt(bool left)
         {
             var hand = left ? palace.Left : palace.Right;
+            if(hand==carryingHand && HeldItem is PaperRoll heldPaper && (Unwiped || autoWipeLatched))
+            {
+                if(!Unwiped)return "已擦净 · 松开后恢复放下/投掷";
+                if(IsToileting)return "等待排便结束后按住擦拭";
+                if(GetComponent<PlayerAppearance>().PalacePantsAmount<.95f)return "完全脱裤后按住擦拭";
+                return $"按住{(left?"左":"右")}键自动擦拭 · {PalaceWipeProgress:P0} · 尚需 {needs.PaperRequired} 次 · 厕纸 {heldPaper.RemainingUses} 份";
+            }
             if (hand.WaterTarget is ToiletFlushButton charging)
             {
                 float held=Time.time-hand.WaterSince;int tier=PalaceFlushState.Tier(held);
@@ -297,9 +305,6 @@ namespace NatureCalls.Input
             if (hand.CleanTarget != null) return Phase == Stage.Cleaning ? $"清洁 {CleaningProgress:P0}" : "按住清洁";
             if (hand.PourPoint.HasValue && trialItem is Bucket bucket) return bucket.WaterLitres >= 1 ? $"短点倒水 · {bucket.WaterLitres:0.0}/3 L" : $"水量不足 · {bucket.WaterLitres:0.0}/3 L · 短点放置";
             if (hand.Rail != null) return "短点扶住";
-            if (hand.Target == null && hand == carryingHand && HeldItem is PaperRoll paper && Unwiped &&
-                !IsToileting && GetComponent<PlayerAppearance>().PalacePantsAmount >= .95f)
-                return $"厕纸 {paper.RemainingUses} 份 · 按住鼠标拉低到臀部，左右来回擦拭 · 尚需 {needs.PaperRequired} 次";
             if (hand.Target == null) return hand == carryingHand && trialItem != null && trialItem.PickedUpBy == movement
                 ? trialItem is PlaceableItem { FloorOnly: true } ? "短点放置" : "短点放下 · 挥手松开投掷" : posture.IsResting ? GetComponent<FurniturePose>()?.ExitPrompt ?? "短点起身" : "";
             string prompt = hand.Target.Prompt(Context()).Trim();
@@ -319,6 +324,7 @@ namespace NatureCalls.Input
             {
                 CancelCleaning();
                 CancelPalaceWater();
+                CancelPalaceWipe();
                 if (pantsDirection != 0 && !IsToileting)
                 {
                     bool lowered = pantsDirection > 0;
@@ -329,6 +335,7 @@ namespace NatureCalls.Input
                 return;
             }
             var held = HeldItem;
+            if(autoWipePaper!=null && held!=autoWipePaper)CancelPalaceWipe();
             if (held != null && held != trialItem)
             {
                 trialItem = held;
@@ -344,9 +351,8 @@ namespace NatureCalls.Input
             bool active = needs == null || !needs.Vomiting;
             var context = Context();
             bool tap = palace.UpdateHand(hand, button, delta, context, heldHere,
-                active && held == null && Time.unscaledTime >= pickupPendingUntil,
-                active && Unwiped && !IsToileting && GetComponent<PlayerAppearance>().PalacePantsAmount >= .95f && heldHere is PaperRoll, out bool wipe, out var throwVelocity);
-            if (wipe) TryWipe(heldHere as PaperRoll);
+                active && held == null && Time.unscaledTime >= pickupPendingUntil, out var throwVelocity);
+            if(heldHere is PaperRoll paper && HandlePalacePaper(hand,button,paper))return;
             if (HandlePalaceWater(hand, delta, context)) return;
             if (heldHere != null)
             {
