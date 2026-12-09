@@ -32,6 +32,7 @@ namespace NatureCalls.Camera
         public float Gaze { get; set; }
         public Vector3 GazePoint { get; set; }
         private Posture posture;
+        private Input.PlayerInput localInput;
         private Renderer[] body;
         private Dictionary<GameObject, int> originalBodyLayers;
         private int outputCullingMask;
@@ -48,6 +49,7 @@ namespace NatureCalls.Camera
             Unbind();
             Target = target;
             posture = target.GetComponent<Posture>();
+            localInput = target.GetComponent<Input.PlayerInput>();
             // Register both variants so switching the mirror preview preserves first-person hiding.
             var arms = target.GetComponent<PlayerAppearance>()?.PalaceArms;
             body = target.Body.GetComponentsInChildren<Renderer>(true).Where(renderer => renderer != arms).ToArray();
@@ -71,6 +73,7 @@ namespace NatureCalls.Camera
                 foreach (var pair in originalBodyLayers) if (pair.Key != null) pair.Key.layer = pair.Value;
             Output.cullingMask = outputCullingMask;
             Target = null; posture = null; body = null;
+            localInput = null;
             originalBodyLayers = null;
             FirstPerson.gameObject.SetActive(false);
             ThirdPerson.gameObject.SetActive(false);
@@ -126,7 +129,13 @@ namespace NatureCalls.Camera
             else if (posture.IsSquatting)
                 Eye.SetPositionAndRotation(Target.transform.position + Vector3.up * 1.05f, Target.ViewRotation);
             else
-                Eye.SetPositionAndRotation(posture.IsResting ? Target.ViewOrigin : Target.transform.position + Vector3.up * (Target.IsCrawling ? .63f : EyeHeight), Target.ViewRotation);
+            {
+                var eye = posture.IsResting ? Target.ViewOrigin : Target.transform.position + Vector3.up * (Target.IsCrawling ? .63f : EyeHeight);
+                if (posture.State == PostureState.Standing && localInput != null &&
+                    localInput.TryGetPalaceFoot(out int foot, out _, out float lift, out _))
+                    eye += Vector3.up * (lift * .13f) - Target.transform.right * (lift * foot * .14f);
+                Eye.SetPositionAndRotation(eye, Target.ViewRotation);
+            }
             bool seated = Target.Aiming || (posture.IsSquatting && Target.Seat != null);
             if (posture.IsSquatting || Target.Aiming)
                 Shoulder.SetPositionAndRotation(Target.transform.position + Vector3.up * ThirdPersonHeight,

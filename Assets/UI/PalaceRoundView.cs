@@ -129,7 +129,7 @@ namespace NatureCalls.UI
             if (input == null) return;
             controls.text = input.HoldingUrine || input.HoldingBowel
                 ? (input.HoldingUrine ? "正在憋尿  " : "") + (input.HoldingBowel ? "正在憋便" : "")
-                : "A/D 迈步   S 下蹲   左右键伸手   双键下划脱裤   空格憋尿   左 Shift 憋便";
+                : (input.PalaceReversing ? "后退" : "前进") + " · W/S 选方向   A/D 迈步   左 Ctrl 下蹲   左右键伸手   双键下划脱裤   空格/左 Shift 忍耐";
         }
 
         private void Update()

@@ -109,7 +109,17 @@ namespace NatureCalls.Player
             if (flat.sqrMagnitude > .0001f) transform.rotation = Quaternion.LookRotation(flat, Vector3.up);
             Pitch = Mathf.Clamp(-Mathf.Atan2(delta.y, Mathf.Max(.0001f, flat.magnitude)) * Mathf.Rad2Deg, -PitchLimit, PitchLimit);
         }
-        public void Move(Vector2 direction, float deltaTime)
+        public void Move(Vector2 direction, float deltaTime) => Move(direction, deltaTime, Speed);
+
+        internal void MovePalaceStep(Vector3 displacement, float deltaTime)
+        {
+            if (deltaTime <= 0) return;
+            var local = transform.InverseTransformDirection(displacement) / deltaTime;
+            var velocity = new Vector2(local.x, local.z);
+            Move(velocity.normalized, deltaTime, velocity.magnitude);
+        }
+
+        private void Move(Vector2 direction, float deltaTime, float speedOverride)
         {
             if (!Controlled || !controller.enabled || IsTraversing || posture.IsResting) return;
             LastMoveInput = direction; LastInputMagnitude = direction.magnitude;
@@ -118,7 +128,7 @@ namespace NatureCalls.Player
             var startPosition = transform.position;
             var effect = MovementEffectRegistry.Combine(this);
             var movement = (posture.IsSquatting || Immobile) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
-            var speed = (posture.IsCrawling ? CrawlingSpeed : Speed) * Profile.MoveSpeedScale * effect.SpeedMultiplier;
+            var speed = (posture.IsCrawling ? CrawlingSpeed : speedOverride) * Profile.MoveSpeedScale * effect.SpeedMultiplier;
             movement = Vector3.ClampMagnitude(movement, 1) * speed;
             planarVelocity = effect.Acceleration > 0 && !posture.IsSquatting && !Immobile
                 ? Vector3.MoveTowards(planarVelocity, movement, effect.Acceleration * deltaTime) : movement;

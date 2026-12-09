@@ -1,8 +1,10 @@
+using System;
 using NatureCalls.Facility;
 using NatureCalls.Player;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem.Controls;
+using UnityEngine.InputSystem;
 
 namespace NatureCalls.Input
 {
@@ -47,14 +49,19 @@ namespace NatureCalls.Input
         internal readonly Hand Right = new(1);
         private readonly RaycastHit[] hits = new RaycastHit[32];
         private readonly List<IInteractable> targets = new();
+        private const double MinimumCycle = .280, LandingTime = .120, TransferTime = .040, BufferTime = .120;
         private int plantedFoot;
-        private int steppingFoot;
         private int queuedFoot;
-        private float stride;
+        private double queuedPress, queuedRelease;
+        private double stepStart, stepPress, landingStart;
+        private float travelled, landingDistance, liftAtRelease, reachAtRelease;
+        private bool leftDown, rightDown, forwardDown, backwardDown;
+        internal bool Reversing { get; private set; }
         internal int Foot { get; private set; }
+        internal Vector3 StepDirection { get; private set; }
         internal float FootReach { get; private set; }
-        private float landing;
-        private float landingReach;
+        internal float FootLift { get; private set; }
+        internal bool FootPlanted { get; private set; }
         private bool chord;
         private Vector2 chordTravel;
         private bool pantsMoved;
@@ -97,44 +104,106 @@ namespace NatureCalls.Input
 
         internal void CancelStep()
         {
-            steppingFoot = queuedFoot = Foot = 0;
-            stride = landing = FootReach = 0;
+            queuedFoot = Foot = 0;
+            travelled = FootReach = FootLift = 0;
+            FootPlanted = false;
         }
 
-        // An isolated tap still produces a short step. A held stroke stops at one stride.
-        internal float Step(ButtonControl left, ButtonControl right, float seconds)
+        private static bool Pressed(ButtonControl key, ref bool wasDown)
         {
-            if (steppingFoot == 0)
+            bool down = key?.isPressed == true;
+            bool pressed = down && !wasDown || (key?.wasPressedThisFrame == true && key.wasReleasedThisFrame);
+            wasDown = down;
+            return pressed;
+        }
+
+        private static float Charge(double held) => Mathf.Clamp01(((float)held - .060f) / .200f);
+        private float Stride(float charge) => Mathf.Lerp(.25f, .70f, charge) * (stepReversing ? .75f : 1f);
+        private bool stepReversing;
+
+        internal Vector3 Step(Keyboard keyboard, Vector3 forward, double now, bool canStart)
+        {
+            bool selectForward = Pressed(keyboard?.wKey, ref forwardDown);
+            bool selectBackward = Pressed(keyboard?.sKey, ref backwardDown);
+            if (selectForward) Reversing = false;
+            else if (selectBackward) Reversing = true;
+
+            bool leftPressed = Pressed(keyboard?.aKey, ref leftDown);
+            bool rightPressed = Pressed(keyboard?.dKey, ref rightDown);
+            if (!canStart || (queuedFoot != 0 && now - queuedPress > BufferTime)) queuedFoot = 0;
+            if (queuedFoot != 0 && queuedRelease < 0 && !(queuedFoot < 0 ? leftDown : rightDown))
+                queuedRelease = now;
+
+            int previousFoot = Foot != 0 ? Foot : plantedFoot;
+            if (canStart && queuedFoot == 0)
             {
-                if (queuedFoot != 0) { steppingFoot = queuedFoot; queuedFoot = 0; }
-                else if (left?.wasPressedThisFrame == true && plantedFoot != -1) steppingFoot = -1;
-                else if (right?.wasPressedThisFrame == true && plantedFoot != 1) steppingFoot = 1;
+                if (leftPressed && previousFoot != -1) queuedFoot = -1;
+                else if (rightPressed && previousFoot != 1) queuedFoot = 1;
+                if (queuedFoot != 0)
+                {
+                    queuedPress = now;
+                    queuedRelease = (queuedFoot < 0 ? leftDown : rightDown) ? -1 : now;
+                }
             }
-            if (steppingFoot == 0)
+
+            if (Foot == 0)
             {
-                landing = Mathf.MoveTowards(landing, 0, seconds / .14f);
-                FootReach = landingReach * Mathf.SmoothStep(0, 1, landing);
-                if (landing <= 0) Foot = 0;
-                return 0;
+                if (queuedFoot == 0) return Vector3.zero;
+                Foot = queuedFoot;
+                stepStart = now;
+                stepPress = queuedPress;
+                stepReversing = Reversing;
+                StepDirection = forward * (stepReversing ? -1 : 1);
+                travelled = FootLift = FootReach = 0;
+                FootPlanted = false;
+                landingStart = -1;
+                if (queuedRelease >= 0) Land(now, queuedRelease - stepPress);
+                queuedFoot = 0;
             }
-            var other = steppingFoot < 0 ? right : left;
-            if (other?.wasPressedThisFrame == true) queuedFoot = -steppingFoot;
-            var key = steppingFoot < 0 ? left : right;
-            const float minSeconds = .045f, maxSeconds = .25f;
-            float available = key?.isPressed == true ? maxSeconds : minSeconds;
-            float advance = Mathf.Clamp(available - stride, 0, seconds);
-            stride += advance;
-            Foot = steppingFoot;
-            FootReach = stride / maxSeconds;
-            if (key?.isPressed != true && stride >= minSeconds)
+
+            bool held = Foot < 0 ? leftDown : rightDown;
+            if (landingStart < 0 && (!held || !canStart)) Land(now, now - stepPress);
+
+            float target;
+            if (landingStart < 0)
             {
-                plantedFoot = steppingFoot;
-                steppingFoot = 0;
-                stride = 0;
-                landing = 1;
-                landingReach = FootReach;
+                float charge = Charge(now - stepPress);
+                float stretch = Mathf.Clamp01((float)(now - stepStart) / .10f);
+                target = Stride(charge) * .65f * stretch;
+                FootReach = Stride(charge) * .22f * stretch;
+                FootLift = Mathf.Lerp(.04f, .10f, charge) * Mathf.Clamp01((float)(now - stepStart) / .06f);
             }
-            return advance;
+            else
+            {
+                float phase = Mathf.Clamp01((float)((now - landingStart) / LandingTime));
+                target = Mathf.Lerp(landingDistance, strideAtRelease, Mathf.SmoothStep(0, 1, phase));
+                FootReach = Mathf.Lerp(reachAtRelease, strideAtRelease * .22f, phase);
+                FootLift = (1 - phase) * liftAtRelease + 4 * phase * (1 - phase) * Mathf.Max(0, .04f - liftAtRelease);
+                if (phase >= 1)
+                {
+                    FootPlanted = true;
+                    double next = Math.Max(stepStart + MinimumCycle, landingStart + LandingTime + TransferTime);
+                    if (now >= next)
+                    {
+                        plantedFoot = Foot;
+                        Foot = 0;
+                    }
+                }
+            }
+            var displacement = StepDirection * Mathf.Max(0, target - travelled);
+            travelled = target;
+            return displacement;
+        }
+
+        private float strideAtRelease;
+
+        private void Land(double now, double held)
+        {
+            landingStart = now;
+            landingDistance = travelled;
+            strideAtRelease = Stride(Charge(held));
+            liftAtRelease = FootLift;
+            reachAtRelease = FootReach;
         }
 
         internal bool UpdateHand(Hand hand, ButtonControl button, Vector2 delta, InteractionContext context, Item held,

@@ -152,10 +152,11 @@ namespace NatureCalls.Input
                 if (PalaceTrial)
                 {
                     var keyboard = Keyboard.current;
-                    movement.SetPalaceCrouching(keyboard?.sKey.isPressed == true);
-                    bool canStep = !movement.IsTraversing && !posture.IsResting && !posture.IsSquatting;
-                    if (!canStep) palace.CancelStep();
-                    float moveSeconds = canStep ? palace.Step(keyboard?.aKey, keyboard?.dKey, Time.deltaTime) : 0;
+                    bool crouch = keyboard?.leftCtrlKey.isPressed == true;
+                    if (palace.Foot == 0) movement.SetPalaceCrouching(crouch);
+                    bool canStayStepping = !movement.IsTraversing && !movement.Immobile && !movement.Airborne &&
+                        posture.State == PostureState.Standing;
+                    if (!canStayStepping) palace.CancelStep();
                     HoldingUrine = jump.IsPressed();
                     HoldingBowel = keyboard?.leftShiftKey.isPressed == true;
                     SetPalaceHolding((byte)((HoldingUrine ? 1 : 0) | (HoldingBowel ? 2 : 0)));
@@ -164,8 +165,8 @@ namespace NatureCalls.Input
                     Focus = null;
                     FocusPrompt = "";
                     if (!usingHands) movement.Look(delta);
-                    var direction = Time.deltaTime > 0 ? Vector2.up * (moveSeconds / Time.deltaTime) : Vector2.zero;
-                    movement.Move(direction, Time.deltaTime);
+                    var displacement = palace.Step(keyboard, movement.transform.forward, Time.timeAsDouble, canStayStepping && !crouch);
+                    movement.MovePalaceStep(displacement, Time.deltaTime);
                     if (mouse != null && (wasCaptured || !CaptureMouse) && !movement.IsTraversing)
                         UpdatePalaceHands(mouse, delta);
                     return;
@@ -246,10 +247,14 @@ namespace NatureCalls.Input
             return PalaceTrial && movement.Controlled && hand.Initialized;
         }
 
-        internal bool TryGetPalaceFoot(out int foot, out float reach)
+        public bool PalaceReversing => palace.Reversing;
+
+        internal bool TryGetPalaceFoot(out int foot, out Vector3 reach, out float lift, out bool planted)
         {
             foot = palace.Foot;
-            reach = palace.FootReach;
+            reach = palace.StepDirection * palace.FootReach;
+            lift = palace.FootLift;
+            planted = palace.FootPlanted;
             return PalaceTrial && movement.Controlled && foot != 0;
         }
 

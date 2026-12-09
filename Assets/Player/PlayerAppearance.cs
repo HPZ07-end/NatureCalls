@@ -38,6 +38,12 @@ namespace NatureCalls.Player
         public Renderer PalaceArms => palaceMeshes.Arms;
         private readonly PalaceArmMeshes palaceMeshes = new();
         private Limb leftArm, rightArm, leftLeg, rightLeg;
+        private readonly RaycastHit[] footHits = new RaycastHit[8];
+        private int walkingFoot;
+        private Vector3 supportPoint, landingPoint, stepOrigin;
+        private Vector3 lastLeftFoot, lastRightFoot;
+        private bool fixedLanding;
+        private float weightShift, walkingBlend;
 
         private readonly struct Limb
         {
@@ -101,6 +107,8 @@ namespace NatureCalls.Player
                 // Order the whole chains by the controllable character's actual left and right.
                 OrderBySide(ref leftArm, ref rightArm);
                 OrderBySide(ref leftLeg, ref rightLeg);
+                walkingFoot = 0;
+                walkingBlend = 0;
             }
             if (hasTint) ApplyColor(tint);
         }
@@ -170,18 +178,94 @@ namespace NatureCalls.Player
                 palaceMeshes.SetSource(OutfitRenderer as SkinnedMeshRenderer, leftArm.Upper, rightArm.Upper);
                 if (input.TryGetPalaceHandPose(true, out var left)) PoseHand(leftArm, left, -1);
                 if (input.TryGetPalaceHandPose(false, out var right)) PoseHand(rightArm, right, 1);
-                if (input.TryGetPalaceFoot(out int foot, out float reach))
-                {
-                    var leg = foot < 0 ? leftLeg : rightLeg;
-                    if (leg.Valid)
-                    {
-                        var stride = transform.forward * (.32f * reach) + transform.up * (.14f * Mathf.Sqrt(reach));
-                        PoseLimb(leg, leg.End.position + stride, transform.forward + transform.right * (foot * .12f));
-                    }
-                }
+                AnimatePalaceStep(dt);
             }
             else if (palaceMeshes.Arms != null) palaceMeshes.Clear();
             if (PalacePantsLowered) AnimatePalacePants();
+        }
+
+        private void AnimatePalaceStep(float seconds)
+        {
+            if (!leftLeg.Valid || !rightLeg.Valid || movement.Airborne || posture.State != PostureState.Standing)
+            {
+                walkingFoot = 0;
+                weightShift = walkingBlend = 0;
+                return;
+            }
+            if (!input.TryGetPalaceFoot(out int foot, out var reach, out float lift, out bool planted))
+            {
+                walkingFoot = 0;
+                weightShift = Mathf.MoveTowards(weightShift, 0, seconds * .55f);
+                walkingBlend = Mathf.MoveTowards(walkingBlend, 0, seconds / .12f);
+                if (walkingBlend > 0)
+                {
+                    SettleFoot(leftLeg, lastLeftFoot, -1);
+                    SettleFoot(rightLeg, lastRightFoot, 1);
+                }
+                return;
+            }
+
+            var swing = foot < 0 ? leftLeg : rightLeg;
+            var support = foot < 0 ? rightLeg : leftLeg;
+            if (walkingFoot != foot)
+            {
+                walkingFoot = foot;
+                var previousSupport = foot < 0 ? lastRightFoot : lastLeftFoot;
+                supportPoint = FindFootGround(Vector3.Lerp(support.End.position, previousSupport, walkingBlend), support.End.position);
+                stepOrigin = transform.position;
+                fixedLanding = false;
+            }
+            weightShift = Mathf.MoveTowards(weightShift, planted ? 0 : -foot * .025f, seconds * .55f);
+            body.position += transform.right * weightShift;
+
+            var swingRest = swing.End.position;
+            // Use achieved capsule travel to shorten the swing when a wall stops the player.
+            float walked = Mathf.Max(0, Vector3.Dot(transform.position - stepOrigin, reach.normalized));
+            var extension = Vector3.ClampMagnitude(reach, .055f + walked * .32f);
+            var target = FindFootGround(swingRest + extension, swingRest) + Vector3.up * lift;
+            if (planted)
+            {
+                if (!fixedLanding) landingPoint = target;
+                fixedLanding = true;
+                target = landingPoint;
+            }
+            var supportRest = support.End.position;
+            var supportTarget = supportRest + Vector3.ClampMagnitude(supportPoint - supportRest, .35f);
+            var supportRotation = support.End.rotation;
+            var landingRotation = swing.End.rotation;
+            PoseLimb(swing, target, transform.forward + transform.right * (foot * .12f));
+            PoseLimb(support, supportTarget, transform.forward - transform.right * (foot * .12f));
+            support.End.rotation = supportRotation;
+            if (planted) swing.End.rotation = landingRotation;
+            lastLeftFoot = leftLeg.End.position;
+            lastRightFoot = rightLeg.End.position;
+            walkingBlend = 1;
+        }
+
+        private void SettleFoot(Limb leg, Vector3 plantedPosition, int side)
+        {
+            var rest = leg.End.position;
+            var shift = Vector3.ClampMagnitude(plantedPosition - rest, .35f);
+            var sole = leg.End.rotation;
+            PoseLimb(leg, rest + shift * walkingBlend, transform.forward + transform.right * (side * .12f));
+            leg.End.rotation = sole;
+        }
+
+        private Vector3 FindFootGround(Vector3 target, Vector3 rest)
+        {
+            float ankleHeight = Mathf.Clamp(rest.y - (transform.position.y + floorOffset), .02f, .15f);
+            var origin = target + Vector3.up * .32f;
+            int count = Physics.RaycastNonAlloc(origin, Vector3.down, footHits, .65f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            float nearest = .65f;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = footHits[i];
+                if (hit.normal.y < .45f || hit.distance >= nearest || hit.transform.IsChildOf(transform)) continue;
+                nearest = hit.distance;
+                target.y = hit.point.y + ankleHeight;
+            }
+            return target;
         }
 
         private void AnimatePalacePants()

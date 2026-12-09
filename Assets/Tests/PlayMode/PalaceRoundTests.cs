@@ -58,6 +58,140 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator PalaceWalkingMeasuresStrideCadenceAndLanding()
+        {
+            var input = player.GetComponent<PlayerInput>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var settings = InputSystem.settings;
+            var updateMode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editorInput = settings.editorInputBehaviorInPlayMode;
+            var captureDeltaTime = Time.captureDeltaTime;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            Time.captureDeltaTime = .01f;
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.SetPositionAndRotation(new Vector3(0, 30, 0), Quaternion.identity);
+            floor.transform.localScale = new Vector3(40, .2f, 40);
+            GameObject wall = null;
+            input.CaptureMouse = false;
+            input.enabled = true;
+
+            void Keys(params Key[] keys)
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard, new KeyboardState(keys));
+                keyboard.MakeCurrent();
+            }
+            IEnumerator Frames(int count)
+            {
+                for (int i = 0; i < count; i++) yield return null;
+            }
+            IEnumerator Stroke(Key foot, int hold, int rest)
+            {
+                Keys(foot);
+                yield return Frames(hold);
+                Keys();
+                yield return Frames(rest);
+            }
+
+            try
+            {
+                Place(new Vector3(0, 30.1f, 0), new Vector3(0, 31, 10));
+                yield return Frames(6);
+                float origin = player.transform.position.z;
+                Keys(Key.W);
+                yield return Frames(3);
+                Assert.That(player.transform.position.z, Is.EqualTo(origin).Within(.02f));
+
+                var appearance = player.GetComponent<PlayerAppearance>();
+                var legs = new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot }
+                    .Select(foot => PlayerAppearance.FindBone(appearance.ActiveAnimator, foot))
+                    .OrderBy(foot => foot.position.x).ToArray();
+                var ankle = legs[0].position.y;
+                var support = legs[1].position;
+                Keys(Key.A);
+                yield return Frames(6);
+                Assert.That(keyboard.aKey.isPressed, Is.True, "The virtual A key reached the game.");
+                Assert.That(player.transform.position.z, Is.GreaterThan(origin + .02f), $"A advances the body. Airborne={player.Airborne}");
+                Assert.That(legs[0].position.y, Is.GreaterThan(ankle + .022f), "A lifts the left foot.");
+                Assert.That(Vector3.Distance(legs[1].position, support), Is.LessThan(.045f), "The other foot supports the step.");
+                Keys();
+                yield return Frames(15);
+                Assert.That(legs[0].position.y, Is.EqualTo(ankle).Within(.025f), "The swing foot returns to the floor.");
+                yield return Frames(10);
+                for (int i = 1; i < 10; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 6, 24);
+                float shortDistance = player.transform.position.z - origin;
+                Assert.That(shortDistance, Is.EqualTo(2.50f).Within(.125f));
+
+                origin = player.transform.position.z;
+                for (int i = 0; i < 10; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 26, 18);
+                float longDistance = player.transform.position.z - origin;
+                Assert.That(longDistance, Is.EqualTo(7f).Within(.35f));
+                Assert.That(longDistance / (10 * .44f), Is.GreaterThanOrEqualTo(1.55f));
+
+                origin = player.transform.position.z;
+                Keys(Key.A);
+                yield return Frames(3);
+                Keys(Key.A, Key.S);
+                yield return Frames(3);
+                Keys();
+                yield return Frames(24);
+                Assert.That(player.transform.position.z - origin, Is.EqualTo(.25f).Within(.02f), "Mid-step S applies to the next foot.");
+                origin = player.transform.position.z;
+                for (int i = 0; i < 4; i++) yield return Stroke(i % 2 == 0 ? Key.D : Key.A, 6, 24);
+                float backwardDistance = origin - player.transform.position.z;
+                Assert.That(backwardDistance, Is.EqualTo(.75f).Within(.04f));
+
+                Keys(Key.W);
+                yield return Frames(2);
+                origin = player.transform.position.z;
+                yield return Stroke(Key.D, 100, 18);
+                Assert.That(player.transform.position.z - origin, Is.EqualTo(.70f).Within(.035f));
+
+                origin = player.transform.position.z;
+                yield return Stroke(Key.A, 6, 13);
+                yield return Stroke(Key.D, 3, 29);
+                Assert.That(player.transform.position.z - origin, Is.EqualTo(.50f).Within(.035f), "The queued tap retains its original short duration.");
+
+                origin = player.transform.position.z;
+                for (int i = 0; i < 40; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 6, i % 2 == 0 ? 6 : 7);
+                float rapidDistance = player.transform.position.z - origin;
+                Assert.That(rapidDistance, Is.InRange(.5f, 4.75f), "Eight taps per second respect the landing cadence.");
+                yield return Frames(35);
+
+                var feet = player.transform.position;
+                wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                wall.transform.position = feet + Vector3.up + Vector3.forward * .55f;
+                wall.transform.localScale = new Vector3(3, 2, .10f);
+                Physics.SyncTransforms();
+                yield return Stroke(Key.A, 26, 20);
+                yield return Stroke(Key.D, 26, 20);
+                Assert.That(player.transform.position.z - feet.z, Is.LessThan(.5f), "Planned strides cannot bypass the wall collider.");
+                Keys(Key.LeftCtrl);
+                yield return Frames(4);
+                Assert.That(player.GetComponent<Posture>().IsSquatting, Is.True, "Left Ctrl crouches after the last landing.");
+                Keys();
+                yield return Frames(4);
+                Assert.That(player.GetComponent<Posture>().State, Is.EqualTo(PostureState.Standing));
+                Debug.Log(System.FormattableString.Invariant(
+                    $"PALACE_WALK_MEASURED|short10={shortDistance:F3}|long10={longDistance:F3}|back4={backwardDistance:F3}|rapid5s={rapidDistance:F3}"));
+            }
+            finally
+            {
+                input.enabled = false;
+                InputSystem.RemoveDevice(keyboard);
+                settings.updateMode = updateMode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editorInput;
+                Time.captureDeltaTime = captureDeltaTime;
+                Object.Destroy(floor);
+                if (wall != null) Object.Destroy(wall);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PalaceKeyboardAndMouseUseStepsAndSeparateDragFromGrab()
         {
             var input = player.GetComponent<PlayerInput>();
@@ -109,7 +243,7 @@ namespace NatureCalls.Tests
                 SendKeys(Key.A, Key.Space, Key.LeftShift);
                 yield return new WaitForSeconds(.06f);
                 SendKeys();
-                yield return new WaitForSeconds(.07f);
+                yield return new WaitForSeconds(.30f);
                 var afterLeft = player.transform.position;
                 Assert.That(Vector3.Dot(afterLeft - origin, player.transform.forward), Is.GreaterThan(.04f));
                 SendKeys(Key.A);
@@ -118,19 +252,23 @@ namespace NatureCalls.Tests
                 yield return null;
                 Assert.That((player.transform.position - afterLeft).sqrMagnitude, Is.LessThan(.005f));
                 SendKeys(Key.D);
-                yield return new WaitForSeconds(.2f);
+                yield return new WaitForSeconds(.26f);
+                CaptureWalkingPose("right-foot-lift");
                 SendKeys();
-                yield return null;
+                yield return new WaitForSeconds(.14f);
+                CaptureWalkingPose("right-foot-landing");
+                yield return new WaitForSeconds(.07f);
                 float shortStep = Vector3.Dot(afterLeft - origin, player.transform.forward);
                 float longStep = Vector3.Dot(player.transform.position - afterLeft, player.transform.forward);
                 Assert.That(longStep, Is.GreaterThan(shortStep + .1f));
                 Assert.That(input.HoldingUrine || input.HoldingBowel, Is.False);
-                SendKeys(Key.S, Key.C, Key.V, Key.E, Key.F, Key.R);
-                yield return null;
-                Assert.That(player.GetComponent<Posture>().IsSquatting, Is.True);
+                SendKeys(Key.LeftCtrl, Key.C, Key.V, Key.E, Key.F, Key.R);
+                yield return new WaitForSeconds(.12f);
+                Assert.That(keyboard.leftCtrlKey.isPressed, Is.True, "The virtual Ctrl key reached the game.");
+                Assert.That(player.GetComponent<Posture>().IsSquatting, Is.True, $"Airborne={player.Airborne} at {player.transform.position}.");
                 Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.None));
                 SendKeys();
-                yield return null;
+                yield return new WaitForSeconds(.05f);
                 Assert.That(player.GetComponent<Posture>().State, Is.EqualTo(PostureState.Standing));
                 Assert.That(needs.Bladder, Is.GreaterThan(bladder));
                 Assert.That(needs.Bowel, Is.GreaterThan(bowel));
@@ -364,6 +502,26 @@ namespace NatureCalls.Tests
             Canvas.ForceUpdateCanvases();var target=RenderTexture.GetTemporary(1280,720,24);var camera=world.Camera.Output;var previous=camera.targetTexture;var active=RenderTexture.active;
             camera.targetTexture=target;camera.Render();RenderTexture.active=target;var image=new Texture2D(1280,720,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1280,720),0,0);image.Apply();File.WriteAllBytes("Artifacts/PalaceRuntime/"+name+".png",image.EncodeToPNG());
             camera.targetTexture=previous;RenderTexture.active=active;RenderTexture.ReleaseTemporary(target);Object.Destroy(image);
+        }
+        private void CaptureWalkingPose(string name)
+        {
+            var camera = world.Camera.Output;
+            var eye = camera.transform.position;
+            var view = camera.transform.rotation;
+            int mask = camera.cullingMask;
+            var feet = player.transform.position;
+            var offset = player.transform.right * 2.5f - player.transform.forward * .85f + Vector3.up * .8f;
+            try
+            {
+                camera.transform.SetPositionAndRotation(feet + offset, Quaternion.LookRotation(Vector3.up * .72f - offset));
+                camera.cullingMask |= 1 << NatureCalls.Camera.CameraController.LocalBodyLayer;
+                Capture(name);
+            }
+            finally
+            {
+                camera.transform.SetPositionAndRotation(eye, view);
+                camera.cullingMask = mask;
+            }
         }
     }
 }
