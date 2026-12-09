@@ -925,6 +925,65 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator PalaceHeldPaperSurvivesEscapeAndBothHandsRemainControllable()
+        {
+            var input=player.GetComponent<PlayerInput>();var appearance=player.GetComponent<PlayerAppearance>();
+            var needs=player.GetComponent<PlayerNeeds>();var toilet=Object.FindFirstObjectByType<Toilet>();
+            var paper=Object.FindFirstObjectByType<PaperRoll>();
+            var mouse=InputSystem.AddDevice<Mouse>();var keyboard=InputSystem.AddDevice<Keyboard>();
+            var settings=InputSystem.settings;var mode=settings.updateMode;var background=settings.backgroundBehavior;var editor=settings.editorInputBehaviorInPlayMode;
+            settings.updateMode=InputSettings.UpdateMode.ProcessEventsManually;settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            void Keys(params Key[] keys){InputSystem.Update();InputState.Change(keyboard,new KeyboardState(keys));keyboard.MakeCurrent();}
+            void Mouse(bool down,bool left,Vector2 delta=default){InputSystem.Update();var state=new MouseState{delta=delta};if(down)state=state.WithButton(left?MouseButton.Left:MouseButton.Right);InputState.Change(mouse,state);mouse.MakeCurrent();}
+            try
+            {
+                var front=toilet.TargetCenter+toilet.SittingRotation*Vector3.forward*.8f;front.y=1.84f;Place(front,toilet.TargetCenter);
+                Assert.That(toilet.Sit(player),Is.True);yield return new WaitForSeconds(.85f);
+                appearance.SetPalacePants(true);yield return new WaitForSeconds(.75f);
+                foreach(bool left in new[]{false,true})
+                {
+                    input.enabled=false;input.CaptureMouse=false;input.enabled=true;Keys();Mouse(false,left);yield return null;
+                    needs.MarkUnwiped(null);needs.SetPaperRequired(2);paper.ApplyUses(12);
+                    Mouse(true,left);yield return null;Mouse(true,left,new Vector2(0,100));yield return null;
+                    input.TryGetPalaceHand(left,out var contact,out _,out _);Mouse(false,left);yield return new WaitForSeconds(.55f);
+                    paper.ApplySharedRest(contact+player.transform.forward*.045f,Quaternion.identity);Physics.SyncTransforms();
+                    Mouse(true,left);yield return null;Mouse(true,left,new Vector2(0,100));yield return null;
+                    Assert.That(input.PalaceHandTarget(left),Is.SameAs(paper));
+                    Mouse(false,left);yield return null;Mouse(true,left);yield return null;Mouse(false,left);yield return new WaitForSeconds(.08f);
+                    Assert.That(paper.PickedUpBy,Is.SameAs(player));
+                    var holdingBone=paper.GetComponent<HeldItemVisual>().Visual.transform.parent;
+                    var freeBone=new[]{PlayerAppearance.FindBone(appearance.ActiveAnimator,HumanBodyBones.LeftHand),PlayerAppearance.FindBone(appearance.ActiveAnimator,HumanBodyBones.RightHand)}.Single(b=>b!=holdingBone);
+                    input.CaptureMouse=true;Keys(Key.Escape);yield return new WaitForSeconds(.1f);
+                    Assert.That(paper.PickedUpBy,Is.SameAs(player),"Escape must not drop the held paper.");
+                    var visual=paper.GetComponent<HeldItemVisual>().Visual;
+                    Assert.That(visual.GetComponentsInChildren<Renderer>().All(r=>r.gameObject.layer==0),Is.True,"Escape must keep Palace paper visible instead of switching to the hidden legacy held-item layer.");
+                    Assert.That(visual.transform.parent,Is.SameAs(holdingBone),"Escape must not bind the item to another arm.");
+                    input.CaptureMouse=false;Keys();Mouse(false,left);yield return null;
+                    Mouse(true,!left,new Vector2(0,70));yield return null;Mouse(true,!left);yield return new WaitForSeconds(.08f);
+                    input.TryGetPalaceHand(!left,out var high,out _,out _);
+                    Mouse(true,!left,new Vector2(0,-100));yield return null;Mouse(true,!left);yield return new WaitForSeconds(.08f);
+                    input.TryGetPalaceHand(!left,out var low,out _,out _);
+                    Assert.That(low.y,Is.LessThan(high.y-.06f),"The free hand can lower after Escape.");
+                    Assert.That(Vector3.Distance(freeBone.position,low),Is.LessThan(.16f),"The visible free arm must not be overridden by the legacy held-item animation.");
+                    Mouse(false,!left);yield return null;
+                    Mouse(true,left);yield return null;Mouse(true,left,new Vector2(0,-90));yield return null;
+                    float outward=left?-30:30; // Mirror a real stroke on each side instead of pushing the left wrist through the torso.
+                    Mouse(true,left,new Vector2(outward,0));yield return null;Mouse(true,left);yield return new WaitForSeconds(.5f);
+                    Mouse(true,left,new Vector2(-outward,0));yield return null;Mouse(false,left);yield return null;
+                    Assert.That(paper.RemainingUses,Is.EqualTo(11),$"The same held paper is still usable after Escape; left={left}.");
+                    Assert.That(needs.PaperRequired,Is.EqualTo(1));Assert.That(paper.PickedUpBy,Is.SameAs(player));
+                    paper.ApplySharedRest(front+Vector3.right*2,Quaternion.identity);
+                }
+            }
+            finally
+            {
+                input.enabled=false;InputSystem.RemoveDevice(mouse);InputSystem.RemoveDevice(keyboard);
+                settings.updateMode=mode;settings.backgroundBehavior=background;settings.editorInputBehaviorInPlayMode=editor;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator ToiletSeatsFitAllBodiesAndRejectBlockedRoutesAndConcurrentSitters()
         {
             var toilet=Object.FindFirstObjectByType<Toilet>();var appearance=player.GetComponent<PlayerAppearance>();

@@ -57,3 +57,13 @@ Windows x64 / Unity 6000.3.26f1。综合 PlayMode 68 通过、Relay 1 明确忽�
 真人键鼠、真实双设备 LAN/Relay、新 Player 构建和部署未执行。本机 Host 和本地占用争用测试不替代真实第二设备验收。
 
 最终 EditMode 81/81：`Artifacts/20261209T171923Z-afe43e-test-editmode/`；Validate 通过：`Artifacts/20261209T171940Z-d5e29e-validate/`。已核对 XML、完成回执和退出码。兼容阶段标签 `Stage.Squatting` 暂用于既有大便过程分支，不表示 Palace 身体下蹲；身体采用 `Posture.Seated`，该 legacy 标签在以后统一如厕阶段命名时移除。
+
+## 2026-12-10 Esc 后持纸与左手修复
+
+用户反馈拿纸使用时纸消失，按 Esc 后左手突然举起且无法放下。已用真实虚拟键鼠复现：Esc 清除交互手的 Visible/Initialized 标志，HeldItemVisual 因此切到 legacy 持物姿态和本地身体隐藏图层；纸的数据仍在，但第一人称看不到，旧默认手骨骼动作还覆盖了另一只物理手。
+
+修复将持物表现与交互提示可见性分开：释放鼠标后保留已持物品的手侧和可显示姿态，双手回到自然放低的位置；恢复操作时不会切换持物手或调用错误的 legacy 举手动作。坐姿骨盆偏移后的手部跟随同样适用于输入暂时停止。持纸且未擦净时提示“按住鼠标拉低到臀部，左右来回擦拭”，继续按原有有效来回次数消耗厕纸。
+
+Semantic-Diff: none。没有改变纸量、有效擦拭规则、抓放、丢掷、按键、设施占用和联机权威；仅修复显示与输入中断后的姿态恢复。回归覆盖左/右手持纸，Esc 时不掉纸、不隐藏、不换手，恢复后空手可抬起和放下、同一厕纸仍可擦拭。
+
+本补丁 Windows Unity 6000.3.26f1 验证：原代码在 `Artifacts/20261209T173322Z-9fd9fd-test-playmode/` 复现 Esc 后模型进入隐藏层；修复后最终 PlayMode 4/4（含左右手持纸 Esc 回归、完整坐姿如厕、原抓放、本机 Host RPC）：`Artifacts/20261209T173901Z-79b9a6-test-playmode/`。EditMode 81/81：`Artifacts/20261209T174004Z-3942c5-test-editmode/`；Validate 通过：`Artifacts/20261209T174018Z-f5acb5-validate/`。未执行真人键鼠、真实双设备、新构建或部署；本补丁未改资产、场景、网络协议和权威规则。

@@ -197,7 +197,7 @@ namespace NatureCalls.Player
         // Resolve hands again so a seated hand stays at the input interaction point.
         internal void RefreshSeatedHands()
         {
-            if(input==null || !input.enabled || !movement.Controlled || !input.PalaceTrial || pantsAmount>0 && pantsAmount<1)return;
+            if(input==null || !movement.Controlled || !input.PalaceTrial || pantsAmount>0 && pantsAmount<1)return;
             if(input.TryGetPalaceHandPose(true,out var left))PoseHand(leftArm,left,-1);
             if(input.TryGetPalaceHandPose(false,out var right))PoseHand(rightArm,right,1);
         }

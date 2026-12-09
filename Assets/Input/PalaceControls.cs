@@ -122,6 +122,19 @@ namespace NatureCalls.Input
             FootPlanted = false;
         }
 
+        internal void RelaxHands(Movement player)
+        {
+            var appearance = player.GetComponent<PlayerAppearance>();
+            foreach (var hand in new[] { Left, Right })
+            {
+                if (appearance == null || !appearance.TryGetPalaceArm(hand.Side < 0, out var shoulder, out float length)) continue;
+                hand.Rest = hand.Offset = new Vector3(hand.Side * .035f, -length * .76f, length * .28f);
+                hand.Point = shoulder + player.transform.rotation * LimitOffset(hand, hand.Rest, length);
+                // Cursor focus controls interaction, not whether an already held item has a hand pose.
+                hand.Initialized = true;
+            }
+        }
+
         private static bool Pressed(ButtonControl key, ref bool wasDown)
         {
             bool down = key?.isPressed == true;
