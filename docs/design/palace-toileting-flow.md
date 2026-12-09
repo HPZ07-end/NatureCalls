@@ -70,3 +70,13 @@ Windows x64，Unity 6000.3.26f1。主功能综合 PlayMode 筛选 66 项：65 �
 虚拟键鼠验证衣物/对准拒绝、C/V 开始、5/3 秒计时、重复按键不提前完成、需求分别清空、2/3/4 次擦拭需求、每卷 12 份、有效来回每次只消耗一份、提裤和正常冲水清空碗内纸与污物。实际角色在排泄结束、擦拭和站起时不会被马桶占位碰撞挤走或困住。本机 Host 真实 RPC 验证有裤拒绝、提前结算拒绝、擦拭重复请求限速、提裤拒绝擦拭、纸量与碗内纸共享及最终冲水；既有手部交互、步幅、三体型动画、维修、旧地图如厕表现和污物回归同时通过。
 
 已打开检查 `Artifacts/PalaceRuntime/palace-defecating.png`、`palace-wiped-paper-in-bowl.png` 和 `palace-rim-and-floor-mess.png`。截图与虚拟输入不替代真人手感；单进程 Host 不替代双设备 LAN/Relay。未执行新 Player 构建或部署。水量边界只有常量与比例计算测试，未将其报告为水量、补水、力度或堵塞模拟已完成。
+
+## 2026-12-10 Ctrl+C 输入修复
+
+用户反馈按住 Ctrl 后按 C 没反应，确认没有“正在憋便”提示。既有绑定是左 Ctrl 下蹲、左 Shift 憋便；测试中旧流程持续按 Ctrl 也能排完，尚不能确认真人反馈的唯一原因。此次让显式 Ctrl+C 在开始检查前结束当前脚步并同步下蹲姿态，再检查脱裤、落地、身体对准和设施可用性；不移动身体到马桶，不放宽对准条件。普通下蹲仍等待落脚，C/V、Shift 和空格的规则保持。
+
+新增提示区分马桶损坏、倒灌、占用、衣物动画尚未完成、未落地与臀部未对准。臀部未对准时提示松开 Ctrl 调整位置后再蹲下。开始排便仍解除 Shift 忍耐，持续按 Ctrl 不暂停约 5 秒的排便过程。
+
+Semantic-Diff: none。沿用 NatureCalls/Infrastructure/Input 和既有 Squatting/Toilet 定义，仅修正姿态应用时序与展示条件；没有新增键位或排便规则。
+
+本补丁 Windows Unity 6000.3.26f1 PlayMode 3/3：`Artifacts/20261209T164413Z-fd1794-test-playmode/`。真实虚拟键盘覆盖迈步后 Ctrl+C、持续 Ctrl 完成、过程中 Shift 不恢复憋便、原步态与本机 Host 请求；Validate 通过：`Artifacts/20261209T164521Z-850d93-validate/`。未验收真人输入或真实第二设备，未构建新 exe。

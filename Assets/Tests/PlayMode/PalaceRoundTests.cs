@@ -799,11 +799,14 @@ namespace NatureCalls.Tests
                 Place(aligned, aligned + Vector3.forward * 10 + Vector3.up);
                 needs.SetVersusState(60, 80);
                 input.enabled = true;
-                Keys(Key.LeftCtrl); yield return null;
+                player.GetComponent<Posture>().Set(PostureState.Standing);
+                Keys(Key.A); yield return new WaitForSeconds(.06f);
                 Place(aligned, aligned + Vector3.forward * 10 + Vector3.up);
-                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, false), Is.True, $"Position={player.transform.position}, target={toilet.TargetCenter}, posture={player.GetComponent<Posture>().State}, pants={appearance.PalacePantsAmount}");
-                Keys(Key.LeftCtrl, Key.LeftShift, Key.C);
+                Assert.That(player.GetComponent<Posture>().State, Is.EqualTo(PostureState.Standing));
+                Keys(Key.LeftCtrl, Key.C);
                 yield return null;
+                Assert.That(input.IsToileting, Is.True, "Ctrl+C must crouch and start after a step without an extra crouch key frame.");
+                Assert.That(input.HoldingBowel, Is.False, "Ctrl only crouches; it does not hold bowel relief.");
                 Keys(Key.LeftCtrl, Key.LeftShift);
                 Assert.That(input.IsToileting, Is.True);
                 Assert.That(toilet.Occupant, Is.SameAs(player));

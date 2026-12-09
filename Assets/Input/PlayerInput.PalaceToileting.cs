@@ -47,10 +47,14 @@ namespace NatureCalls.Input
                 if (Unwiped) return $"尚需擦拭 {needs.PaperRequired} 次 · 厕纸 {PaperRemainingUses} 份";
                 var target = Toilet.AtPlayer(movement);
                 if (target == null) return "";
-                if (!GetComponent<PlayerAppearance>().PalacePantsLowered) return "双键下拉脱裤后对准";
+                if (target.IsBroken) return "马桶损坏 · 先维修";
+                if (target.IsBackflow) return "马桶倒灌 · 先清理";
+                if (!target.CanSeat(movement)) return "马桶正在被使用";
+                if (GetComponent<PlayerAppearance>().PalacePantsAmount < .95f) return "双键下拉脱裤 · 等待外裤完全脱下";
+                if (movement.Airborne) return "等待双脚落地后再按 C";
                 if (CanBeginPalaceToileting(movement, target, false)) return "已对准 · C 开始大便";
                 if (CanBeginPalaceToileting(movement, target, true)) return "已对准 · V 开始小便";
-                return "调整身体位置与朝向 · 左 Ctrl 下蹲";
+                return posture.IsSquatting ? "臀部未对准开口 · 松开 Ctrl 调整位置后再蹲下" : "左 Ctrl 下蹲后按 C · 左 Shift 才是憋便";
             }
         }
 
@@ -86,6 +90,14 @@ namespace NatureCalls.Input
             if (IsToileting || Phase == Stage.Cleaning || requested >= 0 ||
                 GetComponent<PlayerAppearance>().PalacePantsAmount < .95f) return false;
             var target = Toilet.AtPlayer(movement);
+            // A crouch request normally waits for the swing foot. Explicit Ctrl+C
+            // must apply that pose before the local/server start eligibility check.
+            if (!urine && target != null && UnityEngine.InputSystem.Keyboard.current?.leftCtrlKey.isPressed == true)
+            {
+                palace.CancelStep();
+                movement.SetPalaceCrouching(true);
+                UpdatePalaceToiletCollision();
+            }
             if (!CanBeginPalaceToileting(movement, target, urine)) return false;
             urineMode = urine;
             if (Online)
