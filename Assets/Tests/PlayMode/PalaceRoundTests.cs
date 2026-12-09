@@ -58,6 +58,49 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator PalaceLookDownKeepsHeadingAndSettlesWithoutCameraSway()
+        {
+            var rig = world.Camera;
+            Place(new Vector3(0, 1.84f, 12), new Vector3(0, 3.49f, 20));
+            player.SetPitch(0);
+            yield return new WaitForSeconds(.3f);
+            var steadyEye = rig.Eye.position;
+            yield return new WaitForSeconds(.15f);
+            Assert.That(Vector3.Distance(steadyEye, rig.Eye.position), Is.LessThan(.001f));
+            var previous = rig.Eye.position;
+            var previousRotation = rig.Eye.rotation;
+            for (int i = 0; i <= 75; i++)
+            {
+                player.SetPitch(i);
+                player.transform.Rotate(Vector3.up, .4f);
+                yield return null;
+                var eyeForward = Vector3.ProjectOnPlane(rig.Eye.forward, Vector3.up).normalized;
+                Assert.That(Vector3.Dot(eyeForward, player.transform.forward), Is.GreaterThan(.999f), "Looking down must keep the player's horizontal heading.");
+                Assert.That(Mathf.Abs(Vector3.Dot(rig.Eye.right, Vector3.up)), Is.LessThan(.001f), "The horizon stays level.");
+                Assert.That(Vector3.Distance(previous, rig.Eye.position), Is.LessThan(.24f), "The overview transition cannot jump across the player.");
+                Assert.That(Quaternion.Angle(previousRotation, rig.Eye.rotation), Is.LessThan(2f));
+                previous = rig.Eye.position;
+                previousRotation = rig.Eye.rotation;
+            }
+            yield return new WaitForSeconds(.7f);
+            var settled = rig.Eye.position;
+            yield return new WaitForSeconds(.15f);
+            Assert.That(Vector3.Distance(settled, rig.Eye.position), Is.LessThan(.005f));
+            Assert.That(rig.Output.cullingMask & (1 << NatureCalls.Camera.CameraController.LocalBodyLayer), Is.Not.Zero);
+            Capture("stable-full-body");
+            for (int i = 0; i < 20; i++)
+            {
+                player.SetPitch(i % 2 == 0 ? 39.8f : 40.2f);
+                yield return null;
+                Assert.That(Vector3.Dot(Vector3.ProjectOnPlane(rig.Eye.forward, Vector3.up).normalized,
+                    player.transform.forward), Is.GreaterThan(.999f));
+            }
+            player.SetPitch(0);
+            yield return new WaitForSeconds(.8f);
+            Assert.That(Vector3.Distance(rig.Eye.position, player.transform.position + Vector3.up * rig.EyeHeight), Is.LessThan(.005f));
+        }
+
+        [UnityTest]
         public IEnumerator PalaceLooksDownAtFullBodyAndRaisesTrousersForEveryRig()
         {
             var appearance = player.GetComponent<PlayerAppearance>();

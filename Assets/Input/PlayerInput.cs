@@ -149,6 +149,8 @@ namespace NatureCalls.Input
             if (accept)
             {
                 var delta = look.ReadValue<Vector2>();
+                // Cursor locking can emit a synthetic delta. Start observing on the next captured frame.
+                if (CaptureMouse && !wasCaptured) delta = Vector2.zero;
                 if (PalaceTrial)
                 {
                     var keyboard = Keyboard.current;
