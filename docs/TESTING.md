@@ -1,3 +1,5 @@
+2026-12-09 Palace 如厕闭环第一阶段：PalaceReliefRequiresPantsAndBodyAlignmentAndFinishesOnItsTimer 覆盖真实 C/V 输入、脱裤及身体对准、固定时长、需求分别清空、污染分支、逐次擦拭、碗内纸、提裤冲水和蹲姿起身；HostUsesPalacePropsThroughServerRequests 增查有裤开始、提前完成、重复擦拭和提裤擦拭的服务器拒绝与结果共享。AccuracyTests 增加后续缺水冲水比例边界。PlayMode 65 通过、Relay 1 忽略，EditMode 74/74、Validate、Python 48/48；详细证据与未验收项见 [如厕闭环第一阶段](design/palace-toileting-flow.md)。
+
 2026-12-09 Palace 输入回归：PalaceWalkingMeasuresStrideCadenceAndLanding 用固定 100 Hz 输入测量短、中、长步与后退，每次松键检查下一帧和落脚后的身体停止，检查全部松键清除预存、60 毫秒内衔接、过早输入失效、长按上限、墙体及脚骨落地。PalaceKeyboardAndMouseUseStepsAndSeparateDragFromGrab 检查门和卷纸在拖动结束后仍等待短点确认，并测量松手后的前进位移与重力降速。PalaceHeldToolsConfirmRepairWaterAndCleaningWithoutDropping 覆盖持物手开水、接水、倒回、选点倒水、维修及清洁中断/完成；HostUsesPalacePropsThroughServerRequests 增查真实 RPC 的投掷共享、选点倒水和越距拒绝。实际结果见 [角色操作试玩](design/character-controls.md)，虚拟输入与单进程 Host 不代替真人或双设备验收。
 
 2026-12-03 PalaceRoundTests 覆盖十分钟成功、初次随机故障、修后频率磨损、巨眼渐入、实际移动累积怀疑值、污物累积崩坏值、失败停止输入及客户端只读；Host Palace 回归检查实际共享计时/数值/眼睛状态和返回准备房。其他地图 Host 与原离线计时同时回归。实际结果见 [Palace 对局](PALACE_RUNTIME.md)。

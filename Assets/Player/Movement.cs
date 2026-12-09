@@ -255,7 +255,7 @@ namespace NatureCalls.Player
             var lower = feet + Vector3.up * (CrawlingHeight - radius);
             var upper = feet + Vector3.up * (StandingHeight - radius);
             foreach (var hit in Physics.OverlapCapsule(lower, upper, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                if (!hit.transform.IsChildOf(transform))
+                if (!hit.transform.IsChildOf(transform) && !Physics.GetIgnoreCollision(controller, hit))
                     return false;
             return true;
         }

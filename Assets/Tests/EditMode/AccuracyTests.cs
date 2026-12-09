@@ -4,6 +4,9 @@ namespace NatureCalls.Tests
 {
     public sealed class AccuracyTests
     {
+        [TestCase(0, 0)] [TestCase(1.5f, 25)] [TestCase(3, 50)] [TestCase(6, 50)]
+        public void PalaceFutureFlushLoadUsesActualWater(float litres, float expected) =>
+            Assert.That(PalaceToiletRules.PartialFlushLoad(50, litres, 3), Is.EqualTo(expected));
         [TestCase(.8f, MessKind.None)] [TestCase(.799f, MessKind.DirtyToilet)]
         [TestCase(.4f, MessKind.DirtyToilet)] [TestCase(.399f, MessKind.Dropping)]
         public void DefecationThresholds(float value, MessKind expected) => Assert.That(NeedsRules.Defecation(value), Is.EqualTo(expected));

@@ -521,12 +521,19 @@ namespace NatureCalls.Tests
 
                 needs.MarkUnwiped(null);
                 needs.SetPaperRequired(1);
+                appearance.SetPalacePants(true);
+                yield return new WaitForSeconds(.7f);
                 int paperBefore = roll.RemainingUses;
                 SendMouse(new MouseState().WithButton(MouseButton.Right));
                 yield return null;
                 SendMouse(new MouseState { delta = new Vector2(0, -100f) }.WithButton(MouseButton.Right));
                 yield return null;
-                SendMouse(new MouseState { delta = new Vector2(-55f, 0) }.WithButton(MouseButton.Right));
+                SendMouse(new MouseState { delta = new Vector2(30f, 0) }.WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return new WaitForSeconds(.5f);
+                Assert.That(needs.Unwiped, Is.True, "One-way movement is not a full wipe.");
+                SendMouse(new MouseState { delta = new Vector2(-30f, 0) }.WithButton(MouseButton.Right));
                 yield return null;
                 SendMouse(new MouseState());
                 yield return null;
@@ -708,6 +715,141 @@ namespace NatureCalls.Tests
                 Object.Destroy(floor); Object.Destroy(fixture);
                 if (tapObject != null) Object.Destroy(tapObject);
                 if (repairObject != null) Object.Destroy(repairObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceReliefRequiresPantsAndBodyAlignmentAndFinishesOnItsTimer()
+        {
+            var input = player.GetComponent<PlayerInput>();
+            var needs = player.GetComponent<PlayerNeeds>();
+            var appearance = player.GetComponent<PlayerAppearance>();
+            var toilet = Object.FindFirstObjectByType<Toilet>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            float splash = NatureCalls.Input.ToiletingFx.ButtSplashChance;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            NatureCalls.Input.ToiletingFx.ButtSplashChance = 0;
+            input.CaptureMouse = false;
+            void Keys(params Key[] keys) { InputSystem.Update(); InputState.Change(keyboard, new KeyboardState(keys)); keyboard.MakeCurrent(); }
+            void Mouse(bool down, Vector2 delta = default)
+            {
+                InputSystem.Update(); var state = new MouseState { delta = delta };
+                if (down) state = state.WithButton(MouseButton.Right);
+                InputState.Change(mouse, state); mouse.MakeCurrent();
+            }
+            IEnumerator WipeCycle()
+            {
+                Mouse(true); yield return null;
+                Mouse(true, new Vector2(0, -90)); yield return null;
+                Mouse(true, new Vector2(30, 0)); yield return null;
+                Mouse(true); yield return new WaitForSeconds(.5f);
+                Mouse(true, new Vector2(-30, 0)); yield return null;
+                Mouse(false); yield return null;
+            }
+            var aligned = toilet.TargetCenter + Vector3.forward * NeedsRules.ButtOffset;
+            aligned.y = 1.84f;
+            try
+            {
+                player.GetComponent<Posture>().Set(PostureState.Squatting);
+                Place(aligned, aligned + Vector3.forward * 10 + Vector3.up);
+                Assert.That(input.TryToilet(), Is.False, "Pants must be completely lowered before starting.");
+                appearance.SetPalacePants(true);
+                yield return new WaitForSeconds(.75f);
+                Place(aligned + Vector3.right * 1.2f, aligned + Vector3.forward * 10);
+                Assert.That(input.TryToilet(), Is.False, "No body alignment means no start.");
+                Place(aligned, aligned + Vector3.forward * 10 + Vector3.up);
+                needs.SetVersusState(60, 80);
+                input.enabled = true;
+                Keys(Key.LeftCtrl); yield return null;
+                Place(aligned, aligned + Vector3.forward * 10 + Vector3.up);
+                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, false), Is.True, $"Position={player.transform.position}, target={toilet.TargetCenter}, posture={player.GetComponent<Posture>().State}, pants={appearance.PalacePantsAmount}");
+                Keys(Key.LeftCtrl, Key.LeftShift, Key.C);
+                yield return null;
+                Keys(Key.LeftCtrl, Key.LeftShift);
+                Assert.That(input.IsToileting, Is.True);
+                Assert.That(toilet.Occupant, Is.SameAs(player));
+                Assert.That(input.HoldingBowel, Is.False, "Starting defecation releases bowel holding even if Shift remains pressed.");
+                Assert.That(input.TryToilet(), Is.False, "A second C must not settle early.");
+                yield return new WaitForSeconds(1);
+                Assert.That(input.IsToileting, Is.True);
+                Assert.That(toilet.BowlStools, Is.Zero);
+                player.SetPitch(70); yield return null;
+                Capture("palace-defecating");
+                yield return new WaitForSeconds(4.2f);
+                Assert.That(input.IsToileting, Is.False);
+                Assert.That(toilet.Occupant, Is.Null);
+                Assert.That(toilet.BowlStools, Is.EqualTo(1));
+                Assert.That(needs.Bowel, Is.LessThan(2));
+                Assert.That(needs.Bladder, Is.GreaterThanOrEqualTo(60));
+                Assert.That(needs.PaperRequired, Is.EqualTo(2));
+                Assert.That(needs.Unwiped, Is.True);
+                input.enabled = false;
+                var paper = Object.FindFirstObjectByType<PaperRoll>();
+                Assert.That(paper.RemainingUses, Is.EqualTo(12));
+                paper.Take(player);
+                input.enabled = true; Keys(Key.LeftCtrl); yield return null;
+                yield return WipeCycle();
+                Assert.That(paper.RemainingUses, Is.EqualTo(11));
+                Assert.That(needs.PaperRequired, Is.EqualTo(1));
+                Assert.That(needs.Unwiped, Is.True);
+                yield return WipeCycle();
+                Assert.That(paper.RemainingUses, Is.EqualTo(10));
+                Assert.That(needs.Unwiped, Is.False);
+                Assert.That(toilet.BowlPaper, Is.EqualTo(2), $"Wiping stays near the used fixture. Player={player.transform.position}, toilet={toilet.TargetCenter}, contains={toilet.Contains(player)}");
+                Capture("palace-wiped-paper-in-bowl");
+                Keys(); yield return new WaitForSeconds(.35f);
+                Assert.That(player.GetComponent<Posture>().State, Is.EqualTo(PostureState.Standing), "The coarse bowl collider must not trap the player in a squat.");
+                appearance.SetPalacePants(false);
+                yield return new WaitForSeconds(.7f);
+                Assert.That(appearance.PalacePantsAmount, Is.Zero);
+                toilet.Flush();
+                Assert.That(toilet.BowlStools, Is.Zero);
+                Assert.That(toilet.BowlPaper, Is.Zero);
+                paper.ApplySharedRest(aligned + Vector3.right * 2, Quaternion.identity);
+                input.enabled = false;
+                appearance.SetPalacePants(true);
+                yield return new WaitForSeconds(.7f);
+
+                // The same authority result distinguishes rim, floor and splash cleanup requirements.
+                PlayerInput.ApplyPalaceResult(player, toilet, false, 1, aligned, true);
+                Assert.That(needs.PaperRequired, Is.EqualTo(3));
+                PlayerInput.ApplyPalaceResult(player, toilet, false, .5f, aligned, false);
+                Assert.That(needs.PaperRequired, Is.EqualTo(4));
+                Assert.That(world.IsDirty(PlayerInput.ToiletIndex(toilet)), Is.True);
+                PlayerInput.ApplyPalaceResult(player, toilet, false, 0, aligned + Vector3.right, false);
+                Assert.That(needs.PaperRequired, Is.EqualTo(4));
+                Capture("palace-rim-and-floor-mess");
+
+                Place(aligned, toilet.TargetCenter);
+                needs.SetVersusState(75, 55);
+                input.enabled = true;
+                Keys(Key.LeftCtrl); yield return null;
+                Place(aligned, toilet.TargetCenter);
+                Keys(Key.LeftCtrl, Key.Space, Key.V);
+                yield return null;
+                Keys(Key.LeftCtrl, Key.Space);
+                Assert.That(input.UrineFlowing, Is.True);
+                Assert.That(input.HoldingUrine, Is.False);
+                yield return new WaitForSeconds(3.2f);
+                Assert.That(input.IsToileting, Is.False);
+                Assert.That(toilet.BowlUrine, Is.True);
+                Assert.That(needs.Bladder, Is.LessThan(2));
+                Assert.That(needs.Bowel, Is.GreaterThanOrEqualTo(55));
+            }
+            finally
+            {
+                input.enabled = false;
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                settings.updateMode = mode; settings.backgroundBehavior = background; settings.editorInputBehaviorInPlayMode = editor;
+                NatureCalls.Input.ToiletingFx.ButtSplashChance = splash;
             }
         }
 

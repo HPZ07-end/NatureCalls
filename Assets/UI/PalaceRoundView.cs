@@ -127,7 +127,7 @@ namespace NatureCalls.UI
             UpdateHandLabel(rightHand, input, false);
             controls.enabled = input != null;
             if (input == null) return;
-            controls.text = input.HoldingUrine || input.HoldingBowel
+            controls.text = input.PalaceToiletPrompt.Length > 0 ? input.PalaceToiletPrompt : input.HoldingUrine || input.HoldingBowel
                 ? (input.HoldingUrine ? "正在憋尿  " : "") + (input.HoldingBowel ? "正在憋便" : "")
                 : (input.PalaceReversing ? "后退" : "前进") + " · W/S 方向   A/D 迈步   左 Ctrl 下蹲   双键下拉脱裤/上拉提裤   空格/左 Shift 忍耐";
         }

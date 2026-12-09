@@ -12,7 +12,7 @@ using NatureCalls.Network;
 namespace NatureCalls.Input
 {
     [RequireComponent(typeof(Movement), typeof(Posture))]
-    public sealed class PlayerInput : MonoBehaviour
+    public sealed partial class PlayerInput : MonoBehaviour
     {
         private InputAction move, look, jump, toggle, urinate, interact, action, throwRoll, release;
         private readonly PalaceControls palace = new();
@@ -32,6 +32,7 @@ namespace NatureCalls.Input
         /// <summary>Squat ↔ aim follows the head: bowed past <see cref="ToiletGaze.AimPitch"/> aims, looking back up leaves it.</summary>
         public void RefreshAimPhase()
         {
+            if (PalaceTrial) return;
             if (Phase == Stage.Squatting && movement.Pitch >= ToiletGaze.AimPitch) { Phase = Stage.Aiming; if (needs != null) needs.Aiming = true; }
             else if (Phase == Stage.Aiming && movement.Pitch < ToiletGaze.AimPitch - 15f) { Phase = Stage.Squatting; if (needs != null) needs.Aiming = false; }
         }
@@ -155,20 +156,28 @@ namespace NatureCalls.Input
                 {
                     var keyboard = Keyboard.current;
                     bool crouch = keyboard?.leftCtrlKey.isPressed == true;
-                    if (palace.Foot == 0) movement.SetPalaceCrouching(crouch);
+                    if (!IsToileting && palace.Foot == 0) movement.SetPalaceCrouching(crouch);
+                    UpdatePalaceToiletCollision();
                     bool canStayStepping = !movement.IsTraversing && !movement.Immobile && !movement.Airborne &&
-                        posture.State == PostureState.Standing;
+                        (posture.State == PostureState.Standing || IsToileting);
                     if (!canStayStepping) palace.CancelStep();
-                    HoldingUrine = jump.IsPressed();
-                    HoldingBowel = keyboard?.leftShiftKey.isPressed == true;
+                    HoldingUrine = jump.IsPressed() && !(IsToileting && urineMode);
+                    HoldingBowel = keyboard?.leftShiftKey.isPressed == true && !(IsToileting && !urineMode);
                     SetPalaceHolding((byte)((HoldingUrine ? 1 : 0) | (HoldingBowel ? 2 : 0)));
                     bool usingHands = mouse != null && (mouse.leftButton.isPressed || mouse.rightButton.isPressed ||
                         mouse.leftButton.wasReleasedThisFrame || mouse.rightButton.wasReleasedThisFrame);
                     Focus = null;
                     FocusPrompt = "";
-                    if (!usingHands) movement.Look(delta);
-                    var displacement = palace.Step(keyboard, movement.transform.forward, Time.timeAsDouble, canStayStepping && !crouch);
-                    movement.MovePalaceStep(displacement, Time.deltaTime);
+                    if (!usingHands)
+                    {
+                        if (IsToileting) { movement.transform.Rotate(Vector3.up, delta.x * movement.Sensitivity, Space.World); movement.SetPitch(movement.Pitch - delta.y * movement.Sensitivity); }
+                        else movement.Look(delta);
+                    }
+                    if (toggle.WasPressedThisFrame()) TryToilet();
+                    if (urinate.WasPressedThisFrame()) TryUrinate();
+                    var displacement = palace.Step(keyboard, movement.transform.forward, Time.timeAsDouble, canStayStepping && (!crouch || IsToileting));
+                    if (IsToileting) { Shuffle(new Vector2(Vector3.Dot(displacement, movement.transform.right), Vector3.Dot(displacement, movement.transform.forward)), 1); TickPalaceToileting(Time.deltaTime); }
+                    else movement.MovePalaceStep(displacement, Time.deltaTime);
                     if (mouse != null && (wasCaptured || !CaptureMouse) && !movement.IsTraversing)
                         UpdatePalaceHands(mouse, delta);
                     return;
@@ -222,6 +231,8 @@ namespace NatureCalls.Input
 
         private void CancelPalaceInput()
         {
+            RestorePalaceToiletCollision();
+            if (PalaceTrial && IsToileting) CancelPalaceToileting();
             if (PalaceTrial) CancelCleaning();
             if (HoldingUrine || HoldingBowel) SetPalaceHolding(0);
             HoldingUrine = HoldingBowel = false;
@@ -293,7 +304,7 @@ namespace NatureCalls.Input
             if (palace.PantsGesture(mouse.leftButton.isPressed, mouse.rightButton.isPressed, delta, out int pantsDirection))
             {
                 CancelCleaning();
-                if (pantsDirection != 0)
+                if (pantsDirection != 0 && !IsToileting)
                 {
                     bool lowered = pantsDirection > 0;
                     GetComponent<PlayerAppearance>()?.SetPalacePants(lowered);
@@ -318,7 +329,7 @@ namespace NatureCalls.Input
             var context = Context();
             bool tap = palace.UpdateHand(hand, button, delta, context, heldHere,
                 active && held == null && Time.unscaledTime >= pickupPendingUntil,
-                active && Unwiped && heldHere is PaperRoll, out bool wipe, out var throwVelocity);
+                active && Unwiped && !IsToileting && GetComponent<PlayerAppearance>().PalacePantsAmount >= .95f && heldHere is PaperRoll, out bool wipe, out var throwVelocity);
             if (wipe) TryWipe(heldHere as PaperRoll);
             if (heldHere != null)
             {
@@ -431,7 +442,7 @@ namespace NatureCalls.Input
         }
         public bool TryToilet()
         {
-            if (PalaceTrial) return false;
+            if (PalaceTrial) return TryStartPalaceToileting(false);
             if (needs != null && needs.Vomiting) return false;
             // Second C: the stool comes out now (looking down first is optional, it only shows the bowl).
             if (Phase == Stage.Squatting || Phase == Stage.Aiming) { if (Releasing) return false; BeginRelease(); return true; }
@@ -457,7 +468,7 @@ namespace NatureCalls.Input
         }
         public bool TryUrinate()
         {
-            if (PalaceTrial) return false;
+            if (PalaceTrial) return TryStartPalaceToileting(true);
             if(posture.IsResting)return false;
             if (needs != null && needs.Vomiting) return false;
             // Second V: the stream starts and must run to the end.
@@ -484,6 +495,7 @@ namespace NatureCalls.Input
         }
         public bool BeginGranted(Toilet targetToilet, Urinal targetUrinal)
         {
+            if (PalaceTrial) return BeginPalaceToileting(targetToilet, urineMode, Random.value < ToiletingFx.ButtSplashChance);
             if (posture.IsCrawling) return false;
             toilet = targetToilet; urinal = targetUrinal; requested = -1; UrineFlowing = false; wetCount = 0;
             if (toilet != null && !toilet.Seat(movement)) return false;
@@ -557,7 +569,7 @@ namespace NatureCalls.Input
             if (Phase == Stage.Urinating && !UrineFlowing) return; // still aiming: nothing comes out yet
             accuracy.Sample(seconds, Phase == Stage.Urinating ? urineInside : Vector3.Distance(CurrentLanding, TargetCenter) <= TargetRadius);
             if (Phase == Stage.Urinating && UrineFlowing && !urineInside) MaybeWet(FloorUnder(CurrentLanding));
-            if (accuracy.Complete && !Releasing) FinishToileting(); // a release settles on its own timer, never early
+            if (accuracy.Complete && !Releasing && !PalaceTrial) FinishToileting(); // Palace settles on its fixed timer.
         }
         private bool urineInside, flowOnGrant;
         /// <summary>The latest squat release: where the stool left and whether it went into the bowl (for the falling-stool view).</summary>
@@ -578,6 +590,7 @@ namespace NatureCalls.Input
         /// <summary>Advances the release timer (driven by ToiletGaze every frame while squatting).</summary>
         public void TickRelease(float seconds)
         {
+            if (PalaceTrial) return;
             if (!Releasing) return;
             releaseRemaining -= seconds;
             if (releaseRemaining <= 0)
@@ -617,6 +630,15 @@ namespace NatureCalls.Input
         public void Shuffle(Vector2 keys, float seconds)
         {
             if (keys.sqrMagnitude < .0001f) return; // also while pooping: the stool follows the buttocks
+            if (PalaceTrial)
+            {
+                var shift = movement.transform.TransformDirection(new Vector3(keys.x, 0, keys.y)) * .35f;
+                var desired = movement.transform.position + shift;
+                var flat = Vector3.ProjectOnPlane(desired - shuffleOrigin, Vector3.up);
+                desired = shuffleOrigin + Vector3.ClampMagnitude(flat, .25f) + Vector3.up * (desired.y - shuffleOrigin.y);
+                GetComponent<CharacterController>().Move(desired - movement.transform.position);
+                return;
+            }
             // On a toilet the squat may shuffle back over it (straddling, towards the tank); on the floor only a little.
             float radius = Phase == Stage.Urinating && !seatedUrine ? UrineShuffleRadius : toilet != null ? ToiletShuffleRadius : SquatShuffleRadius;
             var next = movement.transform.position + movement.transform.TransformDirection(new Vector3(keys.x, 0, keys.y)).normalized * ShuffleSpeed * seconds;
@@ -632,6 +654,12 @@ namespace NatureCalls.Input
         private Vector3 FloorUnder(Vector3 point)
         {
             var mask = Physics.DefaultRaycastLayers & ~(1 << gameObject.layer) & ~(1 << NatureCalls.Camera.CameraController.LocalBodyLayer);
+            if (PalaceTrial && toilet != null)
+            {
+                foreach (var value in Physics.RaycastAll(point + Vector3.up * .5f, Vector3.down, 3f, mask, QueryTriggerInteraction.Ignore).OrderBy(value => value.distance))
+                    if (!value.transform.IsChildOf(toilet.transform)) return value.point;
+                return new Vector3(point.x, movement.transform.position.y, point.z);
+            }
             return Physics.Raycast(point + Vector3.up * .5f, Vector3.down, out var hit, 3f, mask, QueryTriggerInteraction.Ignore)
                 ? hit.point : new Vector3(point.x, movement.transform.position.y, point.z);
         }
@@ -811,9 +839,9 @@ namespace NatureCalls.Input
             if (!Unwiped) return false;
             if (Online) return facilities.RequestWipe(requirePaper: paper != null);
             if (paper == null) { needs.WipeByHand(); return true; }
-            int amount = Mathf.Min(needs.PaperRequired, paper.RemainingUses);
+            int amount = Mathf.Min(needs.PaperRequired, PalaceTrial ? Mathf.Min(1, paper.RemainingUses) : paper.RemainingUses);
             if (amount <= 0 || !paper.Use(amount)) return false;
-            needs.ConsumePaper(amount);
+            if (PalaceTrial) needs.ConsumePalacePaper(); else needs.ConsumePaper(amount);
             return true;
         }
 
