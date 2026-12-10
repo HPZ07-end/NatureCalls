@@ -8,6 +8,7 @@ namespace NatureCalls.Facility
     public sealed class FurnitureSeat : InteractableComponent, IInteractableProvider, ISharedFacilityState, ISharedFacilityAuthority
     {
         public Transform Anchor;
+        public PalacePipe BathPipe;
         public bool LieDown;
         public Collider Shape;
         public Movement Occupant { get; private set; }
@@ -51,7 +52,7 @@ namespace NatureCalls.Facility
         private void SetOccupant(Movement value)
         {
             if (Occupant == value) return;
-            if (Occupant != null) Occupant.GetComponent<FurniturePose>()?.Leave();
+            if (Occupant != null) { Occupant.GetComponent<FurniturePose>()?.Leave(); if(authority && BathPipe!=null && BathPipe.Water.Volume>0) BathPipe.AddWaste(NatureCalls.Plumbing.PlumbingConstants.BathWasteLoad, true); }
             Occupant=value;
             if(value!=null)
             {

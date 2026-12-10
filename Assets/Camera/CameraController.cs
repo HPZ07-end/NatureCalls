@@ -153,7 +153,7 @@ namespace NatureCalls.Camera
                 Eye.SetPositionAndRotation(Target.transform.position + Vector3.up * 1.05f, Target.ViewRotation);
             else
             {
-                var eye = posture.IsResting ? Target.ViewOrigin : Target.transform.position + Vector3.up * (Target.IsCrawling ? .63f : EyeHeight);
+                var eye = posture.IsResting ? Target.ViewOrigin : Target.transform.position + Vector3.up * (Target.IsCrawling ? Target.ViewOrigin.y-Target.transform.position.y : EyeHeight);
                 Eye.SetPositionAndRotation(eye, Target.ViewRotation);
             }
             bool seated = Target.Aiming || (posture.IsSquatting && Target.Seat != null);

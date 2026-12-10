@@ -1161,6 +1161,7 @@ namespace NatureCalls.Tests
                 var movement=avatar.GetComponent<Movement>();
                 var sync=avatar.GetComponent<FacilitySync>();
                 var faucet=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(p=>p.name=="FaucetPoint" && p.AffectedSink.transform.parent.name=="WC");
+                faucet.Plumbing.ValveOpen=false;
                 Assert.That(faucet.Break(),Is.True);
                 var wrench=Object.FindFirstObjectByType<Wrench>();
                 var cabinet=wrench.PickupContainer;
@@ -1172,7 +1173,8 @@ namespace NatureCalls.Tests
                 Assert.That(Facilities.Current.TryGetShared(cabinet,0,out var cabinetState),Is.True);Assert.That(cabinetState.State,Is.EqualTo(1));
                 Assert.That(sync.RequestPickup(wrench),Is.True);yield return null;
                 Assert.That(wrench.PickedUpBy,Is.EqualTo(movement));
-                yield return Teleport(movement,faucet.AimPoint+Vector3.forward*.7f-Vector3.up*Movement.StandingEyeHeight);
+                var repairFeet=faucet.AimPoint+Vector3.forward*.7f-Vector3.up*Movement.StandingEyeHeight;repairFeet.y=Mathf.Max(1.84f,repairFeet.y);
+                yield return Teleport(movement,repairFeet);
                 Assert.That(sync.RequestInteract(faucet),Is.True);yield return null;
                 Assert.That(faucet.State,Is.EqualTo(RepairState.Repairing));
                 Assert.That(faucet.Repairer,Is.EqualTo(avatar.OwnerClientId+1));

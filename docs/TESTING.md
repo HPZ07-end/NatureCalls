@@ -1,3 +1,5 @@
+2026-12-10 Palace 统一供排水：新增守恒、下游容量、分级隔离、关水余水冲洗、独占维修与中断、只读客户端、Swift 入井/返回及其他体型拒绝；更新原有水桶回归为实际供水步进。完整 EditMode 90/90、Palace/维修/Host PlayMode 33/33、生成/Validate、Python 48/48 通过。详见 [供排水实现与证据](design/palace-plumbing.md)，真人与双设备未验收。
+
 2026-12-10 步态修订：失衡改为有效起步间隔，撤销按住时长和单脚超时判定。规则检查等间隔但不等按住时长、长按不摔、绝对/比例容错、连续节奏失衡、停步重置与恢复。真实虚拟键鼠和 Host RPC 使用 0.30/0.70 秒起步间隔，详见 [步态失衡](design/palace-gait-balance.md)。
 
 2026-12-10 Palace 步态失衡：PalaceGaitTests 覆盖时差容错、偏移/反向抵消、停稳恢复、单脚警告与倒地/净空/保护；PlayMode 使用真实虚拟 A/D 输入完成七组长短步触发，并检查倒地停止、持纸保留、三体型与净空等待。Host 经真实 FacilitySync RPC 验证服务器长按计时、倒地拒绝坐椅及恢复。完整 EditMode 85/85，Palace/Host 最终 PlayMode 25/25，Python 48/48；证据和未验收项见 [步态失衡](design/palace-gait-balance.md)。

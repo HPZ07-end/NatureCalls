@@ -1062,15 +1062,18 @@ namespace NatureCalls.Tests
         public IEnumerator PalaceWaterConservesTransfersAndSeparatesUncloggingFromCleaning()
         {
             var input=player.GetComponent<PlayerInput>();
+            var plumbing=Object.FindFirstObjectByType<PalacePlumbing>();
             var bucket=Object.FindFirstObjectByType<Bucket>();
             var sink=Object.FindObjectsByType<Sink>(FindObjectsSortMode.None).First(s=>!s.IsBroken);
             var toilet=Object.FindFirstObjectByType<Toilet>();
+            // 堵塞值归马桶的局部管所有（统一堵塞模型），测试也写那一份状态。
+            void BlockToilet(float load){var local=toilet.Plumbing.Local;plumbing.Network.AddLoad(local,load-local.Load);toilet.Water.Load=local.Load;}
             bucket.Take(player);bucket.SetFilled(false);
             if(sink.SupplySwitch!=null)sink.SupplySwitch.ApplyShared(0,new SharedFacilityValue(1));
             var p=sink.transform.position+sink.transform.forward*.6f;p.y=1.84f;Place(p,sink.AimPoint);
             var context=new InteractionContext(player,0,false,null);
             Assert.That(PalaceWaterAction.CanHold(sink,new InteractionContext(player,0,false,null,true)),Is.False,"Busy players cannot continue water actions.");
-            for(int i=0;i<150;i++)PalaceWaterAction.Advance(sink,context,.01f);
+            PalaceWaterAction.Advance(sink,context,0);for(int i=0;i<150;i++){Object.FindFirstObjectByType<PalacePlumbing>().Step(.01f);PalaceWaterAction.Advance(sink,context,.01f);}
             Assert.That(bucket.WaterLitres,Is.EqualTo(1.5f).Within(.01f));
             p=toilet.transform.position+toilet.transform.forward*.55f;p.y=1.84f;Place(p,toilet.TargetCenter);
             Assert.That(toilet.Perform(context),Is.True,"A short selection opens the tank cover.");
@@ -1080,7 +1083,7 @@ namespace NatureCalls.Tests
             Assert.That(toilet.Water.Tank,Is.EqualTo(6));Assert.That(bucket.WaterLitres,Is.EqualTo(.75f).Within(.01f));
             Assert.That(toilet.Water.Tank+bucket.WaterLitres,Is.EqualTo(total).Within(.001f));
             Assert.That(toilet.Water.Load,Is.Zero,"Refilling does not unclog.");
-            toilet.Water.Tank=6;toilet.Water.Pollution=100;toilet.Water.Load=100;
+            toilet.Water.Tank=6;toilet.Water.Pollution=100;BlockToilet(100);
             yield return null;
             var rotation=world.Camera.Output.transform.rotation;
             Assert.That(toilet.PalaceFlush(1),Is.True);
@@ -1102,7 +1105,7 @@ namespace NatureCalls.Tests
             mop.ApplySharedRest(p+Vector3.right*2,Quaternion.identity);
             var plunger=Object.FindFirstObjectByType<Plunger>();plunger.Take(player);
             p=toilet.transform.position+toilet.transform.forward*.6f;p.y=1.84f;Place(p,toilet.TargetCenter);
-            toilet.Water.Load=100;toilet.Water.Pollution=50;
+            BlockToilet(100);toilet.Water.Pollution=50;
             for(int i=0;i<4;i++){Assert.That(toilet.Plunge(player),Is.True);yield return new WaitForSeconds(.7f);}
             Assert.That(toilet.Water.Load,Is.Zero);Assert.That(toilet.Water.Pollution,Is.EqualTo(50),"Unclogging does not flush the contents.");
             Capture("water-and-unclogging");
@@ -1150,6 +1153,7 @@ namespace NatureCalls.Tests
             // movement out of the wear test; it has its own dedicated regression below.
             round.SuspicionPerMeter = 0;
             var point=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(p=>p.AffectedSink!=null);
+            if(point.Plumbing!=null)point.Plumbing.ValveOpen=false;
             Assert.That(point.Break(),Is.True);var wrench=Object.FindFirstObjectByType<Wrench>();wrench.Take(player);
             var feet=point.AffectedSink.transform.position+point.AffectedSink.transform.forward*.85f;feet.y=1.84f;Place(feet,point.AimPoint);
             Assert.That(point.Perform(new InteractionContext(player,0,false,null)),Is.True);point.Advance(point.Config.Duration);

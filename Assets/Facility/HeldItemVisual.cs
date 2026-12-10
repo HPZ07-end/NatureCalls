@@ -7,6 +7,7 @@ namespace NatureCalls.Facility
     public sealed class HeldItemVisual : MonoBehaviour
     {
         private Item item;
+        private PalacePipe[] pipes;
         private GameObject visual;
         private Transform hand;
         private bool firstPerson;
@@ -34,6 +35,7 @@ namespace NatureCalls.Facility
             if (visual != null && hand == next && firstPerson == trial)
             {
                 if (trial) visual.transform.position = handPoint;
+                AnimateTool(player);
                 return;
             }
             Clear();hand=next;firstPerson=trial;
@@ -60,6 +62,18 @@ namespace NatureCalls.Facility
             var parentScale=hand.lossyScale;
             visual.transform.localScale=new Vector3(scale/Mathf.Max(.001f,parentScale.x),scale/Mathf.Max(.001f,parentScale.y),scale/Mathf.Max(.001f,parentScale.z));
             if (trial) visual.transform.position = handPoint;
+        }
+        private void AnimateTool(Movement player)
+        {
+            if(Map.PalaceRound.Current==null || visual==null || item is not Wrench && item is not Plunger && item is not Screwdriver)return;
+            pipes??=Object.FindObjectsByType<PalacePipe>(FindObjectsSortMode.None);
+            foreach(var pipe in pipes)if(pipe!=null && pipe.Progress>0 && pipe.Worker==player)
+            {
+                visual.transform.localRotation=Quaternion.Euler(item is Plunger?0:Mathf.Sin(Time.time*14)*25,0,0);
+                if(item is Plunger)visual.transform.position+=Vector3.up*(Mathf.Sin(Time.time*8)*.04f);
+                return;
+            }
+            visual.transform.localRotation=Quaternion.identity;
         }
         private static void Bend(Animator animator,HumanBodyBones from,HumanBodyBones to,Vector3 direction)
         {var a=PlayerAppearance.FindBone(animator,from);var b=PlayerAppearance.FindBone(animator,to);if(a!=null && b!=null)a.rotation=Quaternion.FromToRotation(b.position-a.position,direction)*a.rotation;}

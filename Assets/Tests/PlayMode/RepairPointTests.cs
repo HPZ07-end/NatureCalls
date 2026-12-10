@@ -45,7 +45,9 @@ namespace NatureCalls.Tests
             Assert.That(point.State,Is.EqualTo(RepairState.Broken));
             Assert.That(point.FaultVisual.activeSelf,Is.True);
             var sink=point.AffectedSink;
-            Assert.That(sink.IsBroken,Is.True);
+            point.Plumbing.ValveOpen=false;
+            Assert.That(sink.Plumbing.InletFault,Is.True);
+            Assert.That(sink.IsBroken,Is.False);
             Assert.That(input.TryInteract(),Is.False,"No wrench cannot start.");
             var wrench=Object.FindFirstObjectByType<Wrench>();wrench.Take(player);
             int events=0;point.Completed+=_=>events++;
@@ -84,7 +86,7 @@ namespace NatureCalls.Tests
             Assert.That(handle.Config,Is.Not.SameAs(drain.Config));
             handle.ApplyShared(0,new SharedFacilityValue((ushort)RepairState.Normal));
             Assert.That(drain.State,Is.EqualTo(RepairState.Broken));Assert.That(tank.State,Is.EqualTo(RepairState.Broken));
-            Assert.That(handle.AffectedToilet.IsBroken,Is.True,"Other faulty points keep the toilet unavailable.");
+            Assert.That(handle.AffectedToilet.IsBroken,Is.False,"Inlet and drain faults no longer disable sitting or the whole toilet.");
             tank.SetAuthority(false);
             Assert.That(tank.Break(),Is.False);
             tank.ApplyShared(0,new SharedFacilityValue((ushort)RepairState.Repairing,42));

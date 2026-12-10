@@ -169,7 +169,7 @@ namespace NatureCalls.Input
                     if (!IsToileting && palace.Foot == 0) movement.SetPalaceCrouching(crouch);
                     UpdatePalaceToiletCollision();
                     bool canStayStepping = !movement.IsTraversing && !movement.Immobile && !movement.Airborne &&
-                        (posture.State == PostureState.Standing || IsToileting);
+                        (posture.State == PostureState.Standing || posture.IsCrawling || IsToileting);
                     if (!canStayStepping) palace.CancelStep();
                     HoldingUrine = jump.IsPressed() && !(IsToileting && urineMode);
                     HoldingBowel = keyboard?.leftShiftKey.isPressed == true && !(IsToileting && !urineMode);
@@ -185,7 +185,7 @@ namespace NatureCalls.Input
                     }
                     if (toggle.WasPressedThisFrame()) TryToilet();
                     if (urinate.WasPressedThisFrame()) TryUrinate();
-                    var displacement = palace.Step(keyboard, movement.transform.forward, Time.timeAsDouble, canStayStepping && (!crouch || IsToileting));
+                    var displacement = palace.Step(keyboard, movement.transform.forward, Time.timeAsDouble, canStayStepping && (!crouch || posture.IsCrawling || IsToileting));
                     if (IsToileting) { if(!posture.IsResting) Shuffle(new Vector2(Vector3.Dot(displacement, movement.transform.right), Vector3.Dot(displacement, movement.transform.forward)), 1); TickPalaceToileting(Time.deltaTime); }
                     else movement.MovePalaceStep(displacement, Time.deltaTime);
                     gait.PlayStepSound(palace.GaitSample);

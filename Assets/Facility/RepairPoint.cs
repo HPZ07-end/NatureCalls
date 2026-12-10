@@ -11,6 +11,7 @@ namespace NatureCalls.Facility
         ISharedFacilityAuthority, IInteractableProvider, IDirtSource
     {
         public RepairConfig Config;
+        public PalacePipe Plumbing;
         public Collider HitArea;
         public bool InitiallyBroken;
         public GameObject FaultVisual;
@@ -44,10 +45,10 @@ namespace NatureCalls.Facility
 
         private bool InReach(Movement player) => player != null && Config != null && HitArea != null &&
             Vector3.Distance(player.ViewOrigin, HitArea.ClosestPoint(player.ViewOrigin)) <= Distance;
-        private bool CanWork(Movement player) => InReach(player) && Config.Accepts(Item.FindCarriedBy(player)) &&
+        private bool CanWork(Movement player) => (Plumbing == null || !Plumbing.Supplied && Plumbing.Repairer==0) && InReach(player) && Config.Accepts(Item.FindCarriedBy(player)) &&
             player.gameObject.activeInHierarchy && player.GetComponent<PlayerNeeds>()?.Vomiting != true &&
             player.GetComponent<PlayerNeeds>()?.Toileting != true && !player.IsTraversing && !player.GaitFalling;
-        public override bool CanInteract(InteractionContext context) => !context.Busy && State != RepairState.Normal && InReach(context.Player);
+        public override bool CanInteract(InteractionContext context) => !context.Busy && (Plumbing==null || Plumbing.Progress<=0 && Plumbing.FloatRepair!=this && Plumbing.DrainRepair!=this) && HitArea!=null && HitArea.enabled && State != RepairState.Normal && InReach(context.Player);
         public override string Prompt(InteractionContext context) => State == RepairState.Repairing ? "正在维修" :
             !Config.Accepts(Item.FindCarriedBy(context.Player)) ? "需要工具：" + Config.RequiredTool : "E  " + Config.ActionLabel;
         public override bool Perform(InteractionContext context)
@@ -63,6 +64,13 @@ namespace NatureCalls.Facility
             return true;
         }
 
+        public void CompleteFromPipe()
+        {
+            if (!IsAuthority || State == RepairState.Normal) return;
+            worker=null; Repairer=0; Progress=0; State=RepairState.Normal;
+            if(CompletionCount<ushort.MaxValue)CompletionCount++;
+            RefreshVisuals(); Repaired.Invoke(); Completed?.Invoke(this);
+        }
         public bool Break()
         {
             if (!IsAuthority || State != RepairState.Normal) return false;
@@ -88,6 +96,7 @@ namespace NatureCalls.Facility
             worker = null; Repairer = 0; State = RepairState.Normal;
             if (CompletionCount < ushort.MaxValue) CompletionCount++;
             RefreshVisuals();
+            if(Plumbing!=null && Plumbing.DrainRepair==this)Plumbing.Water.Clear();
             Repaired.Invoke(); Completed?.Invoke(this);
         }
         public void ReleaseOwner(ulong clientId) { if (Repairer == clientId + 1) Interrupt(); }
@@ -108,8 +117,8 @@ namespace NatureCalls.Facility
             shownCompletions = CompletionCount;
             // A shared function stays unavailable until every point affecting it is normal.
             var peers = transform.root.GetComponentsInChildren<RepairPoint>(true);
-            if (AffectedToilet != null) AffectedToilet.IsBroken = peers.Any(p => p.State != RepairState.Normal && p.AffectedToilet == AffectedToilet);
-            if (AffectedSink != null) AffectedSink.IsBroken = peers.Any(p => p.State != RepairState.Normal && p.AffectedSink == AffectedSink);
+            if (AffectedToilet != null && Plumbing == null) AffectedToilet.IsBroken = peers.Any(p => p.State != RepairState.Normal && p.AffectedToilet == AffectedToilet);
+            if (AffectedSink != null && Plumbing == null) AffectedSink.IsBroken = peers.Any(p => p.State != RepairState.Normal && p.AffectedSink == AffectedSink);
             foreach (var target in FunctionTargets)
                 if (target != null) target.enabled = !peers.Any(p => p.State != RepairState.Normal && p.FunctionTargets.Contains(target));
         }
