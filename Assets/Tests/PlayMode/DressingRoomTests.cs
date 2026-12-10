@@ -1198,10 +1198,20 @@ namespace NatureCalls.Tests
                 Assert.That(sync.RequestInteract(seat),Is.True);yield return new WaitForSeconds(.8f);
                 Assert.That(seat.Occupant,Is.Null);Assert.That(avatar.SharedPosture.Value,Is.EqualTo(PostureState.Standing));
                 var gaitInput=avatar.GetComponent<NatureCalls.Input.PlayerInput>();gaitInput.enabled=false;
-                float gaitUntil=Time.time+1.7f;
+                float gaitUntil=Time.time+2;
                 while(Time.time<gaitUntil){sync.ReportPalaceGait(-1,true,false);yield return null;}
-                var gait=movement.GetComponent<PalaceGait>();Assert.That(gait.Falling,Is.True,"Server clock triggers long-support fall.");
-                Assert.That(gait.FallSide,Is.EqualTo(-1));
+                var gait=movement.GetComponent<PalaceGait>();Assert.That(gait.Falling,Is.False,"Long hold alone never falls.");
+                sync.ReportPalaceGait(0,true,true);yield return new WaitForSeconds(.8f);
+                for(int step=0;step<7;step++)
+                {
+                    int side=step%2==0?1:-1;
+                    sync.ReportPalaceGait(side,true,false);yield return new WaitForSeconds(.06f);
+                    sync.ReportPalaceGait(side*2,true,false);yield return new WaitForSeconds(.14f);
+                    float until=Time.time+(step%2==0?.1f:.5f);
+                    while(Time.time<until){sync.ReportPalaceGait(0,true,true);yield return null;}
+                }
+                Assert.That(gait.Falling,Is.True,"Server clock detects unequal start intervals.");
+                Assert.That(Mathf.Abs(gait.FallSide),Is.EqualTo(1));
                 Assert.That(sync.RequestInteract(seat),Is.True);yield return null;Assert.That(seat.Occupant,Is.Null,"Authority refuses interaction while down.");
                 float recoverUntil=Time.time+3;
                 while(gait.Falling && Time.time<recoverUntil){sync.ReportPalaceGait(0,false,true);yield return null;}

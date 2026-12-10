@@ -49,7 +49,8 @@ namespace NatureCalls.Tests
             var paper=Object.FindFirstObjectByType<PaperRoll>();paper.ApplySharedPickup(player);
             var gait=player.GetComponent<PalaceGait>();
             Assert.That(gait,Is.Not.Null);
-            for(int i=0;i<161;i++)gait.Tick(-1,true,false,.01f);
+            for(int step=0;step<7;step++)
+            { int side=step%2==0?-1:1;gait.Tick(side,true,false,.01f);gait.Tick(side*2,true,false,.14f);gait.Tick(0,true,true,step%2==0?.15f:.55f); }
             Assert.That(gait.Falling,Is.True);
             var at=player.transform.position;
             player.Move(Vector2.one,.2f);Assert.That(Vector3.Distance(Vector3.ProjectOnPlane(player.transform.position-at,Vector3.up),Vector3.zero),Is.LessThan(.001f));

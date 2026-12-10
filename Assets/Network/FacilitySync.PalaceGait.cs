@@ -8,7 +8,6 @@ namespace NatureCalls.Network
         private readonly NetworkVariable<float> gaitBalance = new();
         private readonly NetworkVariable<float> gaitFall = new(-1);
         private readonly NetworkVariable<int> gaitSide = new();
-        private readonly NetworkVariable<bool> gaitWarning = new();
         private PalaceGait gait;
         private int gaitSample;
         private bool gaitEligible, gaitReleased;
@@ -35,10 +34,10 @@ namespace NatureCalls.Network
             if (IsServer)
             {
                 gait.Tick(gaitSample, gaitEligible && Time.time - gaitHeartbeat < .25f && activeMode == 0, gaitReleased, Time.deltaTime);
-                gaitBalance.Value = gait.Balance; gaitFall.Value = gait.FallSeconds; gaitSide.Value = gait.FallSide; gaitWarning.Value = gait.HoldWarning;
+                gaitBalance.Value = gait.Balance; gaitFall.Value = gait.FallSeconds; gaitSide.Value = gait.FallSide;
                 if (gait.Falling) { cleaningIndex = -1; palaceWiping = false; waterTarget = null; }
             }
-            else gait.Apply(gaitBalance.Value, gaitFall.Value, gaitSide.Value, gaitWarning.Value);
+            else gait.Apply(gaitBalance.Value, gaitFall.Value, gaitSide.Value);
         }
     }
 }
