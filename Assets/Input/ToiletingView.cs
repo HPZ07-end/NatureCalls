@@ -482,7 +482,7 @@ namespace NatureCalls.Input
             }
             caption = new GameObject("Caption", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
             caption.transform.SetParent(canvas.transform, false);
-            caption.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            caption.font = NatureCalls.UI.HandwritingFont.Shared;
             caption.fontSize = 46; caption.fontStyle = FontStyle.Bold; caption.alignment = TextAnchor.MiddleCenter; caption.raycastTarget = false;
             var rect = caption.rectTransform; rect.anchorMin = new Vector2(.5f, .62f); rect.anchorMax = new Vector2(.5f, .62f); rect.sizeDelta = new Vector2(900, 120);
             caption.gameObject.AddComponent<Outline>().effectColor = new Color(0, 0, 0, .7f);

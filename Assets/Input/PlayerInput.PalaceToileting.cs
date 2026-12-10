@@ -48,6 +48,7 @@ namespace NatureCalls.Input
                 var pose=GetComponent<FurniturePose>();
                 var target=pose?.Toilet ?? Toilet.AtPlayer(movement);
                 if(target==null)return "";
+                if(target.Occupant!=movement && !NatureCalls.UI.PalaceToiletDetails.IsSelected(target,movement))return "";
                 if(target.Occupant==movement && target.PalaceSeated)
                 {
                     if(!target.SeatReady)return "入座/起身中";

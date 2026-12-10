@@ -35,7 +35,7 @@ namespace NatureCalls.UI
         {
             round=GetComponent<PalaceRound>();world=FindFirstObjectByType<Playground>();
             if(RuntimeMode.Dedicated)return;
-            font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","PingFang SC","Noto Sans CJK SC","Arial"},18);
+            font=NatureCalls.UI.HandwritingFont.Shared;
             var hud=new GameObject("Palace runtime HUD",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
             hud.transform.SetParent(transform,false);canvas=hud.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=world.Camera.Output;canvas.planeDistance=.5f;canvas.sortingOrder=150;
             var scaler=hud.GetComponent<CanvasScaler>();scaler.uiScaleMode=CanvasScaler.ScaleMode.ScaleWithScreenSize;scaler.referenceResolution=new Vector2(1280,720);scaler.matchWidthOrHeight=.5f;
@@ -171,6 +171,6 @@ namespace NatureCalls.UI
                 float width=Mathf.Min(5,Mathf.Min(b.size.x-.2f,b.size.z-.2f));eye.transform.localScale=new Vector3(width,width*.55f,1);eye.GetComponent<Renderer>().sharedMaterial=eyeMaterial;
             }
         }
-        private void OnDestroy(){if(eyeMaterial!=null)Object.Destroy(eyeMaterial);if(circle!=null){Object.Destroy(circle.texture);Object.Destroy(circle);}if(font!=null)Object.Destroy(font);}
+        private void OnDestroy(){if(eyeMaterial!=null)Object.Destroy(eyeMaterial);if(circle!=null){Object.Destroy(circle.texture);Object.Destroy(circle);}}
     }
 }

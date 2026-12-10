@@ -127,7 +127,12 @@ namespace NatureCalls.Camera
         {
             if (Target == null) return;
             Brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, TransitionDuration);
-            if (localInput != null && localInput.PalaceTrial && !posture.IsResting)
+            if (localInput != null && localInput.PalaceTrial && (Target.IsCrawling || Target.IsTraversing))
+            {
+                palaceOverview=palaceOverviewVelocity=palaceCrouch=0;
+                Eye.SetPositionAndRotation(Target.ViewOrigin,Target.ViewRotation);
+            }
+            else if (localInput != null && localInput.PalaceTrial && !posture.IsResting)
             {
                 palaceCrouch = Mathf.MoveTowards(palaceCrouch, posture.IsSquatting ? 1 : 0, Time.deltaTime / .28f);
                 var eye = Target.transform.position + Vector3.up * (Mathf.Lerp(EyeHeight, 1.05f, Mathf.SmoothStep(0, 1, palaceCrouch)) - (Target.GetComponent<PalaceGait>()?.FallAmount ?? 0) * .95f);

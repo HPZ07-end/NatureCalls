@@ -1,3 +1,5 @@
+2026-12-10 检修镜头与 UI 修订（起点 d26f986，公共 dev 交付前更新为 464fc4840d81d1bc14e99e189a174be7a93854a0，已复查语义并 sync/ack）。修复 Palace 夹层穿越/爬行时镜头仍保留外部俯视眼位；全部现有 UGUI、TextMesh、IMGUI 统一内置霞鹜文楷轻便版手写字体（OFL 1.1）。马桶状态仅选择后展开，拿纸、移远或 Esc 收起，服务器权限不依赖本地 UI；观展者来访追加一次低音量原创模糊自语。Unity 6000.3.26f1 Windows EditMode 90/90、相关 PlayMode 41/41、Python 48/48、生成/Validate 通过，已检查手写文字截图。真人听感、双设备、macOS、新构建未执行。Semantic-Diff: changed。[实现与证据](design/palace-presentation.md)
+
 2026-12-10 Palace 下蹲脱困与交互反馈（起点 `1bc585c`，公共 dev `eed85bf5dec793134f7d22bf3493bd02654838d4` 已 sync/ack）：修正 Swift 起身检测胶囊伸入地板，真实障碍下允许下蹲移出；移除外露交互方块，设施多选项以滚轮文字选择、同手短点确认。加入原创程序合成柜门/房间门、冲水、拾取、观察者到来音效，按共享状态变化播放并去重。生成/Validate、完整 EditMode 90/90、相关 PlayMode 36/36、Python 48/48 通过。真人听感、双设备、新构建未执行。Semantic-Diff: changed。[操作与证据](design/palace-interaction-feedback.md)
 
 2026-12-10 Palace 检修夹层灰面与封闭修复（起点 `a4291de`，公共 dev `eed85bf5dec793134f7d22bf3493bd02654838d4` 已 sync/ack）：恢复完整且隐藏的结构地板，修复与木地板共面闪烁及重复切分；检修区改为楼板下实体封闭夹层，仅保留厕所旁墙板入口，开板后以两侧扶手往返，取消旧地面入口。网格开口保留材质/UV和原资源备份，检修梯默认折叠。实际走廊和入口渲染已检查；生成/Validate、完整 EditMode 90/90、相关 PlayMode 34/34 通过。真人、双设备、新构建未执行。Semantic-Diff: changed。[原因、操作与证据](design/palace-plumbing.md)

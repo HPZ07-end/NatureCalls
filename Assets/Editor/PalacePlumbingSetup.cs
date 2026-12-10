@@ -69,6 +69,7 @@ namespace NatureCalls.Editor
                 foreach(var r in points){r.AffectedToilet=t;Bind(p,r);}
                 p.InletRepair=Fault(p,"Inlet",5,RepairToolKind.Wrench);
                 Port(p,PalacePipeAction.Handle,t.transform.position+new Vector3(.3f,.9f,0),5);
+                Port(p,PalacePipeAction.Inspect,t.AimPoint,1);
                 FixturePorts(p,t.transform.position+new Vector3(-.55f,.65f,0));
                 Port(p,PalacePipeAction.Cover,new Vector3(8.65f,2.7f,24.75f),4);
                 Port(p,PalacePipeAction.Float,new Vector3(8.65f,2.7f,25),2,false,true);

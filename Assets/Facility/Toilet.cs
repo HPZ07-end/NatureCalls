@@ -36,7 +36,7 @@ namespace NatureCalls.Facility
             ((Item.FindCarriedBy(context.Player) is Plunger && IsBackflow && ConnectedPipe != null && ConnectedPipe.CanClear) ||
              (RoleRegistry.IsSaboteur(context.Player) && Item.FindCarriedBy(context.Player) is PaperRoll && !IsBroken && Cooldown.Ready(context.Player, this)) ||
              ((!IsBroken && Item.FindCarriedBy(context.Player) is Plunger && ConnectedPipe != null && ConnectedPipe.CanClear && (!IsOccupied || Occupant == context.Player)))));
-        public override string Prompt(InteractionContext context) => Map.PalaceRound.Current != null ? Item.FindCarriedBy(context.Player) is Bucket ? (LidOpen ? "按住补水 · " : "短点打开水箱盖 · ") + WaterPrompt : "上下压拔疏通 · " + WaterPrompt : "E  疏通";
+        public override string Prompt(InteractionContext context) => Map.PalaceRound.Current != null ? Item.FindCarriedBy(context.Player) is Bucket ? LidOpen?"按住补水":"短点打开水箱盖" : "上下压拔疏通" : "E  疏通";
         public override bool Perform(InteractionContext context)
         {
             if (Map.PalaceRound.Current != null) { if (!CanInteract(context)) return false; if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this); if (Item.FindCarriedBy(context.Player) is Bucket) { LidOpen = !LidOpen; return true; } return Plunge(context.Player); }

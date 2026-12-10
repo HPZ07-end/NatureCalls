@@ -1,3 +1,5 @@
+2026-12-10 检修镜头/手写字体/选中状态/观察者低语：新增 PalacePresentationTests 检查低头后进入检修夹层的实际输出镜头及返回、全部 UGUI 共用字库、中文关键字形、状态必须选择及取纸自动收起、低语单次触发与非静音 PCM。完整 EditMode 90/90、Palace/维修/Host/大厅文字 PlayMode 41/41、Python 48/48、生成/Validate 通过；已检查换装和大厅手写字体截图。[证据与限制](design/palace-presentation.md)。
+
 2026-12-10 Palace 下蹲与反馈：真实 Ctrl/A 输入覆盖三体型下蹲开柜后起身、低顶受阻可移动及移除后起身；验证无可见交互标记、文字切换及实际维修；柜门、冲水、拾取、观察者音效各触发一次、重复状态不重播且 PCM 非静音。完整 EditMode 90/90、相关 PlayMode 36/36、Python 48/48、生成/Validate 通过。[验证记录](design/palace-interaction-feedback.md)。
 
 2026-12-10 Palace 夹层截图修复：新增单入口、关板拒绝穿越、开板后内外可达扶手、返回关板、六方向实体封闭和结构灰盒 Renderer 隐藏断言；复查原楼梯和巡逻/服务路线。生成/Validate、完整 EditMode 90/90、Palace/维修/Host PlayMode 34/34 通过，实际木地板和墙板渲染已检查。详见 [夹层修复验收](design/palace-plumbing.md)。

@@ -156,5 +156,5 @@ namespace NatureCalls.Facility
             port.Complete();Interrupt();
         }
     }
-    public enum PalacePipeAction { Valve, DrainStopper, Cover, Clear, Float, Inlet, Regulator, Filter, Handle }
+    public enum PalacePipeAction { Valve, DrainStopper, Cover, Clear, Float, Inlet, Regulator, Filter, Handle, Inspect }
 }

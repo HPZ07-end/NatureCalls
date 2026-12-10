@@ -28,8 +28,9 @@ namespace NatureCalls.UI
         }
         private void OnGUI()
         {
-            if(Time.unscaledTime-shown>.15f || choices.Length<2 || pipe==null)return;
-            if(font==null)font=Font.CreateDynamicFontFromOSFont(new[]{"Microsoft YaHei","PingFang SC","Arial"},18);
+            NatureCalls.UI.HandwritingFont.ApplyGui();
+            if(Time.unscaledTime-shown>.15f || choices.Length<2 || pipe==null || pipe.Toilet!=null && !PalaceToiletDetails.IsSelected(pipe.Toilet,context.Player))return;
+            if(font==null)font=NatureCalls.UI.HandwritingFont.Shared;
             var style=new GUIStyle(GUI.skin.label){font=font,fontSize=18,wordWrap=true};
             float x=Screen.width/2f+45,y=Screen.height*.5f;
             GUI.Box(new Rect(x-12,y-8,360,58+choices.Length*28),"");
@@ -37,9 +38,9 @@ namespace NatureCalls.UI
             for(int i=0;i<choices.Length;i++)
             {
                 style.normal.textColor=choices[i].CanWork(context.Player)?i==selected?Color.yellow:Color.white:Color.gray;
-                GUI.Label(new Rect(x,y+i*28,340,28),(i==selected?"▶ ":"   ")+choices[i].MenuLabel,style);
+                GUI.Label(new Rect(x,y+i*28,340,28),(i==selected?"> ":"   ")+choices[i].MenuLabel,style);
             }
         }
-        private void OnDestroy(){if(font!=null)Destroy(font);}
+
     }
 }

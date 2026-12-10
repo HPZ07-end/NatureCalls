@@ -61,7 +61,7 @@ namespace NatureCalls.Map
             foreach(var hit in Physics.OverlapCapsule(to+Vector3.up*radius,to+Vector3.up*(height-radius),radius,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
                 if(!hit.transform.IsChildOf(p.transform) && !hit.transform.IsChildOf(transform)){Debug.LogWarning("MAINTENANCE_EXIT_BLOCKED|"+hit.name+"|"+to);return false;}
             SetOpen(true);
-            if(ManualPanel && entering)p.GetComponent<Posture>().Set(PostureState.Crawling);
+            if(ManualPanel && entering){p.GetComponent<Posture>().Set(PostureState.Crawling);p.SetPitch(0);}
             var route=ManualPanel && Mouth!=null
                 ? entering?new[]{p.transform.position,Mouth.position,Lower.position,to}:new[]{p.transform.position,Lower.position,Mouth.position,to}
                 :new[]{p.transform.position,p.transform.position+Vector3.up*.1f,to+Vector3.up*.1f,to};

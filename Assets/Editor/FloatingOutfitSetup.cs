@@ -103,7 +103,7 @@ namespace NatureCalls.Editor
         private static void Label(Text label, Transform parent, string value, int size, float x, float y, float width, float height)
         {
             Place(label.rectTransform, parent, x, y, width, height);
-            label.text = value; label.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); label.fontSize = size;
+            label.text = value; label.font = NatureCalls.UI.HandwritingFont.Shared; label.fontSize = size;
             label.alignment = TextAnchor.MiddleLeft; label.color = Ink; label.raycastTarget = false;
             label.horizontalOverflow = HorizontalWrapMode.Overflow; label.verticalOverflow = VerticalWrapMode.Overflow;
             var shadow = Get<Shadow>(label.gameObject); shadow.effectColor = new Color(.04f, .055f, .05f, .75f); shadow.effectDistance = new Vector2(1, -2);

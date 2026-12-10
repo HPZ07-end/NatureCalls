@@ -149,7 +149,7 @@ namespace NatureCalls.Input
                 return;
             }
             // Esc leaves a toileting aim that has not started; once started it does nothing. Otherwise it frees the mouse.
-            if (release.WasPressedThisFrame()) { if (!IsToileting) Unlock(); else CancelAim(); }
+            if (release.WasPressedThisFrame()) { GetComponent<NatureCalls.UI.PalaceToiletDetails>()?.Close(); if (!IsToileting) Unlock(); else CancelAim(); }
             var mouse = Mouse.current;
             bool wasCaptured = Captured;
             if (CaptureMouse && Application.isFocused && mouse != null && mouse.leftButton.wasPressedThisFrame &&
@@ -315,7 +315,7 @@ namespace NatureCalls.Input
             if (hand.WaterTarget is ToiletFlushButton charging)
             {
                 float held=Time.time-hand.WaterSince;int tier=PalaceFlushState.Tier(held);
-                return (tier==0?"轻冲":tier==1?"正常冲":"强冲")+$" · {held:0.00} 秒 · "+charging.Toilet.WaterPrompt;
+                return (tier==0?"轻冲":tier==1?"正常冲":"强冲")+$" · {held:0.00} 秒";
             }
             if (hand.Grip != null) return "松开扶手";
             if (hand.CleanTarget is { Kind: MessKind.Backflow, Rinsed: false }) return "先用水桶冲洗，再用拖把清理";
