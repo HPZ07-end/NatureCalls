@@ -1,3 +1,5 @@
+2026-12-10 Palace 下蹲与反馈：真实 Ctrl/A 输入覆盖三体型下蹲开柜后起身、低顶受阻可移动及移除后起身；验证无可见交互标记、文字切换及实际维修；柜门、冲水、拾取、观察者音效各触发一次、重复状态不重播且 PCM 非静音。完整 EditMode 90/90、相关 PlayMode 36/36、Python 48/48、生成/Validate 通过。[验证记录](design/palace-interaction-feedback.md)。
+
 2026-12-10 Palace 夹层截图修复：新增单入口、关板拒绝穿越、开板后内外可达扶手、返回关板、六方向实体封闭和结构灰盒 Renderer 隐藏断言；复查原楼梯和巡逻/服务路线。生成/Validate、完整 EditMode 90/90、Palace/维修/Host PlayMode 34/34 通过，实际木地板和墙板渲染已检查。详见 [夹层修复验收](design/palace-plumbing.md)。
 
 2026-12-10 Palace 统一供排水：新增守恒、下游容量、分级隔离、关水余水冲洗、独占维修与中断、只读客户端、Swift 入井/返回及其他体型拒绝；更新原有水桶回归为实际供水步进。完整 EditMode 90/90、Palace/维修/Host PlayMode 33/33、生成/Validate、Python 48/48 通过。详见 [供排水实现与证据](design/palace-plumbing.md)，真人与双设备未验收。

@@ -13,6 +13,7 @@ namespace NatureCalls.Facility
         public Collider Shape;
         public Transform Lever;
         public override int Priority => 120;
+        public override bool Owns(Transform hit)=>base.Owns(hit) || Pipe.InteractionSurface!=null && (hit==Pipe.InteractionSurface || hit.IsChildOf(Pipe.InteractionSurface));
         public IEnumerable<IInteractable> Interactables { get { yield return this; } }
         public override Vector3 AimPoint => Shape != null ? Shape.bounds.center : transform.position;
         private bool Reach(Movement p) => p!=null && Shape!=null && Vector3.Distance(p.ViewOrigin, Shape.ClosestPoint(p.ViewOrigin))<=1.5f &&
@@ -43,6 +44,7 @@ namespace NatureCalls.Facility
         public override bool CanInteract(InteractionContext c) => !c.Busy && Reach(c.Player);
         public override string Prompt(InteractionContext c) => Pipe.Progress>0 ? $"维修中 {Pipe.Progress:P0}" :
             $"{ActionLabel()} · {Pipe.Diagnosis} · {Pipe.DrainDiagnosis} · 存水 {Pipe.Water.Volume:0.0} L";
+        public string MenuLabel=>ActionLabel();
         private string ActionLabel() => Action switch { PalacePipeAction.Valve => Pipe.ValveOpen?"关闭供水":"打开供水", PalacePipeAction.DrainStopper => Pipe.DrainOpen?"塞住排水口":"打开排水口",
             PalacePipeAction.Cover => Pipe.CoverOpen?"关闭检修盖":"打开检修盖", PalacePipeAction.Clear=>"疏通（需关水、疏通器）",
             PalacePipeAction.Handle=>"修冲水把手（扳手）", PalacePipeAction.Filter=>"清理滤网", PalacePipeAction.Float=>"调整浮球", PalacePipeAction.Inlet=>"修接头（需关水、扳手）", _=>"修调节器（需关水、扳手）" };

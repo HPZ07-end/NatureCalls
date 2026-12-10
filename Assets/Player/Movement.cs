@@ -129,10 +129,10 @@ namespace NatureCalls.Player
             if (MovementEffectRegistry.ForcedInput(this, ref direction)) { LastMoveInput = direction; LastInputMagnitude = direction.magnitude; }
             var startPosition = transform.position;
             var effect = MovementEffectRegistry.Combine(this);
-            var movement = (posture.IsSquatting || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
+            var movement = (posture.IsSquatting && !IsPalaceCrouching || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
             var speed = (posture.IsCrawling ? CrawlingSpeed : speedOverride) * Profile.MoveSpeedScale * effect.SpeedMultiplier;
             movement = Vector3.ClampMagnitude(movement, 1) * speed;
-            planarVelocity = effect.Acceleration > 0 && !posture.IsSquatting && !Immobile && !GaitFalling
+            planarVelocity = effect.Acceleration > 0 && (!posture.IsSquatting || IsPalaceCrouching) && !Immobile && !GaitFalling
                 ? Vector3.MoveTowards(planarVelocity, movement, effect.Acceleration * deltaTime) : movement;
             verticalSpeed = controller.isGrounded && verticalSpeed <= 0 ? -2 : Mathf.Max(verticalSpeed - 20 * deltaTime, -30);
             controller.Move((planarVelocity + Vector3.up * verticalSpeed) * deltaTime);
@@ -253,9 +253,9 @@ namespace NatureCalls.Player
 
         public bool HasStandingClearance()
         {
-            float radius = controller.radius - .01f;
+            float radius = Mathf.Max(.01f, standingRadius - .01f);
             var feet = transform.position;
-            var lower = feet + Vector3.up * (CrawlingHeight - radius);
+            var lower = feet + Vector3.up * (radius + .02f);
             var upper = feet + Vector3.up * (StandingHeight - radius);
             foreach (var hit in Physics.OverlapCapsule(lower, upper, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 if (!hit.transform.IsChildOf(transform) && !Physics.GetIgnoreCollision(controller, hit))

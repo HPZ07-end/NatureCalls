@@ -11,6 +11,7 @@ namespace NatureCalls.Facility
     public sealed class PalacePipe : MonoBehaviour, ISharedFacilityState, ISharedFacilityAuthority
     {
         public PalacePipe Parent;
+        public Transform InteractionSurface;
         public int Level;
         public float Capacity = 8, DrainRate = 6;
         public bool ValveOpen = true;

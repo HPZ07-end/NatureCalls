@@ -85,14 +85,7 @@ namespace NatureCalls.Editor
         private static BoxCollider Shape(Transform t,Vector3 size,bool visual=false)
         {
             var shape=Get<BoxCollider>(t);shape.size=size;
-            if(visual && t.GetComponent<MeshFilter>()==null)
-            {
-                var controls=t.Cast<Transform>().Where(child=>child.name=="Control").ToArray();
-                foreach(var duplicate in controls.Skip(1))Object.DestroyImmediate(duplicate.gameObject);
-                if(controls.Length>0){controls[0].localScale=size;return shape;}
-                var cube=GameObject.CreatePrimitive(PrimitiveType.Cube);cube.name="Control";cube.transform.SetParent(t,false);cube.transform.localScale=size;
-                Object.DestroyImmediate(cube.GetComponent<Collider>());cube.GetComponent<Renderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Palace/Materials/Gilt.mat");
-            }
+            var marker=t.Find("Control");if(marker!=null)Object.DestroyImmediate(marker.gameObject);
             return shape;
         }
         private static Bounds Bounds(Transform t)

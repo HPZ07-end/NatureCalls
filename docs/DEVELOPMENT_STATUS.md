@@ -1,3 +1,5 @@
+2026-12-10 Palace 下蹲脱困与交互反馈（起点 `1bc585c`，公共 dev `eed85bf5dec793134f7d22bf3493bd02654838d4` 已 sync/ack）：修正 Swift 起身检测胶囊伸入地板，真实障碍下允许下蹲移出；移除外露交互方块，设施多选项以滚轮文字选择、同手短点确认。加入原创程序合成柜门/房间门、冲水、拾取、观察者到来音效，按共享状态变化播放并去重。生成/Validate、完整 EditMode 90/90、相关 PlayMode 36/36、Python 48/48 通过。真人听感、双设备、新构建未执行。Semantic-Diff: changed。[操作与证据](design/palace-interaction-feedback.md)
+
 2026-12-10 Palace 检修夹层灰面与封闭修复（起点 `a4291de`，公共 dev `eed85bf5dec793134f7d22bf3493bd02654838d4` 已 sync/ack）：恢复完整且隐藏的结构地板，修复与木地板共面闪烁及重复切分；检修区改为楼板下实体封闭夹层，仅保留厕所旁墙板入口，开板后以两侧扶手往返，取消旧地面入口。网格开口保留材质/UV和原资源备份，检修梯默认折叠。实际走廊和入口渲染已检查；生成/Validate、完整 EditMode 90/90、相关 PlayMode 34/34 通过。真人、双设备、新构建未执行。Semantic-Diff: changed。[原因、操作与证据](design/palace-plumbing.md)
 
 2026-12-10 Palace 统一供排水（起点 `a96a0b9`，公共 dev `eed85bf5dec793134f7d22bf3493bd02654838d4` 已 fetch/sync/ack）：马桶、洗手台、浴缸接入分级供排水、储水与守恒转移、局部和共用管段故障、内外维修占用及共享状态。补充矮人检修环路、贴地铰链入口、高处控制和检修梯，按用户反馈消除夹层交汇重叠与悬浮标签。Unity 6000.3.26f1 Windows 生成/Validate、完整 EditMode 90/90、相关 PlayMode 33/33（含本机 Host）、Python 48/48 通过；布局预览已检查。真人手感、双设备联机、macOS、新构建未执行。Semantic-Diff: changed。[实现、操作与验证](design/palace-plumbing.md)
