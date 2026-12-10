@@ -16,6 +16,8 @@ namespace NatureCalls.Editor
             if(!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo())return;
             var scene=EditorSceneManager.OpenScene(PalaceBuilder.ScenePath);
             var root=GameObject.Find("Palace").transform;
+            PalaceMaintenanceGeometry.Restore(root);
+            PalaceBuilder.RestoreMaintenanceFloors();
             var old=root.Find("Plumbing");if(old!=null)Object.DestroyImmediate(old.gameObject);
             var system=new GameObject("Plumbing").transform;system.SetParent(root,false);system.gameObject.AddComponent<PalacePlumbing>();
             var main=Node(system,"公共主管",null,0,new Vector3(8.8f,.8f,22),8,8);
@@ -74,8 +76,7 @@ namespace NatureCalls.Editor
             b.Tap=tapObject.AddComponent<FixtureSwitch>();b.Tap.Shape=tapObject.GetComponent<Collider>();b.Tap.Label="浴缸水龙头";
             b.InletRepair=Fault(b,"Inlet",5,RepairToolKind.Wrench);FixturePorts(b,bath.position+new Vector3(.5f,.45f,.5f));
             Passage(system);
-            Ladder(system,new Vector3(9,1.8f,23),new Vector3(9,2.5f,23));
-            AssetDatabase.SaveAssets();EditorSceneManager.SaveScene(scene);Preview(system);Automation.Validate();Debug.Log("PALACE_PLUMBING_OK");
+            PalaceMaintenanceGeometry.Prune(root);AssetDatabase.SaveAssets();EditorSceneManager.SaveScene(scene);Preview(system);SurfacePreview("corridor-floor",new Vector3(9.65f,3.25f,22.3f),new Vector3(9,1.9f,26.4f));SurfacePreview("toilet-panel",new Vector3(6.7f,2.9f,26.2f),new Vector3(7.95f,2.15f,26.2f));Automation.Validate();Debug.Log("PALACE_PLUMBING_OK");
         }
         private static PalacePipe Node(Transform root,string name,PalacePipe parent,int level,Vector3 pos,float capacity,float rate)
         {
@@ -120,62 +121,57 @@ namespace NatureCalls.Editor
         }
         private static void Passage(Transform parent)
         {
-            Segment(parent,new Vector3(-2,1.1f,20),new Vector3(8.8f,1.1f,20));
-            Segment(parent,new Vector3(8.8f,1.1f,20.8f),new Vector3(8.8f,1.1f,25.2f));
-            Segment(parent,new Vector3(4,1.1f,20.8f),new Vector3(4,1.1f,25.2f));
-            Segment(parent,new Vector3(4,1.1f,26),new Vector3(8.8f,1.1f,26));
-            // Bound corridor edges while leaving the four junctions open.
-            foreach(float z in new[]{19.55f,20.45f})foreach(var range in new[]{new Vector2(-2.4f,3.55f),new Vector2(4.45f,8.35f)})
-                Cube(parent,"检修侧墙",new Vector3((range.x+range.y)/2,1.1f,z),new Vector3(range.y-range.x,.6f,.1f));
-            foreach(float x in new[]{3.55f,4.45f,8.35f,9.25f})Cube(parent,"检修侧墙",new Vector3(x,1.1f,23),new Vector3(.1f,.6f,5.1f));
-            foreach(float z in new[]{25.55f,26.45f})Cube(parent,"检修侧墙",new Vector3(6.4f,1.1f,z),new Vector3(3.9f,.6f,.1f));
-            Cube(parent,"通道端墙",new Vector3(-2.45f,1.1f,20),new Vector3(.1f,.6f,.8f));
-            Hatch(parent,new Vector3(-2,1.8f,20));Hatch(parent,new Vector3(8.8f,1.8f,26));
-        }
-        private static void Segment(Transform parent,Vector3 a,Vector3 b)
-        {
-            Vector3 size=new Vector3(Mathf.Abs(a.x-b.x)+.8f,.6f,Mathf.Abs(a.z-b.z)+.8f),center=(a+b)/2;
-            Cube(parent,"检修地板",center+Vector3.down*.35f,new Vector3(size.x,.1f,size.z));
-            var ceiling=Cube(parent,"检修顶板",center+Vector3.up*.35f,new Vector3(size.x,.1f,size.z));
-            var volume=new GameObject("矮人爬行区");volume.transform.SetParent(parent,false);volume.transform.position=center;
-            var area=volume.AddComponent<BoxCollider>();area.size=size+new Vector3(.4f,.3f,.4f);area.isTrigger=true;volume.AddComponent<PalaceMaintenancePassage>().Area=area;
-            // Low roof gives the tall body a physical clearance limit; open sides allow retreat at junctions.
-            var light=volume.AddComponent<Light>();light.type=LightType.Point;light.range=5;light.intensity=1.5f;
-        }
-        private static void Hatch(Transform parent,Vector3 top)
-        {
-            // Split only axis-aligned authored floor slabs overlapping this opening, through Unity APIs.
-            var rect=new Bounds(top,new Vector3(.9f,1,.9f));
-            foreach(var floor in GameObject.Find("Palace").GetComponentsInChildren<BoxCollider>().Where(c=>c.name=="Floor" && c.bounds.Intersects(rect)).ToArray())
+            // Non-overlapping cells of one closed enclosure; exactly one side-panel entrance.
+            var rects=new[]{new Rect(-2.4f,19.6f,11.6f,.8f),new Rect(3.6f,20.4f,.8f,5.2f),
+                new Rect(8.4f,20.4f,.8f,5.2f),new Rect(3.6f,25.6f,5.6f,.8f),new Rect(8.12f,25.8f,1.08f,.8f)};
+            var xs=rects.SelectMany(r=>new[]{r.xMin,r.xMax}).Select(v=>Mathf.Round(v*1000)/1000).Distinct().OrderBy(v=>v).ToArray();
+            var zs=rects.SelectMany(r=>new[]{r.yMin,r.yMax}).Select(v=>Mathf.Round(v*1000)/1000).Distinct().OrderBy(v=>v).ToArray();
+            bool Inside(float x,float z)=>rects.Any(r=>r.Contains(new Vector2(x,z)));
+            float Roof(float x,float z)=>new Rect(8.12f,25.8f,1.08f,.8f).Contains(new Vector2(x,z))?2.6f:1.4f;
+            for(int i=0;i+1<xs.Length;i++)for(int j=0;j+1<zs.Length;j++)
             {
-                var bb=floor.bounds;var mat=floor.GetComponent<Renderer>().sharedMaterial;
-                var strips=new[]{new Bounds(new Vector3((bb.min.x+rect.min.x)/2,bb.center.y,bb.center.z),new Vector3(rect.min.x-bb.min.x,bb.size.y,bb.size.z)),
-                    new Bounds(new Vector3((bb.max.x+rect.max.x)/2,bb.center.y,bb.center.z),new Vector3(bb.max.x-rect.max.x,bb.size.y,bb.size.z)),
-                    new Bounds(new Vector3(top.x,bb.center.y,(bb.min.z+rect.min.z)/2),new Vector3(.9f,bb.size.y,rect.min.z-bb.min.z)),
-                    new Bounds(new Vector3(top.x,bb.center.y,(bb.max.z+rect.max.z)/2),new Vector3(.9f,bb.size.y,bb.max.z-rect.max.z))};
-                foreach(var strip in strips)if(strip.size.x>.01f && strip.size.z>.01f)Cube(floor.transform.parent,"Floor",strip.center,strip.size).GetComponent<Renderer>().sharedMaterial=mat;
-                Object.DestroyImmediate(floor.gameObject);
+                float x=(xs[i]+xs[i+1])/2,z=(zs[j]+zs[j+1])/2,dx=xs[i+1]-xs[i],dz=zs[j+1]-zs[j];
+                if(!Inside(x,z))continue;float roof=Roof(x,z);
+                Cube(parent,"检修地板",new Vector3(x,.75f,z),new Vector3(dx,.1f,dz));
+                Cube(parent,"检修顶板",new Vector3(x,roof+.05f,z),new Vector3(dx,.1f,dz));
+                var area=new GameObject("矮人爬行区");area.transform.SetParent(parent,false);area.transform.position=new Vector3(x,(.8f+roof)/2,z);
+                var box=area.AddComponent<BoxCollider>();box.size=new Vector3(dx,roof-.8f,dz);box.isTrigger=true;area.AddComponent<PalaceMaintenancePassage>().Area=box;
+                for(int side=0;side<4;side++)
+                {
+                    bool vertical=side<2;float edge=side==0?xs[i]:side==1?xs[i+1]:side==2?zs[j]:zs[j+1];float sign=side%2==0?-1:1;
+                    float nx=vertical?edge+sign*.01f:x,nz=vertical?z:edge+sign*.01f;
+                    bool neighbour=Inside(nx,nz);float bottom=neighbour?Roof(nx,nz):.8f;
+                    if(bottom>=roof-.001f)continue;
+                    void Wall(float low,float high){if(high-low>.001f)Cube(parent,"检修侧墙",new Vector3(vertical?edge:x,(low+high)/2,vertical?z:edge),new Vector3(vertical?.08f:dx,high-low,vertical?dz:.08f));}
+                    bool entry=vertical && Mathf.Abs(edge-8.12f)<.001f && z>25.8f && z<26.6f && roof>2;
+                    if(entry){Wall(bottom,1.8f);Wall(2.5f,roof);}else Wall(bottom,roof);
+                }
             }
-            var go=new GameObject("检修入口");go.transform.SetParent(parent,false);
-            var access=go.AddComponent<PalaceMaintenanceAccess>();access.Upper=Mark(go.transform,top+Vector3.forward*.8f+Vector3.up*.04f);access.Lower=Mark(go.transform,new Vector3(top.x,.84f,top.z));
-            var hinge=new GameObject("检修盖铰链").transform;hinge.SetParent(go.transform,false);hinge.position=top+Vector3.back*.43f;access.Lid=hinge;
-            var panel=Cube(hinge,"检修盖",top,new Vector3(.82f,.035f,.82f));Object.DestroyImmediate(panel.GetComponent<Collider>());
-            foreach(float sign in new[]{-1f,1f})
+            foreach(var at in new[]{new Vector3(1,1.15f,20),new Vector3(4,1.15f,23),new Vector3(7,1.15f,26),new Vector3(8.8f,1.4f,26.1f)})
             {
-                Cube(go.transform,"盖口边框",top+Vector3.right*sign*.46f,new Vector3(.06f,.025f,.98f));
-                Cube(go.transform,"盖口边框",top+Vector3.forward*sign*.46f,new Vector3(.86f,.025f,.06f));
+                var lamp=new GameObject("检修灯");lamp.transform.SetParent(parent,false);lamp.transform.position=at;var light=lamp.AddComponent<Light>();light.range=4;light.intensity=.35f;light.shadows=LightShadows.Soft;
             }
-            var guard=Cube(go.transform,"检修口防坠格栅",top-Vector3.up*.04f,new Vector3(.9f,.04f,.9f));guard.GetComponent<Renderer>().enabled=false;
-            // Opening is occupied by the traversal; roof opening admits the body at its destination.
-            foreach(var roof in parent.GetComponentsInChildren<BoxCollider>().Where(c=>c.name=="检修顶板" && c.bounds.Intersects(rect)).ToArray())
-                Cut(roof,rect);
-        }
-        private static void Cut(BoxCollider slab,Bounds hole)
-        {
-            var bb=slab.bounds;float x0=Mathf.Max(bb.min.x,hole.min.x),x1=Mathf.Min(bb.max.x,hole.max.x),z0=Mathf.Max(bb.min.z,hole.min.z),z1=Mathf.Min(bb.max.z,hole.max.z);
-            void Piece(float xa,float xb,float za,float zb){if(xb-xa>.01f && zb-za>.01f)Cube(slab.transform.parent,slab.name,new Vector3((xa+xb)/2,bb.center.y,(za+zb)/2),new Vector3(xb-xa,bb.size.y,zb-za));}
-            Piece(bb.min.x,x0,bb.min.z,bb.max.z);Piece(x1,bb.max.x,bb.min.z,bb.max.z);Piece(x0,x1,bb.min.z,z0);Piece(x0,x1,z1,bb.max.z);
-            Object.DestroyImmediate(slab.gameObject);
+            var root=GameObject.Find("Palace").transform;
+            // Cutting only the enclosed entry well leaves every public floor intact.
+            EditorSceneManager.SaveScene(root.gameObject.scene);
+            PalaceMaintenanceGeometry.Cut(root,new Bounds(new Vector3(8.66f,1.65f,26.2f),new Vector3(1.08f,.4f,.8f)),parent);
+            PalaceMaintenanceGeometry.Cut(root,new Bounds(new Vector3(8,2.15f,26.2f),new Vector3(.34f,.7f,.8f)),parent);
+            var go=new GameObject("厕所旁唯一检修入口");go.transform.SetParent(parent,false);
+            var access=go.AddComponent<PalaceMaintenanceAccess>();access.ManualPanel=true;
+            access.Upper=Mark(go.transform,new Vector3(7.48f,1.84f,26.2f));access.Lower=Mark(go.transform,new Vector3(8.65f,.84f,26.2f));
+            access.Mouth=Mark(go.transform,new Vector3(8.05f,1.84f,26.2f));
+            var hinge=new GameObject("入口板铰链").transform;hinge.SetParent(go.transform,false);hinge.position=new Vector3(7.85f,1.8f,25.8f);access.Lid=hinge;access.OpenRotation=new Vector3(0,-105,0);
+            var panel=Cube(hinge,"封闭入口板",new Vector3(7.85f,2.15f,26.2f),new Vector3(.045f,.7f,.8f));access.ClosedPanel=panel.GetComponent<Collider>();
+            panel.GetComponent<Renderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Palace/Materials/Walnut.mat");
+            var handle=Cube(panel.transform,"入口板拉手",new Vector3(7.8f,2.2f,26.45f),new Vector3(.06f,.04f,.1f));Object.DestroyImmediate(handle.GetComponent<Collider>());
+            foreach(var position in new[]{new Vector3(7.78f,2.45f,26.5f),new Vector3(8.95f,1.2f,26.2f)})
+            {
+                var grip=Cube(go.transform,"入口扶手",position,new Vector3(.07f,.14f,.07f));grip.GetComponent<Collider>().isTrigger=true;
+                grip.AddComponent<PalaceMaintenanceHandle>().Access=access;if(position.x<8)access.PanelGrip=grip.transform;
+            }
+            // A frame, not a second wall skin: the opening has one opaque panel and a real collider.
+            foreach(float z in new[]{25.77f,26.63f})Cube(go.transform,"入口边框",new Vector3(7.84f,2.15f,z),new Vector3(.07f,.78f,.05f));
+            foreach(float y in new[]{1.77f,2.53f})Cube(go.transform,"入口边框",new Vector3(7.84f,y,26.2f),new Vector3(.07f,.04f,.88f));
         }
         private static void Preview(Transform root)
         {
@@ -187,6 +183,13 @@ namespace NatureCalls.Editor
             try{camera.targetTexture=target;camera.Render();RenderTexture.active=target;var image=new Texture2D(1200,800,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1200,800),0,0);image.Apply();System.IO.File.WriteAllBytes("Artifacts/PalacePlumbing/maintenance-layout.png",image.EncodeToPNG());Object.DestroyImmediate(image);}
             finally{RenderTexture.active=previous;camera.targetTexture=null;RenderTexture.ReleaseTemporary(target);Object.DestroyImmediate(go);foreach(var r in hidden)if(r!=null)r.enabled=true;}
         }
+        private static void SurfacePreview(string name,Vector3 eye,Vector3 at)
+        {
+            var go=new GameObject("Surface preview");var camera=go.AddComponent<UnityEngine.Camera>();camera.transform.position=eye;camera.transform.LookAt(at);camera.nearClipPlane=.03f;camera.fieldOfView=70;
+            var target=RenderTexture.GetTemporary(1200,800,24);var previous=RenderTexture.active;
+            try{camera.targetTexture=target;camera.Render();RenderTexture.active=target;var image=new Texture2D(1200,800,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1200,800),0,0);image.Apply();System.IO.File.WriteAllBytes("Artifacts/PalacePlumbing/"+name+".png",image.EncodeToPNG());Object.DestroyImmediate(image);}
+            finally{RenderTexture.active=previous;camera.targetTexture=null;RenderTexture.ReleaseTemporary(target);Object.DestroyImmediate(go);}
+        }
         private static Transform Mark(Transform parent,Vector3 at){var t=new GameObject("Landing").transform;t.SetParent(parent,false);t.position=at;return t;}
         private static void Ladder(Transform parent,Vector3 bottom,Vector3 upper)
         {
@@ -194,6 +197,11 @@ namespace NatureCalls.Editor
             var access=go.AddComponent<PalaceMaintenanceAccess>();access.DwarfOnly=false;access.Upper=Mark(go.transform,upper);access.Lower=Mark(go.transform,bottom);
             access.Platform=Cube(go.transform,"检修梯台",upper-Vector3.up*.06f,new Vector3(.7f,.1f,.7f)).GetComponent<Collider>();access.Platform.enabled=false;
             for(int i=0;i<4;i++)Cube(go.transform,"梯级",Vector3.Lerp(bottom,upper,i/4f)+Vector3.back*.4f,new Vector3(.6f,.04f,.12f)).GetComponent<Collider>().isTrigger=true;
+            access.UnfoldedVisuals=go.GetComponentsInChildren<Renderer>();foreach(var renderer in access.UnfoldedVisuals)renderer.enabled=false;
+            access.FoldedVisual=new GameObject("折叠检修梯");access.FoldedVisual.transform.SetParent(go.transform,false);
+            var mount=bottom+new Vector3(0,.5f,.6f);
+            foreach(float side in new[]{-1f,1f})Cube(access.FoldedVisual.transform,"折叠梯侧轨",mount+Vector3.right*(side*.14f),new Vector3(.025f,.7f,.035f)).GetComponent<Collider>().isTrigger=true;
+            for(int i=0;i<4;i++)Cube(access.FoldedVisual.transform,"折叠梯横档",mount+Vector3.up*(-.27f+i*.18f),new Vector3(.28f,.025f,.035f)).GetComponent<Collider>().isTrigger=true;
         }
     }
 }
