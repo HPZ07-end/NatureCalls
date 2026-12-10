@@ -129,6 +129,13 @@ namespace NatureCalls.Facility
             return true;
         }
 
+        public bool Drop(Movement player, Vector3 position, Vector3 velocity = default)
+        {
+            if (player == null || PickedUpBy != player) return false;
+            ApplySharedThrow(position, transform.rotation, velocity, true);
+            return true;
+        }
+
         /// <summary>
         /// Shows a roll in flight on another player's machine: kinematic here, eased toward the latest report and
         /// extrapolated along its arc between reports, so it moves smoothly instead of jumping every update.

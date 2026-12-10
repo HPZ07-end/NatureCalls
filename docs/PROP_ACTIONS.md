@@ -4,9 +4,11 @@
 
 ## 使用方式
 
-E 操作准星所指且可触及的道具：椅子、扶手椅、沙发、长凳和浴缸坐入；床躺下；柜子开关双门；窗帘开合；水龙头开关；墙边金色开关控制对应灯具；壁炉开关；小物件与桌架搬起。坐躺期间 E 起身，恢复进入前的位置和朝向；若站位被挡则暂不释放占用，避免站入家具内部。手中物件用 F 放置，沿用既有 R 丢掷/摆放分派，一次只持一件。
+拖动左键或右键，用对应的手伸向家具、物品或设施，显示当前可执行的动作，再短点同一只手确认。门、柜门和拾取也等待确认，拖动结束不会自动操作。坐躺期间可用空手短点起身，站位被挡时等待净空。持物手能选择设施并使用工具；没有设施目标时短点放下，挥手时松开可抛出小件，大型家具保留空地摆放。一次只携带一件物品。完整键位见 [Palace 角色操作试玩](design/character-controls.md)。
 
-马桶接入现有 C/V 如厕过程、占用与起身释放，保留原来的自由摆位规则。WC 水箱拉手 E 冲水，实际清空碗内内容并播放旋流。水龙头开启且无故障时，洗手台可继续使用原洗手/水桶接水动作。PalaceRound 接入后各维修点初始正常，首次随机故障时先按维修规则修好，再开启正常水流（见 PALACE_RUNTIME.md）。
+用手触及水箱拉手后短点冲水，清空碗内内容并播放旋流。水龙头开启且无故障时，洗手台可继续洗手或给水桶接水。各维修点初始正常，首次随机故障时先按维修规则修好，再开启正常水流。[Palace 对局](PALACE_RUNTIME.md)
+
+2026-12-09 伸手选择修订：持桶的手可以短点洗手台接水或倒回，满桶选择可达地面后短点倒水；服务器重新验证选点距离、地面和遮挡。浴室水桶旁补齐拖把，持拖把伸向污物后重新按住对应键清洁并显示进度，松开、移开或丢失工具中断。污物沿用无碰撞体对象，以清洁范围选取，不新增阻挡行走的碰撞。持维修工具的手可选择故障点并短点开始原有维修，工具不匹配时只显示条件；原有工具要求、计时、中断和共享状态保留。Palace 仍停用 C/V 主动排泄，镜子沿用真实反射，未增加睡眠或洗澡收益。
 
 现有模型的操作覆盖：Chair、Armchair、Sofa、Bench、Bed、Bath 使用家具姿态；Cabinet、Wardrobe 使用双柜门；CoffeeTable、DiningTable、Desk、Worktable、Bookcase、StorageRack、Flowers、Barrel、Crate、Candelabrum 使用单件搬放；Window 的布面使用 Curtain/ScreenSlide；Sconce、Chandelier、Fireplace 使用开关；Mirror 真实反射；Sink、Toilet、Cistern 使用水设施与如厕交互。原 Palace Door 保持开关。缺失的图鉴物品没有凭空补模；建筑地板、墙板、门框等不变成拾取物。
 
@@ -16,13 +18,15 @@ E 操作准星所指且可触及的道具：椅子、扶手椅、沙发、长凳
 
 角色现有三个 Animator 使用 Generic 骨骼，新增 `PlayerAppearance.FindBone` 统一处理骨骼查询。Humanoid 可用标准骨骼索引；compat 路径按现有 Pelvis、Thigh、Calf、UpperArm、Forearm、Hand 等名称取骨骼。未来仅在三款资源均完成 Humanoid 迁移并通过同等测试后，才可移除 Generic 名称兼容。坐姿实际弯曲大腿和膝盖，躺姿实际旋转身体并定位骨盆，不以缩放胶囊冒充姿势。支持 Swift、Balanced、Tall。
 
-`Item` 的物理实体仍归地图保存，携带时隐藏，避免玩家销毁顺带销毁物品。`HeldItemVisual` 单独复制同一 Mesh/材质绑定右手，并调整手臂持物姿势，不复制碰撞、脚本或刚体。大型展示模型按不超过约 0.65 m 的最大尺寸缩放，放回场景仍使用原尺寸；不改变物品容量和摆放碰撞。第一人称隐藏的本地模型层被镜面相机包含，因此镜中可见人物和手上物品。切换体型后重新绑定当前手骨，放置/丢掷/销毁时清理展示模型。
+`Item` 的物理实体归地图保存，携带时隐藏，避免玩家销毁时一并销毁物品。`HeldItemVisual` 复制同一 Mesh 和材质作为持物外观。Palace 本地试玩按抓取的手展示物品，远端沿用右手显示。大型展示模型的最大尺寸约为 0.65 m，放回场景仍使用原尺寸。切换体型后重新绑定手骨，放置、丢掷或销毁时清理展示模型。
 
 `HingedContainer` 负责开合状态。原 Blender 家具按材质合并了门和柜体，Editor 通过 Unity Mesh API 将门面三角形拆成左右独立网格并建立铰链，原柜体保留主体部分。未改原 FBX 或 Blender 源文件。`FixtureSwitch` 复用通用共享设施状态，控制正常水流、光源和火焰网格；维修故障保持优先，不因开灯/开水绕过损坏状态。
 
 `InteractionRegistry` 对同一命中点选择更具体的子目标，解决手持水桶时水龙头子控件被洗手台父目标抢走的问题。同等层级再按既有优先级。`Facilities.PerformShared` 从服务器的实际坐躺状态推导 busy，客户端不能靠请求标记绕过状态限制。
 
 采用 FurnitureSeat、FurniturePose、HingedContainer、FixtureSwitch、HeldItemVisual、PalacePropSetup；复用 Item、PlaceableItem、Curtain、ScreenSlide、PlanarMirror、Toilet、Sink、InteractionRegistry、FacilitySync、Facilities。没有移除或重命名既有运行时职责，原地图保留原接线和默认行为。
+
+2026-12-09 输入修订继续使用 PalaceControls 和 PlayerInput，移除 Palace 专用的 ActivatesOnContact 自动触发分支；设施仍执行原 IInteractable.Perform，持续动作沿用 IHoldInteractable，维修进度 UI 改读手选目标。其他地图保留既有输入入口。选点倒水沿用 FacilitySync/Facilities 的服务器校验与共享状态，RPC 增加选点参数，联机两端需使用同版本代码。没有新增替代设施协议或领域概念。
 
 ## 生成与验证
 

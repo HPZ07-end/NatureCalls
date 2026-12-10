@@ -125,9 +125,23 @@ namespace NatureCalls.Network
             if (!IsSpawned || !IsOwner || items == null) return false;
             var index = Array.IndexOf(items, roll);
             if (index < 0 || !roll.Throw(movement, direction)) return false;
-            var body = roll.GetComponent<Rigidbody>();
-            ThrowItemRpc(index, roll.transform.position, roll.transform.rotation, body != null ? body.linearVelocity : Vector3.zero);
+            ReportItemRelease(index, roll);
             return true;
+        }
+
+        public bool RequestDrop(Item item, Vector3 position, Vector3 velocity = default)
+        {
+            if (!IsSpawned || !IsOwner || items == null || Map.PalaceRound.Current == null) return false;
+            int index = Array.IndexOf(items, item);
+            if (index < 0 || !item.Drop(movement, position, velocity)) return false;
+            ReportItemRelease(index, item);
+            return true;
+        }
+
+        private void ReportItemRelease(int index, Item item)
+        {
+            var body = item.GetComponent<Rigidbody>();
+            ThrowItemRpc(index, item.transform.position, item.transform.rotation, body != null ? body.linearVelocity : Vector3.zero);
         }
 
         public bool RequestPlaceItem(Item item)
@@ -150,23 +164,26 @@ namespace NatureCalls.Network
             host.SharedItems[index] = Facilities.Snapshot(host.items[index], ItemSnapshot.Landed, 0);
         }
 
-        public bool RequestPourBucket(Bucket bucket)
+        public bool RequestPourBucket(Bucket bucket, Vector3? point = null)
         {
             if (!IsSpawned || !IsOwner || items == null || bucket.PickedUpBy != movement || !bucket.HasWater) return false;
+            if (point.HasValue && Map.PalaceRound.Current == null) return false;
             int index = Array.IndexOf(items, bucket);
             if (index < 0) return false;
-            PourBucketRpc(index);
+            PourBucketRpc(index, point.GetValueOrDefault(), point.HasValue);
             return true;
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        private void PourBucketRpc(int index)
+        private void PourBucketRpc(int index, Vector3 point, bool selected)
         {
             var host = ServerFacilities();
             if (host == null || activeMode != 0 || cleaningIndex >= 0 || index < 0 || index >= host.items.Length ||
                 index >= host.SharedItems.Count || host.items[index] is not Bucket bucket) return;
             var state = host.SharedItems[index];
-            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId || !bucket.Pour(movement, host.RemoveMess)) return;
+            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId) return;
+            bool poured = selected ? Map.PalaceRound.Current != null && bucket.PourAt(movement, point, host.RemoveMess) : bucket.Pour(movement, host.RemoveMess);
+            if (!poured) return;
             host.PublishShared();
         }
 
@@ -224,6 +241,7 @@ namespace NatureCalls.Network
         [Rpc(SendTo.Server)]
         private void SeatToiletRpc(int index, bool urine = false, RpcParams rpc = default)
         {
+            if (Map.PalaceRound.Current != null) return;
             var host = ServerFacilities();
             if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.toilets.Length || host.toilets[index].IsOccupied) return;
             var toilet = host.toilets[index];
@@ -376,6 +394,7 @@ namespace NatureCalls.Network
         [Rpc(SendTo.Server)]
         private void BeginOutsideRpc(bool urine, RpcParams rpc = default)
         {
+            if (Map.PalaceRound.Current != null) return;
             if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId || activeMode != 0 || posture.IsCrawling ||
                 StallDoor.Containing(movement) != null || Toilet.AtPlayer(movement) != null) return;
             if (Facilities.Current == null || Facilities.Current.urinals.Any(u => u.Contains(movement))) return;
@@ -387,6 +406,7 @@ namespace NatureCalls.Network
         [Rpc(SendTo.Server)]
         private void BeginUrinalRpc(int index, RpcParams rpc = default)
         {
+            if (Map.PalaceRound.Current != null) return;
             var host = ServerFacilities();
             if (host == null || rpc.Receive.SenderClientId != OwnerClientId || activeMode != 0 || posture.IsCrawling ||
                 index < 0 || index >= host.urinals.Length || host.urinals[index].IsOccupied) return;
@@ -459,18 +479,18 @@ namespace NatureCalls.Network
             activeMode = 0; activeIndex = -1;
             GetComponent<PlayerNeeds>().Toileting = false;
         }
-        public bool RequestWipe()
+        public bool RequestWipe(bool requirePaper = false)
         {
             if (!IsSpawned || !IsOwner) return false;
-            WipeRpc(); return true;
+            WipeRpc(requirePaper); return true;
         }
         [Rpc(SendTo.Server)]
-        private void WipeRpc(RpcParams rpc = default)
+        private void WipeRpc(bool requirePaper, RpcParams rpc = default)
         {
             var host = ServerFacilities(); var needs = GetComponent<PlayerNeeds>();
             if (host == null || rpc.Receive.SenderClientId != OwnerClientId || !needs.Unwiped) return;
             // F without paper wipes by hand (approved 2026-11-24); the server decides which, like offline.
-            if (Item.FindCarriedBy(movement) is not PaperRoll roll) { needs.WipeByHand(); return; }
+            if (Item.FindCarriedBy(movement) is not PaperRoll roll) { if (!requirePaper) needs.WipeByHand(); return; }
             int amount = Math.Min(needs.PaperRequired, roll.RemainingUses);
             if (amount <= 0 || !roll.Use(amount)) return;
             needs.ConsumePaper(amount);

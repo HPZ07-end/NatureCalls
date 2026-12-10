@@ -19,6 +19,7 @@ namespace NatureCalls.UI
         private Canvas canvas;
         private Font font;
         private Text timer,suspicionText,collapseText,observerText,resultTitle,resultReason;
+        private Text controls, leftHand, rightHand;
         private Image suspicionFill,collapseFill;
         private GameObject result;
         private RectTransform map;
@@ -44,6 +45,11 @@ namespace NatureCalls.UI
             collapseFill=Bar(root,"崩坏值",new Vector2(20,-106),new Color(.9f,.23f,.28f),out collapseText);
             timer=Label(root,"Timer",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-18),new Vector2(240,40),30);timer.alignment=TextAnchor.MiddleCenter;
             observerText=Label(root,"Observer",new Vector2(0,1),new Vector2(0,1),new Vector2(20,-153),new Vector2(330,52),18);
+            var bottom = new Vector2(.5f, 0);
+            controls = Label(root, "Palace controls", bottom, bottom, new Vector2(0, 14), new Vector2(680, 26), 16);
+            controls.alignment = TextAnchor.MiddleCenter;
+            leftHand = HandLabel(root, "左手");
+            rightHand = HandLabel(root, "右手");
             var panel=Rect(root,"Live map",Vector2.one,Vector2.one,new Vector2(-18,-18),new Vector2(280,244));Image(panel,new Color(.07f,.09f,.13f,.94f));
             Label(panel,"Map legend",new Vector2(0,1),new Vector2(0,1),new Vector2(10,-5),new Vector2(260,27),16).text="PALACE   ○ 玩家   × 维修";
             map=Rect(panel,"Map",new Vector2(0,1),new Vector2(0,1),new Vector2(10,-34),new Vector2(MapWidth,MapHeight));
@@ -84,6 +90,48 @@ namespace NatureCalls.UI
             var back=Rect(root,name+" track",new Vector2(0,1),new Vector2(0,1),position+Vector2.down*25,new Vector2(220,13));Image(back,new Color(.09f,.12f,.16f,.95f));
             var fill=Rect(back,"Fill",new Vector2(0,.5f),new Vector2(0,.5f),Vector2.zero,new Vector2(220,13));var image=Image(fill,color);return image;
         }
+        private Text HandLabel(RectTransform root, string name)
+        {
+            var center = new Vector2(.5f, .5f);
+            var label = Label(root, name, center, center, Vector2.zero, new Vector2(100, 24), 15);
+            label.alignment = TextAnchor.MiddleCenter;
+            label.horizontalOverflow = HorizontalWrapMode.Overflow;
+            var outline = label.gameObject.AddComponent<Outline>();
+            outline.effectColor = Color.black;
+            return label;
+        }
+
+        private void UpdateHandLabel(Text label, Input.PlayerInput input, bool left)
+        {
+            label.enabled = false;
+            var camera = canvas.worldCamera;
+            if (camera == null || input == null || !input.TryGetPalaceHand(left, out var point, out var ready, out _)) return;
+            var screen = camera.WorldToScreenPoint(point);
+            if (screen.z <= 0) return;
+            var root = (RectTransform)canvas.transform;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, camera, out var position)) return;
+            label.rectTransform.anchoredPosition = position;
+            var prompt = input.PalaceHandPrompt(left);
+            if (prompt.Length == 0) return;
+            label.text = label.name + " · " + prompt;
+            label.color = ready ? Crosshair.Ready : Crosshair.Idle;
+            label.enabled = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (canvas == null) return;
+            var target = world.Camera.Target;
+            var input = !round.Ended && target != null ? target.GetComponent<Input.PlayerInput>() : null;
+            UpdateHandLabel(leftHand, input, true);
+            UpdateHandLabel(rightHand, input, false);
+            controls.enabled = input != null;
+            if (input == null) return;
+            controls.text = input.HoldingUrine || input.HoldingBowel
+                ? (input.HoldingUrine ? "正在憋尿  " : "") + (input.HoldingBowel ? "正在憋便" : "")
+                : (input.PalaceReversing ? "后退" : "前进") + " · W/S 方向   A/D 迈步   左 Ctrl 下蹲   双键下拉脱裤/上拉提裤   空格/左 Shift 忍耐";
+        }
+
         private void Update()
         {
             if(canvas==null || round==null)return;

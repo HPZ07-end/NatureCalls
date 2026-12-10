@@ -32,6 +32,10 @@ namespace NatureCalls.Camera
         public float Gaze { get; set; }
         public Vector3 GazePoint { get; set; }
         private Posture posture;
+        private Input.PlayerInput localInput;
+        private float palaceCrouch;
+        private float palaceOverview, palaceOverviewVelocity;
+        private bool palaceBodyVisible;
         private Renderer[] body;
         private Dictionary<GameObject, int> originalBodyLayers;
         private int outputCullingMask;
@@ -48,8 +52,13 @@ namespace NatureCalls.Camera
             Unbind();
             Target = target;
             posture = target.GetComponent<Posture>();
+            localInput = target.GetComponent<Input.PlayerInput>();
+            palaceCrouch = posture.IsSquatting ? 1 : 0;
+            palaceOverview = palaceOverviewVelocity = 0;
+            palaceBodyVisible = false;
             // Register both variants so switching the mirror preview preserves first-person hiding.
-            body = target.Body.GetComponentsInChildren<Renderer>(true);
+            var arms = target.GetComponent<PlayerAppearance>()?.PalaceArms;
+            body = target.Body.GetComponentsInChildren<Renderer>(true).Where(renderer => renderer != arms).ToArray();
             originalBodyLayers = body.Select(renderer => renderer.gameObject).Distinct()
                 .ToDictionary(item => item, item => item.layer);
             foreach (var item in originalBodyLayers.Keys) item.layer = LocalBodyLayer;
@@ -70,6 +79,7 @@ namespace NatureCalls.Camera
                 foreach (var pair in originalBodyLayers) if (pair.Key != null) pair.Key.layer = pair.Value;
             Output.cullingMask = outputCullingMask;
             Target = null; posture = null; body = null;
+            localInput = null;
             originalBodyLayers = null;
             FirstPerson.gameObject.SetActive(false);
             ThirdPerson.gameObject.SetActive(false);
@@ -93,7 +103,10 @@ namespace NatureCalls.Camera
             // Hide only from the local first-person output. Mirror cameras still render this layer.
             // Show the local body only while squatting with the head up (knees in view). Looking down to aim, or
             // standing to urinate, hides it so the bowl / urinal below is visible instead of the torso.
-            bool hidden = !posture.IsSquatting || Gaze > .3f;
+            bool palace = localInput != null && localInput.PalaceTrial;
+            if (palaceOverview > .55f) palaceBodyVisible = true;
+            else if (palaceOverview < .35f) palaceBodyVisible = false;
+            bool hidden = palace ? !palaceBodyVisible : !posture.IsSquatting || Gaze > .3f;
             Output.cullingMask = hidden ? outputCullingMask & ~(1 << LocalBodyLayer) : outputCullingMask;
             // Aiming the stream: hide the whole local model (hair, hands, accessories) so nothing covers the crosshair.
             bool urineAim = Target.Aiming && !posture.IsSquatting;
@@ -114,7 +127,21 @@ namespace NatureCalls.Camera
         {
             if (Target == null) return;
             Brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, TransitionDuration);
-            if (posture.IsSquatting && Gaze > 0) // seated on a toilet or squatting on the floor: same look-down
+            if (localInput != null && localInput.PalaceTrial && !posture.IsResting)
+            {
+                palaceCrouch = Mathf.MoveTowards(palaceCrouch, posture.IsSquatting ? 1 : 0, Time.deltaTime / .28f);
+                var eye = Target.transform.position + Vector3.up * Mathf.Lerp(EyeHeight, 1.05f, Mathf.SmoothStep(0, 1, palaceCrouch));
+                float requested = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(40, 70, Target.Pitch));
+                palaceOverview = Mathf.SmoothDamp(palaceOverview, requested, ref palaceOverviewVelocity, .18f,
+                    Mathf.Infinity, Mathf.Min(Time.unscaledDeltaTime, .05f));
+                // Keep horizontal heading and roll fixed as looking down reveals the body from above and behind.
+                float pitch = Target.Pitch <= 35 ? Target.Pitch : 35 + 30 * (1 - Mathf.Exp(-(Target.Pitch - 35) / 30));
+                var rotation = Quaternion.Euler(pitch, Target.transform.eulerAngles.y, 0);
+                var center = Target.transform.position + Vector3.up * Mathf.Lerp(.72f, .48f, palaceCrouch);
+                var overview = center - rotation * Vector3.forward * Mathf.Lerp(2.8f, 2.3f, palaceCrouch);
+                Eye.SetPositionAndRotation(Vector3.Lerp(eye, overview, palaceOverview), rotation);
+            }
+            else if (posture.IsSquatting && Gaze > 0) // seated on a toilet or squatting on the floor: same look-down
             {
                 // Seated look-down: from just in front of the head, turn toward the bowl under the body.
                 // Lean forward over the knees and look down between the legs at the buttocks.
@@ -125,7 +152,10 @@ namespace NatureCalls.Camera
             else if (posture.IsSquatting)
                 Eye.SetPositionAndRotation(Target.transform.position + Vector3.up * 1.05f, Target.ViewRotation);
             else
-                Eye.SetPositionAndRotation(posture.IsResting ? Target.ViewOrigin : Target.transform.position + Vector3.up * (Target.IsCrawling ? .63f : EyeHeight), Target.ViewRotation);
+            {
+                var eye = posture.IsResting ? Target.ViewOrigin : Target.transform.position + Vector3.up * (Target.IsCrawling ? .63f : EyeHeight);
+                Eye.SetPositionAndRotation(eye, Target.ViewRotation);
+            }
             bool seated = Target.Aiming || (posture.IsSquatting && Target.Seat != null);
             if (posture.IsSquatting || Target.Aiming)
                 Shoulder.SetPositionAndRotation(Target.transform.position + Vector3.up * ThirdPersonHeight,

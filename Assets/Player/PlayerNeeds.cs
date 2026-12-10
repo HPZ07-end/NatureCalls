@@ -44,6 +44,8 @@ namespace NatureCalls.Player
         public event Action OnVomit;
         /// <summary>Set by whoever owns the round (offline Playground or the host); peers leave it off.</summary>
         public bool Ticking { get; private set; }
+        internal byte PalaceHolding { get; set; }
+        internal bool PalaceAuthority { get; set; } = true;
         public bool Failed => !MatchContext.Versus && NeedsRules.Failed(Urgency, Disgust);
 
         private Posture posture;
@@ -83,6 +85,7 @@ namespace NatureCalls.Player
         /// <summary>Starts this player's needs for a new round.</summary>
         public void BeginRound(float random01)
         {
+            PalaceHolding = 0;
             Urgency = NeedsRules.InitialUrgency(random01);
             Bladder = Urgency; Bowel = 0; Composure = NeedsRules.ComposureMax; Disgust = 0; Comfort = 0; InEndurance = false; Vomiting = false; IsOutOfControl = false; earlyBowelScale = 1f; comfortWindowRemaining = 0;
             Disgust = 0;
@@ -96,7 +99,17 @@ namespace NatureCalls.Player
 
         private void Update()
         {
-            if(Map.PalaceRound.Current!=null)return;
+            if (Map.PalaceRound.Current is { } palace)
+            {
+                if (Ticking && PalaceAuthority && !palace.Ended)
+                {
+                    var scale = GetComponent<Movement>().Profile.UrgencyRateScale;
+                    var bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, scale, (PalaceHolding & 1) != 0);
+                    var bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, profileScale: scale, paused: (PalaceHolding & 2) != 0);
+                    SetVersusState(bladder, bowel);
+                }
+                return;
+            }
             var appearance = GetComponent<PlayerAppearance>();
             var bodyType = appearance != null ? appearance.BodyType : LocalProfile.BodyType;
             if (Ticking)

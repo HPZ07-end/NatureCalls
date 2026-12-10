@@ -12,6 +12,8 @@ namespace NatureCalls.Network
     [RequireComponent(typeof(NetworkObject), typeof(PlayerNeeds), typeof(FacilitySync))]
     public sealed class NeedsSync : NetworkBehaviour
     {
+        private readonly NetworkVariable<byte> palaceHolding = new(0,
+            NetworkVariableReadPermission.Owner, NetworkVariableWritePermission.Owner);
         public NetworkVariable<float> SharedUrgency = new(0);
         public NetworkVariable<float> SharedBladder = new(0);
         public NetworkVariable<float> SharedBowel = new(0);
@@ -33,7 +35,15 @@ namespace NatureCalls.Network
         public override void OnNetworkSpawn()
         {
             needs = GetComponent<PlayerNeeds>();
+            needs.PalaceAuthority = IsServer;
             facilities = GetComponent<FacilitySync>();
+        }
+
+        public override void OnNetworkDespawn() { if (needs != null) needs.PalaceAuthority = true; }
+
+        internal void SetPalaceHolding(byte holding)
+        {
+            if (IsSpawned && IsOwner && palaceHolding.Value != holding) palaceHolding.Value = holding;
         }
 
         /// <summary>The host starts this player's needs for a round.</summary>
@@ -60,6 +70,7 @@ namespace NatureCalls.Network
         private void Update()
         {
             if (!IsSpawned || needs == null) return;
+            if (IsServer && Map.PalaceRound.Current != null) needs.PalaceHolding = palaceHolding.Value;
             if (!IsServer) { needs.ApplyShared(SharedUrgency.Value, SharedDisgust.Value, SharedUnwiped.Value, SharedHandsDirty.Value, SharedPaperRequired.Value); needs.ApplyVersusShared(SharedBladder.Value, SharedBowel.Value, SharedComposure.Value, SharedEndurance.Value, SharedVomiting.Value, SharedVomitProgress.Value, SharedComfortBoost.Value, SharedComfort.Value, SharedOutOfControl.Value); }
             else if (Time.time >= nextNeedsUpdate) { nextNeedsUpdate = Time.time + .2f; PublishNeeds(); }
         }

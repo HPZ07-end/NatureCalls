@@ -73,6 +73,7 @@ namespace NatureCalls.Editor
             var supplies=Child(root,"Action supplies",Vector3.zero);
             Supply(supplies,"PaperRoll","Assets/Art/Gallery/Props/Paper roll.prefab",new Vector3(7.05f,PalaceBuilder.UpperLevel+.85f,25.45f));
             Supply(supplies,"Bucket","Assets/Art/Gallery/Props/Tools-Bucket.prefab",new Vector3(7.35f,PalaceBuilder.UpperLevel+.03f,20));
+            Supply(supplies,"Mop","Assets/Art/Gallery/Props/Tools-Mop.prefab",new Vector3(7.75f,PalaceBuilder.UpperLevel+.03f,20));
         }
         private static T Get<T>(Transform t) where T:Component
         {var component=t.GetComponent<T>();return component!=null ? component : t.gameObject.AddComponent<T>();}

@@ -17,9 +17,11 @@ namespace NatureCalls.UI
             var player = world != null && world.Camera != null ? world.Camera.Target : null;
             if (player == null) return;
             var movement = player.GetComponent<Movement>();
+            var input = player.GetComponent<Input.PlayerInput>();
             ulong owner=movement.GetComponents<MonoBehaviour>().OfType<IClientOwner>().FirstOrDefault()?.ClientId ?? 0;
             var point = points.FirstOrDefault(p=>p!=null && p.State==RepairState.Repairing && p.Repairer==owner+1) ??
-                InteractionRegistry.Resolve(new InteractionContext(movement,owner,false,null), movement.ViewRay) as RepairPoint;
+                (input != null && input.PalaceTrial ? input.PalaceHandTarget(false) as RepairPoint ?? input.PalaceHandTarget(true) as RepairPoint :
+                InteractionRegistry.Resolve(new InteractionContext(movement,owner,false,null), movement.ViewRay) as RepairPoint);
             if (point == null) return;
             var rect = new Rect(Screen.width/2-150, Screen.height*.65f,300,24);
             GUI.Box(rect, point.State == RepairState.Repairing ? $"{point.Config.ActionLabel}  {point.Progress:P0}" : point.Prompt(new InteractionContext(movement,0,false,null)));

@@ -2,6 +2,7 @@
 using System.Collections;
 using System.IO;
 using System.Linq;
+using NatureCalls.Core;
 using NatureCalls.Facility;
 using NatureCalls.Map;
 using NatureCalls.Network;
@@ -10,6 +11,8 @@ using NatureCalls.UI;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using PlayerInput=NatureCalls.Input.PlayerInput;
@@ -36,6 +39,678 @@ namespace NatureCalls.Tests
         {
             var controller=player.GetComponent<CharacterController>();controller.enabled=false;player.transform.position=feet;player.LookAt(look);controller.enabled=true;Physics.SyncTransforms();
         }
+
+        [UnityTest]
+        public IEnumerator PalaceFirstPersonArmsFollowEachCharacterRig()
+        {
+            var appearance = player.GetComponent<PlayerAppearance>();
+            foreach (var type in new[] { PlayerBodyType.Swift, PlayerBodyType.Balanced, PlayerBodyType.Tall })
+            {
+                appearance.SetBodyType(type);
+                yield return null;
+                yield return null;
+                var arms = appearance.PalaceArms as SkinnedMeshRenderer;
+                Assert.That(arms, Is.Not.Null, type.ToString());
+                Assert.That(arms.transform.IsChildOf(appearance.ActiveAnimator.transform), Is.True, type.ToString());
+                Assert.That(Enumerable.Range(0, arms.sharedMesh.subMeshCount).Any(i => arms.sharedMesh.GetIndexCount(i) > 0), Is.True);
+                Assert.That(world.Camera.Output.cullingMask & (1 << arms.gameObject.layer), Is.Not.Zero);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceLookDownKeepsHeadingAndSettlesWithoutCameraSway()
+        {
+            var rig = world.Camera;
+            Place(new Vector3(0, 1.84f, 12), new Vector3(0, 3.49f, 20));
+            player.SetPitch(0);
+            yield return new WaitForSeconds(.3f);
+            var steadyEye = rig.Eye.position;
+            yield return new WaitForSeconds(.15f);
+            Assert.That(Vector3.Distance(steadyEye, rig.Eye.position), Is.LessThan(.001f));
+            var previous = rig.Eye.position;
+            var previousRotation = rig.Eye.rotation;
+            for (int i = 0; i <= 75; i++)
+            {
+                player.SetPitch(i);
+                player.transform.Rotate(Vector3.up, .4f);
+                yield return null;
+                var eyeForward = Vector3.ProjectOnPlane(rig.Eye.forward, Vector3.up).normalized;
+                Assert.That(Vector3.Dot(eyeForward, player.transform.forward), Is.GreaterThan(.999f), "Looking down must keep the player's horizontal heading.");
+                Assert.That(Mathf.Abs(Vector3.Dot(rig.Eye.right, Vector3.up)), Is.LessThan(.001f), "The horizon stays level.");
+                Assert.That(Vector3.Distance(previous, rig.Eye.position), Is.LessThan(.24f), "The overview transition cannot jump across the player.");
+                Assert.That(Quaternion.Angle(previousRotation, rig.Eye.rotation), Is.LessThan(2f));
+                previous = rig.Eye.position;
+                previousRotation = rig.Eye.rotation;
+            }
+            yield return new WaitForSeconds(.7f);
+            var settled = rig.Eye.position;
+            yield return new WaitForSeconds(.15f);
+            Assert.That(Vector3.Distance(settled, rig.Eye.position), Is.LessThan(.005f));
+            Assert.That(rig.Output.cullingMask & (1 << NatureCalls.Camera.CameraController.LocalBodyLayer), Is.Not.Zero);
+            Capture("stable-full-body");
+            for (int i = 0; i < 20; i++)
+            {
+                player.SetPitch(i % 2 == 0 ? 39.8f : 40.2f);
+                yield return null;
+                Assert.That(Vector3.Dot(Vector3.ProjectOnPlane(rig.Eye.forward, Vector3.up).normalized,
+                    player.transform.forward), Is.GreaterThan(.999f));
+            }
+            player.SetPitch(0);
+            yield return new WaitForSeconds(.8f);
+            Assert.That(Vector3.Distance(rig.Eye.position, player.transform.position + Vector3.up * rig.EyeHeight), Is.LessThan(.005f));
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceLooksDownAtFullBodyAndRaisesTrousersForEveryRig()
+        {
+            var appearance = player.GetComponent<PlayerAppearance>();
+            Place(new Vector3(0, 1.84f, 12), new Vector3(0, 2.5f, 15));
+            foreach (var type in new[] { PlayerBodyType.Swift, PlayerBodyType.Balanced, PlayerBodyType.Tall })
+            {
+                appearance.SetBodyType(type);
+                player.SetPitch(75);
+                yield return new WaitForSeconds(.4f);
+                Assert.That(world.Camera.Output.cullingMask & (1 << NatureCalls.Camera.CameraController.LocalBodyLayer), Is.Not.Zero);
+                appearance.SetPalacePants(true);
+                yield return new WaitForSeconds(.75f);
+                Assert.That(appearance.PalacePantsAmount, Is.EqualTo(1));
+                var legs = appearance.PalaceLegs as SkinnedMeshRenderer;
+                var pants = appearance.PalaceTrousers as SkinnedMeshRenderer;
+                Assert.That(legs, Is.Not.Null);
+                Assert.That(legs.sharedMesh.GetIndexCount(0), Is.GreaterThan(0), "Bare legs are part of the actual character mesh.");
+                Assert.That(legs.sharedMesh.GetIndexCount(1), Is.GreaterThan(0), "Underwear fully covers the upper leg region.");
+                var bounds = appearance.OutfitRenderer.bounds;
+                foreach (var corner in new[] { bounds.min, bounds.max, bounds.center })
+                {
+                    var screen = world.Camera.Output.WorldToViewportPoint(corner);
+                    Assert.That(screen.z, Is.GreaterThan(0));
+                    Assert.That(screen.x, Is.InRange(0, 1));
+                    Assert.That(screen.y, Is.InRange(0, 1));
+                }
+                Capture("body-trousers-off-" + type);
+                player.GetComponent<Posture>().Set(PostureState.Squatting);
+                yield return new WaitForSeconds(.4f);
+                Assert.That(appearance.PalaceCrouchAmount, Is.EqualTo(1));
+                Capture("body-crouch-" + type);
+                appearance.SetPalacePants(false);
+                yield return new WaitForSeconds(.75f);
+                Assert.That(appearance.PalacePantsAmount, Is.Zero);
+                Capture("body-trousers-on-" + type);
+                player.GetComponent<Posture>().Set(PostureState.Standing);
+                yield return new WaitForSeconds(.4f);
+                Assert.That(appearance.PalaceCrouchAmount, Is.Zero);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceWalkingMeasuresStrideCadenceAndLanding()
+        {
+            var input = player.GetComponent<PlayerInput>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var settings = InputSystem.settings;
+            var updateMode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editorInput = settings.editorInputBehaviorInPlayMode;
+            var captureDeltaTime = Time.captureDeltaTime;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            Time.captureDeltaTime = .01f;
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.SetPositionAndRotation(new Vector3(0, 30, 0), Quaternion.identity);
+            floor.transform.localScale = new Vector3(40, .2f, 40);
+            GameObject wall = null;
+            input.CaptureMouse = false;
+            input.enabled = true;
+
+            void Keys(params Key[] keys)
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard, new KeyboardState(keys));
+                keyboard.MakeCurrent();
+            }
+            IEnumerator Frames(int count)
+            {
+                for (int i = 0; i < count; i++) yield return null;
+            }
+            IEnumerator Stroke(Key foot, int hold, int rest)
+            {
+                Keys(foot);
+                yield return Frames(hold);
+                var releasedAt = player.transform.position;
+                Keys();
+                yield return null;
+                Assert.That(Vector3.Distance(player.transform.position, releasedAt), Is.LessThan(.002f), "Release stops capsule movement on the next input update.");
+                yield return Frames(rest - 1);
+                Assert.That(Vector3.Distance(player.transform.position, releasedAt), Is.LessThan(.002f), "Foot landing does not finish a body stride or replay queued input.");
+            }
+
+            try
+            {
+                Place(new Vector3(0, 30.1f, 0), new Vector3(0, 31, 10));
+                yield return Frames(6);
+                float origin = player.transform.position.z;
+                Keys(Key.W);
+                yield return Frames(3);
+                Assert.That(player.transform.position.z, Is.EqualTo(origin).Within(.02f));
+
+                var appearance = player.GetComponent<PlayerAppearance>();
+                var legs = new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot }
+                    .Select(foot => PlayerAppearance.FindBone(appearance.ActiveAnimator, foot))
+                    .OrderBy(foot => foot.position.x).ToArray();
+                var ankle = legs[0].position.y;
+                var support = legs[1].position;
+                Keys(Key.A);
+                yield return Frames(6);
+                Assert.That(keyboard.aKey.isPressed, Is.True, "The virtual A key reached the game.");
+                Assert.That(player.transform.position.z, Is.GreaterThan(origin + .02f), $"A advances the body. Airborne={player.Airborne}");
+                Assert.That(legs[0].position.y, Is.GreaterThan(ankle + .022f), "A lifts the left foot.");
+                Assert.That(Vector3.Distance(legs[1].position, support), Is.LessThan(.045f), "The other foot supports the step.");
+                var firstRelease = player.transform.position;
+                Keys();
+                yield return null;
+                Assert.That(Vector3.Distance(player.transform.position, firstRelease), Is.LessThan(.002f));
+                yield return Frames(14);
+                Assert.That(legs[0].position.y, Is.EqualTo(ankle).Within(.025f), "The swing foot returns to the floor.");
+                yield return Frames(10);
+                for (int i = 1; i < 10; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 6, 24);
+                float shortDistance = player.transform.position.z - origin;
+                Assert.That(shortDistance, Is.EqualTo(.696f).Within(.03f));
+
+                origin = player.transform.position.z;
+                for (int i = 0; i < 10; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 26, 18);
+                float longDistance = player.transform.position.z - origin;
+                Assert.That(longDistance, Is.EqualTo(4.6f).Within(.06f));
+
+                origin = player.transform.position.z;
+                for (int i = 0; i < 4; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 16, 18);
+                float mediumDistance = player.transform.position.z - origin;
+                Assert.That(mediumDistance, Is.EqualTo(1.04f).Within(.04f));
+
+                origin = player.transform.position.z;
+                Keys(Key.A);
+                yield return Frames(3);
+                Keys(Key.A, Key.S);
+                yield return Frames(3);
+                Keys();
+                yield return Frames(24);
+                Assert.That(player.transform.position.z - origin, Is.EqualTo(.0696f).Within(.01f), "Mid-step S applies to the next foot.");
+                origin = player.transform.position.z;
+                for (int i = 0; i < 4; i++) yield return Stroke(i % 2 == 0 ? Key.D : Key.A, 6, 24);
+                float backwardDistance = origin - player.transform.position.z;
+                Assert.That(backwardDistance, Is.EqualTo(.2088f).Within(.02f));
+
+                Keys(Key.W);
+                yield return Frames(2);
+                origin = player.transform.position.z;
+                yield return Stroke(Key.D, 100, 18);
+                Assert.That(player.transform.position.z - origin, Is.EqualTo(.70f).Within(.035f));
+
+                origin = player.transform.position.z;
+                yield return Stroke(Key.A, 6, 13);
+                yield return Stroke(Key.D, 3, 29);
+                Assert.That(player.transform.position.z - origin, Is.EqualTo(.0696f).Within(.01f), "Releasing all keys discards the pending next foot.");
+
+                origin = player.transform.position.z;
+                yield return Stroke(Key.D, 6, 18);
+                Keys(Key.A);
+                yield return Frames(16);
+                Assert.That(player.transform.position.z - origin, Is.GreaterThan(.17f), "The held next foot starts when pressed within the 60 ms buffer.");
+                var bufferedRelease = player.transform.position;
+                Keys();
+                yield return Frames(30);
+                Assert.That(Vector3.Distance(player.transform.position, bufferedRelease), Is.LessThan(.002f));
+
+                Keys(Key.D);
+                yield return Frames(6);
+                var earlyRelease = player.transform.position;
+                Keys(Key.A);
+                yield return Frames(40);
+                Assert.That(Vector3.Distance(player.transform.position, earlyRelease), Is.LessThan(.002f), "An input more than 60 ms early expires even when held.");
+                Keys();
+                yield return Frames(30);
+
+                origin = player.transform.position.z;
+                for (int i = 0; i < 40; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 6, i % 2 == 0 ? 6 : 7);
+                float rapidDistance = player.transform.position.z - origin;
+                Assert.That(rapidDistance, Is.InRange(.05f, 1.5f), "Eight taps per second respect the landing cadence.");
+                yield return Frames(35);
+
+                var feet = player.transform.position;
+                wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                wall.transform.position = feet + Vector3.up + Vector3.forward * .55f;
+                wall.transform.localScale = new Vector3(3, 2, .10f);
+                Physics.SyncTransforms();
+                yield return Stroke(Key.A, 26, 20);
+                yield return Stroke(Key.D, 26, 20);
+                Assert.That(player.transform.position.z - feet.z, Is.LessThan(.5f), "Planned strides cannot bypass the wall collider.");
+                Keys(Key.LeftCtrl);
+                yield return Frames(4);
+                Assert.That(player.GetComponent<Posture>().IsSquatting, Is.True, "Left Ctrl crouches after the last landing.");
+                Keys();
+                yield return Frames(4);
+                Assert.That(player.GetComponent<Posture>().State, Is.EqualTo(PostureState.Standing));
+                Debug.Log(System.FormattableString.Invariant(
+                    $"PALACE_WALK_MEASURED|short10={shortDistance:F3}|medium4={mediumDistance:F3}|long10={longDistance:F3}|back4={backwardDistance:F3}|rapid5s={rapidDistance:F3}"));
+            }
+            finally
+            {
+                input.enabled = false;
+                InputSystem.RemoveDevice(keyboard);
+                settings.updateMode = updateMode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editorInput;
+                Time.captureDeltaTime = captureDeltaTime;
+                Object.Destroy(floor);
+                if (wall != null) Object.Destroy(wall);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceKeyboardAndMouseUseStepsAndSeparateDragFromGrab()
+        {
+            var input = player.GetComponent<PlayerInput>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var settings = InputSystem.settings;
+            var background = settings.backgroundBehavior;
+            var editorInput = settings.editorInputBehaviorInPlayMode;
+            var updateMode = settings.updateMode;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            keyboard.MakeCurrent();
+            mouse.MakeCurrent();
+            input.CaptureMouse = false;
+            input.enabled = true;
+            GameObject rail = null;
+            GameObject doorRoot = null;
+            void SendKeys(params Key[] keys)
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard, new KeyboardState(keys));
+                keyboard.MakeCurrent();
+            }
+            void SendMouse(MouseState state)
+            {
+                InputSystem.Update();
+                InputState.Change(mouse, state);
+                mouse.MakeCurrent();
+            }
+            try
+            {
+                yield return null;
+                var origin = player.transform.position;
+                var needs = player.GetComponent<PlayerNeeds>();
+                var bladder = needs.Bladder;
+                var bowel = needs.Bowel;
+                SendKeys(Key.W, Key.Space, Key.LeftShift);
+                yield return null;
+                yield return null;
+                Assert.That(keyboard.spaceKey.isPressed && keyboard.leftShiftKey.isPressed, Is.True, "Virtual device received the keys.");
+                Assert.That(input.HoldingUrine && input.HoldingBowel, Is.True,
+                    $"Palace={input.PalaceTrial} controlled={player.Controlled} space={input.HoldingUrine} shift={input.HoldingBowel}");
+                Assert.That((player.transform.position - origin).sqrMagnitude, Is.LessThan(.005f));
+                Assert.That(player.Airborne, Is.False);
+                Assert.That(needs.Bladder, Is.EqualTo(bladder).Within(.05f));
+                Assert.That(needs.Bowel, Is.EqualTo(bowel).Within(.05f));
+
+                SendKeys(Key.A, Key.Space, Key.LeftShift);
+                yield return new WaitForSeconds(.06f);
+                SendKeys();
+                yield return new WaitForSeconds(.30f);
+                var afterLeft = player.transform.position;
+                Assert.That(Vector3.Dot(afterLeft - origin, player.transform.forward), Is.GreaterThan(.04f));
+                SendKeys(Key.A);
+                yield return new WaitForSeconds(.09f);
+                SendKeys();
+                yield return null;
+                Assert.That((player.transform.position - afterLeft).sqrMagnitude, Is.LessThan(.005f));
+                SendKeys(Key.D);
+                yield return new WaitForSeconds(.26f);
+                CaptureWalkingPose("right-foot-lift");
+                SendKeys();
+                yield return new WaitForSeconds(.14f);
+                CaptureWalkingPose("right-foot-landing");
+                yield return new WaitForSeconds(.07f);
+                float shortStep = Vector3.Dot(afterLeft - origin, player.transform.forward);
+                float longStep = Vector3.Dot(player.transform.position - afterLeft, player.transform.forward);
+                Assert.That(longStep, Is.GreaterThan(shortStep + .1f));
+                Assert.That(input.HoldingUrine || input.HoldingBowel, Is.False);
+                SendKeys(Key.LeftCtrl, Key.C, Key.V, Key.E, Key.F, Key.R);
+                yield return new WaitForSeconds(.12f);
+                Assert.That(keyboard.leftCtrlKey.isPressed, Is.True, "The virtual Ctrl key reached the game.");
+                Assert.That(player.GetComponent<Posture>().IsSquatting, Is.True, $"Airborne={player.Airborne} at {player.transform.position}.");
+                Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.None));
+                SendKeys();
+                yield return new WaitForSeconds(.05f);
+                Assert.That(player.GetComponent<Posture>().State, Is.EqualTo(PostureState.Standing));
+                Assert.That(needs.Bladder, Is.GreaterThan(bladder));
+                Assert.That(needs.Bowel, Is.GreaterThan(bowel));
+
+                var appearance = player.GetComponent<PlayerAppearance>();
+                Place(new Vector3(0, 1.84f, 12f), new Vector3(0, 2.4f, 15f));
+                yield return new WaitForSeconds(.2f);
+                Assert.That(appearance.PalaceArms, Is.Not.Null, "The controlled rig exposes its own skinned arms.");
+                Assert.That(world.Camera.Output.cullingMask & (1 << appearance.PalaceArms.gameObject.layer), Is.Not.Zero);
+                input.TryGetPalaceHand(false, out var restRight, out _, out _);
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(22f, 72f) }.WithButton(MouseButton.Right));
+                yield return null;
+                input.TryGetPalaceHand(false, out var lifted, out _, out _);
+                Assert.That(lifted.y, Is.GreaterThan(restRight.y + .12f));
+                Assert.That(Vector3.Dot(lifted - restRight, player.transform.right), Is.GreaterThan(.035f));
+                SendMouse(new MouseState { delta = new Vector2(-18f, -32f) }.WithButton(MouseButton.Right));
+                yield return null;
+                input.TryGetPalaceHand(false, out var lowered, out _, out _);
+                Assert.That(lowered.y, Is.LessThan(lifted.y - .04f));
+                Assert.That(Vector3.Dot(lowered - lifted, player.transform.forward), Is.LessThan(-.025f));
+                SendMouse(new MouseState { delta = new Vector2(-240f, 166f) }.WithButton(MouseButton.Right));
+                yield return null;
+                input.TryGetPalaceHand(false, out var reachedAcross, out _, out _);
+                Assert.That(Vector3.Dot(reachedAcross - player.transform.position, player.transform.right), Is.GreaterThan(.06f));
+                yield return null;
+                Capture("first-person-hand");
+                SendMouse(new MouseState());
+                yield return new WaitForSeconds(.55f);
+                input.TryGetPalaceHand(false, out var afterFall, out _, out _);
+                Assert.That(afterFall.y, Is.EqualTo(restRight.y).Within(.06f));
+                Assert.That(Vector3.Dot(afterFall - player.transform.position, player.transform.right), Is.GreaterThan(.065f));
+
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, 125f) }.WithButton(MouseButton.Right));
+                yield return null;
+                input.TryGetPalaceHand(false, out var doorContact, out _, out _);
+                SendMouse(new MouseState());
+                yield return new WaitForSeconds(.55f);
+                doorRoot = new GameObject("Door touch fixture");
+                doorRoot.SetActive(false);
+                doorRoot.transform.SetPositionAndRotation(
+                    doorContact + player.transform.forward * .055f, player.transform.rotation);
+                var panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                panel.transform.SetParent(doorRoot.transform, false);
+                panel.transform.localScale = new Vector3(.35f, .4f, .10f);
+                var door = doorRoot.AddComponent<Door>();
+                door.Leaf = panel.transform;
+                door.Panel = panel.GetComponent<BoxCollider>();
+                doorRoot.SetActive(true);
+                Physics.SyncTransforms();
+                SendKeys(Key.E);
+                yield return null;
+                Assert.That(door.IsOpen, Is.False);
+                SendKeys();
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, 125f) }.WithButton(MouseButton.Right));
+                yield return null;
+                Assert.That(door.IsOpen, Is.False, "Reaching selects the door without operating it.");
+                Assert.That(input.PalaceHandTarget(false), Is.SameAs(door));
+                Assert.That(input.PalaceHandPrompt(false), Does.Contain("短点"));
+                SendMouse(new MouseState());
+                yield return null;
+                Assert.That(door.IsOpen, Is.False, "Ending a drag does not confirm the action.");
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState());
+                yield return new WaitForSeconds(.36f);
+                Assert.That(door.IsOpen, Is.True);
+                Assert.That(Quaternion.Angle(door.Leaf.localRotation, Quaternion.Euler(0, door.OpenAngle, 0)), Is.LessThan(1f));
+                Object.Destroy(doorRoot);
+                yield return new WaitForSeconds(.55f);
+
+                var roll = Object.FindFirstObjectByType<PaperRoll>();
+                Assert.That(roll, Is.Not.Null);
+                var forward = player.transform.forward;
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, 100f) }.WithButton(MouseButton.Right));
+                yield return null;
+                input.TryGetPalaceHand(false, out var paperContact, out _, out _);
+                SendMouse(new MouseState());
+                yield return new WaitForSeconds(.55f);
+                var paperPosition = paperContact + forward * .045f;
+                float pitch = player.Pitch;
+                roll.ApplySharedRest(paperPosition, Quaternion.identity);
+                rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                rail.name = "Handrail";
+                input.TryGetPalaceHand(true, out var left, out _, out _);
+                rail.transform.position = left;
+                rail.transform.localScale = Vector3.one * .08f;
+                rail.GetComponent<Collider>().isTrigger = true;
+                Physics.SyncTransforms();
+                SendMouse(new MouseState().WithButton(MouseButton.Left));
+                yield return null;
+                SendMouse(new MouseState());
+                yield return null;
+                Assert.That(input.TryGetPalaceHand(true, out _, out _, out var braced) && braced, Is.True);
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, 100f) }.WithButton(MouseButton.Right));
+                yield return null;
+                input.TryGetPalaceHand(false, out var paperHand, out _, out _);
+                Assert.That(roll.PickedUpBy, Is.Null, "A reachable item waits for confirmation.");
+                Assert.That(input.PalaceHandTarget(false), Is.SameAs(roll), $"Hand {paperHand}, paper {paperPosition}.");
+                SendMouse(new MouseState());
+                yield return null;
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState());
+                yield return null;
+                Assert.That(player.Pitch, Is.EqualTo(pitch).Within(.1f));
+                Assert.That(input.TryGetPalaceHand(false, out _, out _, out var gripping) && gripping, Is.True);
+                Assert.That(roll.PickedUpBy, Is.EqualTo(player));
+
+                SendMouse(new MouseState().WithButton(MouseButton.Left).WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, -80f) }.WithButton(MouseButton.Left).WithButton(MouseButton.Right));
+                yield return null;
+                Assert.That(appearance.PalacePantsLowered, Is.True);
+                SendMouse(new MouseState());
+                yield return null;
+                Assert.That(roll.PickedUpBy, Is.EqualTo(player), "The two-button gesture does not release held items.");
+                Assert.That(appearance.PalaceLegs, Is.Not.Null);
+                SendMouse(new MouseState().WithButton(MouseButton.Left).WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, 80f) }.WithButton(MouseButton.Left).WithButton(MouseButton.Right));
+                yield return null;
+                Assert.That(appearance.PalacePantsLowered, Is.False);
+                SendMouse(new MouseState());
+                yield return null;
+
+                needs.MarkUnwiped(null);
+                needs.SetPaperRequired(1);
+                int paperBefore = roll.RemainingUses;
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, -100f) }.WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(-55f, 0) }.WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState());
+                yield return null;
+                Assert.That(needs.Unwiped, Is.False);
+                Assert.That(roll.RemainingUses, Is.EqualTo(paperBefore - 1));
+                Assert.That(roll.PickedUpBy, Is.EqualTo(player));
+                Assert.That(input.TryGetPalaceHand(true, out _, out _, out braced) && braced, Is.True);
+
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, -58f) }.WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, 85f) }.WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState());
+                yield return null;
+                Assert.That(roll.IsPickedUp, Is.False, "Releasing at the end of a forward flick throws the paper.");
+                var velocity = roll.GetComponent<Rigidbody>().linearVelocity;
+                Assert.That(Vector3.Dot(velocity, forward), Is.GreaterThan(1f));
+                var launch = roll.transform.position;
+                yield return new WaitForSeconds(.1f);
+                Assert.That(Vector3.Dot(roll.transform.position - launch, forward), Is.GreaterThan(.08f), "The released item travels through the scene.");
+                Assert.That(roll.GetComponent<Rigidbody>().linearVelocity.y, Is.LessThan(velocity.y - .5f), "Gravity curves the throw after release.");
+            }
+            finally
+            {
+                input.enabled = false;
+                if (rail != null) Object.Destroy(rail);
+                if (doorRoot != null) Object.Destroy(doorRoot);
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editorInput;
+                settings.updateMode = updateMode;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceHeldToolsConfirmRepairWaterAndCleaningWithoutDropping()
+        {
+            var input = player.GetComponent<PlayerInput>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var settings = InputSystem.settings;
+            var updateMode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editorInput = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            var floor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            floor.transform.position = new Vector3(0, 30, 0);
+            floor.transform.localScale = new Vector3(12, .2f, 12);
+            var fixture = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            fixture.transform.localScale = Vector3.one * .14f;
+            fixture.SetActive(false);
+            GameObject tapObject = null, repairObject = null;
+            input.CaptureMouse = false;
+            input.enabled = true;
+
+            void Mouse(bool down, Vector2 delta = default)
+            {
+                InputSystem.Update();
+                var state = new MouseState { delta = delta };
+                if (down) state = state.WithButton(MouseButton.Right);
+                InputState.Change(mouse, state);
+                mouse.MakeCurrent();
+            }
+            IEnumerator Reach()
+            {
+                Mouse(true); yield return null;
+                for (int i = 0; i < 25; i++) { Mouse(true, new Vector2(0, 5)); yield return null; }
+                Mouse(false); yield return null;
+            }
+            IEnumerator Confirm(IInteractable target)
+            {
+                Assert.That(input.PalaceHandTarget(false), Is.SameAs(target), input.PalaceHandPrompt(false));
+                Mouse(true); yield return null;
+                Mouse(false); yield return null;
+            }
+            try
+            {
+                Place(new Vector3(0, 30.1f, 0), new Vector3(0, 31, 10));
+                yield return new WaitForSeconds(.2f);
+                yield return Reach();
+                input.TryGetPalaceHand(false, out var contact, out _, out _);
+                yield return new WaitForSeconds(.55f);
+
+                var bucket = Object.FindFirstObjectByType<Bucket>();
+                bucket.Take(player);
+                yield return null;
+                var sink = fixture.AddComponent<Sink>();
+                fixture.transform.position = contact + player.transform.forward * .04f;
+                fixture.SetActive(true);
+                tapObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                tapObject.transform.SetPositionAndRotation(fixture.transform.position, Quaternion.identity);
+                tapObject.transform.localScale = Vector3.one * .14f;
+                fixture.SetActive(false);
+                var tap = tapObject.AddComponent<FixtureSwitch>();
+                tap.Shape = tapObject.GetComponent<Collider>(); tap.Sink = sink; tap.Label = "水龙头";
+                sink.SupplySwitch = tap;
+                yield return Reach();
+                Assert.That(tap.IsOn, Is.False, "Holding a bucket does not operate the faucet during a drag.");
+                yield return Confirm(tap);
+                Assert.That(tap.IsOn, Is.True);
+                Assert.That(bucket.PickedUpBy, Is.SameAs(player), "Facility confirmation must not drop the held tool.");
+
+                tapObject.transform.position += Vector3.right * 5;
+                fixture.SetActive(true); Physics.SyncTransforms();
+                yield return null;
+                yield return Confirm(sink);
+                Assert.That(bucket.HasWater, Is.True);
+                yield return Confirm(sink);
+                Assert.That(bucket.HasWater, Is.False, "The same sink accepts the filled bucket.");
+                fixture.SetActive(false);
+                bucket.SetFilled(true);
+                yield return new WaitForSeconds(.55f);
+                Mouse(true); yield return null;
+                Mouse(true, new Vector2(0, -95)); yield return null;
+                Mouse(false); yield return null;
+                Assert.That(input.PalaceHandPrompt(false), Does.Contain("倒水"));
+                Mouse(true); yield return null;
+                Mouse(false); yield return null;
+                Assert.That(bucket.HasWater, Is.False, "The hand-selected ground receives the bucket water.");
+                Assert.That(bucket.PickedUpBy, Is.SameAs(player));
+                foreach (var puddle in Object.FindObjectsByType<Mess>(FindObjectsSortMode.None)) world.RemoveMess(puddle.Index);
+                bucket.SetFilled(true);
+                Assert.That(bucket.PourAt(player, player.transform.position + Vector3.forward * 4), Is.False, "Out-of-reach surface requests are rejected.");
+                Assert.That(bucket.HasWater, Is.True);
+                bucket.ApplySharedRest(new Vector3(5, 31, 5), Quaternion.identity);
+                yield return new WaitForSeconds(.55f);
+
+                var wrench = Object.FindFirstObjectByType<Wrench>();
+                wrench.Take(player); yield return null;
+                repairObject = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                repairObject.transform.position = contact + player.transform.forward * .04f;
+                repairObject.transform.localScale = Vector3.one * .14f;
+                var repair = repairObject.AddComponent<RepairPoint>();
+                repair.Config = Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(p => p.Config != null && p.Config.RequiredTool == RepairToolKind.Wrench).Config;
+                repair.HitArea = repairObject.GetComponent<Collider>();
+                Assert.That(repair.Break(), Is.True);
+                yield return Reach();
+                Assert.That(repair.State, Is.EqualTo(RepairState.Broken));
+                yield return Confirm(repair);
+                Assert.That(repair.State, Is.EqualTo(RepairState.Repairing));
+                Assert.That(wrench.PickedUpBy, Is.SameAs(player));
+                repair.Advance(repair.Config.Duration);
+                Assert.That(repair.State, Is.EqualTo(RepairState.Normal));
+                repairObject.SetActive(false);
+                wrench.ApplySharedRest(new Vector3(5, 31, 4), Quaternion.identity);
+                yield return new WaitForSeconds(.55f);
+
+                var mop = Object.FindFirstObjectByType<Mop>();
+                Assert.That(mop, Is.Not.Null, "Palace supplies a usable mop.");
+                mop.Take(player); yield return null;
+                int index = world.AddMess(MessKind.Dropping, new Vector3(contact.x, 30.1f, .30f));
+                var mess = Object.FindObjectsByType<Mess>(FindObjectsSortMode.None).Single(m => m.Index == index);
+                // Cleaning targets use the existing pooled Mess, which intentionally has no collider.
+                Mouse(true); yield return null;
+                Mouse(true, new Vector2(0, -95)); yield return null;
+                Mouse(false); yield return null;
+                Assert.That(input.PalaceHandPrompt(false), Does.Contain("清洁"));
+                Mouse(true); yield return new WaitForSeconds(.3f);
+                Assert.That(input.CleaningProgress, Is.GreaterThan(.01f));
+                Mouse(false); yield return null;
+                Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.None));
+                Assert.That(mess.gameObject.activeSelf, Is.True, "Release interrupts cleaning without removing the mess.");
+                Mouse(true); yield return new WaitForSeconds(NeedsRules.CleaningSeconds + .3f);
+                Assert.That(mess.gameObject.activeSelf, Is.False);
+                Assert.That(mop.PickedUpBy, Is.SameAs(player));
+                Mouse(false); yield return null;
+            }
+            finally
+            {
+                input.enabled = false;
+                InputSystem.RemoveDevice(mouse);
+                settings.updateMode = updateMode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editorInput;
+                Object.Destroy(floor); Object.Destroy(fixture);
+                if (tapObject != null) Object.Destroy(tapObject);
+                if (repairObject != null) Object.Destroy(repairObject);
+            }
+        }
+
         [UnityTest]
         public IEnumerator TenMinutesRandomInitialFaultsAndNoLegacyEvents()
         {
@@ -50,7 +725,17 @@ namespace NatureCalls.Tests
                 lastEnd=round.ObserverStarts[i]+round.ObserverDurations[i];
             }
             Assert.That(round.ObserverStarts.Distinct().Count(),Is.EqualTo(round.PlannedVisits));
-            Assert.That(MatchContext.Versus,Is.False);Assert.That(Object.FindFirstObjectByType<VersusHud>(),Is.Null);
+            Assert.That(MatchContext.Versus, Is.False);
+            var bodyHud = Object.FindFirstObjectByType<VersusHud>();
+            Assert.That(bodyHud, Is.Not.Null);
+            Assert.That(bodyHud.GetComponentInChildren<IntestineGauge>(), Is.Not.Null);
+            Assert.That(bodyHud.transform.Find("Timer"), Is.Null, "Palace only reuses the body gauges.");
+            var bladderFill = bodyHud.transform.Find("Body/Bladder/Urine").GetComponent<UnityEngine.UI.Image>();
+            var previousFill = bladderFill.fillAmount;
+            player.GetComponent<PlayerNeeds>().SetVersusState(85, 55);
+            yield return null;
+            yield return null;
+            Assert.That(bladderFill.fillAmount, Is.GreaterThan(previousFill));
             Assert.That(Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).All(p=>p.State==RepairState.Normal),Is.True);
             round.Advance(570);yield return null;
             Assert.That(Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).All(p=>p.State==RepairState.Broken),Is.True);
@@ -102,6 +787,26 @@ namespace NatureCalls.Tests
             Canvas.ForceUpdateCanvases();var target=RenderTexture.GetTemporary(1280,720,24);var camera=world.Camera.Output;var previous=camera.targetTexture;var active=RenderTexture.active;
             camera.targetTexture=target;camera.Render();RenderTexture.active=target;var image=new Texture2D(1280,720,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1280,720),0,0);image.Apply();File.WriteAllBytes("Artifacts/PalaceRuntime/"+name+".png",image.EncodeToPNG());
             camera.targetTexture=previous;RenderTexture.active=active;RenderTexture.ReleaseTemporary(target);Object.Destroy(image);
+        }
+        private void CaptureWalkingPose(string name)
+        {
+            var camera = world.Camera.Output;
+            var eye = camera.transform.position;
+            var view = camera.transform.rotation;
+            int mask = camera.cullingMask;
+            var feet = player.transform.position;
+            var offset = player.transform.right * 2.5f - player.transform.forward * .85f + Vector3.up * .8f;
+            try
+            {
+                camera.transform.SetPositionAndRotation(feet + offset, Quaternion.LookRotation(Vector3.up * .72f - offset));
+                camera.cullingMask |= 1 << NatureCalls.Camera.CameraController.LocalBodyLayer;
+                Capture(name);
+            }
+            finally
+            {
+                camera.transform.SetPositionAndRotation(eye, view);
+                camera.cullingMask = mask;
+            }
         }
     }
 }

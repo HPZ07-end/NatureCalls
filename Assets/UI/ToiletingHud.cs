@@ -46,7 +46,7 @@ namespace NatureCalls.UI
             if (world == null) world = FindFirstObjectByType<Playground>();
             var target = world != null && world.Camera != null ? world.Camera.Target : null;
             var input = target != null ? target.GetComponent<PlayerInput>() : null;
-            if (input == null) { Hide(); return; }
+            if (input == null || input.PalaceTrial) { Hide(); return; }
 
             var phase = input.Phase;
             var focusPrompt = input.FocusPrompt;
