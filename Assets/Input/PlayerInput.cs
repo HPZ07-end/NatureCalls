@@ -16,6 +16,7 @@ namespace NatureCalls.Input
     {
         private InputAction move, look, jump, toggle, urinate, interact, action, throwRoll, release;
         private readonly PalaceControls palace = new();
+        private PalaceGait gait;
         private PalaceControls.Hand carryingHand;
         private Item trialItem;
         private float pickupPendingUntil;
@@ -89,6 +90,7 @@ namespace NatureCalls.Input
         private void Awake()
         {
             movement = GetComponent<Movement>();
+            gait = PalaceGait.Ensure(gameObject);
             posture = GetComponent<Posture>();
             facilities = GetComponent<FacilitySync>();
             needsSync = GetComponent<NeedsSync>();
@@ -130,6 +132,14 @@ namespace NatureCalls.Input
             if (PalaceRound.Current?.Ended == true) { CancelPalaceInput(); return; }
             if (requested >= 0 && Time.time > requested + 2) requested = -1;
             RefreshAimPhase();
+            if (PalaceTrial && gait.Falling)
+            {
+                CancelPalaceInput();
+                if (Online) facilities.ReportPalaceGait(0, false, true);
+                else gait.Tick(0, false, true, Time.deltaTime);
+                movement.Move(Vector2.zero, Time.deltaTime);
+                return;
+            }
             if (!movement.Controlled)
             {
                 CancelPalaceInput();
@@ -178,6 +188,11 @@ namespace NatureCalls.Input
                     var displacement = palace.Step(keyboard, movement.transform.forward, Time.timeAsDouble, canStayStepping && (!crouch || IsToileting));
                     if (IsToileting) { if(!posture.IsResting) Shuffle(new Vector2(Vector3.Dot(displacement, movement.transform.right), Vector3.Dot(displacement, movement.transform.forward)), 1); TickPalaceToileting(Time.deltaTime); }
                     else movement.MovePalaceStep(displacement, Time.deltaTime);
+                    gait.PlayStepSound(palace.GaitSample);
+                    bool releasedFeet = keyboard?.aKey.isPressed != true && keyboard?.dKey.isPressed != true;
+                    if (Online) facilities.ReportPalaceGait(palace.GaitSample, gait.Eligible, releasedFeet);
+                    else gait.Tick(palace.GaitSample, gait.Eligible, releasedFeet, Time.deltaTime);
+                    if (gait.Falling) { CancelPalaceInput(); return; }
                     if (mouse != null && (wasCaptured || !CaptureMouse) && !movement.IsTraversing)
                         UpdatePalaceHands(mouse, delta);
                     return;
@@ -239,6 +254,8 @@ namespace NatureCalls.Input
             if (HoldingUrine || HoldingBowel) SetPalaceHolding(0);
             HoldingUrine = HoldingBowel = false;
             palace.Cancel();
+            if (gait != null && !gait.Falling) gait.State.Suspend();
+            if (Online && PalaceTrial) facilities.ReportPalaceGait(0, false, true);
             if (PalaceTrial && movement.Controlled) palace.RelaxHands(movement);
         }
 
@@ -474,6 +491,7 @@ namespace NatureCalls.Input
         }
         public bool TryToilet()
         {
+            if (movement.GaitFalling) return false;
             if (PalaceTrial) return TryStartPalaceToileting(false);
             if (needs != null && needs.Vomiting) return false;
             // Second C: the stool comes out now (looking down first is optional, it only shows the bowl).
@@ -500,6 +518,7 @@ namespace NatureCalls.Input
         }
         public bool TryUrinate()
         {
+            if (movement.GaitFalling) return false;
             if (PalaceTrial) return TryStartPalaceToileting(true);
             if(posture.IsResting)return false;
             if (needs != null && needs.Vomiting) return false;

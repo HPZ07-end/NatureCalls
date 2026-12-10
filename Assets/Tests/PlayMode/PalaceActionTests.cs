@@ -41,6 +41,35 @@ namespace NatureCalls.Tests
             var controller=player.GetComponent<CharacterController>();controller.enabled=false;player.transform.position=p;player.LookAt(target);controller.enabled=true;Physics.SyncTransforms();
         }
         [UnityTest]
+        public IEnumerator GaitFallBlocksMovementWaitsForClearanceAndRetainsItem()
+        {
+            var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.transform.position=new Vector3(0,30,0);floor.transform.localScale=new Vector3(10,.2f,10);
+            Place(new Vector3(0,30.1f,0),new Vector3(0,31,6));
+            for(int i=0;i<6;i++){player.Move(Vector2.zero,.02f);yield return null;}
+            var paper=Object.FindFirstObjectByType<PaperRoll>();paper.ApplySharedPickup(player);
+            var gait=player.GetComponent<PalaceGait>();
+            Assert.That(gait,Is.Not.Null);
+            for(int i=0;i<161;i++)gait.Tick(-1,true,false,.01f);
+            Assert.That(gait.Falling,Is.True);
+            var at=player.transform.position;
+            player.Move(Vector2.one,.2f);Assert.That(Vector3.Distance(Vector3.ProjectOnPlane(player.transform.position-at,Vector3.up),Vector3.zero),Is.LessThan(.001f));
+            Assert.That(player.Jump(),Is.False);Assert.That(input.TryToilet(),Is.False);Assert.That(input.TryUrinate(),Is.False);
+            var blocker=GameObject.CreatePrimitive(PrimitiveType.Cube);blocker.transform.position=player.transform.position+Vector3.up*1.6f;blocker.transform.localScale=new Vector3(1,.2f,1);Physics.SyncTransforms();
+            for(int i=0;i<300;i++)gait.Tick(0,false,true,.01f);
+            Assert.That(gait.Falling,Is.True);Assert.That(gait.FallSeconds,Is.EqualTo(1.05f));
+            Object.Destroy(blocker);yield return null;Physics.SyncTransforms();
+            foreach(var body in new[]{PlayerBodyType.Swift,PlayerBodyType.Balanced,PlayerBodyType.Tall})
+            {
+                player.GetComponent<PlayerAppearance>().SetBodyType(body);yield return null;
+                Assert.That(float.IsFinite(player.Body.position.y),Is.True);
+                var cameraGo=new GameObject("Gait inspection camera");var camera=cameraGo.AddComponent<UnityEngine.Camera>();camera.CopyFrom(world.Camera.Output);camera.enabled=false;camera.cullingMask|=1<<NatureCalls.Camera.CameraController.LocalBodyLayer;
+                camera.transform.position=player.transform.position+new Vector3(-2.8f,1.6f,-2.8f);camera.transform.LookAt(player.transform.position+Vector3.up*.6f);Capture(camera,"gait-fall-"+body);Object.Destroy(cameraGo);
+                Assert.That(paper.PickedUpBy,Is.SameAs(player));
+            }
+            for(int i=0;i<76;i++)gait.Tick(0,false,true,.01f);
+            Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.Zero);Object.Destroy(floor);
+        }
+        [UnityTest]
         public IEnumerator SitLieAndBathUseIndependentBodyPosesAndRestoreControl()
         {
             var appearance=player.GetComponent<PlayerAppearance>();

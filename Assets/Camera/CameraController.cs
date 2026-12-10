@@ -130,13 +130,13 @@ namespace NatureCalls.Camera
             if (localInput != null && localInput.PalaceTrial && !posture.IsResting)
             {
                 palaceCrouch = Mathf.MoveTowards(palaceCrouch, posture.IsSquatting ? 1 : 0, Time.deltaTime / .28f);
-                var eye = Target.transform.position + Vector3.up * Mathf.Lerp(EyeHeight, 1.05f, Mathf.SmoothStep(0, 1, palaceCrouch));
+                var eye = Target.transform.position + Vector3.up * (Mathf.Lerp(EyeHeight, 1.05f, Mathf.SmoothStep(0, 1, palaceCrouch)) - (Target.GetComponent<PalaceGait>()?.FallAmount ?? 0) * .95f);
                 float requested = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(40, 70, Target.Pitch));
                 palaceOverview = Mathf.SmoothDamp(palaceOverview, requested, ref palaceOverviewVelocity, .18f,
                     Mathf.Infinity, Mathf.Min(Time.unscaledDeltaTime, .05f));
                 // Keep horizontal heading and roll fixed as looking down reveals the body from above and behind.
                 float pitch = Target.Pitch <= 35 ? Target.Pitch : 35 + 30 * (1 - Mathf.Exp(-(Target.Pitch - 35) / 30));
-                var rotation = Quaternion.Euler(pitch, Target.transform.eulerAngles.y, 0);
+                var rotation = Quaternion.Euler(pitch, Target.transform.eulerAngles.y, -(Target.GetComponent<PalaceGait>()?.Lean ?? 0) * 4);
                 var center = Target.transform.position + Vector3.up * Mathf.Lerp(.72f, .48f, palaceCrouch);
                 var overview = center - rotation * Vector3.forward * Mathf.Lerp(2.8f, 2.3f, palaceCrouch);
                 Eye.SetPositionAndRotation(Vector3.Lerp(eye, overview, palaceOverview), rotation);

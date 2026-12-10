@@ -50,7 +50,7 @@ namespace NatureCalls.Network
             Facilities.Current?.ApplyAllFacilityState();
         }
 
-        private Facilities ServerFacilities() => IsServer && Map.PalaceRound.Current?.Ended!=true ? Facilities.Current : null;
+        private Facilities ServerFacilities() => IsServer && Map.PalaceRound.Current?.Ended!=true && GetComponent<PalaceGait>()?.Falling != true ? Facilities.Current : null;
 
         /// <summary>Generic online request for a provider interactable (see Facilities.SharedInteractables). The server re-checks CanInteract.</summary>
         public bool RequestInteract(IInteractable interactable)
@@ -548,7 +548,7 @@ namespace NatureCalls.Network
             if (!IsServer || rpc.Receive.SenderClientId != OwnerClientId) return;
             if (!held) { cleaningIndex = -1; return; }
             var world = FindFirstObjectByType<Map.Playground>();
-            if (world == null || index < 0 || index >= world.Messes.Count || world.Messes[index] == null || !world.Messes[index].CanClean(movement))
+            if (ServerFacilities() == null || world == null || index < 0 || index >= world.Messes.Count || world.Messes[index] == null || !world.Messes[index].CanClean(movement))
             { cleaningIndex = -1; return; }
             if (cleaningIndex != index) { cleaningIndex = index; cleaningBegan = Time.time; }
             cleaningHeartbeat = Time.time;
@@ -566,7 +566,7 @@ namespace NatureCalls.Network
         }
         private void Update()
         {
-            if (IsSpawned) { ReportFlights(); TickCleaning(); TickPalaceWater(); TickPalaceWipe();
+            if (IsSpawned) { TickPalaceGait(); ReportFlights(); TickCleaning(); TickPalaceWater(); TickPalaceWipe();
                 if (IsServer && activeMode != 0 && Time.time - began > NeedsRules.ToiletingSeconds + 5) ClearUse();
             }
         }

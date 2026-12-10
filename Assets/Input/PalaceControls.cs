@@ -64,6 +64,7 @@ namespace NatureCalls.Input
         private bool leftDown, rightDown, forwardDown, backwardDown;
         internal bool Reversing { get; private set; }
         internal int Foot { get; private set; }
+        internal int GaitSample => Foot == 0 ? 0 : Foot * (landingStart < 0 ? 1 : 2);
         internal Vector3 StepDirection { get; private set; }
         internal float FootReach { get; private set; }
         internal float FootLift { get; private set; }

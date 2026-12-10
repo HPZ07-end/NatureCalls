@@ -143,6 +143,29 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator PalaceUnequalKeyboardStepsFallAndRecover()
+        {
+            var input=player.GetComponent<PlayerInput>();var keyboard=InputSystem.AddDevice<Keyboard>();
+            var settings=InputSystem.settings;var mode=settings.updateMode;var background=settings.backgroundBehavior;var editor=settings.editorInputBehaviorInPlayMode;var capture=Time.captureDeltaTime;
+            settings.updateMode=InputSettings.UpdateMode.ProcessEventsManually;settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;Time.captureDeltaTime=.01f;
+            var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.transform.position=new Vector3(0,30,0);floor.transform.localScale=new Vector3(50,.2f,50);
+            void Keys(params Key[] keys){InputSystem.Update();InputState.Change(keyboard,new KeyboardState(keys));keyboard.MakeCurrent();}
+            IEnumerator Frames(int count){for(int i=0;i<count;i++)yield return null;}
+            IEnumerator Step(Key key,int count){Keys(key);yield return Frames(count);Keys();yield return Frames(16);}
+            try
+            {
+                Place(new Vector3(0,30.1f,0),new Vector3(0,31,10));input.CaptureMouse=false;input.enabled=true;Keys();yield return Frames(6);
+                var gait=player.GetComponent<PalaceGait>();
+                for(int i=0;i<6;i++){yield return Step(Key.A,20);yield return Step(Key.D,55);}
+                Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.InRange(92,99));
+                yield return Step(Key.A,20);yield return Step(Key.D,55);Assert.That(gait.Falling,Is.True);
+                var at=player.transform.position;Keys(Key.A,Key.D);yield return Frames(30);Assert.That(Vector3.ProjectOnPlane(player.transform.position-at,Vector3.up).magnitude,Is.LessThan(.002f));
+                Keys();yield return Frames(200);Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.Zero);
+            }
+            finally { input.enabled=false;Time.captureDeltaTime=capture;settings.updateMode=mode;settings.backgroundBehavior=background;settings.editorInputBehaviorInPlayMode=editor;InputSystem.RemoveDevice(keyboard);Object.Destroy(floor); }
+        }
+
+        [UnityTest]
         public IEnumerator PalaceWalkingMeasuresStrideCadenceAndLanding()
         {
             var input = player.GetComponent<PlayerInput>();

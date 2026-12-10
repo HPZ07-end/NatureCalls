@@ -1,0 +1,41 @@
+# Palace 步态失衡实现与验证
+
+2026-12-10，任务起点 `3f00e7d9b66f620b4c5c33a69347742aeb3dcbad`，公共 `origin/dev` 为 `eed85bf5dec793134f7d22bf3493bd02654838d4`。开始任务已 fetch，并确认公共 Glossary 自已记录确认点无变化。领域规则以 [Glossary](../../GLOSSARY.md) 中 Slipping 的 Palace 扩展为准。
+
+## 实现
+
+采用既有 Slipping 和 Palace 步态名称，不新建另一套姿态语义。`PalaceGaitState` 是 Player 内的普通 C# 状态，未提取新 Core 架构；`PalaceGait` 连接表现与碰撞净空。现有 `PalaceControls` 只向判定提供真正被接受的步态阶段：左右脚按住、左右脚落地、双脚落稳。预存窗口不作为按住时间，超长按住不补走步幅。
+
+每两次相反脚落稳后结算一组，单脚计时上限 0.60 秒、0.08 秒容错、偏差每秒 60 点、协调一组恢复 12 点，停稳 0.40 秒后每秒恢复 25 点。单脚支撑 1.20 秒警告、1.60 秒倒地。按住阶段与落地阶段分开计时；第一步不作两脚比较。方向仍锁定起步朝向，前进后退规则相同。
+
+倒地采用可见模型侧倒和手臂展开，不搬动玩家根节点或关闭碰撞胶囊；镜头降低且侧倾不超过 4°。胶囊保持原站立占地，阻止倒地穿墙、向墙另一侧位移；起身前和起身期间检查站立净空，受阻保留倒地状态。模型仍保留自身骨骼与体型。落脚使用运行时生成的短触地音，踉跄时音调降低，无新增第三方音频。手中物品继续沿既有持物骨骼表现，不主动掉落。
+
+倒地停止手脚输入，维修 CanWork、污物 CanClean、自动擦拭和服务器设施入口均拒绝倒地玩家；服务器立即停止清洁、擦拭、接注水。急迫值、湿地与体型参数不加入新的平衡倍率，不增加污染或镇定值扣除。
+
+联机沿用 `FacilitySync`，新增所有者 RPC 和服务器写入的 NetworkVariable；客户端发送阶段变化及 50 毫秒心跳，不发送自定平衡分数、按住秒数或倒地结果。服务器验证 Palace、阶段范围、姿态、如厕、穿越及交替步态，以自己的帧时间累计；250 毫秒无心跳即放弃未完成的步组。倒地阶段由服务器继续推进并同步，失焦不能取消已触发的倒地。其他地图不运行此判定。
+
+## 验证
+
+规则 EditMode 首轮 4/4 通过，证据 `Artifacts/20261209T191116Z-5612de-test-editmode/results.xml`。新增真实 A/D 不等时输入、实际碰撞/净空、持物与三体型验证，以及本机 Host 服务器计时/操作拒绝回归；最终扩大回归 25/25 通过（`Artifacts/20261210T035051Z-87b403-test-playmode/results.xml`），覆盖 PalaceRoundTests、PalaceActionTests、Host 道具与维修；完整 EditMode 85/85（`Artifacts/20261209T191941Z-2084f6-test-editmode/results.xml`）。Validate 通过（`Artifacts/20261210T035516Z-1155d7-validate/validate.ok`），Python 48/48、diff --check 通过。仓库检查仅报告任务前已有 `work/pr50-merge/` 缺失文件。已检查三体型倒地截图 `Artifacts/PalaceActions/gait-fall-{Swift,Balanced,Tall}.png`。
+
+真人手感、双设备 Host/Client、远程专用服务器、新 Player 构建与部署尚未执行；单进程 Host 不替代双设备测试。只创建草稿 PR，不合并，不伪造其他成员 Review。
+
+## Semantic Diff
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/Player/Posture/Slipping
+- NatureCalls/Infrastructure/Input
+
+Removed:
+- none
+
+Reason:
+- Palace 交替步态增加确定性的失衡、纠偏、停步恢复、单脚超时与倒地接管；Slipping 扩展至干地上的步态失衡。
+
+Human Approval:
+- 本会话用户在完整数值与实现方案后明确回复“好的，实现上述完整方案，完成提交github并pr”（2026-12-10）。

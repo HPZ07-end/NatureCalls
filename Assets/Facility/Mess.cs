@@ -36,7 +36,7 @@ namespace NatureCalls.Facility
         public bool CanClean(Movement player)
         {
             if (Map.PalaceRound.Current != null && Kind == MessKind.Backflow && !Rinsed) return false;
-            if (player == null || Item.FindCarriedBy(player) is not Mop) return false;
+            if (player == null || player.GaitFalling || Item.FindCarriedBy(player) is not Mop) return false;
             var delta = Vector3.ProjectOnPlane(transform.position - player.transform.position, Vector3.up);
             return delta.magnitude <= NeedsRules.InteractionDistance && (delta.magnitude < .15f || Vector3.Dot(player.transform.forward, delta.normalized) >= NeedsRules.CleaningFacingCosine);
         }

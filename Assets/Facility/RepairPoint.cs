@@ -46,7 +46,7 @@ namespace NatureCalls.Facility
             Vector3.Distance(player.ViewOrigin, HitArea.ClosestPoint(player.ViewOrigin)) <= Distance;
         private bool CanWork(Movement player) => InReach(player) && Config.Accepts(Item.FindCarriedBy(player)) &&
             player.gameObject.activeInHierarchy && player.GetComponent<PlayerNeeds>()?.Vomiting != true &&
-            player.GetComponent<PlayerNeeds>()?.Toileting != true && !player.IsTraversing;
+            player.GetComponent<PlayerNeeds>()?.Toileting != true && !player.IsTraversing && !player.GaitFalling;
         public override bool CanInteract(InteractionContext context) => !context.Busy && State != RepairState.Normal && InReach(context.Player);
         public override string Prompt(InteractionContext context) => State == RepairState.Repairing ? "正在维修" :
             !Config.Accepts(Item.FindCarriedBy(context.Player)) ? "需要工具：" + Config.RequiredTool : "E  " + Config.ActionLabel;

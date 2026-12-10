@@ -1197,6 +1197,16 @@ namespace NatureCalls.Tests
                 Assert.That(Facilities.Current.TryGetShared(seat,0,out var occupancy),Is.True);Assert.That(occupancy.Owner,Is.EqualTo(avatar.OwnerClientId+1));
                 Assert.That(sync.RequestInteract(seat),Is.True);yield return new WaitForSeconds(.8f);
                 Assert.That(seat.Occupant,Is.Null);Assert.That(avatar.SharedPosture.Value,Is.EqualTo(PostureState.Standing));
+                var gaitInput=avatar.GetComponent<NatureCalls.Input.PlayerInput>();gaitInput.enabled=false;
+                float gaitUntil=Time.time+1.7f;
+                while(Time.time<gaitUntil){sync.ReportPalaceGait(-1,true,false);yield return null;}
+                var gait=movement.GetComponent<PalaceGait>();Assert.That(gait.Falling,Is.True,"Server clock triggers long-support fall.");
+                Assert.That(gait.FallSide,Is.EqualTo(-1));
+                Assert.That(sync.RequestInteract(seat),Is.True);yield return null;Assert.That(seat.Occupant,Is.Null,"Authority refuses interaction while down.");
+                float recoverUntil=Time.time+3;
+                while(gait.Falling && Time.time<recoverUntil){sync.ReportPalaceGait(0,false,true);yield return null;}
+                Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.Zero);
+                gaitInput.enabled=true;
                 var cabinet=Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None).First(c=>c.transform.position.y>1);
                 point=cabinet.transform.position+cabinet.transform.forward*.8f;point.y=1.84f;yield return Teleport(movement,point);
                 Assert.That(sync.RequestInteract(cabinet),Is.True);yield return new WaitForSeconds(.5f);Assert.That(cabinet.IsOpen,Is.True);
