@@ -682,7 +682,7 @@ namespace NatureCalls.Editor
 
         // ---- uGUI helpers ----
 
-        private static readonly Font UiFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        private static readonly Font UiFont = NatureCalls.UI.HandwritingFont.Shared;
         private static Sprite BuiltinSprite(string name) => AssetDatabase.GetBuiltinExtraResource<Sprite>("UI/Skin/" + name);
 
         private static RectTransform MakeRect(string name, Transform parent)

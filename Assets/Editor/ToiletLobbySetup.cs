@@ -160,7 +160,7 @@ namespace NatureCalls.Editor
             Place(rect, at, new Vector2(780, 70)); rect.GetComponent<Image>().color = Color.clear;
             var text = new GameObject("Label", typeof(RectTransform), typeof(Text)).GetComponent<Text>(); text.transform.SetParent(rect, false);
             text.rectTransform.anchorMin = Vector2.zero; text.rectTransform.anchorMax = Vector2.one; text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
-            text.text = label; text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); text.fontSize = 36; text.alignment = TextAnchor.MiddleCenter;
+            text.text = label; text.font = NatureCalls.UI.HandwritingFont.Shared; text.fontSize = 36; text.alignment = TextAnchor.MiddleCenter;
             text.raycastTarget = false; return rect.GetComponent<Button>();
         }
         private static void Place(RectTransform rect, Vector2 at, Vector2 size) { rect.anchorMin = rect.anchorMax = new Vector2(.5f, 1); rect.pivot = new Vector2(.5f, 1); rect.anchoredPosition = at; rect.sizeDelta = size; }

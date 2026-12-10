@@ -7,6 +7,7 @@ namespace NatureCalls.Facility
     {
         [SerializeField] private Pipe pipe;
         public Pipe ConnectedPipe => pipe;
+        public PalacePipe Plumbing;
         public void SetPipe(Pipe value) => pipe = value;
         public bool IsBroken { get; set; }
         public FixtureSwitch SupplySwitch;
@@ -14,7 +15,7 @@ namespace NatureCalls.Facility
         public bool HasWater(Movement player) => water.Contains(player);
         public override float Distance => Interaction.ReachDistance;
         public System.Collections.Generic.IEnumerable<IInteractable> Interactables { get { yield return this; } }
-        public override bool CanInteract(InteractionContext context) => Interaction.InReach(context, transform) && !IsBroken &&
+        public override bool CanInteract(InteractionContext context) => Interaction.InReach(context, transform) && !IsBroken && (Plumbing==null || Plumbing.Supplied && !Plumbing.InletFault) &&
             (pipe == null || pipe.HasSupply) && (SupplySwitch == null || SupplySwitch.IsOn) && (Item.FindCarriedBy(context.Player) is Bucket ||
                 RoleRegistry.IsSaboteur(context.Player) || context.Player.GetComponent<PlayerNeeds>()?.HandsDirty == true);
         public override string Prompt(InteractionContext context) => Map.PalaceRound.Current != null && Item.FindCarriedBy(context.Player) is Bucket fill ? $"按住接水 · {fill.WaterLitres:0.0}/3 L" : Item.FindCarriedBy(context.Player) is Bucket bucket
@@ -43,6 +44,7 @@ namespace NatureCalls.Facility
                 else water.Add(context.Player);
                 return true;
             }
+            if(Plumbing!=null) Plumbing.AddWaste(NatureCalls.Plumbing.PlumbingConstants.SinkWasteLoad, true);
             context.Player.GetComponent<PlayerNeeds>()?.WashHands(); return true;
         }
         public void Backflow() => MessSinkRegistry.Current?.AddMess(Core.MessKind.Backflow, transform.position);

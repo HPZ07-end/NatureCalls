@@ -14,8 +14,8 @@ namespace NatureCalls.Facility
         public System.Collections.Generic.IEnumerable<IInteractable> Interactables { get { yield return this; } }
         public override Vector3 AimPoint => transform.position;
         public override bool CanInteract(InteractionContext context) => Toilet != null && context.Player != null && Vector3.Distance(context.Player.transform.position, transform.position) <= Distance &&
-            !Toilet.IsBroken && (Toilet.ConnectedPipe == null || Toilet.ConnectedPipe.HasSupply) && (!Toilet.IsOccupied || Toilet.Occupant == context.Player);
-        public override string Prompt(InteractionContext context) => Map.PalaceRound.Current != null ? "按住蓄力，松开冲水 · " + Toilet.WaterPrompt : "E  冲水";
+            !Toilet.IsBroken && (Map.PalaceRound.Current != null || Toilet.ConnectedPipe == null || Toilet.ConnectedPipe.HasSupply) && (Toilet.Plumbing==null || !Toilet.Plumbing.HandleFault) && (!Toilet.IsOccupied || Toilet.Occupant == context.Player);
+        public override string Prompt(InteractionContext context) => Map.PalaceRound.Current != null ? "按住蓄力，松开冲水" : "E  冲水";
         public override bool Perform(InteractionContext context)
         {
             if (!CanInteract(context)) return false;

@@ -1,3 +1,11 @@
+2026-12-10 检修镜头/手写字体/选中状态/观察者低语：新增 PalacePresentationTests 检查低头后进入检修夹层的实际输出镜头及返回、全部 UGUI 共用字库、中文关键字形、状态必须选择及取纸自动收起、低语单次触发与非静音 PCM。完整 EditMode 90/90、Palace/维修/Host/大厅文字 PlayMode 41/41、Python 48/48、生成/Validate 通过；已检查换装和大厅手写字体截图。[证据与限制](design/palace-presentation.md)。
+
+2026-12-10 Palace 下蹲与反馈：真实 Ctrl/A 输入覆盖三体型下蹲开柜后起身、低顶受阻可移动及移除后起身；验证无可见交互标记、文字切换及实际维修；柜门、冲水、拾取、观察者音效各触发一次、重复状态不重播且 PCM 非静音。完整 EditMode 90/90、相关 PlayMode 36/36、Python 48/48、生成/Validate 通过。[验证记录](design/palace-interaction-feedback.md)。
+
+2026-12-10 Palace 夹层截图修复：新增单入口、关板拒绝穿越、开板后内外可达扶手、返回关板、六方向实体封闭和结构灰盒 Renderer 隐藏断言；复查原楼梯和巡逻/服务路线。生成/Validate、完整 EditMode 90/90、Palace/维修/Host PlayMode 34/34 通过，实际木地板和墙板渲染已检查。详见 [夹层修复验收](design/palace-plumbing.md)。
+
+2026-12-10 Palace 统一供排水：新增守恒、下游容量、分级隔离、关水余水冲洗、独占维修与中断、只读客户端、Swift 入井/返回及其他体型拒绝；更新原有水桶回归为实际供水步进。完整 EditMode 90/90、Palace/维修/Host PlayMode 33/33、生成/Validate、Python 48/48 通过。详见 [供排水实现与证据](design/palace-plumbing.md)，真人与双设备未验收。
+
 2026-12-10 步态修订：失衡改为有效起步间隔，撤销按住时长和单脚超时判定。规则检查等间隔但不等按住时长、长按不摔、绝对/比例容错、连续节奏失衡、停步重置与恢复。真实虚拟键鼠和 Host RPC 使用 0.30/0.70 秒起步间隔，详见 [步态失衡](design/palace-gait-balance.md)。
 
 2026-12-10 Palace 步态失衡：PalaceGaitTests 覆盖时差容错、偏移/反向抵消、停稳恢复、单脚警告与倒地/净空/保护；PlayMode 使用真实虚拟 A/D 输入完成七组长短步触发，并检查倒地停止、持纸保留、三体型与净空等待。Host 经真实 FacilitySync RPC 验证服务器长按计时、倒地拒绝坐椅及恢复。完整 EditMode 85/85，Palace/Host 最终 PlayMode 25/25，Python 48/48；证据和未验收项见 [步态失衡](design/palace-gait-balance.md)。

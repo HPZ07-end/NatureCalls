@@ -76,7 +76,7 @@ namespace NatureCalls.Network
             world = FindFirstObjectByType<Map.Playground>();
             if (world != null)
             {
-                TraversalSources = world.GetComponentsInChildren<MonoBehaviour>().OfType<ITraversalFacility>()
+                TraversalSources = world.gameObject.scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<MonoBehaviour>(true)).OfType<ITraversalFacility>()
                     .OrderBy(access => ((MonoBehaviour)access).name).ToArray();
                 // Every facility in the map scene, not only under the Playground root (stalls and urinals are scene roots).
                 var owners = world.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MonoBehaviour>(true))

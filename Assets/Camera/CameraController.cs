@@ -127,7 +127,12 @@ namespace NatureCalls.Camera
         {
             if (Target == null) return;
             Brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, TransitionDuration);
-            if (localInput != null && localInput.PalaceTrial && !posture.IsResting)
+            if (localInput != null && localInput.PalaceTrial && (Target.IsCrawling || Target.IsTraversing))
+            {
+                palaceOverview=palaceOverviewVelocity=palaceCrouch=0;
+                Eye.SetPositionAndRotation(Target.ViewOrigin,Target.ViewRotation);
+            }
+            else if (localInput != null && localInput.PalaceTrial && !posture.IsResting)
             {
                 palaceCrouch = Mathf.MoveTowards(palaceCrouch, posture.IsSquatting ? 1 : 0, Time.deltaTime / .28f);
                 var eye = Target.transform.position + Vector3.up * (Mathf.Lerp(EyeHeight, 1.05f, Mathf.SmoothStep(0, 1, palaceCrouch)) - (Target.GetComponent<PalaceGait>()?.FallAmount ?? 0) * .95f);
@@ -153,7 +158,7 @@ namespace NatureCalls.Camera
                 Eye.SetPositionAndRotation(Target.transform.position + Vector3.up * 1.05f, Target.ViewRotation);
             else
             {
-                var eye = posture.IsResting ? Target.ViewOrigin : Target.transform.position + Vector3.up * (Target.IsCrawling ? .63f : EyeHeight);
+                var eye = posture.IsResting ? Target.ViewOrigin : Target.transform.position + Vector3.up * (Target.IsCrawling ? Target.ViewOrigin.y-Target.transform.position.y : EyeHeight);
                 Eye.SetPositionAndRotation(eye, Target.ViewRotation);
             }
             bool seated = Target.Aiming || (posture.IsSquatting && Target.Seat != null);

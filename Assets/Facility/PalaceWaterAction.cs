@@ -11,7 +11,7 @@ namespace NatureCalls.Facility
         {
             if (!CanHold(target, context)) return;
             if (Item.FindCarriedBy(context.Player) is not Bucket bucket) return;
-            if (target is Sink) bucket.AddWater(Mathf.Min(.05f, seconds));
+            if (target is Sink sink) {if(sink.Plumbing!=null)sink.Plumbing.FillBucket(bucket,Mathf.Min(.05f, seconds));else bucket.AddWater(Mathf.Min(.05f, seconds));}
             else if (target is Toilet toilet) toilet.FillFrom(bucket, Mathf.Min(.05f, seconds));
         }
     }

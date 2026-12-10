@@ -25,7 +25,7 @@ namespace NatureCalls.Player
         public Vector2 LastMoveInput { get; private set; }
         public bool IsTraversing { get; private set; }
         public bool IsCrawling => posture.IsCrawling;
-        private const float CrawlingHeight = .85f;
+        private float CrawlingHeight => Map.PalaceRound.Current!=null && Profile.ReachHeight<1.8f ? .50f : .85f;
         private const float CrawlingSpeed = 1.8f;
         private const float CrawlingStep = .08f;
         public float Pitch { get; private set; }
@@ -34,7 +34,7 @@ namespace NatureCalls.Player
         /// <summary>Eye heights matching the first-person camera rig (CameraController.EyeHeight and its crawl height).</summary>
         public const float StandingEyeHeight = 1.65f, CrawlingEyeHeight = .63f;
         public Vector3 ViewOrigin => posture != null && posture.IsResting && GetComponent<FurniturePose>() is FurniturePose rest && rest.Active
-            ? rest.EyePosition : transform.position + Vector3.up * (IsCrawling ? CrawlingEyeHeight : IsPalaceCrouching ? 1.05f : StandingEyeHeight);
+            ? rest.EyePosition : transform.position + Vector3.up * (IsCrawling ? (Map.PalaceRound.Current!=null && Profile.ReachHeight<1.8f ? .38f : CrawlingEyeHeight) : IsPalaceCrouching ? 1.05f : StandingEyeHeight);
         private bool IsPalaceCrouching => posture.IsSquatting && Seat == null && Map.PalaceRound.Current != null;
         /// <summary>The first-person view ray, valid in the same frame as a look change (the camera follows it in LateUpdate).</summary>
         public Ray ViewRay => new Ray(ViewOrigin, ViewRotation * Vector3.forward);
@@ -48,7 +48,7 @@ namespace NatureCalls.Player
         private Vector3 bodyGroundedLocalPosition;
         private bool bodyGroundingPending;
         private bool usesRiggedBody;
-        private float standingStep;
+        private float standingStep, standingRadius;
         private Vector3 planarVelocity;
         /// <summary>The toilet anchor the player is seated at, or null.</summary>
         public Transform Seat { get; private set; }
@@ -63,7 +63,7 @@ namespace NatureCalls.Player
             // Enable physics only when ownership and the initial transform are ready.
             controller.enabled = false;
             posture = GetComponent<Posture>();
-            standingStep = controller.stepOffset;
+            standingStep = controller.stepOffset;standingRadius=controller.radius;
             usesRiggedBody = GetComponent<PlayerAppearance>()?.HasRiggedBody == true;
             if (Body != null)
             {
@@ -78,6 +78,7 @@ namespace NatureCalls.Player
         private void Start() { if (startControlled && !Controlled) SetControl(true); }
         private void LateUpdate()
         {
+            RefreshVentPosture();
             if (!bodyGroundingPending || Body == null || posture.IsSquatting) return;
             bodyGroundingPending = false;
             Body.localPosition = bodyBaseLocalPosition;
@@ -128,10 +129,10 @@ namespace NatureCalls.Player
             if (MovementEffectRegistry.ForcedInput(this, ref direction)) { LastMoveInput = direction; LastInputMagnitude = direction.magnitude; }
             var startPosition = transform.position;
             var effect = MovementEffectRegistry.Combine(this);
-            var movement = (posture.IsSquatting || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
+            var movement = (posture.IsSquatting && !IsPalaceCrouching || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
             var speed = (posture.IsCrawling ? CrawlingSpeed : speedOverride) * Profile.MoveSpeedScale * effect.SpeedMultiplier;
             movement = Vector3.ClampMagnitude(movement, 1) * speed;
-            planarVelocity = effect.Acceleration > 0 && !posture.IsSquatting && !Immobile && !GaitFalling
+            planarVelocity = effect.Acceleration > 0 && (!posture.IsSquatting || IsPalaceCrouching) && !Immobile && !GaitFalling
                 ? Vector3.MoveTowards(planarVelocity, movement, effect.Acceleration * deltaTime) : movement;
             verticalSpeed = controller.isGrounded && verticalSpeed <= 0 ? -2 : Mathf.Max(verticalSpeed - 20 * deltaTime, -30);
             controller.Move((planarVelocity + Vector3.up * verticalSpeed) * deltaTime);
@@ -159,7 +160,7 @@ namespace NatureCalls.Player
 
         internal bool Traverse(Vector3[] route, float seconds)
         {
-            if (!Controlled || IsTraversing || Immobile || GaitFalling || posture.State != PostureState.Standing) return false;
+            if (!Controlled || IsTraversing || Immobile || GaitFalling || posture.State != PostureState.Standing && !posture.IsCrawling) return false;
             StartCoroutine(FollowTraversal(route, seconds));
             return true;
         }
@@ -209,6 +210,7 @@ namespace NatureCalls.Player
             if(state==PostureState.Standing)RestLookYaw=0;
             bool squat = state == PostureState.Squatting;
             bool crawl = state == PostureState.Crawling;
+            if(Map.PalaceRound.Current!=null)controller.radius=crawl && Profile.ReachHeight<1.8f?.18f:standingRadius;
             controller.height = crawl ? CrawlingHeight : squat ? SquattingHeight : StandingHeight;
             controller.center = new Vector3(0, controller.height / 2, 0);
             controller.stepOffset = crawl ? CrawlingStep : standingStep;
@@ -218,7 +220,7 @@ namespace NatureCalls.Player
                 Body.localPosition = bodyGroundedLocalPosition;
             }
             if (Body != null)
-                Body.localScale = Vector3.Scale(bodyBaseLocalScale, new Vector3(1, crawl ? .43f : squat && !usesRiggedBody ? .56f : 1, 1));
+                Body.localScale = Vector3.Scale(bodyBaseLocalScale, new Vector3(1, crawl ? (Map.PalaceRound.Current!=null && Profile.ReachHeight<1.8f ? .32f : .43f) : squat && !usesRiggedBody ? .56f : 1, 1));
             if (!squat && Seat != null)
             {
                 // Stand up where the player was before sitting: the seat itself sits against the bowl.
@@ -251,9 +253,9 @@ namespace NatureCalls.Player
 
         public bool HasStandingClearance()
         {
-            float radius = controller.radius - .01f;
+            float radius = Mathf.Max(.01f, standingRadius - .01f);
             var feet = transform.position;
-            var lower = feet + Vector3.up * (CrawlingHeight - radius);
+            var lower = feet + Vector3.up * (radius + .02f);
             var upper = feet + Vector3.up * (StandingHeight - radius);
             foreach (var hit in Physics.OverlapCapsule(lower, upper, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 if (!hit.transform.IsChildOf(transform) && !Physics.GetIgnoreCollision(controller, hit))

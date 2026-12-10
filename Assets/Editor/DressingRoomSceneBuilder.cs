@@ -178,7 +178,7 @@ namespace NatureCalls.Editor
         private static void AddHints(Transform parent, NatureCalls.Map.Playground world, LobbyController lobby)
         {
             var text = new GameObject("Dressing Room Interaction Hint", typeof(RectTransform), typeof(Text)).GetComponent<Text>(); text.transform.SetParent(parent, false);
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); text.fontSize = 24; text.alignment = TextAnchor.MiddleCenter; text.color = Color.white; text.raycastTarget = false;
+            text.font = NatureCalls.UI.HandwritingFont.Shared; text.fontSize = 24; text.alignment = TextAnchor.MiddleCenter; text.color = Color.white; text.raycastTarget = false;
             text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(.5f, 0); text.rectTransform.pivot = new Vector2(.5f, 0);
             text.rectTransform.anchoredPosition = new Vector2(0, 24); text.rectTransform.sizeDelta = new Vector2(1100, 88);
             text.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1, -1);

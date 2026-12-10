@@ -69,7 +69,7 @@ namespace NatureCalls.UI
 
         private void Awake()
         {
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = NatureCalls.UI.HandwritingFont.Shared;
             palace = PalaceRound.Current != null;
             canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = palace ? RenderMode.ScreenSpaceCamera : RenderMode.ScreenSpaceOverlay;
