@@ -19,13 +19,15 @@ namespace NatureCalls.Input
             internal float Travel;
             internal bool Pressed;
             internal bool Dragged;
-            internal bool Wiped;
-            internal float WipeTravel;
             internal bool Visible;
             internal bool Initialized;
             internal IInteractable Target;
             internal IInteractable Contact;
             internal IInteractable HoldTarget;
+            internal IInteractable WaterTarget;
+            internal float WaterSince, WaterNext, PlungeTravel;
+            internal int PlungeDirection;
+            internal bool PlungeDown;
             internal Mess CleanTarget;
             internal Vector3? PourPoint;
             internal Collider Rail;
@@ -62,6 +64,7 @@ namespace NatureCalls.Input
         private bool leftDown, rightDown, forwardDown, backwardDown;
         internal bool Reversing { get; private set; }
         internal int Foot { get; private set; }
+        internal int GaitSample => Foot == 0 ? 0 : Foot * (landingStart < 0 ? 1 : 2);
         internal Vector3 StepDirection { get; private set; }
         internal float FootReach { get; private set; }
         internal float FootLift { get; private set; }
@@ -113,6 +116,19 @@ namespace NatureCalls.Input
             queuedFoot = Foot = 0;
             travelled = FootReach = FootLift = 0;
             FootPlanted = false;
+        }
+
+        internal void RelaxHands(Movement player)
+        {
+            var appearance = player.GetComponent<PlayerAppearance>();
+            foreach (var hand in new[] { Left, Right })
+            {
+                if (appearance == null || !appearance.TryGetPalaceArm(hand.Side < 0, out var shoulder, out float length)) continue;
+                hand.Rest = hand.Offset = new Vector3(hand.Side * .035f, -length * .76f, length * .28f);
+                hand.Point = shoulder + player.transform.rotation * LimitOffset(hand, hand.Rest, length);
+                // Cursor focus controls interaction, not whether an already held item has a hand pose.
+                hand.Initialized = true;
+            }
         }
 
         private static bool Pressed(ButtonControl key, ref bool wasDown)
@@ -209,9 +225,8 @@ namespace NatureCalls.Input
         }
 
         internal bool UpdateHand(Hand hand, ButtonControl button, Vector2 delta, InteractionContext context, Item held,
-            bool canPickUp, bool canWipe, out bool wipe, out Vector3 throwVelocity)
+            bool canPickUp, out Vector3 throwVelocity)
         {
-            wipe = false;
             throwVelocity = Vector3.zero;
             var player = context.Player;
             if (button == null) { hand.Cancel(); return false; }
@@ -233,8 +248,8 @@ namespace NatureCalls.Input
             {
                 hand.Pressed = hand.Visible = true;
                 hand.PressedAt = Time.unscaledTime;
-                hand.Travel = hand.WipeTravel = 0;
-                hand.Dragged = hand.Wiped = false;
+                hand.Travel = 0;
+                hand.Dragged = false;
                 hand.Contact = null;
                 hand.HoldTarget = null;
                 hand.ContactSeconds = 0;
@@ -252,10 +267,7 @@ namespace NatureCalls.Input
                     // The vertical axis belongs to the body. Camera pitch never turns lifting into a reach down.
                     hand.Offset += new Vector3(metres.x, metres.y, metres.y * .55f);
                     hand.Offset = LimitOffset(hand, hand.Offset, armLength);
-                    bool contact = canWipe && hand.Offset.y <= -armLength * .28f && hand.Side * hand.Offset.x < .14f;
-                    hand.WipeTravel = contact ? hand.WipeTravel + Mathf.Abs(delta.x) : 0;
-                    wipe = !hand.Wiped && hand.WipeTravel >= 48f;
-                    hand.Wiped |= wipe;
+
                 }
             }
             else if (hand.Target == null && hand.CleanTarget == null && !hand.PourPoint.HasValue && hand.Rail == null && hand.Grip == null)
@@ -354,7 +366,7 @@ namespace NatureCalls.Input
                 // Pooled Mess deliberately has no collider; select its cleaning area without adding physics obstacles.
                 foreach (var mess in UnityEngine.Object.FindObjectsByType<Mess>(FindObjectsSortMode.None))
                 {
-                    if (!mess.CanClean(player)) continue;
+                    if (!mess.CanClean(player) && !(held is Mop && mess.Kind == NatureCalls.Core.MessKind.Backflow && !mess.Rinsed)) continue;
                     float along = Vector3.Dot(mess.transform.position - ray.origin, ray.direction);
                     if (along < 0 || along > reach || along > distance + .08f ||
                         Vector3.Distance(mess.transform.position, ray.GetPoint(along)) > .18f) continue;

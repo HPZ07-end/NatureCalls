@@ -41,6 +41,36 @@ namespace NatureCalls.Tests
             var controller=player.GetComponent<CharacterController>();controller.enabled=false;player.transform.position=p;player.LookAt(target);controller.enabled=true;Physics.SyncTransforms();
         }
         [UnityTest]
+        public IEnumerator GaitFallBlocksMovementWaitsForClearanceAndRetainsItem()
+        {
+            var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.transform.position=new Vector3(0,30,0);floor.transform.localScale=new Vector3(10,.2f,10);
+            Place(new Vector3(0,30.1f,0),new Vector3(0,31,6));
+            for(int i=0;i<6;i++){player.Move(Vector2.zero,.02f);yield return null;}
+            var paper=Object.FindFirstObjectByType<PaperRoll>();paper.ApplySharedPickup(player);
+            var gait=player.GetComponent<PalaceGait>();
+            Assert.That(gait,Is.Not.Null);
+            for(int step=0;step<7;step++)
+            { int side=step%2==0?-1:1;gait.Tick(side,true,false,.01f);gait.Tick(side*2,true,false,.14f);gait.Tick(0,true,true,step%2==0?.15f:.55f); }
+            Assert.That(gait.Falling,Is.True);
+            var at=player.transform.position;
+            player.Move(Vector2.one,.2f);Assert.That(Vector3.Distance(Vector3.ProjectOnPlane(player.transform.position-at,Vector3.up),Vector3.zero),Is.LessThan(.001f));
+            Assert.That(player.Jump(),Is.False);Assert.That(input.TryToilet(),Is.False);Assert.That(input.TryUrinate(),Is.False);
+            var blocker=GameObject.CreatePrimitive(PrimitiveType.Cube);blocker.transform.position=player.transform.position+Vector3.up*1.6f;blocker.transform.localScale=new Vector3(1,.2f,1);Physics.SyncTransforms();
+            for(int i=0;i<300;i++)gait.Tick(0,false,true,.01f);
+            Assert.That(gait.Falling,Is.True);Assert.That(gait.FallSeconds,Is.EqualTo(1.05f));
+            Object.Destroy(blocker);yield return null;Physics.SyncTransforms();
+            foreach(var body in new[]{PlayerBodyType.Swift,PlayerBodyType.Balanced,PlayerBodyType.Tall})
+            {
+                player.GetComponent<PlayerAppearance>().SetBodyType(body);yield return null;
+                Assert.That(float.IsFinite(player.Body.position.y),Is.True);
+                var cameraGo=new GameObject("Gait inspection camera");var camera=cameraGo.AddComponent<UnityEngine.Camera>();camera.CopyFrom(world.Camera.Output);camera.enabled=false;camera.cullingMask|=1<<NatureCalls.Camera.CameraController.LocalBodyLayer;
+                camera.transform.position=player.transform.position+new Vector3(-2.8f,1.6f,-2.8f);camera.transform.LookAt(player.transform.position+Vector3.up*.6f);Capture(camera,"gait-fall-"+body);Object.Destroy(cameraGo);
+                Assert.That(paper.PickedUpBy,Is.SameAs(player));
+            }
+            for(int i=0;i<76;i++)gait.Tick(0,false,true,.01f);
+            Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.Zero);Object.Destroy(floor);
+        }
+        [UnityTest]
         public IEnumerator SitLieAndBathUseIndependentBodyPosesAndRestoreControl()
         {
             var appearance=player.GetComponent<PlayerAppearance>();
@@ -52,7 +82,7 @@ namespace NatureCalls.Tests
                     var seat=Object.FindObjectsByType<FurnitureSeat>(FindObjectsSortMode.None).First(s=>s.name==name);
                     var start=seat.Anchor.position+seat.transform.forward*(name=="Bed"?2.3f:name=="Bath"?1.5f:1.1f);start.y=PalaceBuilderFloor;
                     Place(start,seat.Anchor.position);
-                    Assert.That(seat.Perform(Context),Is.True,name+" enter");yield return new WaitForSeconds(.55f);
+                    Assert.That(seat.Perform(Context),Is.True,name+" enter");yield return new WaitForSeconds(.85f);
                     var expected=name=="Bed"?PostureState.Lying:PostureState.Seated;
                     Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(expected));
                     Assert.That(player.GetComponent<PlayerNeeds>().Toileting,Is.False,"Furniture does not start toileting.");
@@ -69,6 +99,7 @@ namespace NatureCalls.Tests
                     else Assert.That(Mathf.Abs(Vector3.Dot((PlayerAppearance.FindBone(animator,HumanBodyBones.Head).position-hips.position).normalized,Vector3.up)),Is.LessThan(.35f),"Body lies horizontally.");
                     CapturePose(seat,$"{body}-{name}");
                     Assert.That(input.TryInteract(),Is.True,"E stands up without needing to look back at the seat.");
+                    yield return new WaitForSeconds(.75f);
                     Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Standing));
                     Assert.That(player.GetComponent<CharacterController>().enabled,Is.True);
                     Assert.That(Vector3.Distance(player.transform.position,start),Is.LessThan(.01f));
@@ -76,6 +107,21 @@ namespace NatureCalls.Tests
                 }
             }
         }
+        [UnityTest]
+        public IEnumerator BedEdgeSitsAndSharesOccupancyWithTheLyingSurface()
+        {
+            var bed=Object.FindObjectsByType<FurnitureSeat>(FindObjectsSortMode.None).First(s=>s.name=="Bed");
+            var edge=bed.GetComponentsInChildren<FurnitureSeat>().Single(s=>s.EdgeSitting);
+            var start=edge.Anchor.position+edge.transform.forward*.8f;start.y=PalaceBuilderFloor;
+            Place(start,edge.AimPoint);
+            Assert.That(edge.Perform(Context),Is.True);yield return new WaitForSeconds(.85f);
+            Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Seated));
+            Assert.That(bed.Perform(Context),Is.False,"One bed cannot be occupied through both targets.");
+            CapturePose(edge,"bed-edge-seated");
+            Assert.That(edge.Perform(Context),Is.True);yield return new WaitForSeconds(.75f);
+            Assert.That(edge.Occupant,Is.Null);Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Standing));
+        }
+
         [UnityTest]
         public IEnumerator CabinetsMoveActualPanelsAndTapControlsWater()
         {
@@ -94,19 +140,21 @@ namespace NatureCalls.Tests
             Place(position,tap.AimPoint);Assert.That(tap.Perform(Context),Is.True);yield return null;
             Assert.That(tap.IsOn,Is.True);Assert.That(tap.Effect.activeSelf,Is.True);
             var bucket=Object.FindFirstObjectByType<Bucket>();bucket.Take(player);
-            Assert.That(tap.Sink.Perform(Context),Is.True);Assert.That(bucket.HasWater,Is.True);
+            for(int n=0;n<300;n++)PalaceWaterAction.Advance(tap.Sink,Context,.01f);Assert.That(bucket.WaterLitres,Is.EqualTo(3).Within(.01f));
             Assert.That(tap.Perform(Context),Is.True);yield return null;Assert.That(tap.Effect.activeSelf,Is.False);
             Assert.That(tap.Sink.Perform(Context),Is.False,"Closed tap cannot supply water.");
         }
         [UnityTest]
-        public IEnumerator PalaceDisablesReliefAndKeepsPhysicalFlushing()
+        public IEnumerator PalaceFirstCSeatsWithoutStartingReliefAndKeepsPhysicalFlushing()
         {
             var toilet=Object.FindFirstObjectByType<Toilet>();
-            Place(toilet.transform.TransformPoint(new Vector3(0,.04f,.72f)),toilet.TargetCenter);
+            var front=toilet.TargetCenter+toilet.SittingRotation*Vector3.forward*.8f;front.y=PalaceBuilderFloor;Place(front,toilet.TargetCenter);
             Assert.That(Toilet.AtPlayer(player),Is.SameAs(toilet));
-            Assert.That(input.TryToilet(),Is.False);Assert.That(input.TryUrinate(),Is.False);
-            yield return null;
-            Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Standing));Assert.That(toilet.IsOccupied,Is.False);
+            Assert.That(input.TryToilet(),Is.True);Assert.That(input.TryUrinate(),Is.False);
+            yield return new WaitForSeconds(.85f);
+            Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Seated));Assert.That(toilet.IsOccupied,Is.True);
+            Assert.That(player.GetComponent<PlayerNeeds>().Toileting,Is.False);
+            Assert.That(toilet.Stand(player),Is.True);yield return new WaitForSeconds(.75f);
             toilet.AddBowlStool();toilet.AddBowlUrine();
             var flush=Object.FindObjectsByType<ToiletFlushButton>(FindObjectsSortMode.None).Single(f=>f.Toilet==toilet);
             var p=flush.AimPoint+toilet.transform.forward*.55f;p.y=PalaceBuilderFloor;Place(p,flush.AimPoint);
@@ -139,6 +187,7 @@ namespace NatureCalls.Tests
             var go=new GameObject("Action inspection camera");var camera=go.AddComponent<UnityEngine.Camera>();camera.CopyFrom(world.Camera.Output);camera.enabled=false;
             camera.cullingMask|=1<<NatureCalls.Camera.CameraController.LocalBodyLayer;
             camera.transform.position=seat.Anchor.position+seat.transform.right*2.6f+seat.transform.forward*1.4f+Vector3.up*1.1f;
+            if(seat.EdgeSitting){camera.transform.position=seat.Anchor.position+seat.transform.forward*1.3f+Vector3.up*1.2f;camera.fieldOfView=75;}
             if(seat.name=="Bath")camera.transform.position=seat.Anchor.position-seat.transform.right*1.8f+seat.transform.forward*.7f+Vector3.up*1.4f;
             camera.transform.LookAt(seat.Anchor.position+Vector3.up*.25f);Capture(camera,label);Object.Destroy(go);
         }

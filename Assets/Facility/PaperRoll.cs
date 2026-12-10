@@ -4,6 +4,11 @@ namespace NatureCalls.Facility
     public sealed class PaperRoll : Item
     {
         private int remainingUses = NeedsRules.PaperUses;
+        protected override void Awake()
+        {
+            base.Awake();
+            if (gameObject.scene.path == "Assets/Scenes/Palace.unity") remainingUses = PalaceToiletRules.PaperPerRoll;
+        }
         public override int RemainingUses => remainingUses;
         public bool Use()
         {

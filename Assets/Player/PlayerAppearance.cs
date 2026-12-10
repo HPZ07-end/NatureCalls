@@ -190,7 +190,50 @@ namespace NatureCalls.Player
                 AnimatePalaceStep(dt);
             }
             else if (palaceMeshes.Arms != null) palaceMeshes.Clear();
-            if (palace) AnimatePalacePants(dt);
+            if (palace) { AnimatePalacePants(dt); AnimatePalaceGait(); }
+        }
+
+        // Furniture applies its pelvis offset after the base character animation.
+        // Resolve hands again so a seated hand stays at the input interaction point.
+        internal void RefreshSeatedHands()
+        {
+            if(input==null || !movement.Controlled || !input.PalaceTrial || pantsAmount>0 && pantsAmount<1)return;
+            if(input.TryGetPalaceHandPose(true,out var left))PoseHand(leftArm,left,-1);
+            if(input.TryGetPalaceHandPose(false,out var right))PoseHand(rightArm,right,1);
+        }
+
+        private Quaternion gaitRotation = Quaternion.identity;
+        private readonly Collider[] gaitObstacles = new Collider[24];
+        private void AnimatePalaceGait()
+        {
+            var gait = GetComponent<PalaceGait>();
+            body.localRotation = body.localRotation * Quaternion.Inverse(gaitRotation);
+            float lean = gait != null ? gait.Lean : 0;
+            float angle = -lean * (gait != null && gait.Falling ? 78 : 15);
+            float radius = Mathf.Min(.25f, capsule.radius);
+            float height = OutfitRenderer != null ? Mathf.Max(1.2f, OutfitRenderer.bounds.size.y) : 1.7f;
+            var basePoint = transform.position + Vector3.up * (radius + .04f);
+            // Constrain the visible side-fall to available space too, not just the stationary capsule.
+            for (int attempt = 0; attempt < 17 && Mathf.Abs(angle) > .01f; attempt++)
+            {
+                var tip = basePoint + transform.rotation * Quaternion.Euler(0, 0, angle) * Vector3.up * (height - 2 * radius);
+                int count = Physics.OverlapCapsuleNonAlloc(basePoint, tip, radius, gaitObstacles, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                bool blocked = count == gaitObstacles.Length;
+                for (int i = 0; i < count; i++)
+                    blocked |= !gaitObstacles[i].transform.IsChildOf(transform) && !Physics.GetIgnoreCollision(capsule, gaitObstacles[i]);
+                if (!blocked) break;
+                angle = Mathf.MoveTowards(angle, 0, 5);
+            }
+            gaitRotation = Quaternion.AngleAxis(angle, Vector3.forward);
+            body.localRotation *= gaitRotation;
+            if (gait != null && gait.Falling)
+            {
+                // Keep the model above its support surface; the capsule remains the collision authority.
+                if (OutfitRenderer != null)
+                    body.position += Vector3.up * (transform.position.y + floorOffset - OutfitRenderer.bounds.min.y);
+                if (leftArm.Valid) leftArm.Upper.Rotate(Vector3.forward, -25 * gait.FallAmount, Space.Self);
+                if (rightArm.Valid) rightArm.Upper.Rotate(Vector3.forward, 25 * gait.FallAmount, Space.Self);
+            }
         }
 
         private void AnimatePalaceStep(float seconds)

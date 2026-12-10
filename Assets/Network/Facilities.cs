@@ -15,7 +15,8 @@ namespace NatureCalls.Network
         public Vector3 Position;
         public int ToiletIndex;
         public bool SaboteurSource;
-        public bool Equals(MessSnapshot other) => Kind == other.Kind && Position == other.Position && ToiletIndex == other.ToiletIndex && SaboteurSource == other.SaboteurSource;
+        public bool Rinsed;
+        public bool Equals(MessSnapshot other) => Kind == other.Kind && Position == other.Position && ToiletIndex == other.ToiletIndex && SaboteurSource == other.SaboteurSource && Rinsed == other.Rinsed;
     }
     public struct FacilityStateEntry : INetworkSerializeByMemcpy, IEquatable<FacilityStateEntry>
     {
@@ -250,8 +251,9 @@ namespace NatureCalls.Network
         private void MessesChanged(NetworkListEvent<MessSnapshot> change) => ShowMesses();
         private void ShowMesses()
         {
+            if (IsServer) Mess.RinseAuthority = SetMessRinsed;
             if (world == null) return;
-            for (int i = 0; i < SharedMesses.Count; i++) world.ShowMess(i, SharedMesses[i].Kind, SharedMesses[i].Position, SharedMesses[i].ToiletIndex, SharedMesses[i].SaboteurSource);
+            for (int i = 0; i < SharedMesses.Count; i++) { world.ShowMess(i, SharedMesses[i].Kind, SharedMesses[i].Position, SharedMesses[i].ToiletIndex, SharedMesses[i].SaboteurSource); if (i < world.Messes.Count && world.Messes[i] != null) world.Messes[i].ApplyRinse(SharedMesses[i].Rinsed); }
         }
         public int AddMess(MessKind kind, Vector3 position, int toiletIndex = -1)
         {
@@ -266,6 +268,8 @@ namespace NatureCalls.Network
             Map.PalaceRound.Current?.RecordMess();
             return SharedMesses.Count - 1;
         }
+        public void RinseMess(int index) => SetMessRinsed(index,true);
+        private void SetMessRinsed(int index,bool value) { if (IsServer && index >= 0 && index < SharedMesses.Count) { var state = SharedMesses[index]; state.Rinsed = value; SharedMesses[index] = state; } }
         public void RemoveMess(int index)
         {
             if (IsServer && index >= 0 && index < SharedMesses.Count) SharedMesses[index] = default;
@@ -276,7 +280,7 @@ namespace NatureCalls.Network
             SharedFacilityState.OnListChanged -= FacilityStateChanged;
             SharedItems.OnListChanged -= ItemChanged;
             SharedMesses.OnListChanged -= MessesChanged;
-            if (Current == this) Current = null;
+            if (Current == this) { Current = null; Mess.RinseAuthority = null; }
         }
     }
 }

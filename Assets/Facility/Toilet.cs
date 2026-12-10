@@ -8,7 +8,7 @@ namespace NatureCalls.Facility
     /// A toilet a player can sit on. One player at a time: the seat is occupied until that player stands up.
     /// Which toilet a player uses is decided by the stall they stand in (<see cref="StallDoor.Containing"/>).
     /// </summary>
-    public sealed class Toilet : InteractableComponent, ISharedFacilityState, IWaterFixture, IInteractableProvider, IHoldInteractable
+    public sealed partial class Toilet : InteractableComponent, ISharedFacilityState, IWaterFixture, IInteractableProvider, IHoldInteractable, ISharedFacilityAuthority
     {
         public Transform Anchor;
         public Transform Interior;
@@ -32,13 +32,14 @@ namespace NatureCalls.Facility
         public override float Distance => Interaction.ReachDistance;
         public override Transform Target => transform;
         public override Vector3 AimPoint => transform.position + transform.up * .55f - transform.forward * .12f;
-        public override bool CanInteract(InteractionContext context) => Interaction.InReach(context, Target) &&
+        public override bool CanInteract(InteractionContext context) => (Map.PalaceRound.Current != null ? !context.Busy && Interaction.InReach(context.Player, Target) && !IsOccupied && (Item.FindCarriedBy(context.Player) is Bucket || Item.FindCarriedBy(context.Player) is Plunger && Water.Blocked) : Interaction.InReach(context, Target) &&
             ((Item.FindCarriedBy(context.Player) is Plunger && IsBackflow && ConnectedPipe != null && ConnectedPipe.CanClear) ||
              (RoleRegistry.IsSaboteur(context.Player) && Item.FindCarriedBy(context.Player) is PaperRoll && !IsBroken && Cooldown.Ready(context.Player, this)) ||
-             ((!IsBroken && Item.FindCarriedBy(context.Player) is Plunger && ConnectedPipe != null && ConnectedPipe.CanClear && (!IsOccupied || Occupant == context.Player))));
-        public override string Prompt(InteractionContext context) => "E  疏通";
+             ((!IsBroken && Item.FindCarriedBy(context.Player) is Plunger && ConnectedPipe != null && ConnectedPipe.CanClear && (!IsOccupied || Occupant == context.Player)))));
+        public override string Prompt(InteractionContext context) => Map.PalaceRound.Current != null ? Item.FindCarriedBy(context.Player) is Bucket ? (LidOpen ? "按住补水 · " : "短点打开水箱盖 · ") + WaterPrompt : "上下压拔疏通 · " + WaterPrompt : "E  疏通";
         public override bool Perform(InteractionContext context)
         {
+            if (Map.PalaceRound.Current != null) { if (!CanInteract(context)) return false; if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this); if (Item.FindCarriedBy(context.Player) is Bucket) { LidOpen = !LidOpen; return true; } return Plunge(context.Player); }
             if (RoleRegistry.IsSaboteur(context.Player) && Item.FindCarriedBy(context.Player) is PaperRoll paper)
             {
                 if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
@@ -52,13 +53,17 @@ namespace NatureCalls.Facility
         public void Backflow() { IsBackflow = true; var sink = MessSinkRegistry.Current; sink?.AddMess(Core.MessKind.Backflow, TargetCenter, sink.ToiletIndex(this)); }
         public void ClearBackflow() => IsBackflow = false;
         public void SetBackflowShared(bool value) => IsBackflow = value;
-        public int SharedEntryCount => 1;
+        public int SharedEntryCount => 10;
         public SharedFacilityValue ReadShared(int index)
         {
+            if (index == 9) return new SharedFacilityValue(palaceSeatState);
+            if (index >= 2) return WaterShared(index);
             var owner = Occupant != null ? Occupant.GetComponentsInParent<MonoBehaviour>(true).OfType<IClientOwner>().FirstOrDefault() : null;
-            return new SharedFacilityValue(BowlState, owner != null ? owner.ClientId + 1 : 0);
+            return index == 1 ? new SharedFacilityValue((ushort)BowlPaper) : new SharedFacilityValue(BowlState, owner != null ? owner.ClientId + 1 : 0);
         }
-        public void ApplyShared(int index, SharedFacilityValue value) { Occupant = FindMovement(value.Owner); SetBowlState(value.State); }
+        public void ApplyShared(int index, SharedFacilityValue value) { if(index==9){ApplySeatState(value.State);return;} if (index >= 2) { ApplyWaterShared(index, value.State); return; } if (index == 1) { BowlPaper = value.State; RefreshBowl(); return; } var next=FindMovement(value.Owner); if(Occupant!=next && PalaceSeated)ReleaseSeat(); Occupant = next; SetBowlState(value.State); }
+        public int BowlPaper { get; private set; }
+        public void AddBowlPaper() { BowlPaper = Mathf.Min(ushort.MaxValue, BowlPaper + 1); RefreshBowl(); }
 
         // ---- What is in the bowl until it is flushed (shared with everyone through the occupancy entry). ----
         public const int MaxBowlStools = 7;
@@ -86,22 +91,33 @@ namespace NatureCalls.Facility
             var swirl = new GameObject("Flush swirl").AddComponent<FlushSwirl>();
             swirl.Begin(going, TargetCenter, MessArt.Current);
         }
-        public void AddBowlStool() { BowlStools = Mathf.Min(MaxBowlStools, BowlStools + 1); RefreshBowl(); }
-        public void AddBowlUrine() { BowlUrine = true; RefreshBowl(); }
+        public void AddBowlStool() { if (Map.PalaceRound.Current != null) Water.Pollution = Mathf.Min(300, Water.Pollution + 100); BowlStools = Mathf.Min(MaxBowlStools, BowlStools + 1); RefreshBowl(); }
+        public void AddBowlUrine() { if (Map.PalaceRound.Current != null) Water.Pollution = Mathf.Min(300, Mathf.Max(40, Water.Pollution)); BowlUrine = true; RefreshBowl(); }
         /// <summary>Flushing empties the bowl.</summary>
-        public void ClearBowl() { BowlStools = 0; BowlUrine = false; RefreshBowl(); }
+        public void ClearBowl() { Water.Pollution = 0; BowlStools = 0; BowlUrine = false; BowlPaper = 0; RefreshBowl(); }
 
         private GameObject bowlLook;
+        private Material paperMaterial;
         private void RefreshBowl()
         {
             if (Core.RuntimeMode.Dedicated) return;
             var art = MessArt.Current;
             if (art == null) return;
             if (bowlLook != null) Destroy(bowlLook);
-            if (BowlStools == 0 && !BowlUrine) return;
+            if (BowlStools == 0 && !BowlUrine && BowlPaper == 0) return;
             bowlLook = new GameObject("Bowl contents");
             bowlLook.transform.SetParent(transform, true);
             var water = TargetCenter;
+            for (int i = 0; i < Mathf.Min(4, BowlPaper); i++)
+            {
+                var paper = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                paper.name = "Used paper"; Destroy(paper.GetComponent<Collider>());
+                paper.transform.SetParent(bowlLook.transform, true);
+                paper.transform.SetPositionAndRotation(water + new Vector3((i % 2 == 0 ? -1 : 1) * .07f, .008f, .025f * i), Quaternion.Euler(0, 27 * i, 0));
+                paper.transform.localScale = new Vector3(.07f, .008f, .05f);
+                if (paperMaterial == null) { paperMaterial = new Material(art.Urine); paperMaterial.color = new Color(.86f, .84f, .74f); }
+                paper.GetComponent<Renderer>().sharedMaterial = paperMaterial;
+            }
             if (BowlUrine && art.UrinePuddle != null)
             {
                 var tint = new GameObject("Urine water", typeof(MeshFilter), typeof(MeshRenderer));
@@ -120,8 +136,8 @@ namespace NatureCalls.Facility
                 piece.GetComponent<MeshFilter>().sharedMesh = art.SoftSwirl; piece.GetComponent<MeshRenderer>().sharedMaterial = art.Stool;
             }
         }
-        private void OnDestroy() { if (bowlLook != null) Destroy(bowlLook); }
-        public void ReleaseOwner(ulong clientId) { if (OwnerId() == clientId + 1) Occupant = null; }
+        private void OnDestroy() { if(PalaceSeated)ReleaseSeat(); if (bowlLook != null) Destroy(bowlLook); if (paperMaterial != null) Destroy(paperMaterial); }
+        public void ReleaseOwner(ulong clientId) { if (OwnerId() == clientId + 1) { if(PalaceSeated)ReleaseSeat(); else Occupant = null; } }
 
         public bool CanSeat(Movement player) => Anchor != null && player != null && (Occupant == null || Occupant == player);
         public bool Contains(Movement player)

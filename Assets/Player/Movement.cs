@@ -20,6 +20,7 @@ namespace NatureCalls.Player
         public bool Airborne { get; private set; }
         public bool Aiming { get; set; }
         public bool Immobile { get; set; }
+        public bool GaitFalling => GetComponent<PalaceGait>()?.Falling == true;
         public float LastInputMagnitude { get; private set; }
         public Vector2 LastMoveInput { get; private set; }
         public bool IsTraversing { get; private set; }
@@ -32,7 +33,7 @@ namespace NatureCalls.Player
         public Quaternion ViewRotation => Quaternion.Euler(Pitch, transform.eulerAngles.y + RestLookYaw, 0);
         /// <summary>Eye heights matching the first-person camera rig (CameraController.EyeHeight and its crawl height).</summary>
         public const float StandingEyeHeight = 1.65f, CrawlingEyeHeight = .63f;
-        public Vector3 ViewOrigin => posture != null && posture.IsResting && GetComponent<FurniturePose>() is FurniturePose rest && rest.Seat != null
+        public Vector3 ViewOrigin => posture != null && posture.IsResting && GetComponent<FurniturePose>() is FurniturePose rest && rest.Active
             ? rest.EyePosition : transform.position + Vector3.up * (IsCrawling ? CrawlingEyeHeight : IsPalaceCrouching ? 1.05f : StandingEyeHeight);
         private bool IsPalaceCrouching => posture.IsSquatting && Seat == null && Map.PalaceRound.Current != null;
         /// <summary>The first-person view ray, valid in the same frame as a look change (the camera follows it in LateUpdate).</summary>
@@ -95,7 +96,7 @@ namespace NatureCalls.Player
         public void SetControl(bool value) { Controlled = value; controller.enabled = value; }
         public void Look(Vector2 delta)
         {
-            if (!Controlled || (posture.IsSquatting && !IsPalaceCrouching) || Immobile) return;
+            if (!Controlled || (posture.IsSquatting && !IsPalaceCrouching) || Immobile || GaitFalling) return;
             if (posture.IsResting) RestLookYaw = Mathf.Clamp(RestLookYaw + delta.x * Sensitivity,-80,80);
             else { RestLookYaw = 0; transform.Rotate(Vector3.up, delta.x * Sensitivity, Space.World); }
             Pitch = Mathf.Clamp(Pitch - delta.y * Sensitivity, -PitchLimit, PitchLimit);
@@ -127,10 +128,10 @@ namespace NatureCalls.Player
             if (MovementEffectRegistry.ForcedInput(this, ref direction)) { LastMoveInput = direction; LastInputMagnitude = direction.magnitude; }
             var startPosition = transform.position;
             var effect = MovementEffectRegistry.Combine(this);
-            var movement = (posture.IsSquatting || Immobile) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
+            var movement = (posture.IsSquatting || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
             var speed = (posture.IsCrawling ? CrawlingSpeed : speedOverride) * Profile.MoveSpeedScale * effect.SpeedMultiplier;
             movement = Vector3.ClampMagnitude(movement, 1) * speed;
-            planarVelocity = effect.Acceleration > 0 && !posture.IsSquatting && !Immobile
+            planarVelocity = effect.Acceleration > 0 && !posture.IsSquatting && !Immobile && !GaitFalling
                 ? Vector3.MoveTowards(planarVelocity, movement, effect.Acceleration * deltaTime) : movement;
             verticalSpeed = controller.isGrounded && verticalSpeed <= 0 ? -2 : Mathf.Max(verticalSpeed - 20 * deltaTime, -30);
             controller.Move((planarVelocity + Vector3.up * verticalSpeed) * deltaTime);
@@ -147,7 +148,7 @@ namespace NatureCalls.Player
         public bool Jump()
         {
             RefreshVentPosture();
-            if (!Controlled || !controller.enabled || posture.State != PostureState.Standing || Immobile || !controller.isGrounded) return false;
+            if (!Controlled || !controller.enabled || posture.State != PostureState.Standing || Immobile || GaitFalling || !controller.isGrounded) return false;
             verticalSpeed = JumpSpeed;
             Airborne = true;
 #if UNITY_EDITOR
@@ -158,7 +159,7 @@ namespace NatureCalls.Player
 
         internal bool Traverse(Vector3[] route, float seconds)
         {
-            if (!Controlled || IsTraversing || Immobile || posture.State != PostureState.Standing) return false;
+            if (!Controlled || IsTraversing || Immobile || GaitFalling || posture.State != PostureState.Standing) return false;
             StartCoroutine(FollowTraversal(route, seconds));
             return true;
         }
@@ -190,7 +191,7 @@ namespace NatureCalls.Player
         }
         public void Enter(Transform anchor)
         {
-            if (!Controlled || posture.State != PostureState.Standing || Immobile) return;
+            if (!Controlled || posture.State != PostureState.Standing || Immobile || GaitFalling) return;
             returnRotation = transform.rotation;
             returnPosition = transform.position;
             Seat = anchor;
@@ -234,7 +235,7 @@ namespace NatureCalls.Player
 
         internal void RefreshVentPosture()
         {
-            if (!Controlled || !controller.enabled || posture.IsSquatting || posture.IsResting || Aiming || Immobile) return;
+            if (!Controlled || !controller.enabled || posture.IsSquatting || posture.IsResting || Aiming || Immobile || GaitFalling) return;
             if (MovementEffectRegistry.ForceCrawl(this))
             { posture.Set(PostureState.Crawling); return; }
             if (posture.IsCrawling && HasStandingClearance())
@@ -243,19 +244,19 @@ namespace NatureCalls.Player
 
         internal void SetPalaceCrouching(bool crouching)
         {
-            if (!Controlled || IsTraversing || Immobile || posture.IsResting || Seat != null) return;
+            if (!Controlled || IsTraversing || Immobile || GaitFalling || posture.IsResting || Seat != null) return;
             if (crouching && posture.State == PostureState.Standing) posture.Set(PostureState.Squatting);
             else if (!crouching && IsPalaceCrouching && HasStandingClearance()) posture.Set(PostureState.Standing);
         }
 
-        private bool HasStandingClearance()
+        public bool HasStandingClearance()
         {
             float radius = controller.radius - .01f;
             var feet = transform.position;
             var lower = feet + Vector3.up * (CrawlingHeight - radius);
             var upper = feet + Vector3.up * (StandingHeight - radius);
             foreach (var hit in Physics.OverlapCapsule(lower, upper, radius, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                if (!hit.transform.IsChildOf(transform))
+                if (!hit.transform.IsChildOf(transform) && !Physics.GetIgnoreCollision(controller, hit))
                     return false;
             return true;
         }

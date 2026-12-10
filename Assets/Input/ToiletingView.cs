@@ -55,6 +55,7 @@ namespace NatureCalls.Input
 
         private void Update()
         {
+            if (input != null && input.PalaceTrial) { ShowMarker(false); return; }
             bool active = Active;
             if (active && !wasActive) { Remaining = Budget; Amount = 0; }
             if (!active)
@@ -326,7 +327,7 @@ namespace NatureCalls.Input
                 MessFx.Splash(water, new Color(.7f, .88f, 1f, .95f), piece.Liquid ? 6 : dropKind == StoolKind.Soft ? 26 : 12);
                 if (first)
                 {
-                    butt = Random.value < ButtSplashChance;
+                    butt = input.PalaceTrial ? input.PalaceButtSplash : Random.value < ButtSplashChance;
                     if (butt)
                     {
                         MessFx.Splash(water, new Color(.75f, .9f, 1f, 1f), 30)?.Aim(Vector3.up, 3.2f);

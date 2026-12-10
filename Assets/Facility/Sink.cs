@@ -17,13 +17,14 @@ namespace NatureCalls.Facility
         public override bool CanInteract(InteractionContext context) => Interaction.InReach(context, transform) && !IsBroken &&
             (pipe == null || pipe.HasSupply) && (SupplySwitch == null || SupplySwitch.IsOn) && (Item.FindCarriedBy(context.Player) is Bucket ||
                 RoleRegistry.IsSaboteur(context.Player) || context.Player.GetComponent<PlayerNeeds>()?.HandsDirty == true);
-        public override string Prompt(InteractionContext context) => Item.FindCarriedBy(context.Player) is Bucket bucket
+        public override string Prompt(InteractionContext context) => Map.PalaceRound.Current != null && Item.FindCarriedBy(context.Player) is Bucket fill ? $"按住接水 · {fill.WaterLitres:0.0}/3 L" : Item.FindCarriedBy(context.Player) is Bucket bucket
             ? bucket.HasWater ? "E  倒入洗手台" : "E  用水桶接水"
             : RoleRegistry.IsSaboteur(context.Player) ? (HasWater(context.Player) ? "E  洒水" : "E  接水") : "E  洗手";
         public override bool Perform(InteractionContext context)
         {
             if (!CanInteract(context)) return false;
             if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
+            if (Map.PalaceRound.Current != null && Item.FindCarriedBy(context.Player) is Bucket) return false;
             Map.PalaceRound.Current?.RecordUse(this);
             if (Item.FindCarriedBy(context.Player) is Bucket bucket)
             {

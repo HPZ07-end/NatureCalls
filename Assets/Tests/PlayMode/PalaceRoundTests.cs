@@ -143,6 +143,29 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator PalaceUnequalKeyboardStepsFallAndRecover()
+        {
+            var input=player.GetComponent<PlayerInput>();var keyboard=InputSystem.AddDevice<Keyboard>();
+            var settings=InputSystem.settings;var mode=settings.updateMode;var background=settings.backgroundBehavior;var editor=settings.editorInputBehaviorInPlayMode;var capture=Time.captureDeltaTime;
+            settings.updateMode=InputSettings.UpdateMode.ProcessEventsManually;settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;Time.captureDeltaTime=.01f;
+            var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.transform.position=new Vector3(0,30,0);floor.transform.localScale=new Vector3(50,.2f,50);
+            void Keys(params Key[] keys){InputSystem.Update();InputState.Change(keyboard,new KeyboardState(keys));keyboard.MakeCurrent();}
+            IEnumerator Frames(int count){for(int i=0;i<count;i++)yield return null;}
+            IEnumerator Step(Key key,int interval){Keys(key);yield return Frames(6);Keys();yield return Frames(interval-6);}
+            try
+            {
+                Place(new Vector3(0,30.1f,0),new Vector3(0,31,10));input.CaptureMouse=false;input.enabled=true;Keys();yield return Frames(6);
+                var gait=player.GetComponent<PalaceGait>();
+                yield return Step(Key.A,30);yield return Step(Key.D,70);yield return Step(Key.A,30);yield return Step(Key.D,70);yield return Step(Key.A,30);
+                Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.InRange(60,70));
+                yield return Step(Key.D,70);yield return Step(Key.A,30);Assert.That(gait.Falling,Is.True);
+                var at=player.transform.position;Keys(Key.A,Key.D);yield return Frames(30);Assert.That(Vector3.ProjectOnPlane(player.transform.position-at,Vector3.up).magnitude,Is.LessThan(.002f));
+                Keys();yield return Frames(200);Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.Zero);
+            }
+            finally { input.enabled=false;Time.captureDeltaTime=capture;settings.updateMode=mode;settings.backgroundBehavior=background;settings.editorInputBehaviorInPlayMode=editor;InputSystem.RemoveDevice(keyboard);Object.Destroy(floor); }
+        }
+
+        [UnityTest]
         public IEnumerator PalaceWalkingMeasuresStrideCadenceAndLanding()
         {
             var input = player.GetComponent<PlayerInput>();
@@ -460,6 +483,36 @@ namespace NatureCalls.Tests
                 Object.Destroy(doorRoot);
                 yield return new WaitForSeconds(.55f);
 
+                var waterToilet = Object.FindFirstObjectByType<Toilet>();
+                doorRoot = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                doorRoot.name = "Reachable flush test control";
+                doorRoot.transform.position = doorContact + player.transform.forward * .055f;
+                doorRoot.transform.localScale = Vector3.one * .14f;
+                var flushControl = doorRoot.AddComponent<ToiletFlushButton>();
+                flushControl.SnapOnStart = false;
+                flushControl.SetToilet(waterToilet);
+                waterToilet.Water.Tank = 6;
+                waterToilet.Water.Pollution = 100;
+                Physics.SyncTransforms();
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return null;
+                SendMouse(new MouseState { delta = new Vector2(0, 125f) }.WithButton(MouseButton.Right));
+                yield return null;
+                Assert.That(input.PalaceHandTarget(false), Is.SameAs(flushControl));
+                SendMouse(new MouseState());
+                yield return null;
+                Assert.That(waterToilet.Water.Pollution, Is.EqualTo(100), "Reaching does not flush.");
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return new WaitForSeconds(.6f);
+                Assert.That(waterToilet.Water.Pollution, Is.EqualTo(100), "Charging waits for release.");
+                SendMouse(new MouseState());
+                yield return null;
+                Assert.That(waterToilet.Water.Pollution, Is.Zero);
+                Assert.That(waterToilet.Water.Load, Is.EqualTo(50));
+                Assert.That(waterToilet.Water.Tank, Is.InRange(2.9f, 3.2f));
+                Object.Destroy(doorRoot);
+                yield return new WaitForSeconds(.55f);
+
                 var roll = Object.FindFirstObjectByType<PaperRoll>();
                 Assert.That(roll, Is.Not.Null);
                 var forward = player.transform.forward;
@@ -521,15 +574,17 @@ namespace NatureCalls.Tests
 
                 needs.MarkUnwiped(null);
                 needs.SetPaperRequired(1);
+                appearance.SetPalacePants(true);
+                yield return new WaitForSeconds(.7f);
                 int paperBefore = roll.RemainingUses;
                 SendMouse(new MouseState().WithButton(MouseButton.Right));
-                yield return null;
-                SendMouse(new MouseState { delta = new Vector2(0, -100f) }.WithButton(MouseButton.Right));
-                yield return null;
-                SendMouse(new MouseState { delta = new Vector2(-55f, 0) }.WithButton(MouseButton.Right));
-                yield return null;
-                SendMouse(new MouseState());
-                yield return null;
+                yield return new WaitForSeconds(.4f);
+                SendMouse(new MouseState());yield return null;
+                Assert.That(needs.Unwiped,Is.True,"A partial hold does not consume paper.");
+                Assert.That(roll.RemainingUses,Is.EqualTo(paperBefore));
+                SendMouse(new MouseState().WithButton(MouseButton.Right));
+                yield return new WaitForSeconds(.85f);
+                SendMouse(new MouseState());yield return null;
                 Assert.That(needs.Unwiped, Is.False);
                 Assert.That(roll.RemainingUses, Is.EqualTo(paperBefore - 1));
                 Assert.That(roll.PickedUpBy, Is.EqualTo(player));
@@ -636,10 +691,12 @@ namespace NatureCalls.Tests
                 tapObject.transform.position += Vector3.right * 5;
                 fixture.SetActive(true); Physics.SyncTransforms();
                 yield return null;
-                yield return Confirm(sink);
-                Assert.That(bucket.HasWater, Is.True);
-                yield return Confirm(sink);
-                Assert.That(bucket.HasWater, Is.False, "The same sink accepts the filled bucket.");
+                Assert.That(input.PalaceHandTarget(false),Is.SameAs(sink));
+                Mouse(true); yield return new WaitForSeconds(.4f); Mouse(false); yield return null;
+                Assert.That(bucket.WaterLitres, Is.GreaterThan(.1f));
+                float partialWater=bucket.WaterLitres;
+                Mouse(true); yield return new WaitForSeconds(.4f); Mouse(false); yield return null;
+                Assert.That(bucket.WaterLitres, Is.GreaterThan(partialWater), "A partial bucket retains its water and continues filling.");
                 fixture.SetActive(false);
                 bucket.SetFilled(true);
                 yield return new WaitForSeconds(.55f);
@@ -649,7 +706,7 @@ namespace NatureCalls.Tests
                 Assert.That(input.PalaceHandPrompt(false), Does.Contain("倒水"));
                 Mouse(true); yield return null;
                 Mouse(false); yield return null;
-                Assert.That(bucket.HasWater, Is.False, "The hand-selected ground receives the bucket water.");
+                Assert.That(bucket.WaterLitres, Is.EqualTo(2).Within(.01f), "One litre is poured; the remainder stays in the bucket.");
                 Assert.That(bucket.PickedUpBy, Is.SameAs(player));
                 foreach (var puddle in Object.FindObjectsByType<Mess>(FindObjectsSortMode.None)) world.RemoveMess(puddle.Index);
                 bucket.SetFilled(true);
@@ -712,6 +769,346 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator PalaceReliefRequiresPantsAndBodyAlignmentAndFinishesOnItsTimer()
+        {
+            var input = player.GetComponent<PlayerInput>();
+            var needs = player.GetComponent<PlayerNeeds>();
+            var appearance = player.GetComponent<PlayerAppearance>();
+            var toilet = Object.FindFirstObjectByType<Toilet>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            float splash = NatureCalls.Input.ToiletingFx.ButtSplashChance;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            NatureCalls.Input.ToiletingFx.ButtSplashChance = 0;
+            input.CaptureMouse = false;
+            void Keys(params Key[] keys) { InputSystem.Update(); InputState.Change(keyboard, new KeyboardState(keys)); keyboard.MakeCurrent(); }
+            void Mouse(bool down, Vector2 delta = default)
+            {
+                InputSystem.Update(); var state = new MouseState { delta = delta };
+                if (down) state = state.WithButton(MouseButton.Right);
+                InputState.Change(mouse, state); mouse.MakeCurrent();
+            }
+            IEnumerator WipeCycle()
+            {
+                Mouse(true);yield return new WaitForSeconds(.25f);
+                Assert.That(input.PalaceWipeProgress,Is.InRange(.15f,.7f));
+                Assert.That(input.PalaceHandPrompt(false),Does.Contain("自动擦拭"));
+                input.TryGetPalaceHand(false,out var wipePoint,out _,out _);
+                var visibleHand=Item.FindCarriedBy(player).GetComponent<HeldItemVisual>().Visual.transform.parent;
+                Assert.That(Vector3.Distance(visibleHand.position,wipePoint),Is.LessThan(.16f));
+                yield return new WaitForSeconds(.6f);
+                Mouse(false);yield return null;
+            }
+            var aligned = toilet.TargetCenter + Vector3.forward * NeedsRules.ButtOffset;
+            aligned.y = 1.84f;
+            try
+            {
+                var front=toilet.TargetCenter+toilet.SittingRotation*Vector3.forward*.8f;front.y=1.84f;
+                Place(front,toilet.TargetCenter);
+                Assert.That(input.TryToilet(),Is.True,"The first C seats a clothed player.");
+                Assert.That(input.IsToileting,Is.False);
+                Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Seated));
+                Assert.That(input.TryToilet(),Is.False,"A second C during the entrance animation does not start relief.");
+                yield return new WaitForSeconds(.85f);
+                Assert.That(input.TryToilet(),Is.False,"Seated bowel relief still requires pants lowered.");
+                input.enabled=true;
+                void Both(Vector2 delta)
+                {
+                    InputSystem.Update();InputState.Change(mouse,new MouseState{delta=delta}.WithButton(MouseButton.Left).WithButton(MouseButton.Right));mouse.MakeCurrent();
+                }
+                Both(Vector2.zero);yield return null;Both(new Vector2(0,-85));yield return null;Mouse(false);
+                yield return new WaitForSeconds(.75f);
+                Assert.That(appearance.PalacePantsLowered,Is.True,"The seated player can lower pants with the actual dual-button gesture.");
+                Both(Vector2.zero);yield return null;Both(new Vector2(0,85));yield return null;Mouse(false);
+                Assert.That(appearance.PalacePantsLowered,Is.True,"Pants cannot be raised until standing.");
+                needs.SetVersusState(60,80);
+                input.enabled=true;
+                Keys(Key.LeftCtrl, Key.C);
+                yield return null;
+                Assert.That(input.IsToileting, Is.True, "The second C starts seated relief without Ctrl being required.");
+                Assert.That(input.HoldingBowel, Is.False, "Ctrl only crouches; it does not hold bowel relief.");
+                Keys(Key.LeftCtrl, Key.LeftShift);
+                Assert.That(input.IsToileting, Is.True);
+                Assert.That(toilet.Occupant, Is.SameAs(player));
+                Assert.That(input.HoldingBowel, Is.False, "Starting defecation releases bowel holding even if Shift remains pressed.");
+                Assert.That(input.TryToilet(), Is.False, "A second C must not settle early.");
+                yield return new WaitForSeconds(1);
+                Assert.That(input.IsToileting, Is.True);
+                Assert.That(toilet.BowlStools, Is.Zero);
+                player.SetPitch(70); yield return null;
+                Capture("palace-defecating");
+                yield return new WaitForSeconds(4.2f);
+                Assert.That(input.IsToileting, Is.False);
+                Assert.That(toilet.Occupant, Is.SameAs(player),"Completion keeps the seat reserved.");
+                Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Seated));
+                Assert.That(toilet.BowlStools, Is.EqualTo(1));
+                Assert.That(needs.Bowel, Is.LessThan(2));
+                Assert.That(needs.Bladder, Is.GreaterThanOrEqualTo(60));
+                Assert.That(needs.PaperRequired, Is.EqualTo(2));
+                Assert.That(needs.Unwiped, Is.True);
+                input.enabled = false;
+                var paper = Object.FindFirstObjectByType<PaperRoll>();
+                Assert.That(paper.RemainingUses, Is.EqualTo(12));
+                input.enabled = true; Keys(Key.LeftCtrl); yield return null;
+                Mouse(true);yield return null;Mouse(true,new Vector2(0,100));yield return null;
+                input.TryGetPalaceHand(false,out var paperContact,out _,out _);
+                Mouse(false);yield return new WaitForSeconds(.55f);
+                paper.ApplySharedRest(paperContact+player.transform.forward*.045f,Quaternion.identity);Physics.SyncTransforms();
+                Mouse(true);yield return null;Mouse(true,new Vector2(0,100));yield return null;
+                Assert.That(input.PalaceHandTarget(false),Is.SameAs(paper));
+                Mouse(false);yield return null;Mouse(true);yield return null;Mouse(false);yield return null;
+                Assert.That(paper.PickedUpBy,Is.SameAs(player),"A seated player reaches and confirms the paper with the mouse.");
+                yield return WipeCycle();
+                Assert.That(paper.RemainingUses, Is.EqualTo(11));
+                Assert.That(needs.PaperRequired, Is.EqualTo(1));
+                Assert.That(needs.Unwiped, Is.True);
+                yield return WipeCycle();
+                Assert.That(paper.RemainingUses, Is.EqualTo(10));
+                Assert.That(needs.Unwiped, Is.False);
+                Assert.That(toilet.BowlPaper, Is.EqualTo(2), $"Wiping stays near the used fixture. Player={player.transform.position}, toilet={toilet.TargetCenter}, contains={toilet.Contains(player)}");
+                Capture("palace-wiped-paper-in-bowl");
+                needs.SetVersusState(75,55);player.SetPitch(0);
+                Keys(Key.V);yield return null;Keys();
+                Assert.That(input.UrineFlowing,Is.True,"Seated V does not require aiming a standing stream.");
+                yield return new WaitForSeconds(3.2f);
+                Assert.That(toilet.BowlUrine,Is.True);Assert.That(toilet.Occupant,Is.SameAs(player));
+                Keys();
+                InputSystem.Update();InputState.Change(mouse,new MouseState().WithButton(MouseButton.Left));mouse.MakeCurrent();yield return null;
+                Mouse(false);yield return null;
+                Assert.That(player.GetComponent<FurniturePose>().Leaving,Is.True,"An empty hand short-click exits the toilet.");
+                Assert.That(toilet.IsOccupied,Is.True,"The seat stays reserved until standing finishes.");
+                yield return new WaitForSeconds(.8f);
+                Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Standing));
+                Assert.That(toilet.IsOccupied,Is.False);
+                appearance.SetPalacePants(false);
+                yield return new WaitForSeconds(.7f);
+                Assert.That(appearance.PalacePantsAmount, Is.Zero);
+                toilet.Flush();
+                Assert.That(toilet.BowlStools, Is.Zero);
+                Assert.That(toilet.BowlPaper, Is.Zero);
+                paper.ApplySharedRest(aligned + Vector3.right * 2, Quaternion.identity);
+                input.enabled = false;
+                appearance.SetPalacePants(true);
+                yield return new WaitForSeconds(.7f);
+
+                // The same authority result distinguishes rim, floor and splash cleanup requirements.
+                PlayerInput.ApplyPalaceResult(player, toilet, false, 1, aligned, true);
+                Assert.That(needs.PaperRequired, Is.EqualTo(3));
+                PlayerInput.ApplyPalaceResult(player, toilet, false, .5f, aligned, false);
+                Assert.That(needs.PaperRequired, Is.EqualTo(4));
+                Assert.That(world.IsDirty(PlayerInput.ToiletIndex(toilet)), Is.True);
+                PlayerInput.ApplyPalaceResult(player, toilet, false, 0, aligned + Vector3.right, false);
+                Assert.That(needs.PaperRequired, Is.EqualTo(4));
+                Capture("palace-rim-and-floor-mess");
+
+                Place(aligned, toilet.TargetCenter);
+                needs.SetVersusState(75, 55);
+                input.enabled = true;
+                Keys(Key.LeftCtrl); yield return null;
+                Place(aligned, toilet.TargetCenter);
+                float urinePitch = player.Pitch;
+                player.SetPitch(0);
+                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true), Is.False);
+                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true, urinePitch), Is.True, "The authority can validate transmitted pitch without a remote camera.");
+                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true, float.NaN), Is.False);
+                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true, 180), Is.False);
+                player.SetPitch(urinePitch);
+                Keys(Key.LeftCtrl, Key.Space, Key.V);
+                yield return null;
+                Keys(Key.LeftCtrl, Key.Space);
+                Assert.That(input.UrineFlowing, Is.True);
+                Assert.That(input.HoldingUrine, Is.False);
+                yield return new WaitForSeconds(3.2f);
+                Assert.That(input.IsToileting, Is.False);
+                Assert.That(toilet.BowlUrine, Is.True);
+                Assert.That(needs.Bladder, Is.LessThan(2));
+                Assert.That(needs.Bowel, Is.GreaterThanOrEqualTo(55));
+            }
+            finally
+            {
+                input.enabled = false;
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                settings.updateMode = mode; settings.backgroundBehavior = background; settings.editorInputBehaviorInPlayMode = editor;
+                NatureCalls.Input.ToiletingFx.ButtSplashChance = splash;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceHeldPaperSurvivesEscapeAndBothHandsRemainControllable()
+        {
+            var input=player.GetComponent<PlayerInput>();var appearance=player.GetComponent<PlayerAppearance>();
+            var needs=player.GetComponent<PlayerNeeds>();var toilet=Object.FindFirstObjectByType<Toilet>();
+            var paper=Object.FindFirstObjectByType<PaperRoll>();
+            var mouse=InputSystem.AddDevice<Mouse>();var keyboard=InputSystem.AddDevice<Keyboard>();
+            var settings=InputSystem.settings;var mode=settings.updateMode;var background=settings.backgroundBehavior;var editor=settings.editorInputBehaviorInPlayMode;
+            settings.updateMode=InputSettings.UpdateMode.ProcessEventsManually;settings.backgroundBehavior=InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode=InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            void Keys(params Key[] keys){InputSystem.Update();InputState.Change(keyboard,new KeyboardState(keys));keyboard.MakeCurrent();}
+            void Mouse(bool down,bool left,Vector2 delta=default){InputSystem.Update();var state=new MouseState{delta=delta};if(down)state=state.WithButton(left?MouseButton.Left:MouseButton.Right);InputState.Change(mouse,state);mouse.MakeCurrent();}
+            try
+            {
+                var front=toilet.TargetCenter+toilet.SittingRotation*Vector3.forward*.8f;front.y=1.84f;Place(front,toilet.TargetCenter);
+                Assert.That(toilet.Sit(player),Is.True);yield return new WaitForSeconds(.85f);
+                appearance.SetPalacePants(true);yield return new WaitForSeconds(.75f);
+                foreach(bool left in new[]{false,true})
+                {
+                    input.enabled=false;input.CaptureMouse=false;input.enabled=true;Keys();Mouse(false,left);yield return null;
+                    int required=left?4:2;
+                    needs.MarkUnwiped(null);needs.SetPaperRequired(required);paper.ApplyUses(12);
+                    Mouse(true,left);yield return null;Mouse(true,left,new Vector2(0,100));yield return null;
+                    input.TryGetPalaceHand(left,out var contact,out _,out _);Mouse(false,left);yield return new WaitForSeconds(.55f);
+                    paper.ApplySharedRest(contact+player.transform.forward*.045f,Quaternion.identity);Physics.SyncTransforms();
+                    Mouse(true,left);yield return null;Mouse(true,left,new Vector2(0,100));yield return null;
+                    Assert.That(input.PalaceHandTarget(left),Is.SameAs(paper));
+                    Mouse(false,left);yield return null;Mouse(true,left);yield return null;Mouse(false,left);yield return new WaitForSeconds(.08f);
+                    Assert.That(paper.PickedUpBy,Is.SameAs(player));
+                    var holdingBone=paper.GetComponent<HeldItemVisual>().Visual.transform.parent;
+                    var freeBone=new[]{PlayerAppearance.FindBone(appearance.ActiveAnimator,HumanBodyBones.LeftHand),PlayerAppearance.FindBone(appearance.ActiveAnimator,HumanBodyBones.RightHand)}.Single(b=>b!=holdingBone);
+                    input.CaptureMouse=true;Keys(Key.Escape);yield return new WaitForSeconds(.1f);
+                    Assert.That(paper.PickedUpBy,Is.SameAs(player),"Escape must not drop the held paper.");
+                    var visual=paper.GetComponent<HeldItemVisual>().Visual;
+                    Assert.That(visual.GetComponentsInChildren<Renderer>().All(r=>r.gameObject.layer==0),Is.True,"Escape must keep Palace paper visible instead of switching to the hidden legacy held-item layer.");
+                    Assert.That(visual.transform.parent,Is.SameAs(holdingBone),"Escape must not bind the item to another arm.");
+                    input.CaptureMouse=false;Keys();Mouse(false,left);yield return null;
+                    Mouse(true,!left,new Vector2(0,70));yield return null;Mouse(true,!left);yield return new WaitForSeconds(.08f);
+                    input.TryGetPalaceHand(!left,out var high,out _,out _);
+                    Mouse(true,!left,new Vector2(0,-100));yield return null;Mouse(true,!left);yield return new WaitForSeconds(.08f);
+                    input.TryGetPalaceHand(!left,out var low,out _,out _);
+                    Assert.That(low.y,Is.LessThan(high.y-.06f),"The free hand can lower after Escape.");
+                    Assert.That(Vector3.Distance(freeBone.position,low),Is.LessThan(.16f),"The visible free arm must not be overridden by the legacy held-item animation.");
+                    Mouse(false,!left);yield return null;
+                    Mouse(true,left);yield return new WaitForSeconds(.08f);Mouse(false,left);yield return null;
+                    Assert.That(paper.PickedUpBy,Is.SameAs(player),"An unwiped short click never drops paper.");
+                    Mouse(true,left);yield return new WaitForSeconds(.4f);
+                    input.CaptureMouse=true;Keys(Key.Escape);yield return new WaitForSeconds(.1f);
+                    input.CaptureMouse=false;Keys();Mouse(false,left);yield return null;
+                    Assert.That(paper.RemainingUses,Is.EqualTo(12),"An interrupted partial hold consumes nothing.");
+                    Mouse(true,left);yield return new WaitForSeconds(.5f);
+                    Assert.That(paper.RemainingUses,Is.EqualTo(12),"Partial time is not carried into a fresh press.");
+                    yield return new WaitForSeconds(.36f);
+                    Assert.That(paper.RemainingUses,Is.EqualTo(11));Assert.That(needs.PaperRequired,Is.EqualTo(required-1));
+                    yield return new WaitForSeconds((required-1)*.8f+.05f);
+                    Assert.That(needs.Unwiped,Is.False);Assert.That(paper.RemainingUses,Is.EqualTo(12-required));
+                    yield return new WaitForSeconds(.9f);
+                    Assert.That(paper.RemainingUses,Is.EqualTo(12-required),"Continuing to hold after clean never wastes paper.");
+                    Mouse(false,left);yield return null;Assert.That(paper.PickedUpBy,Is.SameAs(player));
+                    Mouse(true,left);yield return null;Mouse(false,left);yield return null;
+                    Assert.That(paper.PickedUpBy,Is.Null,"A fresh short click can put down paper once clean.");
+                    if(left)
+                    {
+                        paper.ApplyUses(1);paper.Take(player);needs.MarkUnwiped(null);needs.SetPaperRequired(4);
+                        Mouse(true,left);yield return new WaitForSeconds(1.7f);
+                        Assert.That(paper.RemainingUses,Is.Zero);Assert.That(needs.PaperRequired,Is.EqualTo(3));
+                        Assert.That(needs.Unwiped,Is.True,"Running out of paper does not award a clean state.");
+                        yield return new WaitForSeconds(.9f);
+                        Assert.That(needs.PaperRequired,Is.EqualTo(3),"Holding after exhaustion stops without completing more wipes.");
+                        Mouse(false,left);yield return null;
+                    }
+                    if(paper.RemainingUses>0)paper.ApplySharedRest(front+Vector3.right*2,Quaternion.identity);
+                }
+            }
+            finally
+            {
+                input.enabled=false;InputSystem.RemoveDevice(mouse);InputSystem.RemoveDevice(keyboard);
+                settings.updateMode=mode;settings.backgroundBehavior=background;settings.editorInputBehaviorInPlayMode=editor;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ToiletSeatsFitAllBodiesAndRejectBlockedRoutesAndConcurrentSitters()
+        {
+            var toilet=Object.FindFirstObjectByType<Toilet>();var appearance=player.GetComponent<PlayerAppearance>();
+            var other=new GameObject("Competing sitter");var competing=other.AddComponent<Movement>();
+            GameObject blocker=null;
+            try
+            {
+                foreach(var body in new[]{PlayerBodyType.Swift,PlayerBodyType.Balanced,PlayerBodyType.Tall})
+                {
+                    appearance.SetBodyType(body);yield return null;
+                    var front=toilet.TargetCenter+toilet.SittingRotation*Vector3.forward*.85f;front.y=1.84f;
+                    Place(front,toilet.TargetCenter);
+                    blocker=GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    blocker.transform.position=Vector3.Lerp(front,new Vector3(toilet.TargetCenter.x,front.y,toilet.TargetCenter.z),.5f)+Vector3.up*1.05f;
+                    blocker.transform.localScale=new Vector3(.25f,1.2f,.25f);Physics.SyncTransforms();
+                    Assert.That(toilet.Sit(player),Is.False,"A wall blocks the approach.");
+                    Object.Destroy(blocker);yield return null;
+                    Assert.That(toilet.Sit(player),Is.True,body.ToString());
+                    Assert.That(toilet.Sit(competing),Is.False,"A reserved toilet cannot accept another player.");
+                    yield return new WaitForSeconds(.85f);
+                    var hips=PlayerAppearance.FindBone(appearance.ActiveAnimator,HumanBodyBones.Hips);
+                    Assert.That(Vector3.Distance(hips.position,toilet.SittingPosition),Is.LessThan(.06f));
+                    Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Seated));
+                    Assert.That(PlayerAppearance.FindBone(appearance.ActiveAnimator,HumanBodyBones.LeftFoot).position.y,Is.GreaterThan(1.77f),"Feet do not pierce the floor.");
+                    CaptureWalkingPose("toilet-seated-"+body);
+                    blocker=GameObject.CreatePrimitive(PrimitiveType.Cube);blocker.transform.position=front+Vector3.up*.9f;blocker.transform.localScale=new Vector3(4,1.8f,4);Physics.SyncTransforms();
+                    Assert.That(toilet.Stand(player),Is.False,"All exit spaces are blocked.");
+                    Assert.That(player.GetComponent<FurniturePose>().ExitPrompt,Does.Contain("受阻"));
+                    Object.Destroy(blocker);yield return null;
+                    Assert.That(toilet.Stand(player),Is.True);yield return new WaitForSeconds(.8f);
+                    Assert.That(toilet.Occupant,Is.Null);Assert.That(player.GetComponent<CharacterController>().enabled,Is.True);
+                }
+            }
+            finally{Object.Destroy(other);if(blocker!=null)Object.Destroy(blocker);}
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceWaterConservesTransfersAndSeparatesUncloggingFromCleaning()
+        {
+            var input=player.GetComponent<PlayerInput>();
+            var bucket=Object.FindFirstObjectByType<Bucket>();
+            var sink=Object.FindObjectsByType<Sink>(FindObjectsSortMode.None).First(s=>!s.IsBroken);
+            var toilet=Object.FindFirstObjectByType<Toilet>();
+            bucket.Take(player);bucket.SetFilled(false);
+            if(sink.SupplySwitch!=null)sink.SupplySwitch.ApplyShared(0,new SharedFacilityValue(1));
+            var p=sink.transform.position+sink.transform.forward*.6f;p.y=1.84f;Place(p,sink.AimPoint);
+            var context=new InteractionContext(player,0,false,null);
+            Assert.That(PalaceWaterAction.CanHold(sink,new InteractionContext(player,0,false,null,true)),Is.False,"Busy players cannot continue water actions.");
+            for(int i=0;i<150;i++)PalaceWaterAction.Advance(sink,context,.01f);
+            Assert.That(bucket.WaterLitres,Is.EqualTo(1.5f).Within(.01f));
+            p=toilet.transform.position+toilet.transform.forward*.55f;p.y=1.84f;Place(p,toilet.TargetCenter);
+            Assert.That(toilet.Perform(context),Is.True,"A short selection opens the tank cover.");
+            toilet.Water.Tank=5.25f;
+            float total=toilet.Water.Tank+bucket.WaterLitres;
+            toilet.FillFrom(bucket,3);
+            Assert.That(toilet.Water.Tank,Is.EqualTo(6));Assert.That(bucket.WaterLitres,Is.EqualTo(.75f).Within(.01f));
+            Assert.That(toilet.Water.Tank+bucket.WaterLitres,Is.EqualTo(total).Within(.001f));
+            Assert.That(toilet.Water.Load,Is.Zero,"Refilling does not unclog.");
+            toilet.Water.Tank=6;toilet.Water.Pollution=100;toilet.Water.Load=100;
+            yield return null;
+            var rotation=world.Camera.Output.transform.rotation;
+            Assert.That(toilet.PalaceFlush(1),Is.True);
+            Assert.That(toilet.Water.Load,Is.EqualTo(40));Assert.That(toilet.Water.Pollution,Is.Zero);
+            yield return new WaitForSeconds(.2f);
+            Assert.That(Quaternion.Angle(world.Camera.Output.transform.rotation,rotation),Is.LessThan(.01f),"Room movement does not rotate the player's camera.");
+            var mess=Object.FindObjectsByType<Mess>(FindObjectsSortMode.None).First(m=>m.Kind==MessKind.Backflow);
+            var point=mess.transform.position-Vector3.up*.11f;
+            p=point+Vector3.forward*.55f;p.y=1.84f;Place(p,point);
+            bucket.SetFilled(true);
+            Assert.That(bucket.PourAt(player,point),Is.True,"The selected spill can be prewashed.");
+            Assert.That(bucket.WaterLitres,Is.EqualTo(2));Assert.That(mess.Rinsed,Is.True);Assert.That(mess.gameObject.activeSelf,Is.True);
+            bucket.ApplySharedRest(p+Vector3.right*2,Quaternion.identity);
+            var mop=Object.FindFirstObjectByType<Mop>();mop.Take(player);
+            Assert.That(input.BeginCleaning(mess),Is.True);
+            input.ContinueCleaning(true,3.9f);Assert.That(mess.gameObject.activeSelf,Is.True);
+            input.ContinueCleaning(true,.2f);Assert.That(mess.gameObject.activeSelf,Is.False);
+            Assert.That(toilet.Water.Load,Is.EqualTo(40),"Mopping does not unclog the toilet.");
+            mop.ApplySharedRest(p+Vector3.right*2,Quaternion.identity);
+            var plunger=Object.FindFirstObjectByType<Plunger>();plunger.Take(player);
+            p=toilet.transform.position+toilet.transform.forward*.6f;p.y=1.84f;Place(p,toilet.TargetCenter);
+            toilet.Water.Load=100;toilet.Water.Pollution=50;
+            for(int i=0;i<4;i++){Assert.That(toilet.Plunge(player),Is.True);yield return new WaitForSeconds(.7f);}
+            Assert.That(toilet.Water.Load,Is.Zero);Assert.That(toilet.Water.Pollution,Is.EqualTo(50),"Unclogging does not flush the contents.");
+            Capture("water-and-unclogging");
+        }
+
+        [UnityTest]
         public IEnumerator TenMinutesRandomInitialFaultsAndNoLegacyEvents()
         {
             Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));Assert.That(round.Remaining,Is.InRange(598,600));
@@ -749,6 +1146,9 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator RepairedFixturesFailFromCountAndFrequencyInsteadOfAnotherTimer()
         {
+            // This test jumps the clock after teleporting to a repair point. Keep observer
+            // movement out of the wear test; it has its own dedicated regression below.
+            round.SuspicionPerMeter = 0;
             var point=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(p=>p.AffectedSink!=null);
             Assert.That(point.Break(),Is.True);var wrench=Object.FindFirstObjectByType<Wrench>();wrench.Take(player);
             var feet=point.AffectedSink.transform.position+point.AffectedSink.transform.forward*.85f;feet.y=1.84f;Place(feet,point.AimPoint);
@@ -794,10 +1194,12 @@ namespace NatureCalls.Tests
             var eye = camera.transform.position;
             var view = camera.transform.rotation;
             int mask = camera.cullingMask;
+            float oldField=camera.fieldOfView;
             var feet = player.transform.position;
-            var offset = player.transform.right * 2.5f - player.transform.forward * .85f + Vector3.up * .8f;
+            var offset = name.StartsWith("toilet-seated-") ? player.transform.forward*.9f+Vector3.up*1.35f : player.transform.right * 2.5f - player.transform.forward * .85f + Vector3.up * .8f;
             try
             {
+                if(name.StartsWith("toilet-seated-"))camera.fieldOfView=75;
                 camera.transform.SetPositionAndRotation(feet + offset, Quaternion.LookRotation(Vector3.up * .72f - offset));
                 camera.cullingMask |= 1 << NatureCalls.Camera.CameraController.LocalBodyLayer;
                 Capture(name);
@@ -806,6 +1208,7 @@ namespace NatureCalls.Tests
             {
                 camera.transform.SetPositionAndRotation(eye, view);
                 camera.cullingMask = mask;
+                camera.fieldOfView=oldField;
             }
         }
     }

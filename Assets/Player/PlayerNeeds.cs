@@ -66,6 +66,21 @@ namespace NatureCalls.Player
         public void SetPaperRequired(int units) { PaperRequired = System.Math.Max(0, units); }
         public void SetUnwipedPipe(Pipe pipe) { UnwipedPipe = pipe; }
         public void ConsumePaper(int units) { units = System.Math.Max(0, units); PaperRequired = System.Math.Max(0, PaperRequired - units); UnwipedPipe?.AddPaper(units); AddComfort(2f / 100f); if (PaperRequired == 0) Wipe(); }
+        private Toilet palaceWipeToilet;
+        public void SetPalaceWipeToilet(Toilet value) => palaceWipeToilet = value;
+        public void ConsumePalacePaper()
+        {
+            if (PaperRequired <= 0) return;
+            if (palaceWipeToilet != null && palaceWipeToilet.Contains(GetComponent<Movement>())) palaceWipeToilet.AddBowlPaper();
+            ConsumePaper(1);
+            if (!Unwiped) palaceWipeToilet = null;
+        }
+        public void CompletePalaceRelief(bool urine)
+        {
+            if (!Ticking) return;
+            SetVersusState(urine ? 0 : Bladder, urine ? Bowel : 0);
+            EndReliefAlarm(); OnRelieved?.Invoke();
+        }
         public void WashHands() { HandsDirty = false; AddComfort(1f / 100f); }
         public void LeaveUnwiped() { if (!Unwiped) return; AddDisgust(NeedsRules.UnwipedDisgust); Wipe(); }
         public void AddDisgust(float value) { if (Ticking) { Disgust += value; Composure = Mathf.Clamp(Composure - value, 0, NeedsRules.ComposureMax); } }
@@ -104,8 +119,8 @@ namespace NatureCalls.Player
                 if (Ticking && PalaceAuthority && !palace.Ended)
                 {
                     var scale = GetComponent<Movement>().Profile.UrgencyRateScale;
-                    var bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, scale, (PalaceHolding & 1) != 0);
-                    var bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, profileScale: scale, paused: (PalaceHolding & 2) != 0);
+                    var bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, scale, Toileting || (PalaceHolding & 1) != 0);
+                    var bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, profileScale: scale, paused: Toileting || (PalaceHolding & 2) != 0);
                     SetVersusState(bladder, bowel);
                 }
                 return;
