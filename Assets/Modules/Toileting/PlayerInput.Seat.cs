@@ -87,7 +87,7 @@ namespace NatureCalls.Input
                 float along = Vector3.Dot(target.TargetCenter - ray.origin, ray.direction);
                 return along > 0 && along < 3 && Vector3.Distance(ray.GetPoint(along), target.TargetCenter) <= target.TargetRadius * 1.2f;
             }
-            return false; // Palace bowel relief requires an actual reserved seat.
+            return false; // Full bowel relief requires an actual reserved seat.
         }
 
         private bool TryStartToileting(bool urine)
@@ -122,7 +122,7 @@ namespace NatureCalls.Input
             toilet = target; urinal = null; urineMode = urine; seatedUrine = target.Seated && target.Occupant==movement;
             ButtSplash = splash;
             target.ApplySharedOccupant(movement);
-            // compat: Stage.Squatting is the legacy bowel-process label; Palace body posture remains Seated.
+            // compat: Stage.Squatting is the legacy bowel-process label; the seated body posture remains Seated.
             Phase = urine ? Stage.Urinating : Stage.Squatting;
             UrineFlowing = urine; wetCount = 0; dropAnnounced = false;
             accuracy = new Accuracy(urine ? UrineSeconds : BowelSeconds);
@@ -189,7 +189,7 @@ namespace NatureCalls.Input
                 target.AddBowlStool();
                 if (!MapRules.Current.Network) StoolOutput.Bowl(target, stool);
             }
-            state.MarkUnwiped(null); // Palace keeps this state when the player walks away.
+            state.MarkUnwiped(null); // Full toileting keeps this state when the player walks away.
             state.SetPaperRequired(kind == MessKind.None ? (splash ? 3 : 2) : 4);
             state.SetUnwipedPipe(MapRules.Current.Network ? null : target.ConnectedPipe);
             state.SetWipeToilet(target);

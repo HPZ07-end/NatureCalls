@@ -207,7 +207,7 @@ namespace NatureCalls.Network
         {
             var host = ServerFacilities(); var needs = GetComponent<PlayerNeeds>();
             if (host == null || rpc.Receive.SenderClientId != OwnerClientId || !needs.Unwiped || Map.MapRules.Current.Full) return;
-            // legacy: instantaneous wiping remains available outside Palace.
+            // Simple toileting consumes the available paper immediately.
             if (Item.FindCarriedBy(movement) is not PaperRoll roll) { if (!requirePaper) needs.WipeByHand(); return; }
             int amount = Math.Min(needs.PaperRequired, roll.RemainingUses);
             if (amount <= 0 || !roll.Use(amount)) return;

@@ -1,7 +1,7 @@
 namespace NatureCalls.Plumbing
 {
     /// <summary>
-    /// Palace 统一供排水的批准数值，集中在此，不得散落到设备脚本。
+    /// 统一供排水的批准数值，集中在此，不得散落到设备脚本。
     /// 语义来源：GLOSSARY「Palace 统一供排水修订」「Palace 水量与供水故障」。
     /// 改动这些数值属于语义变化，需要人类批准后才能写入。
     /// </summary>

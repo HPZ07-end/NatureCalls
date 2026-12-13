@@ -27,7 +27,7 @@ PlumbingNetwork/Fixture/LocalPipe/PipeSegment 构成统一供排水数据层，�
 
 ## 联机与工程
 
-共享升数、堵塞、阀门/盖板、维修进度/占用使用现有 ISharedState 与 Facilities。客户端不推进水量。新入口沿用 PlayerSync 子类 的服务器授权穿越，修正穿越设施发现范围为整个当前地图场景，避免漏掉 Playground 根对象外的设施。场景与资源经 Unity API 生成，命令：`python scripts/unity.py palace-plumbing`；保留场景 GUID。
+共享升数、堵塞、阀门/盖板、维修进度/占用使用现有 ISharedState 与 Facilities。客户端不推进水量。新入口沿用 同步组件 的服务器授权穿越，修正穿越设施发现范围为整个当前地图场景，避免漏掉 Playground 根对象外的设施。场景与资源经 Unity API 生成，命令：`python scripts/unity.py palace-plumbing`；保留场景 GUID。
 
 任务起点 a96a0b9；公共 dev eed85bf5dec793134f7d22bf3493bd02654838d4 已 fetch/sync/ack。本次沿用已有如厕/步态工作链，推送独立 codex/palace-plumbing 分支，不合并 dev。
 

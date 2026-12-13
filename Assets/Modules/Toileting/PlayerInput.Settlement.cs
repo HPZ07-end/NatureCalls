@@ -93,7 +93,7 @@ namespace NatureCalls.Input
             if (Phase == Stage.Urinating && !UrineFlowing) return; // still aiming: nothing comes out yet
             accuracy.Sample(seconds, Phase == Stage.Urinating ? urineInside : Vector3.Distance(CurrentLanding, TargetCenter) <= TargetRadius);
             if (Phase == Stage.Urinating && UrineFlowing && !urineInside) MaybeWet(FloorUnder(CurrentLanding));
-            if (accuracy.Complete && !Releasing && (!Map.MapRules.Current.Full || urinal != null)) FinishToileting(); // Palace settles on its fixed timer.
+            if (accuracy.Complete && !Releasing && (!Map.MapRules.Current.Full || urinal != null)) FinishToileting(); // Full toileting has its own settlement timer.
         }
         private bool urineInside, flowOnGrant;
         /// <summary>The latest squat release: where the stool left and whether it went into the bowl (for the falling-stool view).</summary>

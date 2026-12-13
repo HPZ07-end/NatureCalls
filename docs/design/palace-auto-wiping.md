@@ -12,9 +12,9 @@
 
 ## 实现与同步
 
-继续采用 PlayerInput、GaitControls、PlayerAppearance、PlayerSync 子类、PlayerNeeds 和 PaperRoll。`PlayerInput.Wiping` 处理按住、进度和手部动作；`ToiletRules.WipeSeconds` 保存纯数值 0.8 秒。已移除 GaitControls 的旧 WipeTravel/WipeDirection 等精确手势状态和判定，不保留第二套擦拭入口。
+继续采用 PlayerInput、GaitControls、PlayerAppearance、同步组件、PlayerNeeds 和 PaperRoll。`PlayerInput.Wiping` 处理按住、进度和手部动作；`ToiletRules.WipeSeconds` 保存纯数值 0.8 秒。已移除 GaitControls 的旧 WipeTravel/WipeDirection 等精确手势状态和判定，不保留第二套擦拭入口。
 
-联机通过玩家自己的 `PlayerSync 子类.Wiping` 发送开始/心跳/停止，心跳约每 0.1 秒一次，超过 0.35 秒未收到则取消。服务器重新检查外裤、未擦净、排泄/呕吐/移动状态及实际持纸，独立计时、每满 0.8 秒扣一份纸并更新剩余次数和碗内纸。客户端不会上报可自定的耗时或纸量。旧瞬时 WipeRpc 在 Palace 直接拒绝，防止绕过长按；其作为 legacy 仅保留其他地图调用，待那些地图的输入迁移后再删除。
+联机通过玩家自己的 `同步组件.Wiping` 发送开始/心跳/停止，心跳约每 0.1 秒一次，超过 0.35 秒未收到则取消。服务器重新检查外裤、未擦净、排泄/呕吐/移动状态及实际持纸，独立计时、每满 0.8 秒扣一份纸并更新剩余次数和碗内纸。客户端不会上报可自定的耗时或纸量。旧瞬时 WipeRpc 在 Palace 直接拒绝，防止绕过长按；其作为 legacy 仅保留其他地图调用，待那些地图的输入迁移后再删除。
 
 没有新增按键、资产或第三方包；新部分类型由 Unity 导入并保留 `.meta`。联机双方需使用同版代码。
 

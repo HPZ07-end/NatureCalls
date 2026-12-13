@@ -28,7 +28,7 @@ WC 南侧附近放置可拾取的扳手、疏通器、螺丝刀，复用原 Item
 
 ## 兼容与扩展
 
-采用 RepairPoint、RepairConfig、RepairManager、RepairProgressUI、PropClassification；保留 InteractionRegistry、PlayerSync 子类、Facilities 等标准名称。旧 Breakable/RepairTools 为 legacy 路径，继续服务已有地图；本轮没有擅自迁移 Map2、Gallery 的已验收流程。后续在逐对象验证后用 RepairPoint 替代旧即时修复入口，再删除旧实现，不存在本轮已完成移除的名称。
+采用 RepairPoint、RepairConfig、RepairManager、RepairProgressUI、PropClassification；保留 InteractionRegistry、同步组件、Facilities 等标准名称。旧 Breakable/RepairTools 为 legacy 路径，继续服务已有地图；本轮没有擅自迁移 Map2、Gallery 的已验收流程。后续在逐对象验证后用 RepairPoint 替代旧即时修复入口，再删除旧实现，不存在本轮已完成移除的名称。
 
 同一场景对象下添加多个 RepairPoint，给每点独立 Collider 与配置；水设施绑定 AffectedSink/AffectedToilet，灯和其他表现绑定 FunctionTargets，复杂恢复动作通过 Repaired UnityEvent 接线。故障不需要复制整个对象或为每个状态创建 Prefab。通过 Break() 的外部故障触发需要在服务器执行。
 

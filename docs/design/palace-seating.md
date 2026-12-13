@@ -20,7 +20,7 @@
 
 ## 实现与同步
 
-继续采用 `FurnitureSeat`、`FurniturePose`、`Posture.Seated/Lying`、`Toilet`、`PlayerInput` 与 `PlayerSync 子类/Facilities`。`FurniturePose` 接受家具或马桶，统一姿态和过渡。马桶旧的 `Movement.Enter`/Squatting 路径作为其他地图 legacy 保留，在 Palace 改用坐姿。床沿通过 Unity 运行时 API 创建既有 FurnitureSeat 子目标，不编辑场景 YAML，不改变既有资源 GUID。
+继续采用 `FurnitureSeat`、`FurniturePose`、`Posture.Seated/Lying`、`Toilet`、`PlayerInput` 与 `同步组件/Facilities`。`FurniturePose` 接受家具或马桶，统一姿态和过渡。马桶旧的 `Movement.Enter`/Squatting 路径作为其他地图 legacy 保留，在 Palace 改用坐姿。床沿通过 Unity 运行时 API 创建既有 FurnitureSeat 子目标，不编辑场景 YAML，不改变既有资源 GUID。
 
 Toilet 共享条目由 9 项扩至 10 项，新增条目包含入座/起身状态，使用原占用 owner；家具共享条目增加起身标志。客户端只请求入座、开始排泄或起身，服务器重新检查距离、朝向、路线、占用、坐稳、裤子状态与排泄计时。完成排泄不会释放座位，起身完成或断线才释放。远端依据共享占用和状态显示坐姿；联机双方必须使用相同代码版本。
 
@@ -52,7 +52,7 @@ Human Approval:
 
 Windows x64 / Unity 6000.3.26f1。综合 PlayMode 68 通过、Relay 1 明确忽略：`Artifacts/20261209T170507Z-8ed70d-test-playmode/`。补充完整胶囊路线检查与坐姿小便后，专项 17 通过、Relay 1 忽略：`Artifacts/20261209T170909Z-5285d6-test-playmode/`。最终坐垫校准和出口提示专项 5/5：`Artifacts/20261209T171219Z-289a10-test-playmode/`。
 
-坐姿手部显示顺序调整后，家具和 Host 继续通过；鼠标闭环专项最终 1/1：`Artifacts/20261209T171823Z-f1e6d6-test-playmode/`。测试在拖动结束、LateUpdate 完成后读取真实持物手骨骼，避免导入模型左右名称反转与帧采样导致的误判。覆盖实际双鼠标键脱裤、禁止坐姿提裤、鼠标伸手短点拿纸、逐次擦拭、Ctrl 不取消坐姿、坐姿 V、空手点击起身与起身完成后释放。三体型测试覆盖臀部贴合、脚底不穿地、入口墙体、四个出口均被挡、出口提示和另一角色争用。Host 使用真实 PlayerSync 子类 RPC 检查入座/排泄分离、共享入座状态、提早结算拒绝、排便后继续占用以及起身后的共享释放。
+坐姿手部显示顺序调整后，家具和 Host 继续通过；鼠标闭环专项最终 1/1：`Artifacts/20261209T171823Z-f1e6d6-test-playmode/`。测试在拖动结束、LateUpdate 完成后读取真实持物手骨骼，避免导入模型左右名称反转与帧采样导致的误判。覆盖实际双鼠标键脱裤、禁止坐姿提裤、鼠标伸手短点拿纸、逐次擦拭、Ctrl 不取消坐姿、坐姿 V、空手点击起身与起身完成后释放。三体型测试覆盖臀部贴合、脚底不穿地、入口墙体、四个出口均被挡、出口提示和另一角色争用。Host 使用真实 同步组件 RPC 检查入座/排泄分离、共享入座状态、提早结算拒绝、排便后继续占用以及起身后的共享释放。
 
 已检查 `Artifacts/PalaceRuntime/toilet-seated-Swift.png`、`toilet-seated-Balanced.png`、`toilet-seated-Tall.png` 与 `Artifacts/PalaceActions/bed-edge-seated.png`。截图为测试检查机位，未修改游戏摄像机资源。Python 48/48；仓库检查仍仅报告任务前已有 `work/pr50-merge/` 路径问题，未改动该目录与原有构建记录。
 

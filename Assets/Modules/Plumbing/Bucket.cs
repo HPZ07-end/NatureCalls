@@ -26,7 +26,7 @@ namespace NatureCalls.Facility
             return PourOnSurface(player, floor.point, removeSharedMess);
         }
 
-        /// <summary>Palace hand selection supplies the surface; the authority rechecks distance and ground.</summary>
+        /// <summary>Hand selection supplies the surface; the authority rechecks distance and ground.</summary>
         public bool PourAt(Movement player, Vector3 point, System.Action<int> removeSharedMess = null, System.Action<int> rinseSharedMess = null)
         {
             if (!HasWater || player == null || PickedUpBy != player || MessSinkRegistry.Current == null) return false;

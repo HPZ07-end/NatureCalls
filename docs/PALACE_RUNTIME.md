@@ -38,7 +38,7 @@ Human Approval: 2026-12-03 本会话用户三项修复要求第 2、3 项；同�
 
 ## 状态、故障和网络
 
-采用 `PalaceRound`、`PalaceRoundPhase` 和 `PalaceRoundView`；复用 RepairPoint、RepairConfig、InteractionRegistry、Facilities 与 PlayerSync 子类。没有重命名已有职责。旧 Match/MatchContext/Needs/Versus HUD 作为其他地图的 legacy 模式保留；Palace 入口直接进入 Playing，不启动身份揭晓、高峰、旧随机事件、旧需求自动失控或管路随机倒灌。主动如厕、清洁、物品操作与维修仍沿用现有入口。
+采用 `PalaceRound`、`PalaceRoundPhase` 和 `PalaceRoundView`；复用 RepairPoint、RepairConfig、InteractionRegistry、Facilities 与 同步组件。没有重命名已有职责。旧 Match/MatchContext/Needs/Versus HUD 作为其他地图的 legacy 模式保留；Palace 入口直接进入 Playing，不启动身份揭晓、高峰、旧随机事件、旧需求自动失控或管路随机倒灌。主动如厕、清洁、物品操作与维修仍沿用现有入口。
 
 PalaceRound 有 Waiting、Playing、Succeeded、Failed 四个技术阶段。离线在场景启动，联机在全员加载完成并生成设施/玩家后由服务器开始。计时上限 600 秒，结果界面保持到玩家选择返回准备房；联机保留房间并统一返回。终局冻结移动，停止新的场景操作和维修。其他地图继续使用原先 Match/LobbyRoom 流程。
 

@@ -1175,7 +1175,7 @@ namespace NatureCalls.Tests
 
 
             // The global round clock and the needs start once everyone is on the map.
-            Assert.That(room.RoundRemaining, Is.InRange(0, PalaceRound.Current!=null?PalaceRound.Duration:Match.RoundSeconds + MatchRules.CleanupSeconds + MatchRules.RevealSeconds));
+            Assert.That(room.RoundRemaining, Is.InRange(0, MapRules.Current.Palace ? PalaceRound.Duration : Match.RoundSeconds + MatchRules.CleanupSeconds + MatchRules.RevealSeconds));
             if (repairFaucet)
             {
                 var movement=avatar.GetComponent<Movement>();
@@ -1368,13 +1368,12 @@ namespace NatureCalls.Tests
                 Assert.That(toilet.StrongFlushSerial,Is.GreaterThan(0));
             }
             yield return null;
-            if(PalaceRound.Current==null)Assert.That(ClockLabel().enabled, Is.True, "The map HUD shows the round clock.");
+            if (MapRules.Current.Versus) Assert.That(ClockLabel().enabled, Is.True, "The map HUD shows the round clock.");
             else Assert.That(Object.FindFirstObjectByType<PalaceRoundView>(),Is.Not.Null);
             var needs = avatar.GetComponent<PlayerNeeds>();
             Assert.That(needs.Ticking, Is.True, "The host runs every player's needs.");
-            var palaceClock = PalaceRound.Current;
-            float elapsedNeeds = palaceClock != null ? palaceClock.Elapsed : Mathf.Max(0, 20 - (float)room.RoundRemaining);
-            float growthRate = palaceClock != null ? Mathf.Max(NeedsRules.BladderPerSecond, NeedsRules.BowelPerSecond) * avatar.GetComponent<Movement>().Profile.UrgencyRateScale : NeedsRules.UrgencyPerSecond;
+            float elapsedNeeds = MapRules.Current.Palace ? PalaceRound.Current.Elapsed : Mathf.Max(0, 20 - (float)room.RoundRemaining);
+            float growthRate = MapRules.Current.Palace ? Mathf.Max(NeedsRules.BladderPerSecond, NeedsRules.BowelPerSecond) * avatar.GetComponent<Movement>().Profile.UrgencyRateScale : NeedsRules.UrgencyPerSecond;
             float urgencyBound = Mathf.Min(NeedsRules.UrgencyMax, NeedsRules.InitialUrgencyMax + elapsedNeeds * growthRate + .1f);
             if(MatchContext.Versus)
             {
@@ -1389,7 +1388,7 @@ namespace NatureCalls.Tests
             yield return new WaitForSeconds(.2f);
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(mapPath), "A threshold does not end the versus match.");
             Assert.That(room.VersusPhase.Value, Is.EqualTo(MatchPhase.Playing));
-            if(PalaceRound.Current!=null)
+            if (MapRules.Current.Palace)
             {
                 var round=PalaceRound.Current;
                 Assert.That(round.IsAuthority,Is.True);Assert.That(round.PlannedVisits,Is.GreaterThan(10));

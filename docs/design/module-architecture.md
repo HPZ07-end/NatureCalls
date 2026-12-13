@@ -1,29 +1,41 @@
-# 玩法模块化提案（Proposed Change）
+# 玩法模块化
 
-2026-12-14 起草，基线 `origin/dev` `75a02f6`（PR #65 合入后）。本文是提案，不是语义权威：其中的语义变化经用户批准写入 [GLOSSARY](../../GLOSSARY.md) 后才生效。纯技术重构不改变规则，但本提案同时包含几项规则变化，见第 2 节。
+2026-12-14。第 1–7 节保留提案基线（`origin/dev` 的 `75a02f6`）和待议范围。旧名称与并存实现描述迁移前的状态。现行语义以 [Glossary](../../GLOSSARY.md) 为准。
+
+## 实施状态
+
+A1 已由 MapCatalog 加载 MapRules。A3 按物品、设施、如厕、用水、步态、清洁拆分请求。A5 每帧读取 Intent。A7 归 Body/Camera，A10 通过 Hud 注册，A12 在 Diagnostics。B1–B12 已按职责归档，B13 只提取观察者的时间安排和开眼强度。地图保留检查、怀疑值和结算。具体接入见[架构](../ARCHITECTURE.md)与[复用指南](../REUSE_GUIDE.md)。
+
+已批准 PC-1 和 PC-6 的范围见 Glossary。所有地图启用 Gait 与 OverviewCamera。Map3 与 Palace 启用 Clothing、Full，只有 Palace 使用 Network、Palace 对局、多选和音效。没有实施其他待议语义、地图改名或监狱玩法。
+
+## 名称对照
+
+| 采用的名称 | 移除或保留的旧名称 | 处理方式及删除阶段 |
+| --- | --- | --- |
+| MapRules | PalaceTrial、按场景名切换 | 读取规则字段 |
+| GaitControls、Gait、GaitState | PalaceControls、PalaceGait、PalaceGaitState | 去掉地图前缀 |
+| Clothing、ArmMeshes | PalaceClothing、PalaceArmMeshes | 由玩家外观驱动 |
+| InteractionChoices、InteractionAudio、ToiletDetails | PalaceInteractionChoices、PalaceInteractionAudio、PalaceToiletDetails | 由能力开关控制 |
+| Toilet.Seat、Toilet.Water | Toilet.PalaceSeat、Toilet.PalaceWater | 标准设施共用 |
+| FlushState、PipeState、ToiletRules | PalaceFlushState、PalacePipeState、PalaceToiletRules | 纯规则留在 Core |
+| PipeNode、PlumbingSystem、PipeControl、PipeView | PalacePipe、PalacePlumbing、PalacePipeControl、PalacePipeView | 统一交给 PlumbingNetwork 计算 |
+| WaterAction、WaterView | PalaceWaterAction、PalaceWaterView | 用水与表现 |
+| ISharedState、ISharedStateAuthority | ISharedFacilityState、ISharedFacilityAuthority | 所有设施共用 |
+| ItemSync、DoorSync、ToiletingSync、WaterSync、GaitSync、CleaningSync | FacilitySync | 已移除，原脚本 GUID 给 DoorSync |
+| InputReader、BodyController、HandsController、InteractionController、WaterController、ToiletingController | PlayerInput.Palace* | PlayerInput 保留 Prefab 入口，状态结算和擦拭位于 Toileting |
+| Stage.Squatting（compat） | Full 过程沿用的排便阶段标签 | 实际坐姿由 FurniturePose 表示。待表现与同步改用独立流程状态后删除复用标签 |
+| PipeNode.Water（legacy 镜像） | 旧设备直接写入的水量与堵塞 | PlumbingSystem 吸收设备差量。全部设备通过网络入口写入后移除差量适配 |
+| PlumbingNetwork | Pipe（legacy） | 旧地图依赖整数堵塞快照和设施引用。完成旧地图管段配置及快照迁移后删除适配器 |
+| RepairPoint | Map2Repair | 保留地图节点、提示和动画，移除独立五步状态机 |
+| RepairPoint | Breakable（legacy） | 对抗破坏冷却、即时扳手修复及单槽快照。配置与同步迁移并通过对抗回归后删除 |
+| Match、IRoundRules、VersusRules、PalaceRules | 两套独立启动和计时入口 | PalaceRound、PalaceRoundView 和 PalaceMaintenance 系列保留地图职责 |
+| Gait | Classic（compat） | 保留配置枚举及输入路径，待旧配置迁移且辅助模式决定后移除 |
 
 目标：以后做新地图（下一张是监狱）时，大部分玩法可以直接打开使用，不再按地图复制一套。
 
-## 1. 现状问题
+## 1. 现状问题（迁移前）
 
-数字均来自 `75a02f6` 的运行时代码（不含 Tests、Editor，共约 1.76 万行）。
-
-1. **一个开关切两套游戏。** 共享代码用 `PalaceRound.Current != null` 判断“是不是 Palace”，散在 40 多个文件里：`FacilitySync` 14 处、`LobbyRoom` 6 处、`Toilet` 6 处、`Movement` 5 处、`PlayerInput` 4 处，另有 `Door`、`Sink`、`Mess`、`NeedsView` 等。`FurnitureSeat` 直接比较场景名 `"Palace"`。结果是步态、双手、脱裤、自动擦拭、水桶、新供排水只在 Palace 生效；捣蛋者/保洁队、干净值、随机事件只在其他地图生效。
-2. **同一件事有两三份实现。**
-
-   | 机制 | 并存的实现 |
-   | --- | --- |
-   | 操作 | 经典 WASD + E/F + C/V；Palace 的 `PalaceControls`（421 行）及 `PlayerInput.Palace*` 三个 partial |
-   | 如厕 | `ToiletingView`（501 行）；`PlayerInput.PalaceToileting`、`Toilet.PalaceSeat`、`Toilet.PalaceWater` |
-   | 管路 | `Pipe`（Map2）；`PalacePipe` + `PalacePlumbing`；`Scripts/Plumbing/PlumbingNetwork`（约 1300 行，仅 Palace 使用） |
-   | 维修 | `Map2Repair`（五步）；`RepairPoint`；`Breakable` |
-   | 对局 | `Match` + `MatchDirector`；`PalaceRound`；PR #66 新增 `SpacePracticeRound` |
-   | HUD | `VersusHud`；`PalaceRoundView` |
-   | 相机 | Palace 低头拉远俯视（`CameraController` 135–148 行）；其他地图按姿态切换 |
-
-3. **上帝类。** `PlayerInput` 含 partial 共 1242 行，承担全部输入、两套操作、如厕、擦拭和接水；`FacilitySync` 一个网络组件承担 28 个 RPC。
-4. **规则层薄。** `Core`（纯 C# 规则）只有 649 行，多数规则写在 MonoBehaviour 里，难以单测和复用。
-5. **新地图在复制同样的模式。** PR #66 在 `PlayerInput`、`Movement`、`Playground`、`VersusHud`、`Door`、`Item` 等共享文件中加入 `Space` 分支，并新建一套对局与需求逻辑。
+原来共享代码通过对局实例是否存在来判断地图，一起切换操作、相机、衣物、如厕和水路。对抗地图无法独立采用其中一项。管路、维修和胜负各自有两条执行路径，输入组件负责读取设备、处理动作和结算，玩家设施同步组件集中处理 28 个 RPC。地图增加时，输入、设施、HUD 和联机校验都要修改。迁移后的对应关系见上表。
 
 ## 2. 用户已做的决定（2026-12-14 本会话）
 
@@ -48,12 +60,12 @@
 
 | 编号 | 变化 | 影响的 GLOSSARY 条目 |
 | --- | --- | --- |
-| PC-1 | 步态与平衡从“仅 Palace”改为所有地图通用；经典 WASD 移动退出正式玩法（是否保留为调试或辅助模式待定） | Player/Posture、Slipping 的 Palace 扩展、Palace 角色操作 |
+| PC-1（已实施） | 步态与平衡从“仅 Palace”改为所有地图通用；经典 WASD 移动退出正式玩法（是否保留为调试或辅助模式待定） | Player/Posture、Slipping 的 Palace 扩展、Palace 角色操作 |
 | PC-2 | 地图名 `Palace` 改为 `Gallery`；旧 `gallery` 四间房并入，成为其区域；`PalaceRound` 等名称随之改名（**推迟**：2026-12-14 用户决定暂不改胡丹阳的地图） | Content/Map/Gallery、Content/Map/Palace、GameFlow/PalaceRound |
 | PC-3 | Observer 扩展：画廊内部空间、天花板眼睛、馆长手电筒（移动、锥形视野、被墙遮挡） | GameFlow/PalaceRound/Observer |
 | PC-4 | 新增监狱地图：狭小空间、高频便意、玩家互相阻挡与推挤、步态难度更高 | Content/Map（新增）、Player/Urgency 的地图参数 |
 | PC-5 | 新增玩家之间的推挤与外力（被推、被撞会失衡或摔倒） | Player/Posture、Slipping |
-| PC-6 | 原“仅 Palace”的规则改为可由地图开启：脱裤、自动擦拭、统一供排水、水桶、维修点、检修通道 | Facility/Pipe 的 Palace 修订、Toilet、Sink、RepairPoint |
+| PC-6（部分范围获批） | 原“仅 Palace”的规则改为可由地图开启：衣物、完整如厕、自动擦拭、统一供排水、水桶、交互多选和交互音效。原提案中的检修通道不在本轮批准范围内 | Facility/Pipe 的 Palace 修订、Toilet、Sink、RepairPoint |
 | PC-7 | 对局流程统一，胜负条件按地图组合（活过时限、怀疑值满、崩坏值满、干净值归零等） | GameFlow、PalaceRound、Tidiness、Role |
 
 改名只换名称、不改规则的部分（如 `PalaceGait` → 通用步态名）按 [CONTRIBUTING](../CONTRIBUTING.md) 记录采用与移除的名称；旧名称保留期间标 `legacy`/`compat`。
@@ -66,15 +78,15 @@
 
 | # | 模块 | 现在在哪 | 职责 |
 | --- | --- | --- | --- |
-| A1 | 地图规则配置 | 不存在，靠 `PalaceRound.Current != null` | 每张地图一份配置：开启哪些模块、模块参数（如监狱的便意倍率、步态难度）。替换所有按地图写死的分支 |
+| A1 | 地图规则配置 | `MapRules` 与 `MapCatalog` | 每张地图一份配置：开启哪些模块、模块参数（如监狱的便意倍率、步态难度）。替换所有按地图写死的分支 |
 | A2 | 玩家生命周期 | `Playground`、`Avatar`、`Match` | 出生点、加入与离开、断线、淘汰后观战、重生 |
-| A3 | 权威与同步框架 | `FacilitySync`（28 个 RPC） | 统一的“共享状态 + 请求 + 服务器校验”写法，各模块自带同步。以现有 `ISharedFacilityState` 为起点 |
+| A3 | 权威与同步框架 | `PlayerSync` 与六个模块同步组件 | 统一的“共享状态 + 请求 + 服务器校验”写法，各模块自带同步。以现有 `ISharedFacilityState` 为起点 |
 | A4 | 物理与外力 | 不存在 | 玩家间碰撞、推挤、冲量、碰撞层。移动目前是 Owner 权威（Player 预制体 `AuthorityMode: 1`），推挤需由服务器判定后把冲量发给被推者的客户端执行 |
-| A5 | 输入与操作方案 | `PlayerInput` | 按键映射、鼠标锁定、失焦处理、改键。只产出“意图”，不直接驱动身体 |
-| A6 | 交互框架 | 各设施分散实现，`PalaceInteractionChoices` | 选目标（准星、锥形、距离）、提示、滚轮多选、按住进度、设施占用 |
+| A5 | 输入与操作方案 | `InputReader`、`PlayerInput` 与控制器 | 按键映射、鼠标锁定、失焦处理、改键。只产出“意图”，不直接驱动身体 |
+| A6 | 交互框架 | 各设施分散实现，`InteractionChoices` | 选目标（准星、锥形、距离）、提示、滚轮多选、按住进度、设施占用 |
 | A7 | 相机 | `CameraController` | 保留 Palace 现有的低头拉远俯视作为所有地图的默认镜头，手感参数不变；如厕低头、爬行、检修、被盯住特写改成按优先级叠加的镜头模式，代替现在的 `if (PalaceTrial)` 分支 |
 | A8 | 调度与随机 | 各功能各自计时 | 眼睛循环、设施故障、便意高峰、随机事件由服务器统一调度和抽随机，客户端只收结果 |
-| A9 | 音频 | `PalaceInteractionAudio`（仅 Palace） | 脚步、冲水、开门、环境声，按共享状态变化播放并去重 |
+| A9 | 音频 | `InteractionAudio`（配置开启） | 脚步、冲水、开门、环境声，按共享状态变化播放并去重 |
 | A10 | HUD 框架 | `VersusHud`、`PalaceRoundView` | 各模块注册自己的界面元素，地图配置决定显示哪些 |
 | A11 | 设置与存档 | 仅外观存本机 | 灵敏度、音量、改键、外观 |
 | A12 | 调试与验收工具 | `Probe`、`ServerProbe`、`PlayerMapShot` 在运行时程序集中（700 多行） | 移到独立位置，正式包不带 |
@@ -83,19 +95,19 @@
 
 | # | 模块 | 来源 | 职责 |
 | --- | --- | --- | --- |
-| B1 | 步态与平衡 | `PalaceControls`、`PalaceGait`、`PalaceGaitState` | 所有地图通用。迈步节奏、重心与支撑、外力导致的失衡、摔倒与爬起；GLOSSARY 已批准未实现的滑倒在此实现。地图可调难度 |
-| B2 | 姿态与双手 | `Posture`、`Movement`、`PalaceArmMeshes`、手部输入 | 站、蹲、坐、躺、爬；左右手持物与抓握；瞄准 |
+| B1 | 步态与平衡 | `GaitControls`、`Gait`、`GaitState` | 所有地图通用。迈步节奏、重心与支撑、外力导致的失衡、摔倒与爬起；GLOSSARY 已批准未实现的滑倒在此实现。地图可调难度 |
+| B2 | 姿态与双手 | `Posture`、`Movement`、`ArmMeshes`、手部输入 | 站、蹲、坐、躺、爬；左右手持物与抓握；瞄准 |
 | B3 | 身体状态 | `PlayerNeeds`、`NeedsRules` | 急迫值、忍耐与失控、镇定值与呕吐、舒爽度、角色参数。增长速度可由地图覆盖 |
-| B4 | 衣物 | `PalaceClothing` | 脱裤、穿回等玩法状态（与外观换装分开） |
-| B5 | 如厕 | `ToiletingView`、`PlayerInput.PalaceToileting`、`Toilet.Palace*`、`StoolOutput` | 入座或蹲下、对准、排出（粪便种类）、擦拭（卷纸）、冲水。两套合一 |
+| B4 | 衣物 | `Clothing` | 脱裤、穿回等玩法状态（与外观换装分开） |
+| B5 | 如厕 | `ToiletingView`、`ToiletingController`、`PlayerInput.Seat`、`Toilet.Seat`、`Toilet.Water`、`StoolOutput` | 入座或蹲下、对准、排出（粪便种类）、擦拭（卷纸）、冲水。两套合一 |
 | B6 | 污物与清洁 | `Mess`、`MessLook`、拖把、`UrineTrails` | 粪便、尿迹、呕吐物；清洁工具；对干净值或崩坏值的影响 |
-| B7 | 管路与水 | `Pipe`、`PalacePipe`、`PalacePlumbing`、`Scripts/Plumbing` | 三套合一：供排水、水量账本、堵塞、倒灌、阀门、水桶 |
+| B7 | 管路与水 | `Pipe`、`PipeNode`、`PlumbingSystem`、`PlumbingNetwork` | 三套合一：供排水、水量账本、堵塞、倒灌、阀门、水桶 |
 | B8 | 设施与物品 | `Door`、`StallDoor`、`HingedContainer`、`Item` | 门、柜、开关、拾取、单件携带、丢掷 |
 | B9 | 维修 | `RepairPoint`、`Map2Repair`、`Breakable` | 以 `RepairPoint` 为准，迁入 Map2 五步维修 |
 | B10 | 事故与事件 | `MatchDirector`、倒灌 | GLOSSARY 的 Incident：倒灌、停电、随机事件，由 A8 调度 |
 | B11 | 对局流程与胜负 | `Match`、`PalaceRound`、`MatchContext` | 一个流程，胜负条件可插拔（见 PC-7）；计时、开局、结算、统计 |
 | B12 | 身份与阵营 | `RoleRegistry`、`Roles` | 捣蛋者与保洁队，地图选择开或不开 |
-| B13 | 监视与 NPC | `PalaceRound` 的 Observer | Gallery 专用玩法，但部件通用：全局视线（天花板眼睛）、锥形视线加遮挡（手电筒）、巡逻寻路、怀疑值。寻路和 NPC 目前完全没有 |
+| B13 | 监视与 NPC | `Observer` 与 `PalaceRound` | Gallery 专用玩法，但部件通用：全局视线（天花板眼睛）、锥形视线加遮挡（手电筒）、巡逻寻路、怀疑值。寻路和 NPC 目前完全没有 |
 
 ### C. 外围
 
@@ -105,7 +117,7 @@
 | 地图内容与生成工具 | `Assets/Editor`（约 1.1 万行） | 每张地图的场景、资源和生成脚本 |
 | 联机会话与服务器 | `Session`、`LobbyRoom`、broker、`scripts/deploy_server.py` | 建房、连接、部署 |
 
-## 5. 各地图的配置示例
+## 5. 各地图的配置示例（原提案，实际取值见实施状态）
 
 四类玩法各自一份地图配置，共用 A、B 两组模块：
 
@@ -120,15 +132,7 @@ Map1、Map2、Playground 与旧 gallery 保留为对抗模式（B12 身份、干
 
 ## 6. 迁移顺序
 
-每一步单独 PR、单独验收（EditMode、PlayMode、两台机器联机），不一次性合并。
-
-1. **A1 地图规则配置 + A3 同步框架**：其余模块的地基。完成后不再新增 `PalaceRound.Current != null`。
-2. **B1 步态与平衡 + A4 物理与外力 + A7 相机**：步态和俯视镜头推广到所有地图；监狱依赖它。
-3. **B5 如厕合一 + B7 管路合一**：去掉并存实现。
-4. **PC-2 改名与合并 Gallery**：推迟，由胡丹阳决定时机；届时场景、资源 GUID、MapCatalog、GLOSSARY 一起改。
-5. **B11 对局合一 + B12 身份 + A10 HUD**。
-6. 其余模块逐个迁移；**B13 监视与 NPC** 随 Gallery 天花板一起做。
-7. 拆 `PlayerInput`、`FacilitySync`，迁出 A12 调试工具。
+本轮按一个 PR 的范围拆分本地提交。先引入 MapRules 并移动目录，再泛化标准设施和操作。随后拆分 RPC 和输入，统一管路、维修、对局与 HUD，整理诊断和批处理入口。最后用独立提交打开全地图步态，并更新语义和回归证据。未改动 Palace 场景、美术资源或布局。
 
 ## 7. 待定问题
 
@@ -142,8 +146,9 @@ Map1、Map2、Playground 与旧 gallery 保留为对抗模式（B12 身份、干
 
 ## Semantic Diff
 
-Semantic-Diff: none（本文是提案，不改 GLOSSARY；第 3 节各项获批后在实施 PR 中声明 changed）
+Semantic-Diff: changed
 
-Proposed Changes: PC-1 至 PC-7，见第 3 节。
-
-Human Approval: 待定。方向来源于 2026-12-14 本会话用户的讨论与“并进去，写提案文档”的指示。
+- Added / Removed 均为 none。
+- Changed 涉及 Gameplay / Player / Posture（含 Slipping）、Input 以及 Facility 下的如厕、衣物与供排水能力适用范围。原地图名称与 Palace 胜负规则保留。
+- Reason 为各地图共用同一套身体操作，并按地图配置复用原有能力。
+- Human Approval 见用户 2026-12-14 的 PC-1、PC-6 任务说明及 [Glossary](../../GLOSSARY.md)。PC-2 和其他待议提案不在本次变更内。
