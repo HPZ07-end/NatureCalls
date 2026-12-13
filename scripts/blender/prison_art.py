@@ -1,4 +1,4 @@
-"""Blender 4.5: blender -b --python scripts/blender/prison_art.py -- PROJECT"""
+"""Blender 5.3: blender -b --python scripts/blender/prison_art.py -- PROJECT"""
 import sys
 from pathlib import Path
 from math import sin, cos, tau
@@ -252,4 +252,174 @@ export('Breach')
 for i,c in enumerate(collections):
     for obj in c.objects:
         obj.location = (i%6*3,i//6*4,0)
-bpy.ops.wm.save_as_mainfile(filepath=str(root/'ArtSource/Prison.blend'),compress=True)
+
+# Only the source .blend needs image nodes. FBX uses the same material keys in Unity.
+colors = {'Dark':(.022,.018,.016), 'Blanket':(.08,.14,.15), 'Ochre':(.89,.53,.045),
+          'Glow':(1,.89,.53), 'Glass':(.18,.35,.39)}
+for key in ['Marks','Graffiti','Gravel']:
+    bpy.data.materials.new(key)
+for mat in bpy.data.materials:
+    if mat.name not in colors and not (out.parent/'Textures'/(mat.name+'.png')).exists():
+        continue
+    mat.use_nodes = True
+    tree = mat.node_tree
+    bs = tree.nodes.get('Principled BSDF')
+    if mat.name in colors:
+        col = (*colors[mat.name],1)
+        bs.inputs['Base Color'].default_value = col
+        mat.diffuse_color = col
+        if mat.name=='Glow':
+            bs.inputs['Emission Color'].default_value = col
+            bs.inputs['Emission Strength'].default_value = 4
+    else:
+        tex = tree.nodes.new('ShaderNodeTexImage')
+        tex.location = (-510,300)
+        tex.image = bpy.data.images.load(str(out.parent/'Textures'/(mat.name+'.png')))
+        tree.links.new(tex.outputs[0],bs.inputs['Base Color'])
+        if mat.name in ('Steel','Rust'):
+            bs.inputs['Metallic'].default_value = .47
+            bs.inputs['Roughness'].default_value = .42
+    mat.use_fake_user = True
+bpy.ops.wm.save_as_mainfile(filepath=str(root/'ArtSource/Prison.blend'),compress=True,relative_remap=True)
+
+if '--preview' not in sys.argv:
+    sys.exit(0)
+
+# Kit review only. The authoritative assembly and physics live in PrisonBuilder.
+from math import radians
+for coll in collections:
+    coll.hide_render = True
+
+
+def put(name,x,y,z,yaw=0,size=(1,1,1),surface=None):
+    for src in bpy.data.collections[name].objects:
+        obj = bpy.data.objects.new(name,src.data)
+        scene.collection.objects.link(obj)
+        obj.location = (-x,-z,y)
+        obj.rotation_euler.z = -radians(yaw)
+        obj.scale = (size[0],size[2],size[1])
+        if surface:
+            obj.material_slots[0].link = 'OBJECT'
+            obj.material_slots[0].material = bpy.data.materials[surface]
+
+
+def wall(x,z,w,d,key='Paint',y=1.2,h=2.4):
+    put('Wall',x,y,z,0,(w,h,d),key)
+
+
+def floor(x,z,w,d,m='Concrete'):
+    put('Floor',x,-.06,z,0,(w,.12,d),m)
+
+
+def light(x,y,z,power,color=(.57,.87,1)):
+    bulb = bpy.data.lights.new('Fill','POINT')
+    bulb.energy = power
+    bulb.color = color
+    bulb.shadow_soft_size = .46
+    obj = bpy.data.objects.new('Fill',bulb)
+    scene.collection.objects.link(obj)
+    obj.location = (-x,-z,y)
+
+
+for i in range(6):
+    floor(0,1+i*2,1.8,2)
+floor(0,13.5,4,3)
+floor(0,-1.12,2.6,2)
+floor(-2.54,2,3,2.5)
+floor(4.04,.5,6,6,'Gravel')
+for s in (-1,1):
+    for z,d in ((.65,1.3),(3.3,1.4),(10.32,3.36)):
+        wall(s*.92,z,.24,d)
+    for z in (3.88,6.32,8.76):
+        wall(s*2.54,z,3.24,.24,'Marks')
+    for z in (5.1,7.54):
+        floor(s*2.54,z,3.24,2.2)
+        wall(s*4.16,z,.24,2.2,'Graffiti')
+        put('Poster',s*4.031,1.03,z-.47,-90*s,(.91,1.42,.008))
+        put('Door',s*.92,0,z+.10,0 if s==1 else 180)
+        for i in range(9):
+            wall(s*.92,z+.18+i*.11,.038,.038,'Rust')
+        for h in (.06,1,2.22):
+            wall(s*.92,z+.61,.062,.99,'Rust',h,.064)
+        wall(s*.92,z-.44,.24,1.12,'Paint',2.34,.12)
+        put('Bunk',s*2.2,0,z+.64,90)
+        for h in (.38,1.38):
+            put('Mattress',s*2.2,h,z+.64,90)
+        put('Toilet',s*3.68,0,z+.69,-90*s)
+        put('Sink',s*3.83,.87,z+.69,-90*s)
+        wall(s*1.22,z-.44,.095,1.03,'Ochre',.004,.008)
+        light(s*2.34,2.03,z-.25,60)
+    wall(s*2.12,13.5,.24,3)
+    wall(s*1.52,11.99,1.2,.24)
+    floor(s*4.68,10,.8,12)
+    wall(s*5.2,10,.24,12,'Concrete',.65,1.3)
+    wall(s*4.16,12.07,.24,6.62,'Concrete',.65,1.3)
+wall(0,15.12,4.24,.24)
+floor(0,15.64,8.56,.8)
+wall(0,16.16,10.4,.24,'Concrete',.65,1.3)
+for z in (.63,3.37):
+    wall(-2.54,z,3,.24)
+wall(-4.16,2,.24,2.74)
+put('MopCart',-3,0,2.4)
+put('Desk',0,0,-.62)
+wall(0,-2.24,2.84,.24)
+for s in (-1,1):
+    wall(s*1.42,-1.12,.24,2.24)
+    for i in range(6):
+        put('Fence',1.54+i,0,.5+3*s)
+for i in range(6):
+    put('Fence',7.04,0,i-2,90)
+for i in range(3):
+    put('Squat',i-1.5,0,14.42,180)
+put('Shower',1.47,0,14.9,180)
+put('Drain',0,0,6)
+for i in range(12):
+    put('Pipes',-.69,2.09,.5+i)
+for i in range(25):
+    put('Sewer',-5.58-i,.45,10.5,90)
+for i in range(5):
+    light(0,2.08,1.1+i*2.47,66,(1,.84,.44) if i%2 else (.41,.82,1))
+light(0,2,13.35,100)
+light(-2.51,2,2,75)
+light(4.04,4,1,292)
+
+scene.render.engine='CYCLES'
+scene.cycles.samples=6
+scene.cycles.max_bounces=3
+scene.cycles.use_denoising=True
+scene.world=bpy.data.worlds.new('Night')
+scene.world.color=(.38,.48,.59)
+cam = bpy.data.cameras.new('Review')
+scene.camera=bpy.data.objects.new('Review',cam)
+scene.collection.objects.link(scene.camera)
+scene.render.resolution_x=960
+scene.render.resolution_y=640
+scene.render.resolution_percentage=100
+scene.render.image_settings.file_format='PNG'
+dest = root/'Artifacts/PrisonPreview'
+dest.mkdir(parents=True,exist_ok=True)
+
+
+def shot(name,p,q,mm):
+    def coord(a):
+        return Vector((-a[0],-a[2],a[1]))
+    scene.camera.location=coord(p)
+    scene.camera.rotation_euler=(coord(q)-coord(p)).to_track_quat('-Z','Y').to_euler()
+    cam.type='PERSP' if mm else 'ORTHO'
+    cam.ortho_scale=29
+    cam.lens=mm or 30
+    scene.render.filepath=str(dest/('blender-'+name+'.png'))
+    bpy.ops.render.render(write_still=True)
+
+
+shot('layout',(1,26,6.72),(1,0,6.73),0)
+for x,z,w,d in ((0,6,2,12),(0,13.5,4,3),(0,-1.12,3,2.24),(-2.54,2,3,2.5)):
+    wall(x,z,w,d,'Concrete',2.49,.18)
+for s in (-1,1):
+    wall(s*2.58,6.32,3.26,4.88,'Concrete',2.49,.18)
+for i in range(5):
+    put('Fluorescent',0,2.36,1.1+i*2.47)
+scene.view_settings.exposure=-.65
+scene.world.color=(.018,.043,.068)
+shot('corridor',(.21,1.52,3.16),(-.14,1.32,8),17)
+shot('cell',(1.69,1.54,4.37),(3.59,1.04,5.23),15)
