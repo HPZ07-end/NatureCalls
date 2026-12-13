@@ -21,14 +21,14 @@ namespace NatureCalls.Editor
         static readonly Dictionary<string, GameObject> Models = new();
         static readonly List<Transform> Covers = new();
         static readonly List<Transform> Barriers = new();
-        static readonly Color Cold = new(.48f,.86f,1);
+        static readonly Color Cold = new(.52f,1,.76f);
         static readonly Color Warm = new(1,.82f,.42f);
 
         [MenuItem("NatureCalls/Build Prison")]
         public static void Build()
         {
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, OpenSceneMode.Single);
+            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             Covers.Clear();
             Barriers.Clear();
             Prepare();
@@ -36,6 +36,7 @@ namespace NatureCalls.Editor
             world.PlayerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerAppearanceSetup.PlayerPath);
             world.Camera = CameraRig(scene);
             world.StartOffline = true;
+            world.gameObject.AddComponent<Map.Prison>().Rules = Rules();
             world.Spawns = new Transform[4];
             for (int i=0;i<4;i++)
                 world.Spawns[i] = Cell(i+1,i%2==0 ? 1 : -1,i<2 ? 5.1f : 7.54f);
@@ -49,6 +50,27 @@ namespace NatureCalls.Editor
             var run = Environment.GetEnvironmentVariable("NATURECALLS_RUN_PATH");
             if (!string.IsNullOrEmpty(run))
                 File.WriteAllText(Path.Combine(run,"validate.ok"),Application.unityVersion+"\n");
+        }
+
+        static Map.MapRules Rules()
+        {
+            const string path = "Assets/Map/Rules/Prison.asset";
+            var rules = AssetDatabase.LoadAssetAtPath<Map.MapRules>(path);
+            if (!rules)
+            {
+                rules = ScriptableObject.CreateInstance<Map.MapRules>();
+                AssetDatabase.CreateAsset(rules,path);
+            }
+            rules.BodyControl = Map.BodyControl.Gait;
+            rules.GaitDifficulty = 2;
+            rules.OverviewCamera = rules.Clothing = true;
+            rules.Toileting = Map.ToiletingMode.Full;
+            rules.Plumbing = Map.PlumbingMode.Network;
+            rules.Round = Map.RoundMode.None;
+            rules.Roles = rules.UrgeWaves = rules.RandomEvents = false;
+            rules.NeedsRateScale = 3;
+            EditorUtility.SetDirty(rules);
+            return rules;
         }
 
         static CameraController CameraRig(Scene scene)
@@ -98,8 +120,9 @@ namespace NatureCalls.Editor
             }
             if (key=="Glow")
             {
+                mat.globalIlluminationFlags=MaterialGlobalIlluminationFlags.RealtimeEmissive;
                 mat.EnableKeyword("_EMISSION");
-                mat.SetColor("_EmissionColor",tint*2);
+                mat.SetColor("_EmissionColor",tint*1.65f);
             }
             if (key is "Waste" or "Glass")
             {
@@ -444,9 +467,9 @@ namespace NatureCalls.Editor
                 var tube=Put(lights,"Fluorescent",0,2.36f,1.1f+i*2.47f,0,"Fluorescent_"+(i+1));
                 var bulb=tube.gameObject.AddComponent<Light>();
                 bulb.type=LightType.Point;
-                bulb.color=i%2==0?Cold:Warm;
+                bulb.color=i==3?Warm:Cold;
                 bulb.range=3.6f;
-                bulb.intensity=2.1f;
+                bulb.intensity=1.75f;
                 bulb.shadows=LightShadows.Soft;
                 foreach (var r in tube.GetComponentsInChildren<Renderer>()) r.shadowCastingMode=ShadowCastingMode.Off;
             }
@@ -542,7 +565,7 @@ namespace NatureCalls.Editor
                 RenderTexture.active=rt;
                 image.ReadPixels(new Rect(0,0,rt.width,rt.height),0,0);
                 image.Apply();
-                File.WriteAllBytes(Preview+name+".png",image.EncodeToPNG());
+                File.WriteAllBytes(Preview+"unity-"+name+".png",image.EncodeToPNG());
             }
             try
             {
