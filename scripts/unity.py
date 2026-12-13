@@ -282,7 +282,9 @@ def run(action, timeout, test_filter=None):
         if action != "build-server":
             target = {"build-macos": "osxuniversal", "build-windows": "Win64"}.get(action, player_target())
             command += ["-buildTarget", target, "-standaloneBuildSubtarget", "Player"]
-        if action in ("setup", "validate", "playground", "camera", "lobby-flow", "dressing-room", "toilet-lobby", "server-lobby-controls", "toilet-anchors", "spawn-points", "match-flow", "facilities", "toileting", "map-integration", "map2-integration", "map2-occupancy-signs", "map2-stall-003-sign", "plumbing", "mess-art", "map3-integration", "map3-screenshots", "palace", "palace-repairs", "palace-plumbing", "palace-props", "gallery", "gallery-palace", "gallery-toilets"):
+        if action == "prison":
+            command += ["-quit", "-executeMethod", "NatureCalls.Editor.PrisonBuilder.Build"]
+        elif action in ("setup", "validate", "playground", "camera", "lobby-flow", "dressing-room", "toilet-lobby", "server-lobby-controls", "toilet-anchors", "spawn-points", "match-flow", "facilities", "toileting", "map-integration", "map2-integration", "map2-occupancy-signs", "map2-stall-003-sign", "plumbing", "mess-art", "map3-integration", "map3-screenshots", "palace", "palace-repairs", "palace-plumbing", "palace-props", "gallery", "gallery-palace", "gallery-toilets"):
             if use_nographics():
                 command += ["-nographics"]
             command += ["-quit", "-executeMethod", "NatureCalls.Editor.Automation." +
@@ -350,7 +352,7 @@ def run(action, timeout, test_filter=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["detect", "setup", "validate", "playground", "camera", "lobby-flow", "dressing-room", "toilet-lobby", "server-lobby-controls", "toilet-anchors", "spawn-points", "match-flow", "facilities", "toileting", "map-integration", "map2-integration", "map2-occupancy-signs", "map2-stall-003-sign", "plumbing", "mess-art", "map3-integration", "map3-screenshots", "palace", "palace-repairs", "palace-plumbing", "palace-props", "gallery", "gallery-palace", "gallery-toilets", "test-editmode", "test-playmode", "build-macos", "build-windows", "build-server"])
+    parser.add_argument("action", choices=["detect", "setup", "validate", "playground", "camera", "lobby-flow", "dressing-room", "toilet-lobby", "server-lobby-controls", "toilet-anchors", "spawn-points", "match-flow", "facilities", "toileting", "map-integration", "map2-integration", "map2-occupancy-signs", "map2-stall-003-sign", "plumbing", "mess-art", "map3-integration", "map3-screenshots", "palace", "palace-repairs", "palace-plumbing", "palace-props", "gallery", "gallery-palace", "gallery-toilets", "test-editmode", "test-playmode", "build-macos", "build-windows", "build-server", "prison"])
     parser.add_argument("--timeout", type=int, default=1800, help="Editor timeout in seconds (default 1800)")
     parser.add_argument("--test-filter", help="Explicit Unity test name/regex filter; recorded in summary.json")
     parser.add_argument("--no-deploy", action="store_true",
