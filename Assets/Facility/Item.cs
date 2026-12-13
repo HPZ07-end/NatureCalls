@@ -42,10 +42,11 @@ namespace NatureCalls.Facility
         private Quaternion followRotation;
         private float followReceived;
         public bool IsPickedUp => PickedUpBy != null;
+        protected virtual Vector3 PickupPosition => transform.position;
 
         public virtual bool CanPickup(Movement player) => !Stored && RemainingUses != 0 && !IsPickedUp && player != null &&
             (PickupContainer == null || !transform.IsChildOf(PickupContainer.transform) || PickupContainer.IsOpen) &&
-            Vector3.Distance(player.transform.position + Vector3.up * PickupHeightOffset, transform.position) <= InteractionDistance &&
+            Vector3.Distance(player.transform.position + Vector3.up * PickupHeightOffset, PickupPosition) <= InteractionDistance &&
             CanReachHeight(player) &&
             CountCarriedBy(player) < CarryCapacityPerPlayer;
 

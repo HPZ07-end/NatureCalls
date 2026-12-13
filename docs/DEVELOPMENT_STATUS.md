@@ -1,3 +1,5 @@
+2026-12-12 太空本地测试原型（起点 `75a02f6`；公共 dev `75a02f6` 已 fetch）：用户要求试验空气储备、10 分钟倒计时与破洞维修；仅 `SpaceMapV2Prototype` 本地直接测试启用，不接入联机和正式结算。空气初值 100、每秒基础损耗 0.1、每处破洞额外损耗 0.5 为临时测试数值，维修停止额外漏气；时间到停止计时，不判胜负。macOS Unity 6000.3.26f1 相关 PlayMode 5/5 通过；真人画面、联机、正式结算和完整测试未执行。Semantic-Diff: changed（试验性提案，正式规则及权威术语须团队确认）。[提案](design/space-air-prototype.md)
+
 2026-12-10 检修镜头与 UI 修订（起点 d26f986，公共 dev 交付前更新为 464fc4840d81d1bc14e99e189a174be7a93854a0，已复查语义并 sync/ack）。修复 Palace 夹层穿越/爬行时镜头仍保留外部俯视眼位；全部现有 UGUI、TextMesh、IMGUI 统一内置霞鹜文楷轻便版手写字体（OFL 1.1）。马桶状态仅选择后展开，拿纸、移远或 Esc 收起，服务器权限不依赖本地 UI；观展者来访追加一次低音量原创模糊自语。Unity 6000.3.26f1 Windows EditMode 90/90、相关 PlayMode 41/41、Python 48/48、生成/Validate 通过，已检查手写文字截图。真人听感、双设备、macOS、新构建未执行。Semantic-Diff: changed。[实现与证据](design/palace-presentation.md)
 
 2026-12-10 Palace 下蹲脱困与交互反馈（起点 `1bc585c`，公共 dev `eed85bf5dec793134f7d22bf3493bd02654838d4` 已 sync/ack）：修正 Swift 起身检测胶囊伸入地板，真实障碍下允许下蹲移出；移除外露交互方块，设施多选项以滚轮文字选择、同手短点确认。加入原创程序合成柜门/房间门、冲水、拾取、观察者到来音效，按共享状态变化播放并去重。生成/Validate、完整 EditMode 90/90、相关 PlayMode 36/36、Python 48/48 通过。真人听感、双设备、新构建未执行。Semantic-Diff: changed。[操作与证据](design/palace-interaction-feedback.md)
