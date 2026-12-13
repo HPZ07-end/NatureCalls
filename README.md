@@ -12,7 +12,7 @@
 2. 克隆仓库，切换团队的 `dev` 分支；在根目录运行 `git lfs install --local`、`git lfs pull`。
 3. Hub → Add project from disk，选择包含 `Assets`、`Packages`、`ProjectSettings` 的根目录。
 4. 打开 `Assets/Scenes/DressingRoom.unity`，点击 Play。镜子前 E 换装；左侧门 E 打开联机大厅，选「单人离线测试」再选地图即可进入。W / S 选前进或后退，A / D 交替迈步，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。空格憋尿，左 Shift 憋便。详见[角色操作](docs/design/character-controls.md)。
-   Palace 与 Map3 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳后第二次 C 排便，持纸按住对应鼠标键自动擦拭。其余地图用简易流程，C 蹲下、再按 C 排便，V 瞄准、再按 V 开始小便。对抗地图保留 E 交互、F 使用和 R 投掷。
+   Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳后第二次 C 排便，持纸按住对应鼠标键自动擦拭。其余地图用简易流程，C 蹲下、再按 C 排便，V 瞄准、再按 V 开始小便。对抗地图保留 E 交互、F 使用和 R 投掷。
 5. 双客户端：一端在大厅「创建房间」，另一端点「加入房间」，在「隔间大厅」点选该房间或输入房主局域网地址（同机 `127.0.0.1`）；准备后房主开始并选择地图。两台电脑、校园网注意事项与 Relay 配置见 [Playground 指南](docs/PLAYGROUND.md)。
 
 平台安装、VS Code 和命令行入口见 [development](docs/DEVELOPMENT.md)。

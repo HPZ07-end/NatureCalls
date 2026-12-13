@@ -1,12 +1,29 @@
-# Prison 美术与场景
+# Prison 监狱越狱
 
-以 [Glossary](../GLOSSARY.md) 和 [监狱设计](design/prison.md) 为依据。已合入模块化分支 `9ddfe95`。使用 Unity 6000.3.26f1 打开 [Prison.unity](../Assets/Scenes/Prison.unity) 即可 Play。当前供离线走查，未登记到 MapCatalog 和构建列表。W / S 选择方向，A / D 交替迈步，左 Ctrl 下蹲，鼠标低头进入俯视。
+在联机大厅选择 `prison`，支持 2–4 人。单人用 Unity 6000.3.26f1 打开 [Prison.unity](../Assets/Scenes/Prison.unity) 直接 Play。语义见 [Glossary](../GLOSSARY.md)，暂定数值见[设计](design/prison.md)。本轮不涉及 offline edition。
 
-## 地图配置
+## 玩一局
 
-[Prison.asset](../Assets/Map/Rules/Prison.asset) 由生成器创建。启用 Gait、OverviewCamera、Clothing、Full 如厕和 Network 供排水，NeedsRateScale 为 3。Round 为 None，关闭身份、便意高峰和随机事件。GaitDifficulty 是无上限的浮点倍率，既有地图均为 1。监狱暂取 2，使不均衡步态的失衡累积倍率高于现有全部地图，仍受单次上限约束。
+- W / S 选方向，A / D 交替迈步，Ctrl 下蹲，低头进入俯视。每人按出生槽分配同号牢房。8 分钟内全员通过出口即胜。超时有逃出者算部分成功，否则失败。警戒满 100 立即失败。逃出后停在出口观察，结算按 Enter 回准备房。
+- 面向床垫 E 取勺，平视海报 E 揭开或贴回，按住 F 凿。基准 1.2 秒一下，墙 40 下，每 5 下生成一份碎石。蹲过破口，沿夹层到主管，自动转爬姿。主管 30 下，打开时溅出屎水。爬到尽头格栅逃出。
+- 每 70 秒响铃，广播倒数 10 秒结束时站在自己黄线上。缺席（含逃出者）每人 +20，牢房每份污物或石头 +5，揭开的海报每张 +25，倒灌马桶每个 +10。走廊、便坑间等公共区每份 +3。放风场、夹层和主管不计。警戒不会自行下降。
+- 低头对石头按 E 装裤腿，迈步掉一份，放风场内消失。摔倒全部撒出。对马桶按 E 冲一份，堵塞 +30，便量基准 +25。也可移动把石头或粪便踢到地漏。地漏堵满停止收取。
+- 面向污物按住 F 牙刷清洁 6 秒。洗衣间 E 推车，双手占用，按住 F 拖一处 2 秒，8 次后再拖会抹脏。面向蹲坑或地漏按 E 倒水，别处按 E 放车。
+- 使用完整如厕。靠近并看向坑位，C 入座，鼠标双键下拉脱裤，坐稳后 C 排便或 V 小便。持纸按住对应鼠标键擦拭，空手短点空白起身后双键上提。空格憋尿，左 Shift 憋便。
 
-[Prison](../Assets/Maps/Prison/Prison.cs) 与 Playground 同挂在场景根节点。在大厅目录尚未登记时，Playground.Awake 先解析到 Default，Prison.Awake 再绑定专属 MapRules 并补装网络，早于玩家出生。后续目录直接引用同一个资产时跳过重复安装。配置只选择能力，当前马桶等仍是美术挂点，未实现越狱对局。
+## 地图配置与同步
+
+[Prison.asset](../Assets/Map/Rules/Prison.asset) 启用 Gait、OverviewCamera、Clothing、Full、Network、PlayerPush 和 Round = Prison。关闭身份、高峰和随机事件。Inspector 的 Prison Settings 调整时限、警戒、清洁、碰撞和三种体型。NeedsRateScale = 3 时，基准便意 30 秒、尿意 25 秒，调整倍率会同比改变速度。拉稀概率按原概率乘 1.4，软硬便按比例缩减。瘦猴、老油条、大块头对应 Swift、Balanced、Tall，推力暂按 0.7 / 1 / 1.5。
+
+| GaitDifficulty | 相邻步间隔绝对差或相对差满足其一即稳定 | 失衡增量系数 |
+| --- | --- | --- |
+| 0 | 125 ms 或 31.25% | 0 |
+| 1 | 100 ms 或 25% | 1 |
+| 2（监狱） | 75 ms 或 18.75% | 2 |
+
+从第三次有效交替起步开始比较。超过两项容错时，相对差超过阈值的部分乘 40、难度和环境、体型倍率，每步最多 30。湿地和推车分别乘 1.5。
+
+Match 通过 PrisonRules 驱动 Prison。服务器通过玩家 PrisonSync 校验 E 和持续 F 请求。Facilities 发布 ISharedState，碎石随 SharedMesses，马桶和地漏接入 PlumbingNetwork。ProgressPoint 复用计次与破口切换。PrisonHud 从只读 PrisonModel 取数据。生成器同步目录、构建列表、坑位与玩家预制体，保留已有 Prison Settings。
 
 ## 重建美术
 
@@ -50,14 +67,14 @@ python3 scripts/unity.py test-editmode
 - Cell、Yard、Chase、Sewer 的 Bounds 均为触发器。Chase/Bounds 同一节点有三个 BoxCollider，分别覆盖 U 形通路三段。Sewer/Exit 在末端格栅前。Sewer/Waste 为独立半透明水面。
 - DigWall 与 Sewer/BreakWall 各有 Intact 和 Broken，默认仅启用 Intact。手动检查洞口时另隐藏 Poster。检查器临时切换破口，检查后还原。夹层净宽 0.8、高 1.3。主管内径 0.9，碰撞由 16 个连续切面组成，复用 VentPassage 触发爬姿。
 
-生成检查以 5 厘米间隔扫描胶囊净空和地面支撑。PlayMode 测试核对规则、挂点、初态和各出生点至公共区域的路线。三种体型分别从四个牢房出发，模拟切换破口，通过 GaitDriver 输入交替脚步，使用 Movement.SetCrouching 下蹲。进入夹层后松开 Ctrl，低顶应阻止起身。到达主管入口时，Movement.RefreshVentPosture 允许行走下蹲直接转入爬姿，保护如厕蹲姿。测试验证完整管壁能挡住玩家，破口可通至出口。此过程未直接推动 CharacterController 或强设爬姿。未接入凿墙、砸管、灯光控制或其他交互。
+生成检查以 5 厘米间隔扫描胶囊净空和地面支撑。PlayMode 测试核对规则、挂点、初态和各出生点至公共区域的路线。三种体型分别从四个牢房出发，模拟切换破口，通过 GaitDriver 输入交替脚步，使用 Movement.SetCrouching 下蹲。进入夹层后松开 Ctrl，低顶应阻止起身。到达主管入口时，Movement.RefreshVentPosture 允许行走下蹲直接转入爬姿，保护如厕蹲姿。测试验证完整管壁能挡住玩家，破口可通至出口。此过程未直接推动 CharacterController 或强设爬姿。实际交互另见 PrisonGameplayTests。
 
-## 囚服资源与后续替换
+## 囚服资源
 
 [Uniform](../Assets/Art/Prison/Uniform) 下已有 Swift、Balanced、Tall 三张 512 × 512 PNG。生成器已分别产出同名 URP 材质与网格副本。原 Characters-*-CoatSlots.asset 将原图集左下色块分配给槽 1，裤子等仍在槽 0。囚服副本按原色块及体型高度重新分配衣裤三角形，保留骨骼绑定，并拆开正背面共用的顶点。正面投影占左半幅，背面占右半幅。实际接缝、编号朝向与动画形变仍须在 Unity 查看。
 
 编号底片为 PNG 左上原点、包含边界的 x=141…188、y=178…198。建议文字写入 x=144…185、y=181…195。按 Unity 左下原点换算，安全区域的 UV 边界为 (144/512, 316/512) 到 (186/512, 331/512)。每名玩家使用独立的编号贴图或覆盖层，避免改共享资源。
 
-后续由玩法任务在 PlayerAppearance 选好体型后取得 OutfitRenderer 对应的 SkinnedMeshRenderer，保存原 sharedMesh、sharedMaterials 和槽 1 属性块。用同体型 Uniform 网格替换 sharedMesh，保留槽 0 的原 Paint 材质，槽 1 改用同体型囚服材质。OutfitCatalog 只提供名称与颜色，ApplyOutfit 通过属性块改槽 1 的 _BaseColor 和 _Color。监狱外观需避免后续换色覆盖，清除该槽染色或设为白色，并同步处理第一人称手臂副本。换体型后重新绑定，离开时恢复原始网格、材质及属性块。本轮未修改或接线这些运行时资源。
+Uniform 在衣物和手臂网格拆分前替换所选体型网格，保留槽 0，槽 1 使用独立编号贴图。当前每间房分配一人，床号固定为 1。切换体型或卸载时恢复原始网格、材质和属性块。准备房仍按玩家所选颜色显示。
 
 Semantic-Diff: none
