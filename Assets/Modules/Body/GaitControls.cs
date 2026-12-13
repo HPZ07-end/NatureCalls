@@ -3,8 +3,6 @@ using NatureCalls.Facility;
 using NatureCalls.Player;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.InputSystem.Controls;
-using UnityEngine.InputSystem;
 
 namespace NatureCalls.Input
 {
@@ -131,10 +129,10 @@ namespace NatureCalls.Input
             }
         }
 
-        private static bool Pressed(ButtonControl key, ref bool wasDown)
+        private static bool Pressed(Button key, ref bool wasDown)
         {
-            bool down = key?.isPressed == true;
-            bool pressed = down && !wasDown || (key?.wasPressedThisFrame == true && key.wasReleasedThisFrame);
+            bool down = key.Held;
+            bool pressed = down && !wasDown || (key.Pressed && key.Released);
             wasDown = down;
             return pressed;
         }
@@ -148,15 +146,15 @@ namespace NatureCalls.Input
         }
         private bool stepReversing;
 
-        internal Vector3 Step(Keyboard keyboard, Vector3 forward, double now, bool canStart)
+        internal Vector3 Step(Intent intent, Vector3 forward, double now, bool canStart)
         {
-            bool selectForward = Pressed(keyboard?.wKey, ref forwardDown);
-            bool selectBackward = Pressed(keyboard?.sKey, ref backwardDown);
+            bool selectForward = Pressed(intent.Forward, ref forwardDown);
+            bool selectBackward = Pressed(intent.Back, ref backwardDown);
             if (selectForward) Reversing = false;
             else if (selectBackward) Reversing = true;
 
-            bool leftPressed = Pressed(keyboard?.aKey, ref leftDown);
-            bool rightPressed = Pressed(keyboard?.dKey, ref rightDown);
+            bool leftPressed = Pressed(intent.LeftFoot, ref leftDown);
+            bool rightPressed = Pressed(intent.RightFoot, ref rightDown);
             if (!canStart || (!leftDown && !rightDown) || (queuedFoot != 0 &&
                 (now - queuedPress > BufferTime + .000001 || !(queuedFoot < 0 ? leftDown : rightDown)))) queuedFoot = 0;
 
@@ -224,12 +222,12 @@ namespace NatureCalls.Input
             reachAtRelease = FootReach;
         }
 
-        internal bool UpdateHand(Hand hand, ButtonControl button, Vector2 delta, InteractionContext context, Item held,
+        internal bool UpdateHand(Hand hand, Button button, Vector2 delta, InteractionContext context, Item held,
             bool canPickUp, out Vector3 throwVelocity)
         {
             throwVelocity = Vector3.zero;
             var player = context.Player;
-            if (button == null) { hand.Cancel(); return false; }
+
             var appearance = player.GetComponent<PlayerAppearance>();
             bool left = hand.Side < 0;
             if (appearance == null || !appearance.TryGetArm(left, out var shoulder, out float armLength))
@@ -244,7 +242,7 @@ namespace NatureCalls.Input
                 hand.Initialized = true;
                 hand.Offset = hand.Rest;
             }
-            if (button.wasPressedThisFrame)
+            if (button.Pressed)
             {
                 hand.Pressed = hand.Visible = true;
                 hand.PressedAt = Time.unscaledTime;
@@ -292,7 +290,7 @@ namespace NatureCalls.Input
                 }
             }
             else if (delta.y < -5f) hand.Velocity = Vector3.zero;
-            if (!hand.Pressed || !button.wasReleasedThisFrame) return false;
+            if (!hand.Pressed || !button.Released) return false;
             hand.Pressed = false;
             if (hand.Dragged && Time.unscaledTime - hand.LastSwing <= .13f) throwVelocity = hand.Velocity;
             return !hand.Dragged && Time.unscaledTime - hand.PressedAt <= .25f;

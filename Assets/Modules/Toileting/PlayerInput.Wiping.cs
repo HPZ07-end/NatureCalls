@@ -3,7 +3,6 @@ using NatureCalls.Core;
 using NatureCalls.Facility;
 using NatureCalls.Player;
 using UnityEngine;
-using UnityEngine.InputSystem.Controls;
 namespace NatureCalls.Input
 {
     public sealed partial class PlayerInput
@@ -28,13 +27,13 @@ namespace NatureCalls.Input
         {
             StopWipeRequest();autoWipeElapsed=0;autoWipeLatched=false;autoWipePaper=null;
         }
-        private bool HandlePaper(GaitControls.Hand hand,ButtonControl button,PaperRoll paper)
+        private bool HandlePaper(GaitControls.Hand hand,Button button,PaperRoll paper)
         {
             if(!Unwiped && !autoWipeLatched)return false;
-            if(!button.isPressed){CancelWipe();return true;}
+            if(!button.Held){CancelWipe();return true;}
             if(!Unwiped || !CanAutoWipe(movement))
             {StopWipeRequest();autoWipeElapsed=0;return true;}
-            if(autoWipePaper!=paper){CancelWipe();autoWipePaper=paper;CancelWater();}
+            if(autoWipePaper!=paper){CancelWipe();autoWipePaper=paper;waterController.Cancel();}
             autoWipeLatched=true;
             autoWipeElapsed+=Time.deltaTime;
             if(Online)

@@ -38,8 +38,7 @@ namespace NatureCalls.UI
 
         private void Update()
         {
-            var keyboard = Keyboard.current;
-            Hold(keyboard != null && keyboard[ExitKey].isPressed, Time.unscaledDeltaTime);
+            Hold(Input.InputReader.ExitHeld, Time.unscaledDeltaTime);
         }
 
         /// <summary>Advances (or resets) the hold-to-exit timer; leaves once it is full.</summary>
