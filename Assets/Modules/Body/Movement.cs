@@ -52,9 +52,7 @@ namespace NatureCalls.Player
         private Vector3 planarVelocity;
         /// <summary>The toilet anchor the player is seated at, or null.</summary>
         public Transform Seat { get; private set; }
-#if UNITY_EDITOR
         private bool loggedFirstMove;
-#endif
 
         private void Awake()
         {
@@ -138,13 +136,7 @@ namespace NatureCalls.Player
             controller.Move((planarVelocity + Vector3.up * verticalSpeed) * deltaTime);
             Airborne = !controller.isGrounded && !posture.IsSquatting;
             RefreshVentPosture();
-#if UNITY_EDITOR
-            if (!loggedFirstMove && direction.sqrMagnitude > .01f && (transform.position - startPosition).sqrMagnitude > .000001f)
-            {
-                loggedFirstMove = true;
-                Debug.Log($"WASD_MOVE_OK|input=({direction.x:F2},{direction.y:F2})|from=({startPosition.x:F3},{startPosition.y:F3},{startPosition.z:F3})|to=({transform.position.x:F3},{transform.position.y:F3},{transform.position.z:F3})");
-            }
-#endif
+            GameplayLog.Move(this, direction, startPosition, ref loggedFirstMove);
         }
         public bool Jump()
         {
@@ -152,9 +144,7 @@ namespace NatureCalls.Player
             if (!Controlled || !controller.enabled || posture.State != PostureState.Standing || Immobile || GaitFalling || !controller.isGrounded) return false;
             verticalSpeed = JumpSpeed;
             Airborne = true;
-#if UNITY_EDITOR
-            Debug.Log($"PLAYER_JUMP_OK|player={name}|speed={JumpSpeed:F2}|position=({transform.position.x:F3},{transform.position.y:F3},{transform.position.z:F3})");
-#endif
+            GameplayLog.Jump(this, JumpSpeed);
             return true;
         }
 
@@ -201,9 +191,7 @@ namespace NatureCalls.Player
             // The aligned pose belongs to the player; Anchor identifies the occupied toilet.
             controller.enabled = wasEnabled;
             posture.Set(PostureState.Squatting);
-#if UNITY_EDITOR
-            Debug.Log($"TOILET_SEATED|player={name}|seat=({anchor.position.x:F2},{anchor.position.z:F2})|from=({returnPosition.x:F2},{returnPosition.z:F2})");
-#endif
+            GameplayLog.Sit(this, anchor, returnPosition);
         }
         private void ApplyPosture(PostureState state)
         {
@@ -229,9 +217,7 @@ namespace NatureCalls.Player
                 transform.SetPositionAndRotation(returnPosition, returnRotation);
                 controller.enabled = enabled;
                 Seat = null;
-#if UNITY_EDITOR
-                Debug.Log($"TOILET_STOOD_UP|player={name}|at=({returnPosition.x:F2},{returnPosition.z:F2})");
-#endif
+                GameplayLog.Stand(this, returnPosition);
             }
         }
 

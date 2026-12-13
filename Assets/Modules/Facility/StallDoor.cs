@@ -187,14 +187,10 @@ namespace NatureCalls.Facility
                     break;
                 case StallDoorState.Locked:
                     if (inside) SetState(StallDoorState.Open);
-#if UNITY_EDITOR
-                    else Debug.Log($"STALL_DOOR_LOCK_BLOCKED|stall={name}|player={player.name}|inside=False");
-#endif
+                    else GameplayLog.Locked(this, player);
                     break;
             }
-#if UNITY_EDITOR
-            Debug.Log($"STALL_DOOR_INTERACT_OK|stall={name}|player={player.name}|inside={inside}|state={State}");
-#endif
+            GameplayLog.Interact(this, player, inside);
             return true;
         }
 

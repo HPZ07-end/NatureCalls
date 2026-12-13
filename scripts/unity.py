@@ -268,6 +268,40 @@ def auto_deploy():
     return result.returncode
 
 
+EDITOR_METHODS = {
+    "camera": "Camera",
+    "dressing-room": "DressingRoom",
+    "facilities": "Facilities",
+    "gallery": "Gallery",
+    "gallery-palace": "GalleryPalace",
+    "gallery-toilets": "GalleryToilets",
+    "lobby-flow": "LobbyFlow",
+    "map-integration": "MapIntegration",
+    "map2-integration": "Map2Integration",
+    "map2-occupancy-signs": "Map2OccupancySigns",
+    "map2-stall-003-sign": "Map2Stall003Sign",
+    "map3-integration": "Map3Integration",
+    "map3-screenshots": "Map3Screenshots",
+    "match-flow": "MatchFlow",
+    "mess-art": "MessArt",
+    "palace": "Palace",
+    "palace-plumbing": "SetupPalacePlumbing",
+    "palace-props": "PalaceProps",
+    "palace-repairs": "PalaceRepairs",
+    "playground": "Playground",
+    "plumbing": "Plumbing",
+    "rules": "Rules",
+    "server-lobby-controls": "ServerLobbyControls",
+    "setup": "Setup",
+    "spawn-points": "SpawnPoints",
+    "sync": "Sync",
+    "toilet-anchors": "ToiletAnchors",
+    "toilet-lobby": "ToiletLobby",
+    "toileting": "Toileting",
+    "validate": "Validate",
+}
+
+
 def run(action, timeout, test_filter=None):
     editor = editor_path()
     with project_lock():
@@ -282,12 +316,11 @@ def run(action, timeout, test_filter=None):
         if action != "build-server":
             target = {"build-macos": "osxuniversal", "build-windows": "Win64"}.get(action, player_target())
             command += ["-buildTarget", target, "-standaloneBuildSubtarget", "Player"]
-        if action in ("setup", "validate", "playground", "camera", "lobby-flow", "dressing-room", "toilet-lobby", "server-lobby-controls", "toilet-anchors", "spawn-points", "match-flow", "sync", "rules", "facilities", "toileting", "map-integration", "map2-integration", "map2-occupancy-signs", "map2-stall-003-sign", "plumbing", "mess-art", "map3-integration", "map3-screenshots", "palace", "palace-repairs", "palace-plumbing", "palace-props", "gallery", "gallery-palace", "gallery-toilets"):
+        if action in EDITOR_METHODS:
             if use_nographics():
                 command += ["-nographics"]
             command += ["-quit", "-executeMethod", "NatureCalls.Editor.Automation." +
-                        {"setup": "Setup", "playground": "Playground", "camera": "Camera",
-                         "lobby-flow": "LobbyFlow", "dressing-room": "DressingRoom", "toilet-lobby": "ToiletLobby", "server-lobby-controls": "ServerLobbyControls", "toilet-anchors": "ToiletAnchors", "spawn-points": "SpawnPoints", "match-flow": "MatchFlow", "sync": "Sync", "rules": "Rules", "facilities": "Facilities", "toileting": "Toileting", "map-integration": "MapIntegration", "map2-integration": "Map2Integration", "map2-occupancy-signs": "Map2OccupancySigns", "map2-stall-003-sign": "Map2Stall003Sign", "plumbing": "Plumbing", "mess-art": "MessArt", "map3-integration": "Map3Integration", "map3-screenshots": "Map3Screenshots", "palace": "Palace", "palace-repairs": "PalaceRepairs", "palace-plumbing": "SetupPalacePlumbing", "palace-props": "PalaceProps", "gallery": "Gallery", "gallery-palace": "GalleryPalace", "gallery-toilets": "GalleryToilets", "validate": "Validate"}[action]]
+                        EDITOR_METHODS[action]]
         elif action in ("test-editmode", "test-playmode"):
             if action == "test-editmode" and use_nographics():
                 command += ["-nographics"]
@@ -350,7 +383,7 @@ def run(action, timeout, test_filter=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=["detect", "setup", "validate", "playground", "camera", "lobby-flow", "dressing-room", "toilet-lobby", "server-lobby-controls", "toilet-anchors", "spawn-points", "match-flow", "sync", "rules", "facilities", "toileting", "map-integration", "map2-integration", "map2-occupancy-signs", "map2-stall-003-sign", "plumbing", "mess-art", "map3-integration", "map3-screenshots", "palace", "palace-repairs", "palace-plumbing", "palace-props", "gallery", "gallery-palace", "gallery-toilets", "test-editmode", "test-playmode", "build-macos", "build-windows", "build-server"])
+    parser.add_argument("action", choices=["detect", *EDITOR_METHODS, "test-editmode", "test-playmode", "build-macos", "build-windows", "build-server"])
     parser.add_argument("--timeout", type=int, default=1800, help="Editor timeout in seconds (default 1800)")
     parser.add_argument("--test-filter", help="Explicit Unity test name/regex filter; recorded in summary.json")
     parser.add_argument("--no-deploy", action="store_true",

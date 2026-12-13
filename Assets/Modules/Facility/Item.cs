@@ -85,9 +85,7 @@ namespace NatureCalls.Facility
         {
             if (!CanPickup(player)) return false;
             ApplySharedPickup(player);
-#if UNITY_EDITOR
-            Debug.Log($"ITEM_PICKUP_OK|roll={name}|player={player.name}");
-#endif
+            GameplayLog.Pickup(this, player);
             return true;
         }
 
@@ -123,9 +121,7 @@ namespace NatureCalls.Facility
             var position = player.transform.position + Vector3.up + forward * .65f;
             var velocity = forward * ThrowSpeed + Vector3.up * ThrowUpwardSpeed;
             ApplySharedThrow(position, transform.rotation, velocity, true);
-#if UNITY_EDITOR
-            Debug.Log($"ITEM_THROW_OK|roll={name}|player={player.name}|speed={velocity.magnitude:F2}");
-#endif
+            GameplayLog.Throw(this, player, velocity);
             return true;
         }
 
