@@ -36,8 +36,8 @@ namespace NatureCalls.Input
                     if (owner.IsToileting && !owner.posture.IsResting) { owner.movement.transform.Rotate(Vector3.up, delta.x * owner.movement.Sensitivity, Space.World); owner.movement.SetPitch(owner.movement.Pitch - delta.y * owner.movement.Sensitivity); }
                     else owner.movement.Look(delta);
                 }
-                if (intent.Toilet) owner.TryToilet();
-                if (intent.Urinate) owner.TryUrinate();
+                if (intent.Toilet && !(MapRules.Current.Prison && Prison.Current.Driving(owner.movement))) owner.TryToilet();
+                if (intent.Urinate && !(MapRules.Current.Prison && Prison.Current.Driving(owner.movement))) owner.TryUrinate();
                 var displacement = owner.controls.Step(intent, owner.movement.transform.forward, Time.timeAsDouble, canStayStepping, Time.deltaTime);
                 if (owner.IsToileting)
                 {

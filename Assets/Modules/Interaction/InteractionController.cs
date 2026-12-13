@@ -18,6 +18,12 @@ namespace NatureCalls.Input
 
             internal void Tick(Intent intent)
             {
+                if (MapRules.Current.Prison)
+                {
+                    if (owner.Online) owner.GetComponent<PrisonSync>().Send(intent.Interact,intent.HoldUse);
+                    else Prison.Current.Request(owner.movement,intent.Interact,intent.HoldUse);
+                    return;
+                }
                 if (intent.Interact)
                 {
                     owner.RefreshFocus();

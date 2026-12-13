@@ -60,6 +60,7 @@ GameObject:
   - component: {fileID: 7489682502992605007}
   - component: {fileID: 332466330059848616}
   - component: {fileID: 8968942985577324983}
+  - component: {fileID: 4714925156569164417}
   m_Layer: 2
   m_Name: Player
   m_TagString: Untagged
@@ -467,6 +468,19 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 28dff29f932144c1db164feab2ede622, type: 3}
   m_Name: 
   m_EditorClassIdentifier: NatureCalls.Runtime::NatureCalls.Network.ToiletingSync
+  ShowTopMostFoldoutHeaderGroup: 1
+--- !u!114 &4714925156569164417
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8662370015226847803}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c9ab9a52565ee4ce3a7fbf56adf20895, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NatureCalls.Runtime::NatureCalls.Network.PrisonSync
   ShowTopMostFoldoutHeaderGroup: 1
 --- !u!1001 &913019873139027199
 PrefabInstance:

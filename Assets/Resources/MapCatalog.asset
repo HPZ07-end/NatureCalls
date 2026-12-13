@@ -41,5 +41,9 @@ MonoBehaviour:
     DisplayName: Palace
     ScenePath: Assets/Scenes/Palace.unity
     RoundSeconds: 600
+  - Rules: {fileID: 11400000, guid: b0c0d86b683e947df9e5bd427c130a37, type: 2}
+    DisplayName: prison
+    ScenePath: Assets/Scenes/Prison.unity
+    RoundSeconds: 480
   Default: {fileID: 11400000, guid: e1a860062b7054c759a40375bf7ef946, type: 2}
   DressingRoom: {fileID: 11400000, guid: 5ff0d822ca8904f7c8b36f065844b9eb, type: 2}

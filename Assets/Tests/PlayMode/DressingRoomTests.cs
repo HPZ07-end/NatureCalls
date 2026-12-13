@@ -891,7 +891,8 @@ namespace NatureCalls.Tests
             Canvas.ForceUpdateCanvases();
             CaptureRoom(world.Camera.Output, mapName+"-clickable-map-list.png");
             var options = lobby.MapButtons;
-            Assert.That(options.Count, Is.EqualTo(8));
+            Assert.That(options.Count, Is.EqualTo(Resources.Load<MapCatalog>("MapCatalog").Count + 1));
+            Assert.That(options.Any(o => o.GetComponentInChildren<Text>().text == "prison"), Is.True);
             foreach (var option in options)
             {
                 var label = option.GetComponentInChildren<Text>();

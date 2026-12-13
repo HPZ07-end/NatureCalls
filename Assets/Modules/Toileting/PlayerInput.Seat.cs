@@ -73,6 +73,7 @@ namespace NatureCalls.Input
         public static bool CanBeginToileting(Movement player, Toilet target, bool urine, float? lookPitch = null)
         {
             if (!Map.MapRules.Current.Full || NatureCalls.Map.Match.Frozen || player == null || target == null ||
+                MapRules.Current.Prison && Prison.Current.Driving(player) ||
                 player.IsTraversing || player.Immobile || player.Airborne || target.IsBroken || target.IsBackflow ||
                 !target.Contains(player) || !target.CanSeat(player) || player.GetComponent<PlayerNeeds>()?.Vomiting == true ||
                 Map.MapRules.Current.Clothing && player.GetComponent<PlayerAppearance>() is not { PantsLowered: true } ||
@@ -187,6 +188,11 @@ namespace NatureCalls.Input
             {
                 if (kind == MessKind.DirtyToilet) MessSinkRegistry.Current?.AddMess(kind, target.TargetCenter, index, player);
                 target.AddBowlStool();
+                if (MapRules.Current.Prison)
+                {
+                    var settings = MapRules.Current.PrisonSettings;
+                    Prison.Current.Load(target, settings.StoolLoad * settings.Body(player.GetComponent<PlayerAppearance>().BodyType).Load);
+                }
                 if (!MapRules.Current.Network) StoolOutput.Bowl(target, stool);
             }
             state.MarkUnwiped(null); // Full toileting keeps this state when the player walks away.

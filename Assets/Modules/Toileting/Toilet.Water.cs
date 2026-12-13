@@ -61,7 +61,10 @@ namespace NatureCalls.Facility
             if(Plumbing!=null && Pipe!=null) Water.Load=Pipe.Load;
             float before=Water.Tank+Water.Extra;
             bool dirty=Water.Pollution>0;
+            float initialLoad = Water.Load;
             if(!Water.Flush(held,out float spill))return false;
+            // Prison records each deposit through the local pipe at release time.
+            if (Map.MapRules.Current.Prison && FlushState.Tier(held) != 2) Water.Load = initialLoad;
             if(Plumbing!=null && network!=null && Pipe!=null && Container!=null)
             {
                 // 强冲先降低局部堵塞，再排水：满水强冲要能自己把管子冲开。

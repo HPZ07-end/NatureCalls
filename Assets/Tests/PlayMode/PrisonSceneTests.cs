@@ -33,7 +33,7 @@ namespace NatureCalls.Tests
             var rules=MapRules.Current;
             Assert.AreSame(world.GetComponent<Prison>().Rules,rules);
             Assert.IsTrue(rules.Gait && rules.OverviewCamera && rules.Clothing && rules.Full && rules.Network);
-            Assert.AreEqual(RoundMode.None,rules.Round);
+            Assert.AreEqual(RoundMode.Prison,rules.Round);
             Assert.AreEqual(2f,rules.GaitDifficulty);
             Assert.AreEqual(3f,rules.NeedsRateScale);
             Assert.IsNotNull(world.GetComponentInChildren<Facility.PlumbingSystem>());

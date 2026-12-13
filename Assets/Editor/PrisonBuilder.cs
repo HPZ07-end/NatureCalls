@@ -36,13 +36,47 @@ namespace NatureCalls.Editor
             world.PlayerPrefab = AssetDatabase.LoadAssetAtPath<GameObject>(PlayerAppearanceSetup.PlayerPath);
             world.Camera = CameraRig(scene);
             world.StartOffline = true;
-            world.gameObject.AddComponent<Map.Prison>().Rules = Rules();
+            var prison = world.gameObject.AddComponent<Map.Prison>();
+            prison.Rules = Rules();
+            prison.Meshes = new Mesh[3];
+            prison.Uniforms = new Material[3];
+            foreach (Core.PlayerBodyType body in Enum.GetValues(typeof(Core.PlayerBodyType)))
+            {
+                string file = Art+"Uniform/"+body;
+                prison.Meshes[(int)body] = AssetDatabase.LoadAssetAtPath<Mesh>(file+".asset");
+                prison.Uniforms[(int)body] = AssetDatabase.LoadAssetAtPath<Material>(file+".mat");
+            }
+            var config = new SerializedObject(world);
+            config.FindProperty("startOfflineRoundOnDirectPlay").boolValue = true;
+            config.ApplyModifiedPropertiesWithoutUndo();
+            if (!world.PlayerPrefab.GetComponent<Network.PrisonSync>())
+            {
+                using var contents = new PrefabUtility.EditPrefabContentsScope(PlayerAppearanceSetup.PlayerPath);
+                contents.prefabContentsRoot.AddComponent<Network.PrisonSync>();
+            }
             world.Spawns = new Transform[4];
             for (int i=0;i<4;i++)
                 world.Spawns[i] = Cell(i+1,i%2==0 ? 1 : -1,i<2 ? 5.1f : 7.54f);
             Rooms();
             Passage();
             Lighting();
+            foreach (var root in scene.GetRootGameObjects())
+            foreach (Transform child in root.transform)
+            {
+                if (child.name == "Drain") child.gameObject.AddComponent<Map.Drain>();
+                bool squat = child.name.StartsWith("Squat_");
+                if (!squat && child.name != "Toilet") continue;
+                var toilet = child.gameObject.AddComponent<Facility.Toilet>();
+                // Only the aisle side is clear between the bunk and the rear wall.
+                var front = child.InverseTransformDirection(Vector3.back);
+                toilet.OpenUseArea = squat ? Box(child,.98f,2.4f,1.65f,0,1,.48f,true)
+                    : Box(child,1.65f,2.4f,1.25f,front.x*.48f,1,.25f,true);
+                var paper = (GameObject)PrefabUtility.InstantiatePrefab(
+                    AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Gallery/Props/Paper roll.prefab"),child);
+                paper.transform.localPosition = new Vector3(.32f,squat?.16f:1.04f,.12f);
+                toilet.Anchor = Node(child,"Anchor",front.x*.65f,0,front.z*.65f);
+                toilet.Interior = Node(child,"Interior",0,squat?.08f:.44f,0);
+            }
             Check(world);
             AssetDatabase.SaveAssets();
             Capture();
@@ -66,7 +100,21 @@ namespace NatureCalls.Editor
             rules.OverviewCamera = rules.Clothing = true;
             rules.Toileting = Map.ToiletingMode.Full;
             rules.Plumbing = Map.PlumbingMode.Network;
-            rules.Round = Map.RoundMode.None;
+            rules.Round = Map.RoundMode.Prison;
+            rules.PlayerPush = true;
+            rules.PrisonSettings ??= new Core.PrisonSettings();
+            var catalog = AssetDatabase.LoadAssetAtPath<Map.MapCatalog>("Assets/Resources/MapCatalog.asset");
+            var maps = Enumerable.Range(0,catalog.Count).Select(i => catalog[i]).ToList();
+            var entry = maps.Find(m => m.ScenePath == ScenePath);
+            if (entry == null) maps.Add(entry = new Map.MapCatalog.Entry { ScenePath = ScenePath });
+            entry.Rules = rules;
+            entry.DisplayName = "prison";
+            entry.RoundSeconds = rules.PrisonSettings.Duration;
+            catalog.SetMaps(maps.ToArray());
+            EditorUtility.SetDirty(catalog);
+            var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
+            scenes.Add(new EditorBuildSettingsScene(ScenePath,true));
+            EditorBuildSettings.scenes = scenes.ToArray();
             rules.Roles = rules.UrgeWaves = rules.RandomEvents = false;
             rules.NeedsRateScale = 3;
             EditorUtility.SetDirty(rules);
