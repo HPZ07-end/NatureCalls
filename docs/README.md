@@ -32,6 +32,7 @@
 
 ## 设计提案
 
+- [玩法模块化提案](design/module-architecture.md)：现状问题（按地图切换的两套玩法、并存实现）、25 个模块划分、步态通用、监狱地图、Palace 改名 Gallery 并合并旧 gallery、迁移顺序；Proposed Change，待批准。
 - [Gallery 地上原型](GALLERY.md)（Unity 场景、四间房、Blender 源文件、取物与选图）。
 - [Map1 画内世界玩法说明](design/map1-painted-world.md)（四间公厕布局、共用维修区、物件交互、如厕与定稿，Proposed Change）。
 - [维修与清理第一版设计初稿](repair-and-cleaning/README.md)：工具与对象分类、清洁与维修流程、交互方案及完成清单；Proposed Change，待批准。
