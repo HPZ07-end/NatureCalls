@@ -1,6 +1,7 @@
 #if UNITY_EDITOR
 using System.Collections;
 using System.Linq;
+using NatureCalls.Core;
 using NatureCalls.Map;
 using NatureCalls.Player;
 using NUnit.Framework;
@@ -29,6 +30,13 @@ namespace NatureCalls.Tests
             Assert.IsNotNull(world);
             Assert.IsNotNull(world.Camera);
             Assert.AreEqual(4,world.Spawns.Length);
+            var rules=MapRules.Current;
+            Assert.AreSame(world.GetComponent<Prison>().Rules,rules);
+            Assert.IsTrue(rules.Gait && rules.OverviewCamera && rules.Clothing && rules.Full && rules.Network);
+            Assert.AreEqual(RoundMode.None,rules.Round);
+            Assert.AreEqual(2f,rules.GaitDifficulty);
+            Assert.AreEqual(3f,rules.NeedsRateScale);
+            Assert.IsNotNull(world.GetComponentInChildren<Facility.PlumbingSystem>());
             player=world.OfflinePlayer;
             Assert.IsNotNull(player);
             player.GetComponent<NatureCalls.Input.PlayerInput>().enabled=false;
@@ -113,11 +121,10 @@ namespace NatureCalls.Tests
             Physics.SyncTransforms();
         }
 
-        // Outside Palace, Movement deliberately immobilizes Squatting. Keep the real
-        // posture-sized collider and sweep it with CharacterController.Move for that leg.
         void Reach(float x,float z,PostureState state=PostureState.Standing)
         {
-            for (int i=0;i<1400;i++)
+            var gait=new GaitDriver();
+            for (int i=0;i<1600;i++)
             {
                 var p=player.transform.position;
                 var delta=new Vector3(x-p.x,0,z-p.z);
@@ -127,10 +134,7 @@ namespace NatureCalls.Tests
                     Assert.That(p.y,Is.InRange(-.12f,.18f));
                     return;
                 }
-                if (state==PostureState.Squatting)
-                    controller.Move(Vector3.ClampMagnitude(delta,.035f)+Vector3.down*.01f);
-                else
-                    player.Move(new Vector2(delta.x,delta.z).normalized,.012f);
+                gait.Move(player,delta.normalized);
             }
             Assert.Fail($"Blocked going to ({x}, {z}) at {player.transform.position} in {posture.State}");
         }
@@ -151,8 +155,24 @@ namespace NatureCalls.Tests
         }
 
         [Test]
-        public void CrouchFromEachBreachAndCrawlToGrate()
+        public void VentDoesNotInterruptToiletingSquat()
         {
+            controller.enabled=false;
+            player.transform.position=new Vector3(-4.68f,.025f,10.5f);
+            controller.enabled=true;
+            posture.Set(PostureState.Squatting);
+            Physics.SyncTransforms();
+            Assert.IsTrue(MovementEffectRegistry.ForceCrawl(player));
+            player.RefreshVentPosture();
+            Assert.AreEqual(PostureState.Squatting,posture.State);
+        }
+
+        [TestCase(PlayerBodyType.Swift)]
+        [TestCase(PlayerBodyType.Balanced)]
+        [TestCase(PlayerBodyType.Tall)]
+        public void CrouchFromEachBreachAndCrawlToGrate(PlayerBodyType body)
+        {
+            player.GetComponent<PlayerAppearance>().SetBodyType(body);
             for (int i=0;i<4;i++)
             {
                 Spawn(i);
@@ -161,22 +181,25 @@ namespace NatureCalls.Tests
                 string cell="Cell_"+(i+1)+"/";
                 Hook(cell+"Poster").gameObject.SetActive(false);
                 Barrier(cell+"DigWall",true);
-                posture.Set(PostureState.Squatting);
+                player.SetCrouching(true);
                 Assert.AreEqual(player.SquattingHeight,controller.height,.002f);
                 Reach(sign*4.68f,spawn.z,PostureState.Squatting);
                 Assert.IsFalse(player.HasStandingClearance());
+                player.SetCrouching(false);
+                Assert.AreEqual(PostureState.Squatting,posture.State,"Low ceiling must prevent standing");
                 if (sign>0)
                 {
                     Reach(4.68f,15.64f,PostureState.Squatting);
                     Reach(-4.68f,15.64f,PostureState.Squatting);
                 }
-                Reach(-4.68f,10.5f,PostureState.Squatting);
-                posture.Set(PostureState.Crawling);
+                Reach(-4.68f,10.5f,PostureState.Crawling);
+                Assert.AreEqual(body==PlayerBodyType.Swift?.50f:.85f,controller.height,.002f);
                 Reach(-16.96f,10.5f,PostureState.Crawling);
                 Assert.IsFalse(player.HasStandingClearance());
                 if (i==0)
                 {
-                    for (int step=0;step<40;step++) player.Move(Vector2.left,.012f);
+                    var gait=new GaitDriver();
+                    for (int step=0;step<60;step++) gait.Move(player,Vector3.left);
                     Assert.Greater(player.transform.position.x,-17.58f);
                     Barrier("Sewer/BreakWall",true);
                 }

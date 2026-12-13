@@ -227,7 +227,10 @@ namespace NatureCalls.Player
 
         internal void RefreshVentPosture()
         {
-            if (!Controlled || !controller.enabled || posture.IsSquatting || posture.IsResting || Aiming || Immobile || GaitFalling) return;
+            // A walking crouch can enter a lower passage even when the ceiling prevents standing.
+            // Keep seated and toileting squats under their own posture controller.
+            if (!Controlled || !controller.enabled || (posture.IsSquatting && !walkingCrouch) ||
+                posture.IsResting || Aiming || Immobile || GaitFalling) return;
             if (MovementEffectRegistry.ForceCrawl(this))
             { posture.Set(PostureState.Crawling); return; }
             if (posture.IsCrawling && HasStandingClearance())
