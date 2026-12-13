@@ -31,10 +31,17 @@ namespace NatureCalls.Core
         }
 
         /// <summary>Draws a kind from <paramref name="random01"/> in [0, 1).</summary>
-        public static StoolKind Roll(bool saboteur, float urgency01, bool lossOfControl, float comfort01, float random01)
+        public static StoolKind Roll(bool saboteur, float urgency01, bool lossOfControl, float comfort01, float random01, float looseBonus = 0)
         {
             var (soft, hard, _) = Odds(saboteur, urgency01, lossOfControl, comfort01);
             float draw = Clamp01(random01);
+            if (looseBonus > 0)
+            {
+                float remaining = soft + hard;
+                float scale = Math.Max(0, remaining - (1 - remaining) * looseBonus) / remaining;
+                soft *= scale;
+                hard *= scale;
+            }
             if (draw < soft) return StoolKind.Soft;
             if (draw < soft + hard) return StoolKind.Hard;
             return StoolKind.Loose;
