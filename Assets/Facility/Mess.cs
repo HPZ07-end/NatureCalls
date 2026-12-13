@@ -9,7 +9,7 @@ namespace NatureCalls.Facility
         public static System.Action<int,bool> RinseAuthority;
         public void Rinse(bool value = true) { if (RinseAuthority != null) RinseAuthority(Index,value); else Rinsed=value; }
         public void ApplyRinse(bool value) => Rinsed=value;
-        public float CleaningSeconds => Map.PalaceRound.Current == null ? NeedsRules.CleaningSeconds : Kind == MessKind.Puddle ? 1.5f : Kind == MessKind.Backflow ? 4f : 3f;
+        public float CleaningSeconds => !Map.MapRules.Current.Network ? NeedsRules.CleaningSeconds : Kind == MessKind.Puddle ? 1.5f : Kind == MessKind.Backflow ? 4f : 3f;
         public int Index { get; private set; }
         public MessKind Kind { get; private set; }
         public int ToiletIndex { get; private set; }
@@ -35,7 +35,7 @@ namespace NatureCalls.Facility
         public void SetSource(Movement source) { Source = source; SaboteurSource = source != null && RoleRegistry.IsSaboteur(source); }
         public bool CanClean(Movement player)
         {
-            if (Map.PalaceRound.Current != null && Kind == MessKind.Backflow && !Rinsed) return false;
+            if (Map.MapRules.Current.Network && Kind == MessKind.Backflow && !Rinsed) return false;
             if (player == null || player.GaitFalling || Item.FindCarriedBy(player) is not Mop) return false;
             var delta = Vector3.ProjectOnPlane(transform.position - player.transform.position, Vector3.up);
             return delta.magnitude <= NeedsRules.InteractionDistance && (delta.magnitude < .15f || Vector3.Dot(player.transform.forward, delta.normalized) >= NeedsRules.CleaningFacingCosine);

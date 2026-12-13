@@ -150,7 +150,7 @@ namespace NatureCalls.Facility
         {
             if (!Authority || Repairer==0) return;
             if(worker==null){Interrupt();return;}
-            if (Map.PalaceRound.Current?.Ended!=false || !port.CanWork(worker)) { Interrupt();return; }
+            if (!Map.MapRules.Current.Network || Map.PalaceRound.Current?.Ended == true || !port.CanWork(worker)) { Interrupt();return; }
             Progress=Mathf.Clamp01(Progress+Mathf.Max(0,seconds)/Mathf.Max(.1f,port.Duration));
             if (Progress<1) return;
             port.Complete();Interrupt();

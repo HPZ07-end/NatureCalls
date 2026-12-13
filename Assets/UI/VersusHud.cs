@@ -70,7 +70,7 @@ namespace NatureCalls.UI
         private void Awake()
         {
             font = NatureCalls.UI.HandwritingFont.Shared;
-            palace = PalaceRound.Current != null;
+            palace = Map.MapRules.Current.Palace;
             canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = palace ? RenderMode.ScreenSpaceCamera : RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = palace ? 140 : 40;

@@ -22,7 +22,7 @@ namespace NatureCalls.Facility
 
         public void SetAuthority(bool value) => waterAuthority = value;
 
-        private void Start() { if (Map.PalaceRound.Current != null) gameObject.AddComponent<PalaceWaterView>(); }
+        private void Start() { if (Map.MapRules.Current.Network) gameObject.AddComponent<PalaceWaterView>(); }
 
         private void Update()
         {
@@ -44,7 +44,7 @@ namespace NatureCalls.Facility
                 }
             }
             TickSeat();
-            if (waterAuthority && Map.PalaceRound.Current is { Ended: false } && Plumbing == null && !IsBroken && (pipe == null || pipe.HasSupply)) Water.Refill(Time.deltaTime);
+            if (waterAuthority && Map.MapRules.Current.Network && Map.PalaceRound.Current?.Ended != true && Plumbing == null && !IsBroken && (pipe == null || pipe.HasSupply)) Water.Refill(Time.deltaTime);
         }
 
         /// <summary>统一管网补水到账后同步水箱刻度；容器存水由 PlumbingNetwork 记账。</summary>
@@ -56,7 +56,7 @@ namespace NatureCalls.Facility
 
         public bool PalaceFlush(float held)
         {
-            if (!waterAuthority || Map.PalaceRound.Current == null || Map.PalaceRound.Current.Ended || IsBroken || Plumbing != null && Plumbing.HandleFault) return false;
+            if (!waterAuthority || !Map.MapRules.Current.Network || Map.PalaceRound.Current?.Ended == true || IsBroken || Plumbing != null && Plumbing.HandleFault) return false;
             PlumbingNetwork network=Network;
             if(Plumbing!=null && Pipe!=null) Water.Load=Pipe.Load;
             float before=Water.Tank+Water.Extra;
@@ -111,13 +111,13 @@ namespace NatureCalls.Facility
                 foreach(var mess in Object.FindObjectsByType<Mess>(FindObjectsSortMode.None)) if(mess.Kind==MessKind.Backflow && Vector3.Distance(mess.transform.position,at)<.65f){existing=mess;break;}
                 if(existing!=null)existing.Rinse(false);else MessSinkRegistry.Current?.AddMess(MessKind.Backflow,at,-1);
             }
-            Map.PalaceRound.Current.RecordUse(this);
+            Map.PalaceRound.Current?.RecordUse(this);
             return true;
         }
 
         public bool Plunge(Movement player)
         {
-            if (!waterAuthority || Map.PalaceRound.Current?.Ended != false || !Water.Blocked || Item.FindCarriedBy(player) is not Plunger ||
+            if (!waterAuthority || !Map.MapRules.Current.Network || Map.PalaceRound.Current?.Ended == true || !Water.Blocked || Item.FindCarriedBy(player) is not Plunger ||
                 !Interaction.InReach(player, transform) || Time.time - lastStroke < .65f) return false;
             lastStroke = Time.time;
             if (++plungerStrokes >= 4)

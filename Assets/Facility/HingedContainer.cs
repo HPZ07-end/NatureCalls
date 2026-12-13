@@ -19,7 +19,7 @@ namespace NatureCalls.Facility
         }
         private void Start()
         {
-            if (Map.PalaceRound.Current == null) return;
+            if (!Map.MapRules.Current.InteractionChoices) return;
             foreach (var hinge in Hinges)
             {
                 if (hinge == null || hinge.GetComponent<Collider>() != null) continue;

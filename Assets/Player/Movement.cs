@@ -25,7 +25,7 @@ namespace NatureCalls.Player
         public Vector2 LastMoveInput { get; private set; }
         public bool IsTraversing { get; private set; }
         public bool IsCrawling => posture.IsCrawling;
-        private float CrawlingHeight => Map.PalaceRound.Current!=null && Profile.ReachHeight<1.8f ? .50f : .85f;
+        private float CrawlingHeight => Map.MapRules.Current.Network && Profile.ReachHeight<1.8f ? .50f : .85f;
         private const float CrawlingSpeed = 1.8f;
         private const float CrawlingStep = .08f;
         public float Pitch { get; private set; }
@@ -34,8 +34,8 @@ namespace NatureCalls.Player
         /// <summary>Eye heights matching the first-person camera rig (CameraController.EyeHeight and its crawl height).</summary>
         public const float StandingEyeHeight = 1.65f, CrawlingEyeHeight = .63f;
         public Vector3 ViewOrigin => posture != null && posture.IsResting && GetComponent<FurniturePose>() is FurniturePose rest && rest.Active
-            ? rest.EyePosition : transform.position + Vector3.up * (IsCrawling ? (Map.PalaceRound.Current!=null && Profile.ReachHeight<1.8f ? .38f : CrawlingEyeHeight) : IsPalaceCrouching ? 1.05f : StandingEyeHeight);
-        private bool IsPalaceCrouching => posture.IsSquatting && Seat == null && Map.PalaceRound.Current != null;
+            ? rest.EyePosition : transform.position + Vector3.up * (IsCrawling ? (Map.MapRules.Current.Network && Profile.ReachHeight<1.8f ? .38f : CrawlingEyeHeight) : IsPalaceCrouching ? 1.05f : StandingEyeHeight);
+        private bool IsPalaceCrouching => posture.IsSquatting && Seat == null && Map.MapRules.Current.Gait;
         /// <summary>The first-person view ray, valid in the same frame as a look change (the camera follows it in LateUpdate).</summary>
         public Ray ViewRay => new Ray(ViewOrigin, ViewRotation * Vector3.forward);
         private CharacterController controller;
@@ -210,7 +210,7 @@ namespace NatureCalls.Player
             if(state==PostureState.Standing)RestLookYaw=0;
             bool squat = state == PostureState.Squatting;
             bool crawl = state == PostureState.Crawling;
-            if(Map.PalaceRound.Current!=null)controller.radius=crawl && Profile.ReachHeight<1.8f?.18f:standingRadius;
+            if(Map.MapRules.Current.Network)controller.radius=crawl && Profile.ReachHeight<1.8f?.18f:standingRadius;
             controller.height = crawl ? CrawlingHeight : squat ? SquattingHeight : StandingHeight;
             controller.center = new Vector3(0, controller.height / 2, 0);
             controller.stepOffset = crawl ? CrawlingStep : standingStep;
@@ -220,7 +220,7 @@ namespace NatureCalls.Player
                 Body.localPosition = bodyGroundedLocalPosition;
             }
             if (Body != null)
-                Body.localScale = Vector3.Scale(bodyBaseLocalScale, new Vector3(1, crawl ? (Map.PalaceRound.Current!=null && Profile.ReachHeight<1.8f ? .32f : .43f) : squat && !usesRiggedBody ? .56f : 1, 1));
+                Body.localScale = Vector3.Scale(bodyBaseLocalScale, new Vector3(1, crawl ? (Map.MapRules.Current.Network && Profile.ReachHeight<1.8f ? .32f : .43f) : squat && !usesRiggedBody ? .56f : 1, 1));
             if (!squat && Seat != null)
             {
                 // Stand up where the player was before sitting: the seat itself sits against the bowl.

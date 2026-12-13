@@ -119,13 +119,17 @@ namespace NatureCalls.Tests
             Assert.That(door.State, Is.EqualTo(StallDoorState.Closed));
 
             var rolls = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None);
-            var roll = rolls.First();
-            player.transform.position = roll.transform.position + Vector3.right * .3f;
+            var roll = rolls.OrderByDescending(item => item.transform.position.y).ThenByDescending(item => item.transform.position.x).First();
+            controller.enabled = false;
+            player.transform.position = roll.transform.position + Vector3.right * .8f - Vector3.up * .1f;
+            controller.enabled = true;
+            Physics.SyncTransforms();
             var eligible = rolls.Where(item => item.CanPickup(player)).ToArray();
             Assert.That(eligible, Is.Not.Empty);
             var nearest = eligible.Min(item => Vector3.Distance(item.transform.position, player.transform.position));
             var nearestRolls = eligible.Where(item =>
                 Mathf.Abs(Vector3.Distance(item.transform.position, player.transform.position) - nearest) < .001f).ToArray();
+            TestAim.AimAt(player, nearestRolls[0]);
             Assert.That(input.TryInteract(), Is.True, "E should select the nearby paper roll.");
             Assert.That(rolls.Where(item => item.PickedUpBy == player).ToArray(), Has.Length.EqualTo(1));
             Assert.That(nearestRolls, Does.Contain(Item.FindCarriedBy(player)));

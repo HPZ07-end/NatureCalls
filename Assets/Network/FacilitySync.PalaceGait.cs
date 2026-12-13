@@ -24,12 +24,12 @@ namespace NatureCalls.Network
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void PalaceGaitRpc(int sample, bool eligible, bool released)
         {
-            if (Map.PalaceRound.Current == null || sample < -2 || sample > 2) return;
+            if (!Map.MapRules.Current.Gait || sample < -2 || sample > 2) return;
             gaitSample = sample; gaitEligible = eligible; gaitReleased = released; gaitHeartbeat = Time.time;
         }
         private void TickPalaceGait()
         {
-            if (Map.PalaceRound.Current == null) return;
+            if (!Map.MapRules.Current.Gait) return;
             gait ??= PalaceGait.Ensure(gameObject);
             if (IsServer)
             {

@@ -1338,7 +1338,9 @@ namespace NatureCalls.Tests
                 point=flush.AimPoint+toilet.transform.forward*.55f;point.y=1.84f;yield return Teleport(movement,point);
                 Assert.That(sync.RequestInteract(flush),Is.True);yield return null;yield return null;
                 Assert.That(toilet.BowlPaper,Is.Zero);Assert.That(toilet.BowlStools,Is.Zero);
-                toilet.Water.Tank=6;toilet.Water.Load=100;toilet.Water.Pollution=100;
+                toilet.Water.Tank=6;toilet.Water.Pollution=100;
+                var localDrain = toilet.Plumbing.Local;
+                toilet.Plumbing.PlumbingSystem.Network.AddLoad(localDrain, 100 - localDrain.Load);
                 for(int charge=0;charge<11;charge++){sync.RequestPalaceWater(flush,1);yield return new WaitForSeconds(.1f);}
                 sync.RequestPalaceWater(flush,0);yield return null;yield return null;
                 Assert.That(toilet.Water.Load,Is.EqualTo(40));

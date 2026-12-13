@@ -33,7 +33,7 @@ namespace NatureCalls.Editor
         private const string LegacyVariantPath = "Assets/Prefabs/Characters/ChangingRoomPlayer.prefab";
         public const string DressingRoomPlayerPath = "Assets/Prefabs/Characters/DressingRoomPlayer.prefab";
         public const string OutfitCatalogPath = "Assets/Player/OutfitCatalog.asset";
-        public const string MapCatalogPath = "Assets/Map/MapCatalog.asset";
+        public const string MapCatalogPath = "Assets/Resources/MapCatalog.asset";
         private const string NetworkFolder = "Assets/Prefabs/Network";
         public const string LobbyRoomPath = NetworkFolder + "/LobbyRoom.prefab";
         public const string NetworkPrefabPath = NetworkFolder + "/Network.prefab";

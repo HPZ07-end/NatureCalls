@@ -24,7 +24,7 @@ namespace NatureCalls.Audio
         private int visits;
         private void Start()
         {
-            if(Core.RuntimeMode.Dedicated){enabled=false;return;}
+            if(!MapRules.Current.InteractionAudio || Core.RuntimeMode.Dedicated){enabled=false;return;}
             round=GetComponent<PalaceRound>();visits=round!=null?round.VisitsStarted:0;
             cabinetKeys=GetComponentsInChildren<HingedContainer>(true);doorKeys=GetComponentsInChildren<Door>(true);toiletKeys=GetComponentsInChildren<Toilet>(true);itemKeys=GetComponentsInChildren<Item>(true);
             foreach(var c in cabinetKeys)cabinets[c]=c.IsOpen;
@@ -45,7 +45,7 @@ namespace NatureCalls.Audio
         }
         private void Play(Cue cue,Vector3 at)
         {
-            if(Core.RuntimeMode.Dedicated)return;
+            if(!MapRules.Current.InteractionAudio || Core.RuntimeMode.Dedicated)return;
             counts[(int)cue]++;
             var go=new GameObject("Palace sound "+cue);go.transform.position=at;
             var source=go.AddComponent<AudioSource>();source.playOnAwake=false;source.spatialBlend=cue==Cue.Observer || cue==Cue.Murmur?0:1;

@@ -70,6 +70,43 @@ namespace NatureCalls.Editor
         public static void Plumbing() { NatureCalls.Editor.PlumbingIntegration.Apply(); Validate(); }
         public static void MessArt() { NatureCalls.Editor.MessArtSetup.Apply(); Validate(); }
 
+        public static void Rules()
+        {
+            const string path = "Assets/Resources/MapCatalog.asset";
+            if (!File.Exists(path))
+            {
+                var error = AssetDatabase.MoveAsset("Assets/Map/MapCatalog.asset", path);
+                if (error.Length > 0) throw new BuildFailedException(error);
+            }
+            var catalog = AssetDatabase.LoadAssetAtPath<Map.MapCatalog>(path);
+            if (!AssetDatabase.IsValidFolder("Assets/Map/Rules")) AssetDatabase.CreateFolder("Assets/Map", "Rules");
+            Map.MapRules Ensure(string name)
+            {
+                string file = $"Assets/Map/Rules/{name}.asset";
+                var rules = AssetDatabase.LoadAssetAtPath<Map.MapRules>(file);
+                if (rules) return rules;
+                rules = ScriptableObject.CreateInstance<Map.MapRules>();
+                if (name == "Palace")
+                {
+                    rules.BodyControl = Map.BodyControl.Gait;
+                    rules.OverviewCamera = rules.Clothing = rules.InteractionChoices = rules.InteractionAudio = true;
+                    rules.Toileting = Map.ToiletingMode.Full;
+                    rules.Plumbing = Map.PlumbingMode.Network;
+                    rules.Round = Map.RoundMode.Palace;
+                    rules.Roles = rules.UrgeWaves = rules.RandomEvents = false;
+                }
+                AssetDatabase.CreateAsset(rules, file);
+                return rules;
+            }
+            catalog.Default = Ensure("Default");
+            catalog.DressingRoom = Ensure("DressingRoom");
+            for (int i = 0; i < catalog.Count; i++)
+                catalog[i].Rules = Ensure(Path.GetFileNameWithoutExtension(catalog[i].ScenePath));
+            EditorUtility.SetDirty(catalog);
+            AssetDatabase.SaveAssetIfDirty(catalog);
+            Validate();
+        }
+
         public static void Facilities()
         {
             const string path = "Assets/Prefabs/Network/Facilities.prefab";

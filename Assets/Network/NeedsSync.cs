@@ -70,7 +70,7 @@ namespace NatureCalls.Network
         private void Update()
         {
             if (!IsSpawned || needs == null) return;
-            if (IsServer && Map.PalaceRound.Current != null) needs.PalaceHolding = palaceHolding.Value;
+            if (IsServer && Map.MapRules.Current.Palace) needs.PalaceHolding = palaceHolding.Value;
             if (!IsServer) { needs.ApplyShared(SharedUrgency.Value, SharedDisgust.Value, SharedUnwiped.Value, SharedHandsDirty.Value, SharedPaperRequired.Value); needs.ApplyVersusShared(SharedBladder.Value, SharedBowel.Value, SharedComposure.Value, SharedEndurance.Value, SharedVomiting.Value, SharedVomitProgress.Value, SharedComfortBoost.Value, SharedComfort.Value, SharedOutOfControl.Value); }
             else if (Time.time >= nextNeedsUpdate) { nextNeedsUpdate = Time.time + .2f; PublishNeeds(); }
         }

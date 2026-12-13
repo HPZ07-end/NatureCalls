@@ -17,7 +17,7 @@ namespace NatureCalls.Network
         private void PalaceWaterRpc(int id, byte command)
         {
             var host = ServerFacilities();
-            if (host == null || Map.PalaceRound.Current == null) { waterTarget = null; return; }
+            if (host == null || !Map.MapRules.Current.Network) { waterTarget = null; return; }
             var target = id >= 0 && id < host.SharedInteractables.Count ? host.SharedInteractables[id] : null;
             var context = new InteractionContext(movement, OwnerClientId, false, null, activeMode != 0 || posture.IsResting);
             if (command == 3) { if (target is Toilet toilet && toilet.CanInteract(context)) toilet.Plunge(movement); return; }

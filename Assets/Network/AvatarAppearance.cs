@@ -38,7 +38,7 @@ namespace NatureCalls.Network
 
         internal void PublishPalacePants(bool lowered)
         {
-            if (IsSpawned && IsOwner && Map.PalaceRound.Current != null) palacePants.Value = lowered;
+            if (IsSpawned && IsOwner && Map.MapRules.Current.Clothing) palacePants.Value = lowered;
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]

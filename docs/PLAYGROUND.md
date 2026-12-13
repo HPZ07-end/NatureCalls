@@ -94,7 +94,7 @@ E 只作用于准星指向的设施：拾取卷纸或地上拖把、工具箱取
 
 - 改样式：在 Prefab 中替换 Image 的 Sprite、Text 的字体/字号/颜色、调整位置与布局即可；`LobbyView` 上的引用保持指向对应对象。外观与地图选项按钮在运行时从 `OutfitOption` / `MapOption` 模板复制，只需美化模板。
 - 换背景虚化：编辑 `Assets/UI/Lobby/LobbyBlur.asset`（URP Depth of Field）或 Prefab 中 `Dim` 的颜色。
-- 换外观或地图列表：编辑 `Assets/Player/OutfitCatalog.asset`、`Assets/Map/MapCatalog.asset`；新地图场景需包含 `Playground` 组件和出生点，并加入构建列表。
+- 换外观或地图列表：编辑 `Assets/Player/OutfitCatalog.asset`、`Assets/Resources/MapCatalog.asset`；新地图场景需包含 `Playground` 组件和出生点，并加入构建列表。
 - 不需要改 C#。只有新增按钮或信息时才在 `LobbyView` 加引用、在 `LobbyController` 加行为。重新运行 `lobby-flow` 不会覆盖已存在的 `LobbyCanvas.prefab`、外观/地图目录和 Blur 配置，只刷新引用；确实要按代码重新生成界面时，先删除该 Prefab。
 
 ## 镜头
@@ -188,3 +188,7 @@ Map3（后室）接入：运行 `python3 scripts/unity.py map3-integration`。�
 远程隔间的「创建房间」向 broker 请求随机三位房间号；在远程隔间选「加入房间」时，水面列出 broker 上的现存房间（`GET /rooms`，每 3 秒刷新，服务器不可达时显示原因），点选或输入三位数字即可加入；局域网隔间继续输入 `IP:端口` 直连。大厅监听 UDP 47777，自动列出同一局域网的直连 Host；信标 4 秒未刷新就移除，满员或已进入选图的房间显示但不可点击。
 
 冲水：准星对准无人马桶按 E；堵塞时会倒灌。洗手：用手擦拭后，准星对准洗手台按 E 清除脏手。卷纸每卷 6 单位；完美、弄脏马桶、落地分别需要 1、2、3 单位，纸量不足时保留未擦拭状态。
+
+### 地图规则
+
+在 `Assets/Resources/MapCatalog.asset` 中用 ScenePath 和 Rules 关联场景与 `Assets/Map/Rules/` 下的配置。DressingRoom 单独引用，不参与随机选图。未收录的场景使用 Default。运行 `python3 scripts/unity.py rules` 补齐同名资源和引用，已有规则值不覆盖。测试可克隆规则并赋给 `MapRules.Current`，结束时恢复原值并销毁克隆。

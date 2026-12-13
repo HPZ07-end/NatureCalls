@@ -14,7 +14,7 @@ namespace NatureCalls.Player
         private bool hasStep, hasInterval;
         public void Suspend() { lastFoot = previousSample = 0; sinceStep = previousInterval = idle = 0; hasStep = hasInterval = false; }
         // sample: +/-1 held, +/-2 landing, 0 both feet planted. Only accepted steps enter here.
-        public void Tick(int sample, bool eligible, bool allReleased, float dt, bool clearance)
+        public void Tick(int sample, bool eligible, bool allReleased, float dt, bool clearance, float difficulty = 1)
         {
             if (dt <= 0 || !float.IsFinite(dt)) return;
             if (Falling)
@@ -40,7 +40,7 @@ namespace NatureCalls.Player
                     if (difference <= .10001f || ratio <= .25001f) Balance = Math.Max(0, Balance - 10);
                     else
                     {
-                        Balance = Math.Min(100, Balance + Math.Min(30, (ratio - .25f) * 40));
+                        Balance = Math.Min(100, Balance + Math.Min(30, (ratio - .25f) * 40 * difficulty));
                         FallSide = sinceStep > previousInterval ? lastFoot : sample;
                         if (Balance >= 99.999f) FallSeconds = 0;
                     }

@@ -103,7 +103,7 @@ namespace NatureCalls.Camera
             // Hide only from the local first-person output. Mirror cameras still render this layer.
             // Show the local body only while squatting with the head up (knees in view). Looking down to aim, or
             // standing to urinate, hides it so the bowl / urinal below is visible instead of the torso.
-            bool palace = localInput != null && localInput.PalaceTrial;
+            bool palace = localInput != null && Map.MapRules.Current.OverviewCamera;
             if (palaceOverview > .55f) palaceBodyVisible = true;
             else if (palaceOverview < .35f) palaceBodyVisible = false;
             bool hidden = palace ? !palaceBodyVisible : !posture.IsSquatting || Gaze > .3f;
@@ -127,12 +127,12 @@ namespace NatureCalls.Camera
         {
             if (Target == null) return;
             Brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, TransitionDuration);
-            if (localInput != null && localInput.PalaceTrial && (Target.IsCrawling || Target.IsTraversing))
+            if (localInput != null && Map.MapRules.Current.OverviewCamera && (Target.IsCrawling || Target.IsTraversing))
             {
                 palaceOverview=palaceOverviewVelocity=palaceCrouch=0;
                 Eye.SetPositionAndRotation(Target.ViewOrigin,Target.ViewRotation);
             }
-            else if (localInput != null && localInput.PalaceTrial && !posture.IsResting)
+            else if (localInput != null && Map.MapRules.Current.OverviewCamera && !posture.IsResting)
             {
                 palaceCrouch = Mathf.MoveTowards(palaceCrouch, posture.IsSquatting ? 1 : 0, Time.deltaTime / .28f);
                 var eye = Target.transform.position + Vector3.up * (Mathf.Lerp(EyeHeight, 1.05f, Mathf.SmoothStep(0, 1, palaceCrouch)) - (Target.GetComponent<PalaceGait>()?.FallAmount ?? 0) * .95f);

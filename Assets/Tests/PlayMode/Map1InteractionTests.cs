@@ -143,6 +143,7 @@ namespace NatureCalls.Tests
             var backup = rolls.Single(roll => roll.name == "Backup Roll");
             var supply = backup.transform.position;
             Place(new Vector3(supply.x, .015f, supply.z - .55f), Vector3.forward);
+            TestAim.AimAt(player, backup);
             Assert.That(input.TryInteract(), Is.True);
             Assert.That(input.HeldItem, Is.SameAs(backup));
 

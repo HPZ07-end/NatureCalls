@@ -15,7 +15,7 @@ namespace NatureCalls.Network
         private void PalaceSeatRpc(int index,bool stand)
         {
             var host=ServerFacilities();
-            if(host==null || Map.PalaceRound.Current==null || activeMode!=0 || index<0 || index>=host.toilets.Length)return;
+            if(host==null || !Map.MapRules.Current.Full || activeMode!=0 || index<0 || index>=host.toilets.Length)return;
             var target=host.toilets[index];
             bool changed=stand?target.Stand(movement):target.Sit(movement);
             if(changed)host.PublishShared();

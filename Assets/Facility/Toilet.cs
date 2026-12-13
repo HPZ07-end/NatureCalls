@@ -32,14 +32,14 @@ namespace NatureCalls.Facility
         public override float Distance => Interaction.ReachDistance;
         public override Transform Target => transform;
         public override Vector3 AimPoint => transform.position + transform.up * .55f - transform.forward * .12f;
-        public override bool CanInteract(InteractionContext context) => (Map.PalaceRound.Current != null ? !context.Busy && Interaction.InReach(context.Player, Target) && !IsOccupied && (Item.FindCarriedBy(context.Player) is Bucket || Item.FindCarriedBy(context.Player) is Plunger && Water.Blocked) : Interaction.InReach(context, Target) &&
+        public override bool CanInteract(InteractionContext context) => (Map.MapRules.Current.Network ? !context.Busy && Interaction.InReach(context.Player, Target) && !IsOccupied && (Item.FindCarriedBy(context.Player) is Bucket || Item.FindCarriedBy(context.Player) is Plunger && Water.Blocked) : Interaction.InReach(context, Target) &&
             ((Item.FindCarriedBy(context.Player) is Plunger && IsBackflow && ConnectedPipe != null && ConnectedPipe.CanClear) ||
              (RoleRegistry.IsSaboteur(context.Player) && Item.FindCarriedBy(context.Player) is PaperRoll && !IsBroken && Cooldown.Ready(context.Player, this)) ||
              ((!IsBroken && Item.FindCarriedBy(context.Player) is Plunger && ConnectedPipe != null && ConnectedPipe.CanClear && (!IsOccupied || Occupant == context.Player)))));
-        public override string Prompt(InteractionContext context) => Map.PalaceRound.Current != null ? Item.FindCarriedBy(context.Player) is Bucket ? LidOpen?"按住补水":"短点打开水箱盖" : "上下压拔疏通" : "E  疏通";
+        public override string Prompt(InteractionContext context) => Map.MapRules.Current.Network ? Item.FindCarriedBy(context.Player) is Bucket ? LidOpen?"按住补水":"短点打开水箱盖" : "上下压拔疏通" : "E  疏通";
         public override bool Perform(InteractionContext context)
         {
-            if (Map.PalaceRound.Current != null) { if (!CanInteract(context)) return false; if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this); if (Item.FindCarriedBy(context.Player) is Bucket) { LidOpen = !LidOpen; return true; } return Plunge(context.Player); }
+            if (Map.MapRules.Current.Network) { if (!CanInteract(context)) return false; if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this); if (Item.FindCarriedBy(context.Player) is Bucket) { LidOpen = !LidOpen; return true; } return Plunge(context.Player); }
             if (RoleRegistry.IsSaboteur(context.Player) && Item.FindCarriedBy(context.Player) is PaperRoll paper)
             {
                 if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
@@ -91,8 +91,8 @@ namespace NatureCalls.Facility
             var swirl = new GameObject("Flush swirl").AddComponent<FlushSwirl>();
             swirl.Begin(going, TargetCenter, MessArt.Current);
         }
-        public void AddBowlStool() { if (Map.PalaceRound.Current != null) Water.Pollution = Mathf.Min(300, Water.Pollution + 100); BowlStools = Mathf.Min(MaxBowlStools, BowlStools + 1); RefreshBowl(); }
-        public void AddBowlUrine() { if (Map.PalaceRound.Current != null) Water.Pollution = Mathf.Min(300, Mathf.Max(40, Water.Pollution)); BowlUrine = true; RefreshBowl(); }
+        public void AddBowlStool() { if (Map.MapRules.Current.Network) Water.Pollution = Mathf.Min(300, Water.Pollution + 100); BowlStools = Mathf.Min(MaxBowlStools, BowlStools + 1); RefreshBowl(); }
+        public void AddBowlUrine() { if (Map.MapRules.Current.Network) Water.Pollution = Mathf.Min(300, Mathf.Max(40, Water.Pollution)); BowlUrine = true; RefreshBowl(); }
         /// <summary>Flushing empties the bowl.</summary>
         public void ClearBowl() { Water.Pollution = 0; BowlStools = 0; BowlUrine = false; BowlPaper = 0; RefreshBowl(); }
 

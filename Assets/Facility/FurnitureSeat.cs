@@ -20,7 +20,7 @@ namespace NatureCalls.Facility
         public void SetAuthority(bool value) => authority=value;
         private void Awake()
         {
-            if (!LieDown || Map.PalaceRound.Current == null && gameObject.scene.name != "Palace") return;
+            if (!LieDown || !Map.MapRules.Current.InteractionChoices) return;
             var target=new GameObject("Bed edge seat");target.transform.SetParent(transform,false);
             target.transform.position=Anchor.position+transform.right*(Shape.bounds.size.x*.42f);
             target.transform.rotation=Quaternion.LookRotation(transform.right,Vector3.up);

@@ -54,14 +54,14 @@ namespace NatureCalls.Map
             if (Match.Mode == MatchMode.Offline && OfflinePlayer != null)
             {
                 RoleRegistry.Clear();
-                RoleRegistry.Set(OfflinePlayer, PalaceRound.Current==null && (MatchDirector.ForceSaboteur || MatchDirector.CommandLineSaboteur) ? PlayerRole.Saboteur : PlayerRole.Keeper);
+                RoleRegistry.Set(OfflinePlayer, Map.MapRules.Current.Roles && (MatchDirector.ForceSaboteur || MatchDirector.CommandLineSaboteur) ? PlayerRole.Saboteur : PlayerRole.Keeper);
                 OfflinePlayer.GetComponent<PlayerNeeds>()?.BeginRound(Random.value);
             }
         }
         private void Update()
         {
             var needs = Match.Mode == MatchMode.Offline && OfflinePlayer != null ? OfflinePlayer.GetComponent<PlayerNeeds>() : null;
-            if (PalaceRound.Current==null && Match.Mode == MatchMode.Offline) Match.SetTidiness(MatchRules.Tidiness(DirtField.Total()));
+            if (Map.MapRules.Current.Versus && Match.Mode == MatchMode.Offline) Match.SetTidiness(MatchRules.Tidiness(DirtField.Total()));
             Match.TickOfflineRound();
         }
 

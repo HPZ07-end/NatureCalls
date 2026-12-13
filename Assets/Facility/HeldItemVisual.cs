@@ -65,7 +65,7 @@ namespace NatureCalls.Facility
         }
         private void AnimateTool(Movement player)
         {
-            if(Map.PalaceRound.Current==null || visual==null || item is not Wrench && item is not Plunger && item is not Screwdriver)return;
+            if(!Map.MapRules.Current.Gait || visual==null || item is not Wrench && item is not Plunger && item is not Screwdriver)return;
             pipes??=Object.FindObjectsByType<PalacePipe>(FindObjectsSortMode.None);
             foreach(var pipe in pipes)if(pipe!=null && pipe.Progress>0 && pipe.Worker==player)
             {

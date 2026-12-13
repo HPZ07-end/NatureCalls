@@ -207,7 +207,7 @@ namespace NatureCalls.Facility
         private void SetState(StallDoorState value)
         {
             State = value;
-            if (Map.PalaceRound.Current == null) ApplyDoorRotation();
+            if (!Map.MapRules.Current.InteractionChoices) ApplyDoorRotation();
             // An open leaf is already visually out of the way. Keeping its box collider active can still
             // block the narrow doorway, even after the panel has swung alongside the partition.
             var blocker = DoorColliderPivot.GetComponent<Collider>();
@@ -224,7 +224,7 @@ namespace NatureCalls.Facility
 
         private void Update()
         {
-            if (Map.PalaceRound.Current == null) return;
+            if (!Map.MapRules.Current.InteractionChoices) return;
             float degrees = 310f * Time.deltaTime;
             var offset = DoorOffset;
             DoorLeaf.localRotation = Quaternion.RotateTowards(DoorLeaf.localRotation, leafClosedRotation * offset, degrees);

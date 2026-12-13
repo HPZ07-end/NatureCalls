@@ -114,11 +114,11 @@ namespace NatureCalls.Player
 
         private void Update()
         {
-            if (Map.PalaceRound.Current is { } palace)
+            if (Map.MapRules.Current.Palace)
             {
-                if (Ticking && PalaceAuthority && !palace.Ended)
+                if (Ticking && PalaceAuthority && Map.PalaceRound.Current?.Ended != true)
                 {
-                    var scale = GetComponent<Movement>().Profile.UrgencyRateScale;
+                    var scale = GetComponent<Movement>().Profile.UrgencyRateScale * Map.MapRules.Current.NeedsRateScale;
                     var bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, scale, Toileting || (PalaceHolding & 1) != 0);
                     var bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, profileScale: scale, paused: Toileting || (PalaceHolding & 2) != 0);
                     SetVersusState(bladder, bowel);
@@ -134,13 +134,13 @@ namespace NatureCalls.Player
                 float aimingRate = Aiming ? NeedsRules.AimingUrgencyRate : 1f;
                 if (!MatchContext.Versus)
                 {
-                    Urgency = NeedsRules.TickUrgency(Urgency, Time.deltaTime, false, CharacterProfile.For(bodyType).UrgencyRateScale * aimingRate);
+                    Urgency = NeedsRules.TickUrgency(Urgency, Time.deltaTime, false, CharacterProfile.For(bodyType).UrgencyRateScale * Map.MapRules.Current.NeedsRateScale * aimingRate);
                     Bladder = Urgency;
                 }
                 else
                 {
-                Bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, CharacterProfile.For(bodyType).UrgencyRateScale * aimingRate, false);
-                Bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, MatchContext.BowelMultiplier(GetComponent<Movement>()), CharacterProfile.For(bodyType).UrgencyRateScale * aimingRate, Comfort, RoleRegistry.IsSaboteur(GetComponent<Movement>()), false, earlyBowelScale);
+                Bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, CharacterProfile.For(bodyType).UrgencyRateScale * Map.MapRules.Current.NeedsRateScale * aimingRate, false);
+                Bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, MatchContext.BowelMultiplier(GetComponent<Movement>()), CharacterProfile.For(bodyType).UrgencyRateScale * Map.MapRules.Current.NeedsRateScale * aimingRate, Comfort, RoleRegistry.IsSaboteur(GetComponent<Movement>()), false, earlyBowelScale);
                 if (bowelBefore <= 0f && Bowel > 0f) RollNextStool();
                 if (Bowel >= NeedsRules.UrgencyMax && bowelBefore < NeedsRules.UrgencyMax) RollNextStool();
                 if (comfortWindowRemaining > 0) comfortWindowRemaining -= Time.deltaTime; else Comfort = 0;
@@ -212,14 +212,14 @@ namespace NatureCalls.Player
         public float CleaningSpeedMultiplier => InEndurance ? 1.4f : 1f;
         public MovementModifier GetModifier(Movement player)
         {
-            if(Map.PalaceRound.Current!=null)return new MovementModifier(1,0,false,false);
+            if(Map.MapRules.Current.Palace)return new MovementModifier(1,0,false,false);
             float high = NeedsRules.Highest(Bladder, Bowel);
             return new MovementModifier((NeedsRules.BlocksRun(high) ? .8f : 1f) * (InEndurance ? 1.25f : 1f) * (ComfortBoostRemaining > 0 ? 1.2f : 1f), 0, false, NeedsRules.BlocksJump(high));
         }
         public bool AppliesTo(Movement player) => player == GetComponent<Movement>();
         public bool ModifyInput(Movement player, ref Vector2 input)
         {
-            if(Map.PalaceRound.Current!=null)return false;
+            if(Map.MapRules.Current.Palace)return false;
             bool changed = false;
             if (IsOutOfControl && lossTarget != null)
             {

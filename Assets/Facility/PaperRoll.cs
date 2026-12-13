@@ -7,7 +7,7 @@ namespace NatureCalls.Facility
         protected override void Awake()
         {
             base.Awake();
-            if (gameObject.scene.path == "Assets/Scenes/Palace.unity") remainingUses = PalaceToiletRules.PaperPerRoll;
+            if (Map.MapRules.Current.Full) remainingUses = PalaceToiletRules.PaperPerRoll;
         }
         public override int RemainingUses => remainingUses;
         public bool Use()

@@ -20,7 +20,6 @@ namespace NatureCalls.Input
         private PalaceControls.Hand carryingHand;
         private Item trialItem;
         private float pickupPendingUntil;
-        public bool PalaceTrial => PalaceRound.Current != null;
         public bool HoldingUrine { get; private set; }
         public bool HoldingBowel { get; private set; }
         private Movement movement;
@@ -33,7 +32,7 @@ namespace NatureCalls.Input
         /// <summary>Squat ↔ aim follows the head: bowed past <see cref="ToiletGaze.AimPitch"/> aims, looking back up leaves it.</summary>
         public void RefreshAimPhase()
         {
-            if (PalaceTrial) return;
+            if (Map.MapRules.Current.Gait) return;
             if (Phase == Stage.Squatting && movement.Pitch >= ToiletGaze.AimPitch) { Phase = Stage.Aiming; if (needs != null) needs.Aiming = true; }
             else if (Phase == Stage.Aiming && movement.Pitch < ToiletGaze.AimPitch - 15f) { Phase = Stage.Squatting; if (needs != null) needs.Aiming = false; }
         }
@@ -51,7 +50,7 @@ namespace NatureCalls.Input
         public int PaperRemainingUses => HeldItem is PaperRoll roll ? roll.RemainingUses : 0;
         public IInteractable Focus { get; private set; }
         public string FocusPrompt { get; private set; } = "";
-        public string FPrompt => PalaceTrial ? "" : DressingRoomStool.CarriedBy(movement) != null || HeldItem is StepStool ? "F  放下凳子" :
+        public string FPrompt => Map.MapRules.Current.Gait ? "" : DressingRoomStool.CarriedBy(movement) != null || HeldItem is StepStool ? "F  放下凳子" :
             Unwiped ? (HeldItem is PaperRoll ? "F  擦拭" : "F  用手擦拭") :
             HeldItem is Mop ? "F  长按清理" : "";
         public Vector3 TargetCenter => toilet != null ? toilet.TargetCenter : urinal != null ? urinal.TargetCenter : CurrentLanding;
@@ -132,7 +131,7 @@ namespace NatureCalls.Input
             if (PalaceRound.Current?.Ended == true) { CancelPalaceInput(); return; }
             if (requested >= 0 && Time.time > requested + 2) requested = -1;
             RefreshAimPhase();
-            if (PalaceTrial && gait.Falling)
+            if (Map.MapRules.Current.Gait && gait.Falling)
             {
                 CancelPalaceInput();
                 if (Online) facilities.ReportPalaceGait(0, false, true);
@@ -162,7 +161,7 @@ namespace NatureCalls.Input
                 var delta = look.ReadValue<Vector2>();
                 // Cursor locking can emit a synthetic delta. Start observing on the next captured frame.
                 if (CaptureMouse && !wasCaptured) delta = Vector2.zero;
-                if (PalaceTrial)
+                if (Map.MapRules.Current.Gait)
                 {
                     var keyboard = Keyboard.current;
                     bool crouch = keyboard?.leftCtrlKey.isPressed == true;
@@ -229,7 +228,7 @@ namespace NatureCalls.Input
             else
             {
                 CancelPalaceInput();
-                if (PalaceTrial) movement.SetPalaceCrouching(false);
+                if (Map.MapRules.Current.Gait) movement.SetPalaceCrouching(false);
             }
             if (IsToileting)
             {
@@ -249,14 +248,14 @@ namespace NatureCalls.Input
             CancelPalaceWater();
             CancelPalaceWipe();
             RestorePalaceToiletCollision();
-            if (PalaceTrial && IsToileting) CancelPalaceToileting();
-            if (PalaceTrial) CancelCleaning();
+            if (Map.MapRules.Current.Full && IsToileting) CancelPalaceToileting();
+            if (Map.MapRules.Current.Gait) CancelCleaning();
             if (HoldingUrine || HoldingBowel) SetPalaceHolding(0);
             HoldingUrine = HoldingBowel = false;
             palace.Cancel();
             if (gait != null && !gait.Falling) gait.State.Suspend();
-            if (Online && PalaceTrial) facilities.ReportPalaceGait(0, false, true);
-            if (PalaceTrial && movement.Controlled) palace.RelaxHands(movement);
+            if (Online && Map.MapRules.Current.Gait) facilities.ReportPalaceGait(0, false, true);
+            if (Map.MapRules.Current.Gait && movement.Controlled) palace.RelaxHands(movement);
         }
 
         private void SetPalaceHolding(byte holding)
@@ -271,14 +270,14 @@ namespace NatureCalls.Input
             point = hand.Point;
             ready = hand.Target != null || hand.CleanTarget != null || hand.PourPoint.HasValue || hand.Rail != null;
             gripping = hand.Grip != null || (hand == carryingHand && trialItem != null && trialItem.PickedUpBy == movement);
-            return PalaceTrial && enabled && movement.Controlled && (Captured || !CaptureMouse) && hand.Visible;
+            return Map.MapRules.Current.Gait && enabled && movement.Controlled && (Captured || !CaptureMouse) && hand.Visible;
         }
 
         internal bool TryGetPalaceHandPose(bool left, out Vector3 point)
         {
             var hand = left ? palace.Left : palace.Right;
             point = hand.Point;
-            return PalaceTrial && movement.Controlled && hand.Initialized;
+            return Map.MapRules.Current.Gait && movement.Controlled && hand.Initialized;
         }
 
         public bool PalaceReversing => palace.Reversing;
@@ -289,7 +288,7 @@ namespace NatureCalls.Input
             reach = palace.StepDirection * palace.FootReach;
             lift = palace.FootLift;
             planted = palace.FootPlanted;
-            return PalaceTrial && movement.Controlled && foot != 0;
+            return Map.MapRules.Current.Gait && movement.Controlled && foot != 0;
         }
 
         public bool TryGetPalaceHeldItem(Item item, out Vector3 point, out bool left)
@@ -299,7 +298,7 @@ namespace NatureCalls.Input
             if (carryingHand == null || trialItem != item) return false;
             left = carryingHand == palace.Left;
             point = carryingHand.Point;
-            return PalaceTrial && movement.Controlled && carryingHand.Initialized;
+            return Map.MapRules.Current.Gait && movement.Controlled && carryingHand.Initialized;
         }
 
         public string PalaceHandPrompt(bool left)
@@ -337,7 +336,7 @@ namespace NatureCalls.Input
 
         private void UpdatePalaceHands(Mouse mouse, Vector2 delta)
         {
-            if (palace.PantsGesture(mouse.leftButton.isPressed, mouse.rightButton.isPressed, delta, out int pantsDirection))
+            if (Map.MapRules.Current.Clothing && palace.PantsGesture(mouse.leftButton.isPressed, mouse.rightButton.isPressed, delta, out int pantsDirection))
             {
                 CancelCleaning();
                 CancelPalaceWater();
@@ -369,7 +368,7 @@ namespace NatureCalls.Input
             var context = Context();
             bool tap = palace.UpdateHand(hand, button, delta, context, heldHere,
                 active && held == null && Time.unscaledTime >= pickupPendingUntil, out var throwVelocity);
-            if(hand.Target is PalacePipeControl)
+            if(Map.MapRules.Current.InteractionChoices && hand.Target is PalacePipeControl)
             {
                 var choices=GetComponent<NatureCalls.UI.PalaceInteractionChoices>()??gameObject.AddComponent<NatureCalls.UI.PalaceInteractionChoices>();
                 hand.Target=choices.Resolve(hand.Target,context,Mouse.current!=null?Mouse.current.scroll.ReadValue().y:0);
@@ -437,7 +436,7 @@ namespace NatureCalls.Input
             if (target == null || hand.Contact != null) { hand.ContactSeconds = 0; return; }
             bool touching = hand.Pressed && !hand.Dragged;
             bool activate = tap;
-            if (target is IHoldInteractable hold && !(PalaceTrial && target is Toilet && HeldItem is Bucket))
+            if (target is IHoldInteractable hold && !(Map.MapRules.Current.Gait && target is Toilet && HeldItem is Bucket))
             {
                 if (hand.HoldTarget != target) { hand.HoldTarget = target; hand.ContactSeconds = 0; }
                 hand.ContactSeconds = touching ? hand.ContactSeconds + Time.deltaTime : 0;
@@ -485,7 +484,7 @@ namespace NatureCalls.Input
                     .Where(toolbox => toolbox.CanInteract(context) && toolbox.IsTargetedBy(movement))
                     .OrderBy(toolbox => Vector3.Distance(toolbox.AimPoint, view.Value.origin))
                     .FirstOrDefault();
-            FocusPrompt = Focus == null || (PalaceTrial && Focus is Item) ? "" : Focus.Prompt(context);
+            FocusPrompt = Focus == null || (Map.MapRules.Current.Gait && Focus is Item) ? "" : Focus.Prompt(context);
         }
 
         private Vector3 ButtLanding()
@@ -497,7 +496,7 @@ namespace NatureCalls.Input
         public bool TryToilet()
         {
             if (movement.GaitFalling) return false;
-            if (PalaceTrial) return TryStartPalaceToileting(false);
+            if (Map.MapRules.Current.Full) return TryStartPalaceToileting(false);
             if (needs != null && needs.Vomiting) return false;
             // Second C: the stool comes out now (looking down first is optional, it only shows the bowl).
             if (Phase == Stage.Squatting || Phase == Stage.Aiming) { if (Releasing) return false; BeginRelease(); return true; }
@@ -524,7 +523,7 @@ namespace NatureCalls.Input
         public bool TryUrinate()
         {
             if (movement.GaitFalling) return false;
-            if (PalaceTrial) return TryStartPalaceToileting(true);
+            if (Map.MapRules.Current.Full) return TryStartPalaceToileting(true);
             if(posture.IsResting)return false;
             if (needs != null && needs.Vomiting) return false;
             // Second V: the stream starts and must run to the end.
@@ -551,7 +550,7 @@ namespace NatureCalls.Input
         }
         public bool BeginGranted(Toilet targetToilet, Urinal targetUrinal)
         {
-            if (PalaceTrial) return BeginPalaceToileting(targetToilet, urineMode, Random.value < ToiletingFx.ButtSplashChance);
+            if (Map.MapRules.Current.Full) return BeginPalaceToileting(targetToilet, urineMode, Random.value < ToiletingFx.ButtSplashChance);
             if (posture.IsCrawling) return false;
             toilet = targetToilet; urinal = targetUrinal; requested = -1; UrineFlowing = false; wetCount = 0;
             if (toilet != null && !toilet.Seat(movement)) return false;
@@ -625,7 +624,7 @@ namespace NatureCalls.Input
             if (Phase == Stage.Urinating && !UrineFlowing) return; // still aiming: nothing comes out yet
             accuracy.Sample(seconds, Phase == Stage.Urinating ? urineInside : Vector3.Distance(CurrentLanding, TargetCenter) <= TargetRadius);
             if (Phase == Stage.Urinating && UrineFlowing && !urineInside) MaybeWet(FloorUnder(CurrentLanding));
-            if (accuracy.Complete && !Releasing && !PalaceTrial) FinishToileting(); // Palace settles on its fixed timer.
+            if (accuracy.Complete && !Releasing && !Map.MapRules.Current.Full) FinishToileting(); // Palace settles on its fixed timer.
         }
         private bool urineInside, flowOnGrant;
         /// <summary>The latest squat release: where the stool left and whether it went into the bowl (for the falling-stool view).</summary>
@@ -646,7 +645,7 @@ namespace NatureCalls.Input
         /// <summary>Advances the release timer (driven by ToiletGaze every frame while squatting).</summary>
         public void TickRelease(float seconds)
         {
-            if (PalaceTrial) return;
+            if (Map.MapRules.Current.Full) return;
             if (!Releasing) return;
             releaseRemaining -= seconds;
             if (releaseRemaining <= 0)
@@ -686,7 +685,7 @@ namespace NatureCalls.Input
         public void Shuffle(Vector2 keys, float seconds)
         {
             if (keys.sqrMagnitude < .0001f) return; // also while pooping: the stool follows the buttocks
-            if (PalaceTrial)
+            if (Map.MapRules.Current.Full)
             {
                 var shift = movement.transform.TransformDirection(new Vector3(keys.x, 0, keys.y)) * .35f;
                 var desired = movement.transform.position + shift;
@@ -710,7 +709,7 @@ namespace NatureCalls.Input
         private Vector3 FloorUnder(Vector3 point)
         {
             var mask = Physics.DefaultRaycastLayers & ~(1 << gameObject.layer) & ~(1 << NatureCalls.Camera.CameraController.LocalBodyLayer);
-            if (PalaceTrial && toilet != null)
+            if (Map.MapRules.Current.Full && toilet != null)
             {
                 foreach (var value in Physics.RaycastAll(point + Vector3.up * .5f, Vector3.down, 3f, mask, QueryTriggerInteraction.Ignore).OrderBy(value => value.distance))
                     if (!value.transform.IsChildOf(toilet.transform)) return value.point;
@@ -878,7 +877,7 @@ namespace NatureCalls.Input
             if (Unwiped)
             {
                 var paper = HeldItem as PaperRoll;
-                return (!PalaceTrial || paper == null) && TryWipe(paper);
+                return (!Map.MapRules.Current.Full || paper == null) && TryWipe(paper);
             }
             if (HeldItem is Mop && Phase != Stage.Cleaning)
             {
@@ -895,9 +894,9 @@ namespace NatureCalls.Input
             if (!Unwiped) return false;
             if (Online) return facilities.RequestWipe(requirePaper: paper != null);
             if (paper == null) { needs.WipeByHand(); return true; }
-            int amount = Mathf.Min(needs.PaperRequired, PalaceTrial ? Mathf.Min(1, paper.RemainingUses) : paper.RemainingUses);
+            int amount = Mathf.Min(needs.PaperRequired, Map.MapRules.Current.Full ? Mathf.Min(1, paper.RemainingUses) : paper.RemainingUses);
             if (amount <= 0 || !paper.Use(amount)) return false;
-            if (PalaceTrial) needs.ConsumePalacePaper(); else needs.ConsumePaper(amount);
+            if (Map.MapRules.Current.Full) needs.ConsumePalacePaper(); else needs.ConsumePaper(amount);
             return true;
         }
 

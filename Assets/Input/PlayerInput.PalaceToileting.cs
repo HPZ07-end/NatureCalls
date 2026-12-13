@@ -42,7 +42,7 @@ namespace NatureCalls.Input
         {
             get
             {
-                if (!PalaceTrial) return "";
+                if (!Map.MapRules.Current.Full) return "";
                 if (IsToileting) return $"{(urineMode ? "小便" : "大便")}中  {Elapsed:F1}/{Duration:F0} 秒";
                 if (Unwiped) return $"尚需擦拭 {needs.PaperRequired} 次 · 厕纸 {PaperRemainingUses} 份";
                 var pose=GetComponent<FurniturePose>();
@@ -72,7 +72,7 @@ namespace NatureCalls.Input
 
         public static bool CanBeginPalaceToileting(Movement player, Toilet target, bool urine, float? lookPitch = null)
         {
-            if (PalaceRound.Current == null || PalaceRound.Current.Ended || player == null || target == null ||
+            if (!Map.MapRules.Current.Full || PalaceRound.Current?.Ended == true || player == null || target == null ||
                 player.IsTraversing || player.Immobile || player.Airborne || target.IsBroken || target.IsBackflow ||
                 !target.Contains(player) || !target.CanSeat(player) || player.GetComponent<PlayerNeeds>()?.Vomiting == true ||
                 player.GetComponent<PlayerAppearance>() is not { PalacePantsLowered: true } ||

@@ -45,7 +45,7 @@ namespace NatureCalls.Facility
 
         private bool PourOnSurface(Movement player, Vector3 point, System.Action<int> removeSharedMess, System.Action<int> rinseSharedMess = null)
         {
-            if (Map.PalaceRound.Current != null)
+            if (Map.MapRules.Current.Network)
             {
                 if (WaterLitres < .999f) return false;
                 foreach (var value in FindObjectsByType<Mess>(FindObjectsSortMode.None))

@@ -372,7 +372,7 @@ namespace NatureCalls.Tests
                 yield return null;
                 Assert.That(keyboard.spaceKey.isPressed && keyboard.leftShiftKey.isPressed, Is.True, "Virtual device received the keys.");
                 Assert.That(input.HoldingUrine && input.HoldingBowel, Is.True,
-                    $"Palace={input.PalaceTrial} controlled={player.Controlled} space={input.HoldingUrine} shift={input.HoldingBowel}");
+                    $"Palace={NatureCalls.Map.MapRules.Current.Gait} controlled={player.Controlled} space={input.HoldingUrine} shift={input.HoldingBowel}");
                 Assert.That((player.transform.position - origin).sqrMagnitude, Is.LessThan(.005f));
                 Assert.That(player.Airborne, Is.False);
                 Assert.That(needs.Bladder, Is.EqualTo(bladder).Within(.05f));

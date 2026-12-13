@@ -32,7 +32,7 @@ namespace NatureCalls.Facility
         private void Start(){pipes=Collect();Build();}
         private void Update()
         {
-            if(!authority || Map.PalaceRound.Current?.Phase!=Map.PalaceRoundPhase.Playing)return;
+            if(!authority || !Map.MapRules.Current.Network || Map.MapRules.Current.Palace && Map.PalaceRound.Current?.Phase!=Map.PalaceRoundPhase.Playing)return;
             clock+=Time.deltaTime;
             while(clock>=.05f){clock-=.05f;Step(.05f);}
         }

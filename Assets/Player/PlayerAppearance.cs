@@ -153,14 +153,14 @@ namespace NatureCalls.Player
             previousPosition = position;
             delta.y = 0;
             var airborne = !posture.IsResting && (movement.Controlled ? movement.Airborne : remoteAirborne);
-            bool palace = Map.PalaceRound.Current != null;
+            bool palace = Map.MapRules.Current.Gait;
             var squatting = posture.IsSquatting && !palace;
             // Remote planar movement already arrives through NetworkTransform.
             var dt = Time.deltaTime;
             var targetSpeed = squatting || posture.IsResting || delta.sqrMagnitude > .25f || dt <= 0 ? 0 : delta.magnitude / dt;
             speed = Mathf.Lerp(speed, Mathf.Min(movement.Speed, targetSpeed), 1 - Mathf.Exp(-18 * dt));
             var animator = ActiveAnimator;
-            bool palaceLocal = input != null && input.PalaceTrial && movement.Controlled;
+            bool palaceLocal = input != null && Map.MapRules.Current.Gait && movement.Controlled;
             animator.SetFloat(SpeedParameter, palaceLocal ? 0f : speed / movement.Speed);
             animator.SetBool(GroundedParameter, !airborne);
             animator.SetBool(SquattingParameter, squatting);
@@ -190,14 +190,14 @@ namespace NatureCalls.Player
                 AnimatePalaceStep(dt);
             }
             else if (palaceMeshes.Arms != null) palaceMeshes.Clear();
-            if (palace) { AnimatePalacePants(dt); AnimatePalaceGait(); }
+            if (palace) { if (Map.MapRules.Current.Clothing) AnimatePalacePants(dt); AnimatePalaceGait(); }
         }
 
         // Furniture applies its pelvis offset after the base character animation.
         // Resolve hands again so a seated hand stays at the input interaction point.
         internal void RefreshSeatedHands()
         {
-            if(input==null || !movement.Controlled || !input.PalaceTrial || pantsAmount>0 && pantsAmount<1)return;
+            if(input==null || !movement.Controlled || !Map.MapRules.Current.Gait || pantsAmount>0 && pantsAmount<1)return;
             if(input.TryGetPalaceHandPose(true,out var left))PoseHand(leftArm,left,-1);
             if(input.TryGetPalaceHandPose(false,out var right))PoseHand(rightArm,right,1);
         }

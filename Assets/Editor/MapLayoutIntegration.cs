@@ -51,7 +51,7 @@ namespace NatureCalls.Editor
             ConfigureSupplies();
             ConfigureSpawns(world);
             LobbyFlowBuilder.AddMatchHud();
-            var catalog = AssetDatabase.LoadAssetAtPath<MapCatalog>("Assets/Map/MapCatalog.asset");
+            var catalog = AssetDatabase.LoadAssetAtPath<MapCatalog>("Assets/Resources/MapCatalog.asset");
             if (!Enumerable.Range(0, catalog.Count).Any(i => catalog[i].ScenePath == ScenePath))
                 catalog.SetMaps(Enumerable.Range(0, catalog.Count).Select(i => catalog[i]).Concat(new[] {
                     new MapCatalog.Entry { DisplayName = "模块厕所（MapLayoutPrototype）", ScenePath = ScenePath }
