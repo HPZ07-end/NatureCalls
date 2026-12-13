@@ -84,7 +84,7 @@ d.text((67,428),'F A R   A W A Y',font=ImageFont.load_default(size=48),fill='#58
 d.polygon([(444,512),(512,453),(512,512)],'#947456')
 save(Image.blend(im,paint([114,95,63]),.29),'Print')
 for i,name in enumerate(('Swift','Balanced','Tall')):
-    wear = np.exp(-((y-.73)/.052)**2) + (abs(x-.5)>.29)*np.exp(-((y-.55)/.065)**2)
+    wear = np.exp(-((y-.73)/.052)**2) + (abs(x%.5-.25)>.14)*np.exp(-((y-.55)/.065)**2)
     cloth = paint([225-6*i,91-4*i,29],1+.27*wear-.17*(noise(28)>1)-.24*y**6)
     d = ImageDraw.Draw(cloth)
     for u in (0,256):
@@ -93,5 +93,5 @@ for i,name in enumerate(('Swift','Balanced','Tall')):
         d.line((u,276,u+255,276),'#723519',6)
     d.line((128,0,128,272),'#512f24',4)
     d.line((131,0,131,272),'#e89c55',2)
-    d.rectangle((141,134,191,156),'#ebd6a2','#613923',2)
+    d.rectangle((141,178,188,198),'#ebd6a2','#613923',2)
     cloth.save(root / 'Uniform' / (name+'.png'))
