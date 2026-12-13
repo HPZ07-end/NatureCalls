@@ -7,7 +7,7 @@ namespace NatureCalls.Facility
     {
         [SerializeField] private Pipe pipe;
         public Pipe ConnectedPipe => pipe;
-        public PalacePipe Plumbing;
+        public PipeNode Plumbing;
         public void SetPipe(Pipe value) => pipe = value;
         public bool IsBroken { get; set; }
         public FixtureSwitch SupplySwitch;

@@ -1,3 +1,5 @@
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using System.Collections;
 using System.Linq;
 using NatureCalls.Core;
@@ -32,6 +34,92 @@ namespace NatureCalls.Tests
             if (manager != null) { if (manager.IsListening) manager.Shutdown(); Object.Destroy(manager.gameObject); yield return null; }
             yield return SceneManager.UnloadSceneAsync("Playground");
         }
+        [UnityTest]
+        public IEnumerator FullToiletingAndGaitWorkOnStandardStall()
+        {
+            var original = Map.MapRules.Current;
+            var rules = Object.Instantiate(original);
+            rules.BodyControl = Map.BodyControl.Gait;
+            rules.Clothing = rules.OverviewCamera = true;
+            rules.Toileting = Map.ToiletingMode.Full;
+            Map.MapRules.Current = rules;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            void Keys(params Key[] keys)
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard, new KeyboardState(keys));
+                keyboard.MakeCurrent();
+            }
+            try
+            {
+                input.CaptureMouse = false;
+                input.enabled = true;
+                yield return null;
+                var start = player.transform.position;
+                Keys(Key.A);
+                yield return new WaitForSeconds(.25f);
+                Keys();
+                yield return new WaitForSeconds(.3f);
+                Assert.That(Vector3.Distance(start, player.transform.position), Is.GreaterThan(.05f));
+                var toilet = Object.FindFirstObjectByType<Toilet>();
+                var front = toilet.TargetCenter + toilet.SittingRotation * Vector3.forward * .7f;
+                front.y = player.transform.position.y;
+                var controller = player.GetComponent<CharacterController>();
+                controller.enabled = false;
+                player.transform.position = front;
+                player.LookAt(toilet.TargetCenter);
+                controller.enabled = true;
+                Physics.SyncTransforms();
+                yield return null;
+                Keys(Key.C);
+                yield return null;
+                Keys();
+                yield return new WaitForSeconds(.9f);
+                Assert.That(toilet.SeatReady, Is.True, $"front={front}, bowl={toilet.TargetCenter}, player={player.transform.position}, in stall={toilet.Contains(player)}");
+                player.GetComponent<PlayerAppearance>().LowerPants();
+                yield return new WaitForSeconds(.8f);
+                Keys(Key.C);
+                yield return null;
+                Keys();
+                Assert.That(input.IsToileting, Is.True);
+                yield return new WaitForSeconds(5.2f);
+                Assert.That(needs.Unwiped, Is.True);
+                var paper = Object.FindFirstObjectByType<PaperRoll>();
+                paper.Take(player);
+                int uses = paper.RemainingUses;
+                int required = needs.PaperRequired;
+                InputState.Change(mouse, new MouseState().WithButton(MouseButton.Right));
+                mouse.MakeCurrent();
+                yield return new WaitForSeconds(required * .8f + .3f);
+                Assert.That(needs.Unwiped, Is.False);
+                Assert.That(paper.RemainingUses, Is.EqualTo(uses - required));
+                Assert.That(toilet.BowlPaper, Is.EqualTo(required));
+                var flush = Object.FindObjectsByType<ToiletFlushButton>(FindObjectsSortMode.None).First(b => b.Toilet == toilet);
+                Assert.That(flush.Perform(new InteractionContext(player, 0, false, null)), Is.True);
+                Assert.That(toilet.BowlPaper, Is.Zero);
+                Assert.That(toilet.BowlStools, Is.Zero);
+            }
+            finally
+            {
+                input.enabled = false;
+                settings.updateMode = mode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                Map.MapRules.Current = original;
+                Object.Destroy(rules);
+            }
+        }
+
         private void Place(Vector3 position, Vector3 forward)
         {
             player.GetComponent<CharacterController>().enabled = false;

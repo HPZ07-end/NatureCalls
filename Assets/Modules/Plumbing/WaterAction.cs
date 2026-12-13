@@ -2,7 +2,7 @@ using NatureCalls.Player;
 using UnityEngine;
 namespace NatureCalls.Facility
 {
-    public static class PalaceWaterAction
+    public static class WaterAction
     {
         public static bool CanHold(IInteractable target, InteractionContext context) => Map.MapRules.Current.Network && Map.PalaceRound.Current?.Ended != true &&
             context.Player != null && !context.Busy && context.Player.GetComponent<PlayerNeeds>()?.Vomiting != true && target != null && target.CanInteract(context) &&

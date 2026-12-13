@@ -4,10 +4,10 @@ using UnityEngine;
 
 namespace NatureCalls.Facility
 {
-    public sealed class PalacePipeControl : InteractableComponent, IInteractableProvider
+    public sealed class PipeControl : InteractableComponent, IInteractableProvider
     {
-        public PalacePipe Pipe;
-        public PalacePipeAction Action;
+        public PipeNode Pipe;
+        public PipeAction Action;
         public float Duration=1;
         public bool Internal, NeedsCover;
         public Collider Shape;
@@ -32,43 +32,43 @@ namespace NatureCalls.Facility
             var held=Item.FindCarriedBy(p);
             if (NeedsCover && !Pipe.CoverOpen) return false;
             return Action switch {
-                PalacePipeAction.Filter => Pipe.Water.Load>0,
-                PalacePipeAction.Handle => held is Wrench && Pipe.HandleFault,
-                PalacePipeAction.Clear => held is Plunger && !Pipe.Supplied && Pipe.Water.Load>0,
-                PalacePipeAction.Inlet => held is Wrench && !Pipe.Supplied && Pipe.InletFault,
-                PalacePipeAction.Regulator => held is Wrench && !Pipe.Supplied && Pipe.RegulatorRepair!=null && Pipe.RegulatorRepair.State!=RepairState.Normal,
-                PalacePipeAction.Float => Pipe.FloatFault && (Internal || held is Wrench),
-                PalacePipeAction.Cover => Internal || held is Wrench,
+                PipeAction.Filter => Pipe.Water.Load>0,
+                PipeAction.Handle => held is Wrench && Pipe.HandleFault,
+                PipeAction.Clear => held is Plunger && !Pipe.Supplied && Pipe.Water.Load>0,
+                PipeAction.Inlet => held is Wrench && !Pipe.Supplied && Pipe.InletFault,
+                PipeAction.Regulator => held is Wrench && !Pipe.Supplied && Pipe.RegulatorRepair!=null && Pipe.RegulatorRepair.State!=RepairState.Normal,
+                PipeAction.Float => Pipe.FloatFault && (Internal || held is Wrench),
+                PipeAction.Cover => Internal || held is Wrench,
                 _ => true };
         }
-        public override bool CanInteract(InteractionContext c) => !c.Busy && Reach(c.Player) && (Pipe.Toilet==null || Item.FindCarriedBy(c.Player) is not PaperRoll && (Action==PalacePipeAction.Inspect || !c.Player.Controlled || Map.Match.Mode==Map.MatchMode.Networked && !c.Online || UI.PalaceToiletDetails.IsSelected(Pipe.Toilet,c.Player)));
+        public override bool CanInteract(InteractionContext c) => !c.Busy && Reach(c.Player) && (Pipe.Toilet==null || Item.FindCarriedBy(c.Player) is not PaperRoll && (Action==PipeAction.Inspect || !c.Player.Controlled || Map.Match.Mode==Map.MatchMode.Networked && !c.Online || UI.ToiletDetails.IsSelected(Pipe.Toilet,c.Player)));
         public override string Prompt(InteractionContext c) => Pipe.Toilet!=null ? ActionLabel() : Pipe.Progress>0 ? $"维修中 {Pipe.Progress:P0}" :
             $"{ActionLabel()} · {Pipe.Diagnosis} · {Pipe.DrainDiagnosis} · 存水 {Pipe.Water.Volume:0.0} L";
         public string MenuLabel=>ActionLabel();
-        private string ActionLabel() => Action switch { PalacePipeAction.Inspect=>"查看马桶状态", PalacePipeAction.Valve => Pipe.ValveOpen?"关闭供水":"打开供水", PalacePipeAction.DrainStopper => Pipe.DrainOpen?"塞住排水口":"打开排水口",
-            PalacePipeAction.Cover => Pipe.CoverOpen?"关闭检修盖":"打开检修盖", PalacePipeAction.Clear=>"疏通（需关水、疏通器）",
-            PalacePipeAction.Handle=>"修冲水把手（扳手）", PalacePipeAction.Filter=>"清理滤网", PalacePipeAction.Float=>"调整浮球", PalacePipeAction.Inlet=>"修接头（需关水、扳手）", _=>"修调节器（需关水、扳手）" };
+        private string ActionLabel() => Action switch { PipeAction.Inspect=>"查看马桶状态", PipeAction.Valve => Pipe.ValveOpen?"关闭供水":"打开供水", PipeAction.DrainStopper => Pipe.DrainOpen?"塞住排水口":"打开排水口",
+            PipeAction.Cover => Pipe.CoverOpen?"关闭检修盖":"打开检修盖", PipeAction.Clear=>"疏通（需关水、疏通器）",
+            PipeAction.Handle=>"修冲水把手（扳手）", PipeAction.Filter=>"清理滤网", PipeAction.Float=>"调整浮球", PipeAction.Inlet=>"修接头（需关水、扳手）", _=>"修调节器（需关水、扳手）" };
         public override bool Perform(InteractionContext c)
         {
             if (!CanInteract(c) || !CanWork(c.Player)) return false;
-            if(Action==PalacePipeAction.Inspect){UI.PalaceToiletDetails.Show(Pipe.Toilet,c.Player);return true;}
+            if(Action==PipeAction.Inspect){UI.ToiletDetails.Show(Pipe.Toilet,c.Player);return true;}
             if(c.Online)return c.Requests!=null && c.Requests.RequestInteract(this);
             return Pipe.Begin(this,c);
         }
         public void Complete()
         {
             switch(Action) {
-                case PalacePipeAction.Valve:Pipe.ValveOpen=!Pipe.ValveOpen;break;
-                case PalacePipeAction.DrainStopper:Pipe.DrainOpen=!Pipe.DrainOpen;break;
-                case PalacePipeAction.Cover:
+                case PipeAction.Valve:Pipe.ValveOpen=!Pipe.ValveOpen;break;
+                case PipeAction.DrainStopper:Pipe.DrainOpen=!Pipe.DrainOpen;break;
+                case PipeAction.Cover:
                     Pipe.CoverOpen=!Pipe.CoverOpen;
                     if(Pipe.CoverOpen) Pipe.ReleaseCoverWater();break;
-                case PalacePipeAction.Filter:Pipe.ClearLocalLoad();break;
-                case PalacePipeAction.Handle:Repair(Pipe.HandleRepair);break;
-                case PalacePipeAction.Clear:Pipe.ClearLocalLoad();Repair(Pipe.DrainRepair);break;
-                case PalacePipeAction.Float:Repair(Pipe.FloatRepair);break;
-                case PalacePipeAction.Inlet:Repair(Pipe.InletRepair);break;
-                case PalacePipeAction.Regulator:Repair(Pipe.RegulatorRepair);break;
+                case PipeAction.Filter:Pipe.ClearLocalLoad();break;
+                case PipeAction.Handle:Repair(Pipe.HandleRepair);break;
+                case PipeAction.Clear:Pipe.ClearLocalLoad();Repair(Pipe.DrainRepair);break;
+                case PipeAction.Float:Repair(Pipe.FloatRepair);break;
+                case PipeAction.Inlet:Repair(Pipe.InletRepair);break;
+                case PipeAction.Regulator:Repair(Pipe.RegulatorRepair);break;
             }
         }
         private static void Repair(RepairPoint point) { if(point!=null)point.CompleteFromPipe(); }

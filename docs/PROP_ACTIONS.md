@@ -32,7 +32,7 @@
 
 采用 FurnitureSeat、FurniturePose、HingedContainer、FixtureSwitch、HeldItemVisual、PalacePropSetup；复用 Item、PlaceableItem、Curtain、ScreenSlide、PlanarMirror、Toilet、Sink、InteractionRegistry、FacilitySync、Facilities。没有移除或重命名既有运行时职责，原地图保留原接线和默认行为。
 
-2026-12-09 输入修订继续使用 PalaceControls 和 PlayerInput，移除 Palace 专用的 ActivatesOnContact 自动触发分支；设施仍执行原 IInteractable.Perform，持续动作沿用 IHoldInteractable，维修进度 UI 改读手选目标。其他地图保留既有输入入口。选点倒水沿用 FacilitySync/Facilities 的服务器校验与共享状态，RPC 增加选点参数，联机两端需使用同版本代码。没有新增替代设施协议或领域概念。
+2026-12-09 输入修订继续使用 GaitControls 和 PlayerInput，移除 Palace 专用的 ActivatesOnContact 自动触发分支；设施仍执行原 IInteractable.Perform，持续动作沿用 IHoldInteractable，维修进度 UI 改读手选目标。其他地图保留既有输入入口。选点倒水沿用 FacilitySync/Facilities 的服务器校验与共享状态，RPC 增加选点参数，联机两端需使用同版本代码。没有新增替代设施协议或领域概念。
 
 ## 生成与验证
 

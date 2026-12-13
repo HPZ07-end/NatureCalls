@@ -40,21 +40,21 @@ namespace NatureCalls.Tests
             foreach(char c in "宫殿维修憋尿膀胱厕纸ABC012")Assert.That(HandwritingFont.Shared.HasCharacter(c),Is.True,c.ToString());
             Assert.That(Object.FindObjectsByType<Text>(FindObjectsInactive.Include,FindObjectsSortMode.None).All(t=>t.font==HandwritingFont.Shared),Is.True);
             var p=Object.FindFirstObjectByType<Playground>().OfflinePlayer;p.GetComponent<NatureCalls.Input.PlayerInput>().enabled=false;
-            var toilet=Object.FindFirstObjectByType<Toilet>();var inspect=toilet.Plumbing.GetComponentsInChildren<PalacePipeControl>().Single(c=>c.Action==PalacePipeAction.Inspect);
+            var toilet=Object.FindFirstObjectByType<Toilet>();var inspect=toilet.Plumbing.GetComponentsInChildren<PipeControl>().Single(c=>c.Action==PipeAction.Inspect);
             Place(p,toilet.transform.position+toilet.transform.forward*.85f+Vector3.up*.04f);var context=new InteractionContext(p,0,false,null);
-            Assert.That(PalaceToiletDetails.IsSelected(toilet,p),Is.False);
-            Assert.That(toilet.Plumbing.GetComponentsInChildren<PalacePipeControl>().Where(c=>c.Action!=PalacePipeAction.Inspect).All(c=>!c.CanInteract(context)),Is.True);
-            Assert.That(inspect.Perform(context),Is.True);Assert.That(PalaceToiletDetails.IsSelected(toilet,p),Is.True);
+            Assert.That(ToiletDetails.IsSelected(toilet,p),Is.False);
+            Assert.That(toilet.Plumbing.GetComponentsInChildren<PipeControl>().Where(c=>c.Action!=PipeAction.Inspect).All(c=>!c.CanInteract(context)),Is.True);
+            Assert.That(inspect.Perform(context),Is.True);Assert.That(ToiletDetails.IsSelected(toilet,p),Is.True);
             var paper=Object.FindFirstObjectByType<PaperRoll>();paper.Take(p);yield return null;
-            Assert.That(PalaceToiletDetails.IsSelected(toilet,p),Is.False);
-            Assert.That(toilet.Plumbing.GetComponentsInChildren<PalacePipeControl>().All(c=>!c.CanInteract(context)),Is.True,"Paper handling must not select toilet status controls.");
+            Assert.That(ToiletDetails.IsSelected(toilet,p),Is.False);
+            Assert.That(toilet.Plumbing.GetComponentsInChildren<PipeControl>().All(c=>!c.CanInteract(context)),Is.True,"Paper handling must not select toilet status controls.");
         }
         [UnityTest]public IEnumerator ObserverArrivesWithQuietNonverbalMurmursOnce()
         {
-            yield return Load();var sound=Object.FindFirstObjectByType<PalaceInteractionAudio>();var round=PalaceRound.Current;
-            int initial=sound.Count(PalaceInteractionAudio.Cue.Murmur);round.Advance(round.ObserverStarts[0]+1);sound.Poll();sound.Poll();
-            Assert.That(sound.Count(PalaceInteractionAudio.Cue.Murmur),Is.EqualTo(initial+1));
-            var clip=sound.Clip(PalaceInteractionAudio.Cue.Murmur);Assert.That(clip.length,Is.InRange(3,6));var samples=new float[clip.samples];clip.GetData(samples,0);
+            yield return Load();var sound=Object.FindFirstObjectByType<InteractionAudio>();var round=PalaceRound.Current;
+            int initial=sound.Count(InteractionAudio.Cue.Murmur);round.Advance(round.ObserverStarts[0]+1);sound.Poll();sound.Poll();
+            Assert.That(sound.Count(InteractionAudio.Cue.Murmur),Is.EqualTo(initial+1));
+            var clip=sound.Clip(InteractionAudio.Cue.Murmur);Assert.That(clip.length,Is.InRange(3,6));var samples=new float[clip.samples];clip.GetData(samples,0);
             Assert.That(samples.Sum(v=>(double)v*v)/samples.Length,Is.GreaterThan(.0001));
         }
     }

@@ -24,6 +24,8 @@ namespace NatureCalls.Map
 
         private void Awake()
         {
+            MapRules.Bind(gameObject.scene);
+            FixtureSetup.Install(this);
             MessSinkRegistry.Register(this);
             stableToilets = FindObjectsByType<Toilet>(FindObjectsSortMode.None).OrderBy(t => StablePath(t.transform), System.StringComparer.Ordinal).ToArray();
             droppingPool = CreateDroppingPool();
@@ -33,7 +35,7 @@ namespace NatureCalls.Map
                 if (Camera != null) Camera.gameObject.SetActive(false);
             }
         }
-        private void OnDestroy() => MessSinkRegistry.Unregister(this);
+        private void OnDestroy() { MapRules.Unbind(gameObject.scene); MessSinkRegistry.Unregister(this); }
         public int ToiletIndex(Toilet toilet) => System.Array.IndexOf(stableToilets, toilet);
         private static string StablePath(Transform node)
         {

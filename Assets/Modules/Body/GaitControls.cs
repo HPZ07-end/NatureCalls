@@ -8,7 +8,7 @@ using UnityEngine.InputSystem;
 
 namespace NatureCalls.Input
 {
-    internal sealed class PalaceControls
+    internal sealed class GaitControls
     {
         internal sealed class Hand
         {
@@ -123,7 +123,7 @@ namespace NatureCalls.Input
             var appearance = player.GetComponent<PlayerAppearance>();
             foreach (var hand in new[] { Left, Right })
             {
-                if (appearance == null || !appearance.TryGetPalaceArm(hand.Side < 0, out var shoulder, out float length)) continue;
+                if (appearance == null || !appearance.TryGetArm(hand.Side < 0, out var shoulder, out float length)) continue;
                 hand.Rest = hand.Offset = new Vector3(hand.Side * .035f, -length * .76f, length * .28f);
                 hand.Point = shoulder + player.transform.rotation * LimitOffset(hand, hand.Rest, length);
                 // Cursor focus controls interaction, not whether an already held item has a hand pose.
@@ -232,7 +232,7 @@ namespace NatureCalls.Input
             if (button == null) { hand.Cancel(); return false; }
             var appearance = player.GetComponent<PlayerAppearance>();
             bool left = hand.Side < 0;
-            if (appearance == null || !appearance.TryGetPalaceArm(left, out var shoulder, out float armLength))
+            if (appearance == null || !appearance.TryGetArm(left, out var shoulder, out float armLength))
             {
                 shoulder = player.ViewOrigin - Vector3.up * .25f + player.transform.right * (hand.Side * .2f);
                 armLength = .64f;

@@ -111,7 +111,7 @@ namespace NatureCalls.Player
             body.localRotation=Quaternion.Slerp(Quaternion.identity,lying?Quaternion.Euler(90,0,0):Quaternion.identity,blend);
             var hips=PlayerAppearance.FindBone(animator,HumanBodyBones.Hips);
             if(hips==null)return;
-            var lean=Toilet!=null && appearance.PalacePantsLowered ? seatRotation*Vector3.forward*.035f : Vector3.zero;
+            var lean=Toilet!=null && appearance.PantsLowered ? seatRotation*Vector3.forward*.035f : Vector3.zero;
             body.position+=(hipsPosition+lean-hips.position)*blend;
             if(!lying)
             {

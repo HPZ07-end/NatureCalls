@@ -20,7 +20,7 @@ namespace NatureCalls.Facility
         {
             if (!CanInteract(context)) return false;
             if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
-            if (Map.MapRules.Current.Network) return Toilet.PalaceFlush(.6f);
+            if (Map.MapRules.Current.Network) return Toilet.Flush(.6f);
             if (Toilet.ConnectedPipe != null && Toilet.ConnectedPipe.IsBlocked) Toilet.Backflow();
             else Toilet.Flush(); // a working flush swirls and empties the bowl
             Map.PalaceRound.Current?.RecordUse(this);

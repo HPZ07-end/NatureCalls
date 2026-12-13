@@ -30,11 +30,16 @@ namespace NatureCalls.Map
         private static MapCatalog catalog;
         private static MapRules current;
         private static int sceneHandle;
+        private static Scene gameplay;
+        internal static void Bind(Scene scene) { gameplay = scene; current = null; }
+        internal static void Unbind(Scene scene) { if (gameplay == scene) Bind(default); }
+        private static Scene Scene => gameplay.IsValid() ? gameplay : SceneManager.GetActiveScene();
+
         public static MapRules Current
         {
             get
             {
-                var scene = SceneManager.GetActiveScene();
+                var scene = Scene;
                 if (!current || scene.handle != sceneHandle)
                 {
                     if (!catalog) catalog = Resources.Load<MapCatalog>("MapCatalog");
@@ -42,10 +47,10 @@ namespace NatureCalls.Map
                 }
                 return current;
             }
-            set { current = value; sceneHandle = SceneManager.GetActiveScene().handle; }
+            set { current = value; sceneHandle = Scene.handle; }
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetRules() { current = null; catalog = null; }
+        private static void ResetRules() { current = null; catalog = null; gameplay = default; }
     }
 }

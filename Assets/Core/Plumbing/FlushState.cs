@@ -1,7 +1,7 @@
 using System;
 namespace NatureCalls.Core
 {
-    public sealed class PalaceFlushState
+    public sealed class FlushState
     {
         public float Tank = 6, Pollution, Load, Extra;
         public bool Blocked => Load >= 100;

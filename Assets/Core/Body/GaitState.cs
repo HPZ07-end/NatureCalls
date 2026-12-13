@@ -2,7 +2,7 @@ using System;
 namespace NatureCalls.Player
 {
     // Plain C# state; durations come from the local clock offline and the server clock online.
-    public sealed class PalaceGaitState
+    public sealed class GaitState
     {
         public float Balance { get; private set; }
         public float FallSeconds { get; private set; } = -1;

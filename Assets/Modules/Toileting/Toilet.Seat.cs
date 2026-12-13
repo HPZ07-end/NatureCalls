@@ -4,10 +4,10 @@ namespace NatureCalls.Facility
 {
     public sealed partial class Toilet
     {
-        private ushort palaceSeatState;
+        private ushort seatState;
         private float seatReadyAt, standAt;
-        public bool PalaceSeated => palaceSeatState != 0;
-        public bool SeatReady => palaceSeatState == 1 && Time.time >= seatReadyAt;
+        public bool Seated => seatState != 0;
+        public bool SeatReady => seatState == 1 && Time.time >= seatReadyAt;
         public Vector3 SittingPosition => TargetCenter + SittingRotation * Vector3.forward * .12f + Vector3.up * .12f;
         public Quaternion SittingRotation
         {
@@ -25,39 +25,39 @@ namespace NatureCalls.Facility
         public bool Sit(Movement player)
         {
             if(!waterAuthority || !CanSit(player))return false;
-            Occupant=player;palaceSeatState=1;seatReadyAt=Time.time+.75f;ShowSeat();return true;
+            Occupant=player;seatState=1;seatReadyAt=Time.time+.75f;ShowSeat();return true;
         }
         public bool Stand(Movement player)
         {
             if(!waterAuthority || Occupant!=player || !SeatReady || player.GetComponent<PlayerNeeds>().Toileting)return false;
             var pose=player.GetComponent<FurniturePose>();
             if(pose==null || !pose.BeginLeave())return false;
-            palaceSeatState=2;standAt=Time.time+.65f;return true;
+            seatState=2;standAt=Time.time+.65f;return true;
         }
         private void ShowSeat()
         {
             if(Occupant==null)return;
             var pose=Occupant.GetComponent<FurniturePose>() ?? Occupant.gameObject.AddComponent<FurniturePose>();
-            if(palaceSeatState==1)pose.Enter(this);
-            else if(palaceSeatState==2 && !pose.Leaving)pose.BeginLeave();
+            if(seatState==1)pose.Enter(this);
+            else if(seatState==2 && !pose.Leaving)pose.BeginLeave();
         }
         private void TickSeat()
         {
-            if(palaceSeatState==0)return;
-            if(Occupant==null){palaceSeatState=0;return;}
+            if(seatState==0)return;
+            if(Occupant==null){seatState=0;return;}
             ShowSeat();
-            if(waterAuthority && palaceSeatState==2 && Time.time>=standAt)ReleaseSeat();
+            if(waterAuthority && seatState==2 && Time.time>=standAt)ReleaseSeat();
         }
         private void ApplySeatState(ushort value)
         {
-            if(value==palaceSeatState){ShowSeat();return;}
+            if(value==seatState){ShowSeat();return;}
             if(value==0){ReleaseSeat();return;}
-            palaceSeatState=value;seatReadyAt=Time.time+.75f;ShowSeat();
+            seatState=value;seatReadyAt=Time.time+.75f;ShowSeat();
         }
         private void ReleaseSeat()
         {
             if(Occupant!=null && Occupant.GetComponent<FurniturePose>() is {} pose && pose.Toilet==this)pose.Leave();
-            palaceSeatState=0;Occupant=null;
+            seatState=0;Occupant=null;
         }
     }
 }

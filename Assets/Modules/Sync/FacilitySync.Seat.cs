@@ -5,14 +5,14 @@ namespace NatureCalls.Network
 {
     public sealed partial class FacilitySync
     {
-        public bool RequestPalaceSeat(Toilet target,bool stand)
+        public bool RequestSit(Toilet target,bool stand)
         {
             if(!IsSpawned || !IsOwner || toilets==null)return false;
             int index=Array.IndexOf(toilets,target);if(index<0)return false;
-            PalaceSeatRpc(index,stand);return true;
+            SitRpc(index,stand);return true;
         }
         [Rpc(SendTo.Server,InvokePermission=RpcInvokePermission.Owner)]
-        private void PalaceSeatRpc(int index,bool stand)
+        private void SitRpc(int index,bool stand)
         {
             var host=ServerFacilities();
             if(host==null || !Map.MapRules.Current.Full || activeMode!=0 || index<0 || index>=host.toilets.Length)return;

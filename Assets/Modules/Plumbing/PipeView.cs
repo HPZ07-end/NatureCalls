@@ -3,9 +3,9 @@ using UnityEngine;
 namespace NatureCalls.Facility
 {
     /// <summary>Presentation reads shared litres; never changes simulation.</summary>
-    public sealed class PalacePipeView : MonoBehaviour
+    public sealed class PipeView : MonoBehaviour
     {
-        public PalacePipe Pipe;
+        public PipeNode Pipe;
         public Vector3 BasinSize=new(.5f,.2f,.35f);
         private Transform water;
         private Renderer surface;

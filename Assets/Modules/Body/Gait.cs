@@ -1,9 +1,9 @@
 using UnityEngine;
 namespace NatureCalls.Player
 {
-    public sealed class PalaceGait : MonoBehaviour
+    public sealed class Gait : MonoBehaviour
     {
-        public readonly PalaceGaitState State = new();
+        public readonly GaitState State = new();
         public float Balance { get; private set; }
         public float FallSeconds { get; private set; } = -1;
         public int FallSide { get; private set; }
@@ -42,6 +42,6 @@ namespace NatureCalls.Player
             previousSample = sample;
         }
         private void OnDestroy() { if (footstep != null) Destroy(footstep); }
-        public static PalaceGait Ensure(GameObject target) => target.GetComponent<PalaceGait>() ?? target.AddComponent<PalaceGait>();
+        public static Gait Ensure(GameObject target) => target.GetComponent<Gait>() ?? target.AddComponent<Gait>();
     }
 }

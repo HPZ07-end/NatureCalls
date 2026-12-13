@@ -105,13 +105,13 @@ namespace NatureCalls.UI
         {
             label.enabled = false;
             var camera = canvas.worldCamera;
-            if (camera == null || input == null || !input.TryGetPalaceHand(left, out var point, out var ready, out _)) return;
+            if (camera == null || input == null || !input.TryGetHand(left, out var point, out var ready, out _)) return;
             var screen = camera.WorldToScreenPoint(point);
             if (screen.z <= 0) return;
             var root = (RectTransform)canvas.transform;
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, camera, out var position)) return;
             label.rectTransform.anchoredPosition = position;
-            var prompt = input.PalaceHandPrompt(left);
+            var prompt = input.HandPrompt(left);
             if (prompt.Length == 0) return;
             label.text = label.name + " · " + prompt;
             label.color = ready ? Crosshair.Ready : Crosshair.Idle;
@@ -127,10 +127,10 @@ namespace NatureCalls.UI
             UpdateHandLabel(rightHand, input, false);
             controls.enabled = input != null;
             if (input == null) return;
-            var gait = target.GetComponent<PalaceGait>();
-            controls.text = gait != null && gait.Prompt.Length > 0 ? gait.Prompt : input.PalaceToiletPrompt.Length > 0 ? input.PalaceToiletPrompt : input.HoldingUrine || input.HoldingBowel
+            var gait = target.GetComponent<Gait>();
+            controls.text = gait != null && gait.Prompt.Length > 0 ? gait.Prompt : input.ToiletPrompt.Length > 0 ? input.ToiletPrompt : input.HoldingUrine || input.HoldingBowel
                 ? (input.HoldingUrine ? "正在憋尿  " : "") + (input.HoldingBowel ? "正在憋便" : "")
-                : (input.PalaceReversing ? "后退" : "前进") + " · W/S 方向   A/D 迈步   左 Ctrl 下蹲   双键下拉脱裤/上拉提裤   空格/左 Shift 忍耐";
+                : (input.Reversing ? "后退" : "前进") + " · W/S 方向   A/D 迈步   左 Ctrl 下蹲   双键下拉脱裤/上拉提裤   空格/左 Shift 忍耐";
         }
 
         private void Update()

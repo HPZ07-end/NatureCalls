@@ -327,7 +327,7 @@ namespace NatureCalls.Input
                 MessFx.Splash(water, new Color(.7f, .88f, 1f, .95f), piece.Liquid ? 6 : dropKind == StoolKind.Soft ? 26 : 12);
                 if (first)
                 {
-                    butt = Map.MapRules.Current.Full ? input.PalaceButtSplash : Random.value < ButtSplashChance;
+                    butt = Map.MapRules.Current.Full ? input.ButtSplash : Random.value < ButtSplashChance;
                     if (butt)
                     {
                         MessFx.Splash(water, new Color(.75f, .9f, 1f, 1f), 30)?.Aim(Vector3.up, 3.2f);

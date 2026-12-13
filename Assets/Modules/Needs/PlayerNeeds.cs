@@ -44,8 +44,8 @@ namespace NatureCalls.Player
         public event Action OnVomit;
         /// <summary>Set by whoever owns the round (offline Playground or the host); peers leave it off.</summary>
         public bool Ticking { get; private set; }
-        internal byte PalaceHolding { get; set; }
-        internal bool PalaceAuthority { get; set; } = true;
+        internal byte Holding { get; set; }
+        internal bool NeedsAuthority { get; set; } = true;
         public bool Failed => !MatchContext.Versus && NeedsRules.Failed(Urgency, Disgust);
 
         private Posture posture;
@@ -66,16 +66,16 @@ namespace NatureCalls.Player
         public void SetPaperRequired(int units) { PaperRequired = System.Math.Max(0, units); }
         public void SetUnwipedPipe(Pipe pipe) { UnwipedPipe = pipe; }
         public void ConsumePaper(int units) { units = System.Math.Max(0, units); PaperRequired = System.Math.Max(0, PaperRequired - units); UnwipedPipe?.AddPaper(units); AddComfort(2f / 100f); if (PaperRequired == 0) Wipe(); }
-        private Toilet palaceWipeToilet;
-        public void SetPalaceWipeToilet(Toilet value) => palaceWipeToilet = value;
-        public void ConsumePalacePaper()
+        private Toilet wipeToilet;
+        public void SetWipeToilet(Toilet value) => wipeToilet = value;
+        public void ConsumePaper()
         {
             if (PaperRequired <= 0) return;
-            if (palaceWipeToilet != null && palaceWipeToilet.Contains(GetComponent<Movement>())) palaceWipeToilet.AddBowlPaper();
+            if (wipeToilet != null && wipeToilet.Contains(GetComponent<Movement>())) wipeToilet.AddBowlPaper();
             ConsumePaper(1);
-            if (!Unwiped) palaceWipeToilet = null;
+            if (!Unwiped) wipeToilet = null;
         }
-        public void CompletePalaceRelief(bool urine)
+        public void CompleteRelief(bool urine)
         {
             if (!Ticking) return;
             SetVersusState(urine ? 0 : Bladder, urine ? Bowel : 0);
@@ -100,7 +100,7 @@ namespace NatureCalls.Player
         /// <summary>Starts this player's needs for a new round.</summary>
         public void BeginRound(float random01)
         {
-            PalaceHolding = 0;
+            Holding = 0;
             Urgency = NeedsRules.InitialUrgency(random01);
             Bladder = Urgency; Bowel = 0; Composure = NeedsRules.ComposureMax; Disgust = 0; Comfort = 0; InEndurance = false; Vomiting = false; IsOutOfControl = false; earlyBowelScale = 1f; comfortWindowRemaining = 0;
             Disgust = 0;
@@ -116,11 +116,11 @@ namespace NatureCalls.Player
         {
             if (Map.MapRules.Current.Palace)
             {
-                if (Ticking && PalaceAuthority && Map.PalaceRound.Current?.Ended != true)
+                if (Ticking && NeedsAuthority && Map.PalaceRound.Current?.Ended != true)
                 {
                     var scale = GetComponent<Movement>().Profile.UrgencyRateScale * Map.MapRules.Current.NeedsRateScale;
-                    var bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, scale, Toileting || (PalaceHolding & 1) != 0);
-                    var bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, profileScale: scale, paused: Toileting || (PalaceHolding & 2) != 0);
+                    var bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, scale, Toileting || (Holding & 1) != 0);
+                    var bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, profileScale: scale, paused: Toileting || (Holding & 2) != 0);
                     SetVersusState(bladder, bowel);
                 }
                 return;

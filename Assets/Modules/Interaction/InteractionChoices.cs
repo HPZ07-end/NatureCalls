@@ -4,10 +4,10 @@ using UnityEngine;
 
 namespace NatureCalls.UI
 {
-    public sealed class PalaceInteractionChoices : MonoBehaviour
+    public sealed class InteractionChoices : MonoBehaviour
     {
-        private PalacePipe pipe;
-        private PalacePipeControl[] choices=System.Array.Empty<PalacePipeControl>();
+        private PipeNode pipe;
+        private PipeControl[] choices=System.Array.Empty<PipeControl>();
         private int selected,scrollFrame=-1;
         private float shown;
         private InteractionContext context;
@@ -15,11 +15,11 @@ namespace NatureCalls.UI
         public string SelectedLabel=>choices.Length==0?"":choices[Mathf.Clamp(selected,0,choices.Length-1)].MenuLabel;
         public IInteractable Resolve(IInteractable target,InteractionContext c,float scroll)
         {
-            if(target is not PalacePipeControl control)return target;
+            if(target is not PipeControl control)return target;
             bool changed=pipe!=control.Pipe;
             pipe=control.Pipe;context=c;shown=Time.unscaledTime;
             var previous=choices.Length>selected?choices[selected]:null;
-            choices=pipe.GetComponentsInChildren<PalacePipeControl>().Where(p=>p.CanInteract(c)).OrderBy(p=>(int)p.Action).ThenBy(p=>p.Internal).ToArray();
+            choices=pipe.GetComponentsInChildren<PipeControl>().Where(p=>p.CanInteract(c)).OrderBy(p=>(int)p.Action).ThenBy(p=>p.Internal).ToArray();
             if(choices.Length==0)return target;
             int index=System.Array.IndexOf(choices,previous);
             selected=changed||index<0?Mathf.Max(0,System.Array.FindIndex(choices,p=>p.CanWork(c.Player))):index;
@@ -29,7 +29,7 @@ namespace NatureCalls.UI
         private void OnGUI()
         {
             NatureCalls.UI.HandwritingFont.ApplyGui();
-            if(Time.unscaledTime-shown>.15f || choices.Length<2 || pipe==null || pipe.Toilet!=null && !PalaceToiletDetails.IsSelected(pipe.Toilet,context.Player))return;
+            if(Time.unscaledTime-shown>.15f || choices.Length<2 || pipe==null || pipe.Toilet!=null && !ToiletDetails.IsSelected(pipe.Toilet,context.Player))return;
             if(font==null)font=NatureCalls.UI.HandwritingFont.Shared;
             var style=new GUIStyle(GUI.skin.label){font=font,fontSize=18,wordWrap=true};
             float x=Screen.width/2f+45,y=Screen.height*.5f;

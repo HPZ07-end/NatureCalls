@@ -8,9 +8,9 @@ using UnityEngine;
 namespace NatureCalls.Facility
 {
     /// <summary>Palace-only supply isolation and drain segment, shared through Facilities.</summary>
-    public sealed class PalacePipe : MonoBehaviour, ISharedFacilityState, ISharedFacilityAuthority
+    public sealed class PipeNode : MonoBehaviour, ISharedFacilityState, ISharedFacilityAuthority
     {
-        public PalacePipe Parent;
+        public PipeNode Parent;
         public Transform InteractionSurface;
         public int Level;
         public float Capacity = 8, DrainRate = 6;
@@ -19,11 +19,12 @@ namespace NatureCalls.Facility
         public Toilet Toilet;
         public Sink Sink;
         public FixtureSwitch Tap;
+        public bool ContinuousSupply;
         public bool Bath;
         public Transform SpillPoint;
-        public readonly PalacePipeState Water = new(8, 6);
-        /// <summary>运行时由 PalacePlumbing 接线；不参与序列化。</summary>
-        [System.NonSerialized] public PalacePlumbing PlumbingSystem;
+        public readonly PipeState Water = new(8, 6);
+        /// <summary>运行时由 PlumbingSystem 接线；不参与序列化。</summary>
+        [System.NonSerialized] public PlumbingSystem PlumbingSystem;
         [System.NonSerialized] public PipeSegment Segment;
         [System.NonSerialized] public LocalPipe Local;
         [System.NonSerialized] public Fixture Fixture;
@@ -36,7 +37,7 @@ namespace NatureCalls.Facility
         public bool HandleFault => HandleRepair != null && HandleRepair.State != RepairState.Normal;
         public bool Supplied => ValveOpen && (Parent == null || Parent.Supplied);
         public float Efficiency => (RegulatorRepair != null && RegulatorRepair.State != RepairState.Normal ? .4f : 1) * (Parent == null ? 1 : Parent.Efficiency);
-        public float Demand => !Supplied ? 0 : InletFault ? .2f : Toilet != null ? FloatFault ? 0 : Mathf.Min(.5f, Mathf.Max(0, 6 - Toilet.Water.Tank) / .05f) : Tap != null && Tap.IsOn ? 1 : 0;
+        public float Demand => !Supplied ? 0 : InletFault ? .2f : Toilet != null ? FloatFault ? 0 : Mathf.Min(.5f, Mathf.Max(0, 6 - Toilet.Water.Tank) / .05f) : ContinuousSupply || Tap != null && Tap.IsOn ? 1 : 0;
         public int SharedEntryCount => 7;
         private float nextMess;
         private void Awake() { Authority=Map.Match.Mode!=Map.MatchMode.Networked; Water.Capacity = Capacity; Water.Rate = DrainRate; }
@@ -130,15 +131,15 @@ namespace NatureCalls.Facility
         {
             switch (i) { case 0: ValveOpen=(v.State&1)!=0; DrainOpen=(v.State&2)!=0; CoverOpen=(v.State&4)!=0; Water.Dirty=(v.State&8)!=0;break;
                 case 1: Water.Volume=v.State/100f;break;case 2:Water.Load=v.State/100f;break;case 3:Spilled=v.State/100f;break;
-                case 4:Progress=v.State/65535f;break;case 5:WorkingAction=(PalacePipeAction)v.State;break;case 6:Repairer=v.Owner;break; }
+                case 4:Progress=v.State/65535f;break;case 5:WorkingAction=(PipeAction)v.State;break;case 6:Repairer=v.Owner;break; }
         }
         public ulong Repairer { get; private set; }
         public float Progress { get; private set; }
-        public PalacePipeAction WorkingAction { get; private set; }
-        private PalacePipeControl port;
+        public PipeAction WorkingAction { get; private set; }
+        private PipeControl port;
         private Movement worker;
         public Movement Worker=>worker;
-        public bool Begin(PalacePipeControl target, InteractionContext c)
+        public bool Begin(PipeControl target, InteractionContext c)
         {
             if (!Authority || Repairer != 0 || new[]{InletRepair,FloatRepair,HandleRepair,DrainRepair,RegulatorRepair}.Any(r=>r!=null && r.State==RepairState.Repairing) || !target.CanWork(c.Player)) return false;
             worker=c.Player;port=target;Repairer=c.ClientId+1;Progress=0;WorkingAction=target.Action;return true;
@@ -156,5 +157,5 @@ namespace NatureCalls.Facility
             port.Complete();Interrupt();
         }
     }
-    public enum PalacePipeAction { Valve, DrainStopper, Cover, Clear, Float, Inlet, Regulator, Filter, Handle, Inspect }
+    public enum PipeAction { Valve, DrainStopper, Cover, Clear, Float, Inlet, Regulator, Filter, Handle, Inspect }
 }

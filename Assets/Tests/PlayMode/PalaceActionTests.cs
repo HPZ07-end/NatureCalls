@@ -47,7 +47,7 @@ namespace NatureCalls.Tests
             Place(new Vector3(0,30.1f,0),new Vector3(0,31,6));
             for(int i=0;i<6;i++){player.Move(Vector2.zero,.02f);yield return null;}
             var paper=Object.FindFirstObjectByType<PaperRoll>();paper.ApplySharedPickup(player);
-            var gait=player.GetComponent<PalaceGait>();
+            var gait=player.GetComponent<Gait>();
             Assert.That(gait,Is.Not.Null);
             for(int step=0;step<7;step++)
             { int side=step%2==0?-1:1;gait.Tick(side,true,false,.01f);gait.Tick(side*2,true,false,.14f);gait.Tick(0,true,true,step%2==0?.15f:.55f); }
@@ -140,7 +140,7 @@ namespace NatureCalls.Tests
             Place(position,tap.AimPoint);Assert.That(tap.Perform(Context),Is.True);yield return null;
             Assert.That(tap.IsOn,Is.True);Assert.That(tap.Effect.activeSelf,Is.True);
             var bucket=Object.FindFirstObjectByType<Bucket>();bucket.Take(player);
-            PalaceWaterAction.Advance(tap.Sink,Context,0);for(int n=0;n<300;n++){Object.FindFirstObjectByType<PalacePlumbing>().Step(.01f);PalaceWaterAction.Advance(tap.Sink,Context,.01f);}Assert.That(bucket.WaterLitres,Is.EqualTo(3).Within(.01f));
+            WaterAction.Advance(tap.Sink,Context,0);for(int n=0;n<300;n++){Object.FindFirstObjectByType<PlumbingSystem>().Step(.01f);WaterAction.Advance(tap.Sink,Context,.01f);}Assert.That(bucket.WaterLitres,Is.EqualTo(3).Within(.01f));
             Assert.That(tap.Perform(Context),Is.True);yield return null;Assert.That(tap.Effect.activeSelf,Is.False);
             Assert.That(tap.Sink.Perform(Context),Is.False,"Closed tap cannot supply water.");
         }

@@ -3,7 +3,7 @@ using System.Linq;
 using UnityEngine;
 namespace NatureCalls.Facility
 {
-    public sealed class PalaceWaterView : MonoBehaviour
+    public sealed class WaterView : MonoBehaviour
     {
         private Toilet toilet;
         private Transform surface, lid;
@@ -25,7 +25,7 @@ namespace NatureCalls.Facility
                 Destroy(lid.GetComponent<Collider>()); lid.SetParent(flush.transform, false);
                 lid.localPosition = new Vector3(-.2f,.17f,0); lid.localScale = new Vector3(.42f,.035f,.25f);
             }
-            foreach (var mesh in transform.parent.GetComponentsInChildren<MeshFilter>())
+            foreach (var mesh in (transform.parent ?? transform).GetComponentsInChildren<MeshFilter>())
                 if (mesh.GetComponent<Collider>() == null && mesh.transform != surface && mesh.transform != lid) props[mesh.transform]=mesh.transform.localPosition;
         }
         private void LateUpdate()

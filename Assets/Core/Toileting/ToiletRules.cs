@@ -1,7 +1,7 @@
 namespace NatureCalls.Core
 {
     /// <summary>Approved Palace first-pass parameters. Water simulation and clogging are subsequent stages.</summary>
-    public static class PalaceToiletRules
+    public static class ToiletRules
     {
         public const float InitialTankLitres = 6f, ExtraBowlLitres = 4f;
         public const int PaperPerRoll = 12;

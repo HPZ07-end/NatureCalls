@@ -15,11 +15,11 @@
 
 ## 技术与兼容
 
-`PalaceFlushState` 是 Core 纯计算状态，保存水量、污染、堵塞积累和额外水；`Toilet.PalaceWater` 是原 Toilet 部分类型，负责权威推进和既有设施共享表。Toilet 共享条目增加到九个，Bucket 共享百分之一升，动态 MessSnapshot 增加预冲洗标志。`PalaceWaterAction` 复用 IInteractable 条件校验，`FacilitySync.PalaceWater` 是原 FacilitySync 的部分类型。
+`FlushState` 是 Core 纯计算状态，保存水量、污染、堵塞积累和额外水；`Toilet.Water` 是原 Toilet 部分类型，负责权威推进和既有设施共享表。Toilet 共享条目增加到九个，Bucket 共享百分之一升，动态 MessSnapshot 增加预冲洗标志。`WaterAction` 复用 IInteractable 条件校验，`FacilitySync.Water` 是原 FacilitySync 的部分类型。
 
 联机持续接水/注水和蓄力由服务器计时，客户端仅发送目标、开始/心跳/结束/取消。心跳超过 0.35 秒失效，离开距离、供水关闭、呕吐、工具丢失、如厕、终局也停止；不接收客户端宣称的转移升数或蓄力秒数。旧 RPC 不能在 Palace 瞬间装满水桶。服务端控制疏通次数、耗水、清污、冲洗和清理，客户端读共享状态。联机双方需使用同版代码。
 
-`PalaceWaterView` 只创建运行时水面、盖和场景物件震动，不改资源 GUID 或场景文件。原其他地图的水桶接满/倒空、Pipe 堵塞、正常冲水路径作为 legacy 继续保留。Palace 使用每马桶的新冲水积累，不再用旧粪便负荷叠加第二次堵塞。继续采用 Toilet、Bucket、Sink、Mess、PlayerInput、FacilitySync、Facilities；没有新建同义设施协议。矮人专属通道、升降篮及新角色能力不在本阶段。
+`WaterView` 只创建运行时水面、盖和场景物件震动，不改资源 GUID 或场景文件。原其他地图的水桶接满/倒空、Pipe 堵塞、正常冲水路径作为 legacy 继续保留。Palace 使用每马桶的新冲水积累，不再用旧粪便负荷叠加第二次堵塞。继续采用 Toilet、Bucket、Sink、Mess、PlayerInput、FacilitySync、Facilities；没有新建同义设施协议。矮人专属通道、升降篮及新角色能力不在本阶段。
 
 ## Semantic Diff
 

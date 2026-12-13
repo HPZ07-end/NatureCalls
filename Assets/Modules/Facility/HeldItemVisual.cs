@@ -7,7 +7,7 @@ namespace NatureCalls.Facility
     public sealed class HeldItemVisual : MonoBehaviour
     {
         private Item item;
-        private PalacePipe[] pipes;
+        private PipeNode[] pipes;
         private GameObject visual;
         private Transform hand;
         private bool firstPerson;
@@ -21,7 +21,7 @@ namespace NatureCalls.Facility
             var input = player.Controlled ? player.GetComponent<NatureCalls.Input.PlayerInput>() : null;
             Vector3 handPoint = default;
             bool left = false;
-            bool trial = input != null && input.TryGetPalaceHeldItem(item, out handPoint, out left);
+            bool trial = input != null && input.TryGetHeldItem(item, out handPoint, out left);
             var handBone = left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand;
             if (!trial && appearance != null && appearance.ActiveAnimator != null)
             {
@@ -29,7 +29,7 @@ namespace NatureCalls.Facility
                 Bend(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, player.transform.forward * .6f - Vector3.up * .15f);
                 Bend(animator, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, player.transform.forward + Vector3.up * .2f);
             }
-            var next = trial ? appearance?.GetPalaceHandBone(left) :
+            var next = trial ? appearance?.GetHandBone(left) :
                 appearance != null && appearance.ActiveAnimator != null ? PlayerAppearance.FindBone(appearance.ActiveAnimator, handBone) : player.transform;
             if (next == null) next = player.transform;
             if (visual != null && hand == next && firstPerson == trial)
@@ -66,7 +66,7 @@ namespace NatureCalls.Facility
         private void AnimateTool(Movement player)
         {
             if(!Map.MapRules.Current.Gait || visual==null || item is not Wrench && item is not Plunger && item is not Screwdriver)return;
-            pipes??=Object.FindObjectsByType<PalacePipe>(FindObjectsSortMode.None);
+            pipes??=Object.FindObjectsByType<PipeNode>(FindObjectsSortMode.None);
             foreach(var pipe in pipes)if(pipe!=null && pipe.Progress>0 && pipe.Worker==player)
             {
                 visual.transform.localRotation=Quaternion.Euler(item is Plunger?0:Mathf.Sin(Time.time*14)*25,0,0);

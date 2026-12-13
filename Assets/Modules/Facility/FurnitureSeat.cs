@@ -8,7 +8,7 @@ namespace NatureCalls.Facility
     public sealed class FurnitureSeat : InteractableComponent, IInteractableProvider, ISharedFacilityState, ISharedFacilityAuthority
     {
         public Transform Anchor;
-        public PalacePipe BathPipe;
+        public PipeNode BathPipe;
         public bool LieDown;
         public Collider Shape;
         public Movement Occupant { get; private set; }

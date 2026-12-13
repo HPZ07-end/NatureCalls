@@ -56,12 +56,12 @@ namespace NatureCalls.Facility
         public int SharedEntryCount => 10;
         public SharedFacilityValue ReadShared(int index)
         {
-            if (index == 9) return new SharedFacilityValue(palaceSeatState);
+            if (index == 9) return new SharedFacilityValue(seatState);
             if (index >= 2) return WaterShared(index);
             var owner = Occupant != null ? Occupant.GetComponentsInParent<MonoBehaviour>(true).OfType<IClientOwner>().FirstOrDefault() : null;
             return index == 1 ? new SharedFacilityValue((ushort)BowlPaper) : new SharedFacilityValue(BowlState, owner != null ? owner.ClientId + 1 : 0);
         }
-        public void ApplyShared(int index, SharedFacilityValue value) { if(index==9){ApplySeatState(value.State);return;} if (index >= 2) { ApplyWaterShared(index, value.State); return; } if (index == 1) { BowlPaper = value.State; RefreshBowl(); return; } var next=FindMovement(value.Owner); if(Occupant!=next && PalaceSeated)ReleaseSeat(); Occupant = next; SetBowlState(value.State); }
+        public void ApplyShared(int index, SharedFacilityValue value) { if(index==9){ApplySeatState(value.State);return;} if (index >= 2) { ApplyWaterShared(index, value.State); return; } if (index == 1) { BowlPaper = value.State; RefreshBowl(); return; } var next=FindMovement(value.Owner); if(Occupant!=next && Seated)ReleaseSeat(); Occupant = next; SetBowlState(value.State); }
         public int BowlPaper { get; private set; }
         public void AddBowlPaper() { BowlPaper = Mathf.Min(ushort.MaxValue, BowlPaper + 1); RefreshBowl(); }
 
@@ -136,8 +136,8 @@ namespace NatureCalls.Facility
                 piece.GetComponent<MeshFilter>().sharedMesh = art.SoftSwirl; piece.GetComponent<MeshRenderer>().sharedMaterial = art.Stool;
             }
         }
-        private void OnDestroy() { if(PalaceSeated)ReleaseSeat(); if (bowlLook != null) Destroy(bowlLook); if (paperMaterial != null) Destroy(paperMaterial); }
-        public void ReleaseOwner(ulong clientId) { if (OwnerId() == clientId + 1) { if(PalaceSeated)ReleaseSeat(); else Occupant = null; } }
+        private void OnDestroy() { if(Seated)ReleaseSeat(); if (bowlLook != null) Destroy(bowlLook); if (paperMaterial != null) Destroy(paperMaterial); }
+        public void ReleaseOwner(ulong clientId) { if (OwnerId() == clientId + 1) { if(Seated)ReleaseSeat(); else Occupant = null; } }
 
         public bool CanSeat(Movement player) => Anchor != null && player != null && (Occupant == null || Occupant == player);
         public bool Contains(Movement player)

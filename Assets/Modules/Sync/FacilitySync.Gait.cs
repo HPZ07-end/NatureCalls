@@ -8,34 +8,34 @@ namespace NatureCalls.Network
         private readonly NetworkVariable<float> gaitBalance = new();
         private readonly NetworkVariable<float> gaitFall = new(-1);
         private readonly NetworkVariable<int> gaitSide = new();
-        private PalaceGait gait;
+        private Gait gait;
         private int gaitSample;
         private bool gaitEligible, gaitReleased;
         private float gaitHeartbeat = -99, nextGaitReport;
         private int sentGaitSample = 99;
         private bool sentGaitEligible, sentGaitReleased;
-        public void ReportPalaceGait(int sample, bool eligible, bool released)
+        public void ReportGait(int sample, bool eligible, bool released)
         {
             if (!IsSpawned || !IsOwner) return;
             if (sample == sentGaitSample && eligible == sentGaitEligible && released == sentGaitReleased && Time.time < nextGaitReport) return;
             sentGaitSample = sample; sentGaitEligible = eligible; sentGaitReleased = released; nextGaitReport = Time.time + .05f;
-            PalaceGaitRpc(sample, eligible, released);
+            GaitRpc(sample, eligible, released);
         }
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        private void PalaceGaitRpc(int sample, bool eligible, bool released)
+        private void GaitRpc(int sample, bool eligible, bool released)
         {
             if (!Map.MapRules.Current.Gait || sample < -2 || sample > 2) return;
             gaitSample = sample; gaitEligible = eligible; gaitReleased = released; gaitHeartbeat = Time.time;
         }
-        private void TickPalaceGait()
+        private void TickGait()
         {
             if (!Map.MapRules.Current.Gait) return;
-            gait ??= PalaceGait.Ensure(gameObject);
+            gait ??= Gait.Ensure(gameObject);
             if (IsServer)
             {
                 gait.Tick(gaitSample, gaitEligible && Time.time - gaitHeartbeat < .25f && activeMode == 0, gaitReleased, Time.deltaTime);
                 gaitBalance.Value = gait.Balance; gaitFall.Value = gait.FallSeconds; gaitSide.Value = gait.FallSide;
-                if (gait.Falling) { cleaningIndex = -1; palaceWiping = false; waterTarget = null; }
+                if (gait.Falling) { cleaningIndex = -1; autoWiping = false; waterTarget = null; }
             }
             else gait.Apply(gaitBalance.Value, gaitFall.Value, gaitSide.Value);
         }

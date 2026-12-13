@@ -3,12 +3,12 @@ using System;
 namespace NatureCalls.Core
 {
     /// <summary>Litres retained by one drain segment. Load is independent of retained water.</summary>
-    public sealed class PalacePipeState
+    public sealed class PipeState
     {
         public float Volume, Load;
         public bool Dirty;
         public float Capacity, Rate;
-        public PalacePipeState(float capacity, float rate) { Capacity = capacity; Rate = rate; }
+        public PipeState(float capacity, float rate) { Capacity = capacity; Rate = rate; }
         public float Conductance => Load >= 100 ? 0 : Load >= 60 ? .4f : 1;
         public float Add(float litres, bool dirty)
         {
@@ -23,7 +23,7 @@ namespace NatureCalls.Core
             if (Volume < .00001f) { Volume = 0; Dirty = false; }
             return taken;
         }
-        public float DrainTo(PalacePipeState downstream, float seconds)
+        public float DrainTo(PipeState downstream, float seconds)
         {
             if (!float.IsFinite(seconds) || seconds <= 0) return 0;
             float amount = Math.Min(Volume, Rate * Conductance * seconds);

@@ -11,7 +11,7 @@ namespace NatureCalls.Facility
         ISharedFacilityAuthority, IInteractableProvider, IDirtSource
     {
         public RepairConfig Config;
-        public PalacePipe Plumbing;
+        public PipeNode Plumbing;
         public Collider HitArea;
         public bool InitiallyBroken;
         public GameObject FaultVisual;

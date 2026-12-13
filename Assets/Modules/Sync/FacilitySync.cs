@@ -50,7 +50,7 @@ namespace NatureCalls.Network
             Facilities.Current?.ApplyAllFacilityState();
         }
 
-        private Facilities ServerFacilities() => IsServer && Map.PalaceRound.Current?.Ended!=true && GetComponent<PalaceGait>()?.Falling != true ? Facilities.Current : null;
+        private Facilities ServerFacilities() => IsServer && Map.PalaceRound.Current?.Ended!=true && GetComponent<Gait>()?.Falling != true ? Facilities.Current : null;
 
         /// <summary>Generic online request for a provider interactable (see Facilities.SharedInteractables). The server re-checks CanInteract.</summary>
         public bool RequestInteract(IInteractable interactable)
@@ -226,14 +226,14 @@ namespace NatureCalls.Network
         {
             if (!IsSpawned || !IsOwner || toilets == null) return false;
             var index = Array.IndexOf(toilets, toilet);
-            if (index < 0 || toilet.IsOccupied && !(toilet.PalaceSeated && toilet.Occupant==movement)) return false;
+            if (index < 0 || toilet.IsOccupied && !(toilet.Seated && toilet.Occupant==movement)) return false;
             SeatToiletRpc(index, false, movement.Pitch);
             return true;
         }
         public bool RequestUrination(Toilet toilet)
         {
             if (!IsSpawned || !IsOwner || toilets == null) return false;
-            int index = Array.IndexOf(toilets, toilet); if (index < 0 || toilet.IsOccupied && !(toilet.PalaceSeated && toilet.Occupant==movement)) return false;
+            int index = Array.IndexOf(toilets, toilet); if (index < 0 || toilet.IsOccupied && !(toilet.Seated && toilet.Occupant==movement)) return false;
             SeatToiletRpc(index, true, movement.Pitch); return true;
         }
 
@@ -242,27 +242,27 @@ namespace NatureCalls.Network
         private void SeatToiletRpc(int index, bool urine = false, float lookPitch = 0, RpcParams rpc = default)
         {
             var host = ServerFacilities();
-            if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.toilets.Length || (host.toilets[index].IsOccupied && !(host.toilets[index].PalaceSeated && host.toilets[index].Occupant==movement))) return;
+            if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.toilets.Length || (host.toilets[index].IsOccupied && !(host.toilets[index].Seated && host.toilets[index].Occupant==movement))) return;
             var toilet = host.toilets[index];
             if (!toilet.Contains(movement)) return;
             if (Map.MapRules.Current.Full && (!float.IsFinite(lookPitch) || Mathf.Abs(lookPitch) > movement.PitchLimit ||
-                !Input.PlayerInput.CanBeginPalaceToileting(movement, toilet, urine, lookPitch))) return;
+                !Input.PlayerInput.CanBeginToileting(movement, toilet, urine, lookPitch))) return;
             if (activeMode != 0 || posture.IsCrawling) return;
             activeMode = urine ? (byte)4 : (byte)1; activeIndex = index; began = Time.time;
             GetComponent<PlayerNeeds>().Toileting = true;
             toilet.ApplySharedOccupant(movement);
               Map.PalaceRound.Current?.RecordUse(toilet);
             host.PublishShared();
-            palaceButtSplash = UnityEngine.Random.value < Input.ToiletingFx.ButtSplashChance;
-            SeatGrantedRpc(index, urine, palaceButtSplash);
+            buttSplash = UnityEngine.Random.value < Input.ToiletingFx.ButtSplashChance;
+            SeatGrantedRpc(index, urine, buttSplash);
         }
-        private bool palaceButtSplash;
-        public void RequestCancelPalaceToileting()
+        private bool buttSplash;
+        public void RequestCancelToileting()
         {
-            if (IsSpawned && IsOwner && Map.MapRules.Current.Full) CancelPalaceToiletingRpc();
+            if (IsSpawned && IsOwner && Map.MapRules.Current.Full) CancelToiletingRpc();
         }
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        private void CancelPalaceToiletingRpc()
+        private void CancelToiletingRpc()
         {
             if (Map.MapRules.Current.Full) ClearUse();
         }
@@ -272,7 +272,7 @@ namespace NatureCalls.Network
         {
             if (Map.MapRules.Current.Full)
             {
-                if (toilets != null && index >= 0 && index < toilets.Length) GetComponent<Input.PlayerInput>().BeginPalaceToileting(toilets[index], urine, splash);
+                if (toilets != null && index >= 0 && index < toilets.Length) GetComponent<Input.PlayerInput>().BeginToileting(toilets[index], urine, splash);
                 return;
             }
             if (toilets == null || index < 0 || index >= toilets.Length || posture.IsSquatting) return;
@@ -423,7 +423,7 @@ namespace NatureCalls.Network
         [Rpc(SendTo.Server)]
         private void BeginUrinalRpc(int index, RpcParams rpc = default)
         {
-            if (Map.MapRules.Current.Full) return;
+            if (Map.MapRules.Current.Full && Map.MapRules.Current.Clothing && !GetComponent<PlayerAppearance>().PantsLowered) return;
             var host = ServerFacilities();
             if (host == null || rpc.Receive.SenderClientId != OwnerClientId || activeMode != 0 || posture.IsCrawling ||
                 index < 0 || index >= host.urinals.Length || host.urinals[index].IsOccupied) return;
@@ -479,7 +479,7 @@ namespace NatureCalls.Network
                 !float.IsFinite(position.x) || !float.IsFinite(position.y) || !float.IsFinite(position.z)) return;
             // Squats (1 seat, 3 floor) settle at release; streams (2 urinal, 4 toilet, 5 floor) last UrinatingSeconds.
             float duration = activeMode == 1 || activeMode == 3 ? .1f : NeedsRules.UrinatingSeconds;
-            if (Map.MapRules.Current.Full) duration = activeMode == 1 ? Input.PlayerInput.PalaceBowelSeconds : Input.PlayerInput.PalaceUrineSeconds;
+            if (Map.MapRules.Current.Full) duration = activeMode == 1 ? Input.PlayerInput.BowelSeconds : Input.PlayerInput.UrineSeconds;
             if (Time.time - began < duration - .1f || Vector3.Distance(position, movement.transform.position) > 3.5f) return; // the aim may land up to ~3 m away
             Toilet toilet = activeMode == 1 || activeMode == 4 ? host.toilets[activeIndex] : null;
             Urinal urinal = activeMode == 2 ? host.urinals[activeIndex] : null;
@@ -487,8 +487,8 @@ namespace NatureCalls.Network
             if (urinal != null && (!urinal.IsOccupied || urinal.Occupant != movement || !urinal.Contains(movement))) return;
             if (Map.MapRules.Current.Full && toilet != null)
             {
-                if (activeMode == 1) accuracy = Input.PlayerInput.PalaceBowelAccuracy(movement, toilet);
-                Input.PlayerInput.ApplyPalaceResult(movement, toilet, activeMode == 4, accuracy, position, palaceButtSplash);
+                if (activeMode == 1) accuracy = Input.PlayerInput.BowelAccuracy(movement, toilet);
+                Input.PlayerInput.ApplyResult(movement, toilet, activeMode == 4, accuracy, position, buttSplash);
             }
             else if (activeMode == 4 || activeMode == 5) Input.PlayerInput.ApplyUrination(movement, toilet, null, accuracy, position);
             else Input.PlayerInput.ApplyResult(movement, toilet, urinal, accuracy, position, activeIndex);
@@ -498,7 +498,7 @@ namespace NatureCalls.Network
         {
             var host = ServerFacilities();
             if (host != null && activeMode == 2 && activeIndex >= 0) host.urinals[activeIndex].Release(movement);
-            if (host != null) { foreach (var toilet in host.toilets) if(!toilet.PalaceSeated)toilet.Release(movement); host.PublishShared(); }
+            if (host != null) { foreach (var toilet in host.toilets) if(!toilet.Seated)toilet.Release(movement); host.PublishShared(); }
             activeMode = 0; activeIndex = -1;
             GetComponent<PlayerNeeds>().Toileting = false;
         }
@@ -566,7 +566,7 @@ namespace NatureCalls.Network
         }
         private void Update()
         {
-            if (IsSpawned) { TickPalaceGait(); ReportFlights(); TickCleaning(); TickPalaceWater(); TickPalaceWipe();
+            if (IsSpawned) { TickGait(); ReportFlights(); TickCleaning(); TickWater(); TickWipe();
                 if (IsServer && activeMode != 0 && Time.time - began > NeedsRules.ToiletingSeconds + 5) ClearUse();
             }
         }

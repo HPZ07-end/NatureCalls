@@ -6,8 +6,8 @@ namespace NatureCalls.Facility
 {
     public sealed partial class Toilet
     {
-        public readonly PalaceFlushState Water = new();
-        public PalacePipe Plumbing;
+        public readonly FlushState Water = new();
+        public PipeNode Plumbing;
         public bool LidOpen { get; private set; }
         public int StrongFlushSerial { get; private set; }
         private bool waterAuthority = true;
@@ -22,7 +22,7 @@ namespace NatureCalls.Facility
 
         public void SetAuthority(bool value) => waterAuthority = value;
 
-        private void Start() { if (Map.MapRules.Current.Network) gameObject.AddComponent<PalaceWaterView>(); }
+        private void Start() { if (Map.MapRules.Current.Network) gameObject.AddComponent<WaterView>(); }
 
         private void Update()
         {
@@ -54,7 +54,7 @@ namespace NatureCalls.Facility
             Water.Tank=Mathf.Min(PlumbingConstants.ToiletTankLitres,Water.Tank+litres);
         }
 
-        public bool PalaceFlush(float held)
+        public bool Flush(float held)
         {
             if (!waterAuthority || !Map.MapRules.Current.Network || Map.PalaceRound.Current?.Ended == true || IsBroken || Plumbing != null && Plumbing.HandleFault) return false;
             PlumbingNetwork network=Network;
@@ -83,7 +83,7 @@ namespace NatureCalls.Facility
                 }
                 if(dirty && Branch!=null)
                 {
-                    float factor=PalaceFlushState.Tier(held)==0?.5f:1f;
+                    float factor=FlushState.Tier(held)==0?.5f:1f;
                     network.AddLoad(Branch,PlumbingConstants.BranchWasteLoad*factor);
                     network.AddLoad(Mains,PlumbingConstants.MainWasteLoad*factor);
                 }
@@ -96,11 +96,11 @@ namespace NatureCalls.Facility
                 if(Water.Load<100)Plumbing.DrainRepair?.CompleteFromPipe();
                 float discharged=Mathf.Max(0,before-Water.Tank-Water.Extra-spill);
                 Plumbing.Parent?.Water.Add(discharged,dirty);
-                if(dirty && Plumbing.Parent!=null) {Plumbing.Parent.Water.Load=Mathf.Min(100,Plumbing.Parent.Water.Load+(PalaceFlushState.Tier(held)==0?5:10));
-                    if(Plumbing.Parent.Parent!=null)Plumbing.Parent.Parent.Water.Load=Mathf.Min(100,Plumbing.Parent.Parent.Water.Load+(PalaceFlushState.Tier(held)==0?2.5f:5));}
+                if(dirty && Plumbing.Parent!=null) {Plumbing.Parent.Water.Load=Mathf.Min(100,Plumbing.Parent.Water.Load+(FlushState.Tier(held)==0?5:10));
+                    if(Plumbing.Parent.Parent!=null)Plumbing.Parent.Parent.Water.Load=Mathf.Min(100,Plumbing.Parent.Parent.Water.Load+(FlushState.Tier(held)==0?2.5f:5));}
                 if(spill>0)Plumbing.Spill(spill,true);
             }
-            if (PalaceFlushState.Tier(held) == 2) StrongFlushSerial = (StrongFlushSerial + 1) & 65535;
+            if (FlushState.Tier(held) == 2) StrongFlushSerial = (StrongFlushSerial + 1) & 65535;
             FlushCount = (FlushCount + 1) & 15; PlayFlush();
             if (Water.Pollution <= .001f) { BowlStools = 0; BowlUrine = false; BowlPaper = 0; }
             RefreshBowl();

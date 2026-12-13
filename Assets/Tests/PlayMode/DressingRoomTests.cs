@@ -1201,22 +1201,22 @@ namespace NatureCalls.Tests
                 Assert.That(seat.Occupant,Is.Null);Assert.That(avatar.SharedPosture.Value,Is.EqualTo(PostureState.Standing));
                 var gaitInput=avatar.GetComponent<NatureCalls.Input.PlayerInput>();gaitInput.enabled=false;
                 float gaitUntil=Time.time+2;
-                while(Time.time<gaitUntil){sync.ReportPalaceGait(-1,true,false);yield return null;}
-                var gait=movement.GetComponent<PalaceGait>();Assert.That(gait.Falling,Is.False,"Long hold alone never falls.");
-                sync.ReportPalaceGait(0,true,true);yield return new WaitForSeconds(.8f);
+                while(Time.time<gaitUntil){sync.ReportGait(-1,true,false);yield return null;}
+                var gait=movement.GetComponent<Gait>();Assert.That(gait.Falling,Is.False,"Long hold alone never falls.");
+                sync.ReportGait(0,true,true);yield return new WaitForSeconds(.8f);
                 for(int step=0;step<7;step++)
                 {
                     int side=step%2==0?1:-1;
-                    sync.ReportPalaceGait(side,true,false);yield return new WaitForSeconds(.06f);
-                    sync.ReportPalaceGait(side*2,true,false);yield return new WaitForSeconds(.14f);
+                    sync.ReportGait(side,true,false);yield return new WaitForSeconds(.06f);
+                    sync.ReportGait(side*2,true,false);yield return new WaitForSeconds(.14f);
                     float until=Time.time+(step%2==0?.1f:.5f);
-                    while(Time.time<until){sync.ReportPalaceGait(0,true,true);yield return null;}
+                    while(Time.time<until){sync.ReportGait(0,true,true);yield return null;}
                 }
                 Assert.That(gait.Falling,Is.True,"Server clock detects unequal start intervals.");
                 Assert.That(Mathf.Abs(gait.FallSide),Is.EqualTo(1));
                 Assert.That(sync.RequestInteract(seat),Is.True);yield return null;Assert.That(seat.Occupant,Is.Null,"Authority refuses interaction while down.");
                 float recoverUntil=Time.time+3;
-                while(gait.Falling && Time.time<recoverUntil){sync.ReportPalaceGait(0,false,true);yield return null;}
+                while(gait.Falling && Time.time<recoverUntil){sync.ReportGait(0,false,true);yield return null;}
                 Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.Zero);
                 gaitInput.enabled=true;
                 var cabinet=Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None).First(c=>c.transform.position.y>1);
@@ -1246,8 +1246,8 @@ namespace NatureCalls.Tests
                 yield return Teleport(movement,point);
                 if(waterSink.SupplySwitch!=null && !waterSink.SupplySwitch.IsOn){sync.RequestInteract(waterSink.SupplySwitch);yield return null;yield return null;}
                 bucket.SetFilled(false);
-                for(int fill=0;fill<6;fill++){sync.RequestPalaceWater(waterSink,1);yield return new WaitForSeconds(.1f);}
-                sync.RequestPalaceWater(waterSink,2);yield return null;
+                for(int fill=0;fill<6;fill++){sync.RequestWater(waterSink,1);yield return new WaitForSeconds(.1f);}
+                sync.RequestWater(waterSink,2);yield return null;
                 float stoppedWater=bucket.WaterLitres;
                 Assert.That(stoppedWater,Is.InRange(.35f,.85f));
                 yield return new WaitForSeconds(.4f);
@@ -1277,17 +1277,17 @@ namespace NatureCalls.Tests
                 var aligned=toilet.TargetCenter+Vector3.forward*NeedsRules.ButtOffset;aligned.y=1.84f;
                 avatar.GetComponent<Posture>().Set(PostureState.Squatting);
                 yield return Teleport(movement,aligned);movement.LookAt(aligned+Vector3.forward*10+Vector3.up);
-                appearance.SetPalacePants(false);
+                appearance.SetPants(false);
                 Assert.That(sync.RequestSeat(toilet),Is.True);yield return null;yield return null;
                 Assert.That(toilet.Occupant,Is.Null,"The server refuses a clothed Palace start.");
                 var front=toilet.TargetCenter+toilet.SittingRotation*Vector3.forward*.8f;front.y=1.84f;
                 avatar.GetComponent<Posture>().Set(PostureState.Standing);
                 yield return Teleport(movement,front);movement.LookAt(toilet.TargetCenter);
-                Assert.That(sync.RequestPalaceSeat(toilet,false),Is.True);
+                Assert.That(sync.RequestSit(toilet,false),Is.True);
                 yield return new WaitForSeconds(.9f);
-                Assert.That(toilet.PalaceSeated,Is.True);Assert.That(toilet.Occupant,Is.SameAs(movement));
+                Assert.That(toilet.Seated,Is.True);Assert.That(toilet.Occupant,Is.SameAs(movement));
                 Assert.That(Facilities.Current.TryGetShared(toilet,9,out var seatState),Is.True);Assert.That(seatState.State,Is.EqualTo(1));
-                appearance.SetPalacePants(true);yield return new WaitForSeconds(.7f);
+                appearance.SetPants(true);yield return new WaitForSeconds(.7f);
                 reliefInput.CaptureMouse=false;reliefInput.enabled=true;
                 Assert.That(sync.RequestSeat(toilet),Is.True);yield return null;yield return null;
                 Assert.That(toilet.Occupant,Is.SameAs(movement));
@@ -1300,7 +1300,7 @@ namespace NatureCalls.Tests
                 var reliefNeeds=avatar.GetComponent<PlayerNeeds>();
                 Assert.That(reliefNeeds.PaperRequired,Is.InRange(2,3));
                 reliefInput.enabled=false;
-                Assert.That(sync.RequestPalaceSeat(toilet,true),Is.True);yield return new WaitForSeconds(.8f);
+                Assert.That(sync.RequestSit(toilet,true),Is.True);yield return new WaitForSeconds(.8f);
                 Assert.That(toilet.IsOccupied,Is.False);Assert.That(movement.GetComponent<Posture>().State,Is.EqualTo(PostureState.Standing));
                 var paper=Object.FindFirstObjectByType<PaperRoll>();
                 point=paper.transform.position+Vector3.forward*.5f;point.y=1.84f;
@@ -1312,25 +1312,25 @@ namespace NatureCalls.Tests
                 IEnumerator HoldPaper(float seconds)
                 {
                     float until=Time.time+seconds;
-                    while(Time.time<until){sync.RequestPalaceWipe(true);yield return new WaitForSeconds(.1f);}
+                    while(Time.time<until){sync.RequestAutoWipe(true);yield return new WaitForSeconds(.1f);}
                 }
                 sync.RequestWipe(true);sync.RequestWipe(true);yield return null;yield return null;
                 Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper),"The old instant wipe RPC cannot bypass Palace hold timing.");
-                sync.RequestPalaceWipe(true);yield return new WaitForSeconds(.9f);
+                sync.RequestAutoWipe(true);yield return new WaitForSeconds(.9f);
                 Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper),"A missing heartbeat cancels before a whole wipe completes.");
-                yield return HoldPaper(.4f);sync.RequestPalaceWipe(false);yield return null;
+                yield return HoldPaper(.4f);sync.RequestAutoWipe(false);yield return null;
                 Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper));
                 yield return HoldPaper(.5f);
                 Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper),"A new press starts from zero.");
-                yield return HoldPaper(.4f);sync.RequestPalaceWipe(false);yield return null;
+                yield return HoldPaper(.4f);sync.RequestAutoWipe(false);yield return null;
                 Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper-1));
-                appearance.SetPalacePants(false);yield return new WaitForSeconds(.7f);
-                yield return HoldPaper(.9f);sync.RequestPalaceWipe(false);yield return null;
+                appearance.SetPants(false);yield return new WaitForSeconds(.7f);
+                yield return HoldPaper(.9f);sync.RequestAutoWipe(false);yield return null;
                 Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper-1),"Pants-up holding cannot consume paper.");
-                appearance.SetPalacePants(true);yield return new WaitForSeconds(.7f);
+                appearance.SetPants(true);yield return new WaitForSeconds(.7f);
                 float wipeDeadline=Time.time+4;
-                while(reliefNeeds.Unwiped && Time.time<wipeDeadline){sync.RequestPalaceWipe(true);yield return new WaitForSeconds(.1f);}
-                sync.RequestPalaceWipe(false);yield return null;
+                while(reliefNeeds.Unwiped && Time.time<wipeDeadline){sync.RequestAutoWipe(true);yield return new WaitForSeconds(.1f);}
+                sync.RequestAutoWipe(false);yield return null;
                 Assert.That(reliefNeeds.Unwiped,Is.False);
                 Assert.That(Facilities.Current.TryGetShared(toilet,1,out var bowlPaper),Is.True);
                 Assert.That(bowlPaper.State,Is.EqualTo(originalPaper-paper.RemainingUses));
@@ -1341,8 +1341,8 @@ namespace NatureCalls.Tests
                 toilet.Water.Tank=6;toilet.Water.Pollution=100;
                 var localDrain = toilet.Plumbing.Local;
                 toilet.Plumbing.PlumbingSystem.Network.AddLoad(localDrain, 100 - localDrain.Load);
-                for(int charge=0;charge<11;charge++){sync.RequestPalaceWater(flush,1);yield return new WaitForSeconds(.1f);}
-                sync.RequestPalaceWater(flush,0);yield return null;yield return null;
+                for(int charge=0;charge<11;charge++){sync.RequestWater(flush,1);yield return new WaitForSeconds(.1f);}
+                sync.RequestWater(flush,0);yield return null;yield return null;
                 Assert.That(toilet.Water.Load,Is.EqualTo(40));
                 Assert.That(Facilities.Current.TryGetShared(toilet,4,out var loadState),Is.True);Assert.That(loadState.State,Is.EqualTo(4000));
                 Assert.That(toilet.StrongFlushSerial,Is.GreaterThan(0));

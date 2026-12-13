@@ -7,7 +7,7 @@ namespace NatureCalls.Facility
         protected override void Awake()
         {
             base.Awake();
-            if (Map.MapRules.Current.Full) remainingUses = PalaceToiletRules.PaperPerRoll;
+            if (Map.MapRules.Current.Full) remainingUses = ToiletRules.PaperPerRoll;
         }
         public override int RemainingUses => remainingUses;
         public bool Use()

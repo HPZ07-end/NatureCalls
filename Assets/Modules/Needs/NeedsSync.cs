@@ -12,7 +12,7 @@ namespace NatureCalls.Network
     [RequireComponent(typeof(NetworkObject), typeof(PlayerNeeds), typeof(FacilitySync))]
     public sealed class NeedsSync : NetworkBehaviour
     {
-        private readonly NetworkVariable<byte> palaceHolding = new(0,
+        private readonly NetworkVariable<byte> holdingMask = new(0,
             NetworkVariableReadPermission.Owner, NetworkVariableWritePermission.Owner);
         public NetworkVariable<float> SharedUrgency = new(0);
         public NetworkVariable<float> SharedBladder = new(0);
@@ -35,15 +35,15 @@ namespace NatureCalls.Network
         public override void OnNetworkSpawn()
         {
             needs = GetComponent<PlayerNeeds>();
-            needs.PalaceAuthority = IsServer;
+            needs.NeedsAuthority = IsServer;
             facilities = GetComponent<FacilitySync>();
         }
 
-        public override void OnNetworkDespawn() { if (needs != null) needs.PalaceAuthority = true; }
+        public override void OnNetworkDespawn() { if (needs != null) needs.NeedsAuthority = true; }
 
-        internal void SetPalaceHolding(byte holding)
+        internal void SetHolding(byte holding)
         {
-            if (IsSpawned && IsOwner && palaceHolding.Value != holding) palaceHolding.Value = holding;
+            if (IsSpawned && IsOwner && holdingMask.Value != holding) holdingMask.Value = holding;
         }
 
         /// <summary>The host starts this player's needs for a round.</summary>
@@ -70,7 +70,7 @@ namespace NatureCalls.Network
         private void Update()
         {
             if (!IsSpawned || needs == null) return;
-            if (IsServer && Map.MapRules.Current.Palace) needs.PalaceHolding = palaceHolding.Value;
+            if (IsServer && Map.MapRules.Current.Palace) needs.Holding = holdingMask.Value;
             if (!IsServer) { needs.ApplyShared(SharedUrgency.Value, SharedDisgust.Value, SharedUnwiped.Value, SharedHandsDirty.Value, SharedPaperRequired.Value); needs.ApplyVersusShared(SharedBladder.Value, SharedBowel.Value, SharedComposure.Value, SharedEndurance.Value, SharedVomiting.Value, SharedVomitProgress.Value, SharedComfortBoost.Value, SharedComfort.Value, SharedOutOfControl.Value); }
             else if (Time.time >= nextNeedsUpdate) { nextNeedsUpdate = Time.time + .2f; PublishNeeds(); }
         }

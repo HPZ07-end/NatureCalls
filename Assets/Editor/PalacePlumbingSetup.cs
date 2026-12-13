@@ -23,14 +23,14 @@ namespace NatureCalls.Editor
             PalaceMaintenanceGeometry.Restore(root);
             PalaceBuilder.RestoreMaintenanceFloors();
             var old=root.Find("Plumbing");if(old!=null)Object.DestroyImmediate(old.gameObject);
-            if(root.GetComponent<NatureCalls.Audio.PalaceInteractionAudio>()==null)root.gameObject.AddComponent<NatureCalls.Audio.PalaceInteractionAudio>();
-            var system=new GameObject("Plumbing").transform;system.SetParent(root,false);system.gameObject.AddComponent<PalacePlumbing>();
+            if(root.GetComponent<NatureCalls.Audio.InteractionAudio>()==null)root.gameObject.AddComponent<NatureCalls.Audio.InteractionAudio>();
+            var system=new GameObject("Plumbing").transform;system.SetParent(root,false);system.gameObject.AddComponent<PlumbingSystem>();
             var main=Node(system,"公共主管",null,0,new Vector3(8.8f,.8f,22),8,8);
             var wet=Node(system,"浴室厕所支管",main,1,new Vector3(8.8f,.8f,24.75f),8,6);
             var kitchen=Node(system,"厨房支管",main,1,new Vector3(8.8f,.8f,20),8,6);
-            Port(main,PalacePipeAction.Valve,new Vector3(9,3.9f,21),1);
-            Port(wet,PalacePipeAction.Valve,new Vector3(9,3.9f,24),1);
-            Port(kitchen,PalacePipeAction.Valve,new Vector3(9,3.9f,20),1);
+            Port(main,PipeAction.Valve,new Vector3(9,3.9f,21),1);
+            Port(wet,PipeAction.Valve,new Vector3(9,3.9f,24),1);
+            Port(kitchen,PipeAction.Valve,new Vector3(9,3.9f,20),1);
             foreach(var branch in new[]{wet,kitchen,main})
             {
                 var outer=branch.transform.position;outer.y=2.45f;
@@ -40,14 +40,14 @@ namespace NatureCalls.Editor
                 riser.GetComponent<Renderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Palace/Materials/Copper.mat");
                 var board=Cube(branch.transform,"检修立管背板",new Vector3(8.9f,2.85f,outer.z+.14f),new Vector3(.5f,2.15f,.035f));Object.DestroyImmediate(board.GetComponent<Collider>());
                 board.GetComponent<Renderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Palace/Materials/Walnut.mat");
-                Port(branch,PalacePipeAction.Cover,outer,4);
-                Port(branch,PalacePipeAction.Clear,outer+Vector3.right*.24f,branch==main?12:8,false,true);
-                Port(branch,PalacePipeAction.Cover,branch.transform.position+Vector3.up*.35f,1,true);
-                Port(branch,PalacePipeAction.Clear,branch.transform.position+new Vector3(.24f,.35f,0),branch==main?12:8,true,true);
+                Port(branch,PipeAction.Cover,outer,4);
+                Port(branch,PipeAction.Clear,outer+Vector3.right*.24f,branch==main?12:8,false,true);
+                Port(branch,PipeAction.Cover,branch.transform.position+Vector3.up*.35f,1,true);
+                Port(branch,PipeAction.Clear,branch.transform.position+new Vector3(.24f,.35f,0),branch==main?12:8,true,true);
                 var regulator=Fault(branch,"Regulator",5,RepairToolKind.Wrench);
                 branch.RegulatorRepair=regulator;
                 branch.DrainRepair=Fault(branch,branch==main?"MainDrain":"BranchDrain",branch==main?12:8,RepairToolKind.Plunger);
-                Port(branch,PalacePipeAction.Regulator,outer+Vector3.up*1.45f,5);
+                Port(branch,PipeAction.Regulator,outer+Vector3.up*1.45f,5);
                 Ladder(system,new Vector3(9,1.8f,outer.z-.6f),new Vector3(9,2.5f,outer.z-.6f));
             }
             foreach(var sink in root.GetComponentsInChildren<Sink>())
@@ -55,7 +55,7 @@ namespace NatureCalls.Editor
                 var pos=sink.transform.position;
                 var p=Node(system,"洗手台-"+sink.transform.parent.name,sink.transform.parent.name=="Kitchen"?kitchen:wet,2,pos,2,1.2f);
                 p.SpillPoint.position=pos+new Vector3(0,.95f,.4f);p.InteractionSurface=sink.transform;p.Sink=sink;p.Tap=sink.SupplySwitch;sink.Plumbing=p;
-                var visual=new GameObject("Basin water");visual.transform.SetParent(p.transform,false);visual.transform.position=pos+Vector3.up*.8f;visual.AddComponent<PalacePipeView>().Pipe=p;
+                var visual=new GameObject("Basin water");visual.transform.SetParent(p.transform,false);visual.transform.position=pos+Vector3.up*.8f;visual.AddComponent<PipeView>().Pipe=p;
                 p.InletRepair=sink.GetComponentInChildren<RepairPoint>();if(p.InletRepair!=null)p.InletRepair.AffectedSink=sink;Bind(p,p.InletRepair);
                 FixturePorts(p,pos+new Vector3(.5f,.65f,0));
             }
@@ -68,15 +68,15 @@ namespace NatureCalls.Editor
                 p.FloatRepair=points.FirstOrDefault(x=>x.name=="WaterTankPoint");
                 foreach(var r in points){r.AffectedToilet=t;Bind(p,r);}
                 p.InletRepair=Fault(p,"Inlet",5,RepairToolKind.Wrench);
-                Port(p,PalacePipeAction.Handle,t.transform.position+new Vector3(.3f,.9f,0),5);
-                Port(p,PalacePipeAction.Inspect,t.AimPoint,1);
+                Port(p,PipeAction.Handle,t.transform.position+new Vector3(.3f,.9f,0),5);
+                Port(p,PipeAction.Inspect,t.AimPoint,1);
                 FixturePorts(p,t.transform.position+new Vector3(-.55f,.65f,0));
-                Port(p,PalacePipeAction.Cover,new Vector3(8.65f,2.7f,24.75f),4);
-                Port(p,PalacePipeAction.Float,new Vector3(8.65f,2.7f,25),2,false,true);
-                Port(p,PalacePipeAction.Float,new Vector3(8.65f,1.15f,24.75f),2,true);
+                Port(p,PipeAction.Cover,new Vector3(8.65f,2.7f,24.75f),4);
+                Port(p,PipeAction.Float,new Vector3(8.65f,2.7f,25),2,false,true);
+                Port(p,PipeAction.Float,new Vector3(8.65f,1.15f,24.75f),2,true);
             }
             var bath=root.GetComponentsInChildren<Transform>().First(t=>t.name=="Bath" && t.parent.name=="Bathroom");
-            var b=Node(system,"浴缸局部管",wet,2,bath.position,20,2);b.SpillPoint.position=bath.position+new Vector3(0,.35f,.5f);b.InteractionSurface=bath;b.Bath=true;bath.GetComponent<FurnitureSeat>().BathPipe=b;var bathVisual=new GameObject("Bath water");bathVisual.transform.SetParent(b.transform,false);bathVisual.transform.position=bath.position+Vector3.up*.25f;var bv=bathVisual.AddComponent<PalacePipeView>();bv.Pipe=b;bv.BasinSize=new Vector3(1,.3f,1.7f);
+            var b=Node(system,"浴缸局部管",wet,2,bath.position,20,2);b.SpillPoint.position=bath.position+new Vector3(0,.35f,.5f);b.InteractionSurface=bath;b.Bath=true;bath.GetComponent<FurnitureSeat>().BathPipe=b;var bathVisual=new GameObject("Bath water");bathVisual.transform.SetParent(b.transform,false);bathVisual.transform.position=bath.position+Vector3.up*.25f;var bv=bathVisual.AddComponent<PipeView>();bv.Pipe=b;bv.BasinSize=new Vector3(1,.3f,1.7f);
             
             var tapObject=new GameObject("浴缸水龙头");tapObject.transform.SetParent(system,false);tapObject.transform.position=bath.position+new Vector3(-.5f,.7f,0);
             var tapShape=tapObject.AddComponent<BoxCollider>();tapShape.size=Vector3.one*.16f;tapShape.isTrigger=true;
@@ -86,14 +86,14 @@ namespace NatureCalls.Editor
             Passage(system);
             PalaceMaintenanceGeometry.Prune(root);AssetDatabase.SaveAssets();EditorSceneManager.SaveScene(scene);Preview(system);SurfacePreview("corridor-floor",new Vector3(9.65f,3.25f,22.3f),new Vector3(9,1.9f,26.4f));SurfacePreview("toilet-panel",new Vector3(6.7f,2.9f,26.2f),new Vector3(7.95f,2.15f,26.2f));Automation.Validate();Debug.Log("PALACE_PLUMBING_OK");
         }
-        private static PalacePipe Node(Transform root,string name,PalacePipe parent,int level,Vector3 pos,float capacity,float rate)
+        private static PipeNode Node(Transform root,string name,PipeNode parent,int level,Vector3 pos,float capacity,float rate)
         {
             var go=new GameObject(name);go.transform.SetParent(root,false);go.transform.position=pos;
-            var p=go.AddComponent<PalacePipe>();p.Parent=parent;p.Level=level;p.Capacity=capacity;p.DrainRate=rate;
+            var p=go.AddComponent<PipeNode>();p.Parent=parent;p.Level=level;p.Capacity=capacity;p.DrainRate=rate;
             var spill=new GameObject("溢出口").transform;spill.SetParent(go.transform,false);spill.position=pos+new Vector3(0,.03f,.7f);p.SpillPoint=spill;
             return p;
         }
-        private static RepairPoint Fault(PalacePipe p,string name,float seconds,RepairToolKind tool)
+        private static RepairPoint Fault(PipeNode p,string name,float seconds,RepairToolKind tool)
         {
             string path="Assets/Settings/Repair/Plumbing-"+name+".asset";
             var config=AssetDatabase.LoadAssetAtPath<RepairConfig>(path);
@@ -103,18 +103,18 @@ namespace NatureCalls.Editor
             // Hidden fault source: visible service controls provide the interaction and server checks.
             point.HitArea.enabled=false;Bind(p,point);return point;
         }
-        private static void Bind(PalacePipe p,RepairPoint r){if(r==null)return;r.Plumbing=p;EditorUtility.SetDirty(r);}
-        private static void FixturePorts(PalacePipe p,Vector3 at)
+        private static void Bind(PipeNode p,RepairPoint r){if(r==null)return;r.Plumbing=p;EditorUtility.SetDirty(r);}
+        private static void FixturePorts(PipeNode p,Vector3 at)
         {
-            Port(p,PalacePipeAction.Valve,at,1);
-            Port(p,PalacePipeAction.Inlet,at+Vector3.up*.2f,5);
-            if(p.Toilet==null){Port(p,PalacePipeAction.DrainStopper,at+Vector3.forward*.25f,1);Port(p,PalacePipeAction.Filter,at+Vector3.right*.25f,2);}
+            Port(p,PipeAction.Valve,at,1);
+            Port(p,PipeAction.Inlet,at+Vector3.up*.2f,5);
+            if(p.Toilet==null){Port(p,PipeAction.DrainStopper,at+Vector3.forward*.25f,1);Port(p,PipeAction.Filter,at+Vector3.right*.25f,2);}
         }
-        private static PalacePipeControl Port(PalacePipe p,PalacePipeAction action,Vector3 at,float seconds,bool inside=false,bool cover=false)
+        private static PipeControl Port(PipeNode p,PipeAction action,Vector3 at,float seconds,bool inside=false,bool cover=false)
         {
             var go=new GameObject((inside?"内部":"外部")+action);go.transform.SetParent(p.transform,false);go.transform.position=at;
             var shape=go.AddComponent<BoxCollider>();shape.size=Vector3.one*.18f;shape.isTrigger=true;
-            var c=go.AddComponent<PalacePipeControl>();c.Pipe=p;c.Action=action;c.Duration=seconds;c.Internal=inside;c.NeedsCover=cover;c.Shape=go.GetComponent<Collider>();c.Shape.isTrigger=true;
+            var c=go.AddComponent<PipeControl>();c.Pipe=p;c.Action=action;c.Duration=seconds;c.Internal=inside;c.NeedsCover=cover;c.Shape=go.GetComponent<Collider>();c.Shape.isTrigger=true;
             return c;
         }
         private static GameObject Cube(Transform parent,string name,Vector3 position,Vector3 size)
@@ -179,19 +179,19 @@ namespace NatureCalls.Editor
         }
         private static void Preview(Transform root)
         {
-            System.IO.Directory.CreateDirectory("Artifacts/PalacePlumbing");
+            System.IO.Directory.CreateDirectory("Artifacts/PlumbingSystem");
             var hidden=Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r=>r.enabled && (!r.transform.IsChildOf(root)||r.name.Contains("顶板"))).ToArray();
             foreach(var r in hidden)r.enabled=false;
             var go=new GameObject("Maintenance preview");var camera=go.AddComponent<UnityEngine.Camera>();camera.transform.position=new Vector3(3.4f,12,23);camera.transform.LookAt(new Vector3(3.4f,.8f,23));camera.orthographic=true;camera.orthographicSize=7.5f;camera.backgroundColor=new Color(.08f,.09f,.11f);camera.clearFlags=CameraClearFlags.SolidColor;
             var target=RenderTexture.GetTemporary(1200,800,24);var previous=RenderTexture.active;
-            try{camera.targetTexture=target;camera.Render();RenderTexture.active=target;var image=new Texture2D(1200,800,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1200,800),0,0);image.Apply();System.IO.File.WriteAllBytes("Artifacts/PalacePlumbing/maintenance-layout.png",image.EncodeToPNG());Object.DestroyImmediate(image);}
+            try{camera.targetTexture=target;camera.Render();RenderTexture.active=target;var image=new Texture2D(1200,800,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1200,800),0,0);image.Apply();System.IO.File.WriteAllBytes("Artifacts/PlumbingSystem/maintenance-layout.png",image.EncodeToPNG());Object.DestroyImmediate(image);}
             finally{RenderTexture.active=previous;camera.targetTexture=null;RenderTexture.ReleaseTemporary(target);Object.DestroyImmediate(go);foreach(var r in hidden)if(r!=null)r.enabled=true;}
         }
         private static void SurfacePreview(string name,Vector3 eye,Vector3 at)
         {
             var go=new GameObject("Surface preview");var camera=go.AddComponent<UnityEngine.Camera>();camera.transform.position=eye;camera.transform.LookAt(at);camera.nearClipPlane=.03f;camera.fieldOfView=70;
             var target=RenderTexture.GetTemporary(1200,800,24);var previous=RenderTexture.active;
-            try{camera.targetTexture=target;camera.Render();RenderTexture.active=target;var image=new Texture2D(1200,800,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1200,800),0,0);image.Apply();System.IO.File.WriteAllBytes("Artifacts/PalacePlumbing/"+name+".png",image.EncodeToPNG());Object.DestroyImmediate(image);}
+            try{camera.targetTexture=target;camera.Render();RenderTexture.active=target;var image=new Texture2D(1200,800,TextureFormat.RGB24,false);image.ReadPixels(new Rect(0,0,1200,800),0,0);image.Apply();System.IO.File.WriteAllBytes("Artifacts/PlumbingSystem/"+name+".png",image.EncodeToPNG());Object.DestroyImmediate(image);}
             finally{RenderTexture.active=previous;camera.targetTexture=null;RenderTexture.ReleaseTemporary(target);Object.DestroyImmediate(go);}
         }
         private static Transform Mark(Transform parent,Vector3 at){var t=new GameObject("Landing").transform;t.SetParent(parent,false);t.position=at;return t;}

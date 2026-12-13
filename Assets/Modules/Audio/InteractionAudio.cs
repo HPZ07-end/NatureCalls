@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NatureCalls.Facility;
 using NatureCalls.Map;
 using NatureCalls.Player;
@@ -7,7 +8,7 @@ using UnityEngine;
 namespace NatureCalls.Audio
 {
     /// <summary>Sound follows committed shared state. Repeated snapshots and initial state are silent.</summary>
-    public sealed class PalaceInteractionAudio : MonoBehaviour
+    public sealed class InteractionAudio : MonoBehaviour
     {
         public enum Cue { Cabinet, Flush, Pickup, Observer, Door, Murmur }
         private readonly Dictionary<HingedContainer,bool> cabinets=new();
@@ -22,11 +23,14 @@ namespace NatureCalls.Audio
         private Item[] itemKeys=System.Array.Empty<Item>();
         private PalaceRound round;
         private int visits;
+        private T[] SceneComponents<T>(bool inactive) where T : Component =>
+            gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>(inactive)).ToArray();
+
         private void Start()
         {
             if(!MapRules.Current.InteractionAudio || Core.RuntimeMode.Dedicated){enabled=false;return;}
             round=GetComponent<PalaceRound>();visits=round!=null?round.VisitsStarted:0;
-            cabinetKeys=GetComponentsInChildren<HingedContainer>(true);doorKeys=GetComponentsInChildren<Door>(true);toiletKeys=GetComponentsInChildren<Toilet>(true);itemKeys=GetComponentsInChildren<Item>(true);
+            cabinetKeys=SceneComponents<HingedContainer>(true);doorKeys=SceneComponents<Door>(true);toiletKeys=SceneComponents<Toilet>(true);itemKeys=SceneComponents<Item>(true);
             foreach(var c in cabinetKeys)cabinets[c]=c.IsOpen;
             foreach(var d in doorKeys)doors[d]=d.IsOpen;
             foreach(var t in toiletKeys)toilets[t]=t.FlushCount;

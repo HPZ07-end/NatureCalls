@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace NatureCalls.Player
 {
-    internal sealed class PalaceClothing
+    internal sealed class Clothing
     {
         private SkinnedMeshRenderer source, legs, trousers;
         private Mesh original, bodyMesh, legMesh, pantsMesh;

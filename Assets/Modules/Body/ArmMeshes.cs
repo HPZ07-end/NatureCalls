@@ -4,7 +4,7 @@ using UnityEngine;
 namespace NatureCalls.Player
 {
     // Keep the arm triangles on their own renderer so the same skinned arms draw in the view and in mirrors.
-    internal sealed class PalaceArmMeshes
+    internal sealed class ArmMeshes
     {
         private SkinnedMeshRenderer source;
         private Mesh original, bodyMesh, armMesh;

@@ -35,8 +35,8 @@ namespace NatureCalls.Player
             return animator.GetComponentsInChildren<Transform>(true).FirstOrDefault(t=>t.name==name);
         }
         public Renderer OutfitRenderer { get; private set; }
-        public Renderer PalaceArms => palaceMeshes.Arms;
-        private readonly PalaceArmMeshes palaceMeshes = new();
+        public Renderer Arms => armMeshes.Arms;
+        private readonly ArmMeshes armMeshes = new();
         private Limb leftArm, rightArm, leftLeg, rightLeg;
         private readonly RaycastHit[] footHits = new RaycastHit[8];
         private int walkingFoot;
@@ -69,13 +69,13 @@ namespace NatureCalls.Player
         private Color tint;
         private bool hasTint;
         private bool remoteAirborne;
-        public bool PalacePantsLowered { get; private set; }
-        private readonly PalaceClothing clothing = new();
+        public bool PantsLowered { get; private set; }
+        private readonly Clothing clothing = new();
         private float pantsAmount, crouchAmount;
-        public float PalacePantsAmount => pantsAmount;
-        public Renderer PalaceLegs => clothing.Legs;
-        public Renderer PalaceTrousers => clothing.Trousers;
-        public float PalaceCrouchAmount => crouchAmount;
+        public float PantsAmount => pantsAmount;
+        public Renderer Legs => clothing.Legs;
+        public Renderer Trousers => clothing.Trousers;
+        public float CrouchAmount => crouchAmount;
 
         private void Awake()
         {
@@ -126,9 +126,9 @@ namespace NatureCalls.Player
                 (left, right) = (right, left);
         }
 
-        internal Transform GetPalaceHandBone(bool left) => (left ? leftArm : rightArm).End;
+        internal Transform GetHandBone(bool left) => (left ? leftArm : rightArm).End;
 
-        internal bool TryGetPalaceArm(bool left, out Vector3 shoulder, out float length)
+        internal bool TryGetArm(bool left, out Vector3 shoulder, out float length)
         {
             var arm = left ? leftArm : rightArm;
             shoulder = arm.Valid ? arm.Upper.position : Vector3.zero;
@@ -136,8 +136,8 @@ namespace NatureCalls.Player
             return length > .12f;
         }
 
-        public void LowerPalacePants() => SetPalacePants(true);
-        public void SetPalacePants(bool lowered) => PalacePantsLowered = lowered;
+        public void LowerPants() => SetPants(true);
+        public void SetPants(bool lowered) => PantsLowered = lowered;
 
         public void PlayReach()
         {
@@ -177,20 +177,20 @@ namespace NatureCalls.Player
                 var skin = OutfitRenderer as SkinnedMeshRenderer;
                 if (clothing.Legs == null || skin != clothing.Legs.transform.parent.GetComponent<SkinnedMeshRenderer>())
                 {
-                    palaceMeshes.Clear();
+                    armMeshes.Clear();
                     clothing.Bind(skin, leftLeg.Upper, rightLeg.Upper, leftLeg.End, rightLeg.End);
                 }
-                AnimatePalaceCrouch(dt);
+                AnimateCrouch(dt);
             }
             if (palaceLocal)
             {
-                palaceMeshes.SetSource(OutfitRenderer as SkinnedMeshRenderer, leftArm.Upper, rightArm.Upper);
-                if (input.TryGetPalaceHandPose(true, out var left)) PoseHand(leftArm, left, -1);
-                if (input.TryGetPalaceHandPose(false, out var right)) PoseHand(rightArm, right, 1);
-                AnimatePalaceStep(dt);
+                armMeshes.SetSource(OutfitRenderer as SkinnedMeshRenderer, leftArm.Upper, rightArm.Upper);
+                if (input.TryGetHandPose(true, out var left)) PoseHand(leftArm, left, -1);
+                if (input.TryGetHandPose(false, out var right)) PoseHand(rightArm, right, 1);
+                AnimateStep(dt);
             }
-            else if (palaceMeshes.Arms != null) palaceMeshes.Clear();
-            if (palace) { if (Map.MapRules.Current.Clothing) AnimatePalacePants(dt); AnimatePalaceGait(); }
+            else if (armMeshes.Arms != null) armMeshes.Clear();
+            if (palace) { if (Map.MapRules.Current.Clothing) AnimatePants(dt); AnimateGait(); }
         }
 
         // Furniture applies its pelvis offset after the base character animation.
@@ -198,15 +198,15 @@ namespace NatureCalls.Player
         internal void RefreshSeatedHands()
         {
             if(input==null || !movement.Controlled || !Map.MapRules.Current.Gait || pantsAmount>0 && pantsAmount<1)return;
-            if(input.TryGetPalaceHandPose(true,out var left))PoseHand(leftArm,left,-1);
-            if(input.TryGetPalaceHandPose(false,out var right))PoseHand(rightArm,right,1);
+            if(input.TryGetHandPose(true,out var left))PoseHand(leftArm,left,-1);
+            if(input.TryGetHandPose(false,out var right))PoseHand(rightArm,right,1);
         }
 
         private Quaternion gaitRotation = Quaternion.identity;
         private readonly Collider[] gaitObstacles = new Collider[24];
-        private void AnimatePalaceGait()
+        private void AnimateGait()
         {
-            var gait = GetComponent<PalaceGait>();
+            var gait = GetComponent<Gait>();
             body.localRotation = body.localRotation * Quaternion.Inverse(gaitRotation);
             float lean = gait != null ? gait.Lean : 0;
             float angle = -lean * (gait != null && gait.Falling ? 78 : 15);
@@ -236,7 +236,7 @@ namespace NatureCalls.Player
             }
         }
 
-        private void AnimatePalaceStep(float seconds)
+        private void AnimateStep(float seconds)
         {
             if (!leftLeg.Valid || !rightLeg.Valid || movement.Airborne || posture.State != PostureState.Standing)
             {
@@ -244,7 +244,7 @@ namespace NatureCalls.Player
                 weightShift = walkingBlend = 0;
                 return;
             }
-            if (!input.TryGetPalaceFoot(out int foot, out var reach, out float lift, out bool planted))
+            if (!input.TryGetFoot(out int foot, out var reach, out float lift, out bool planted))
             {
                 walkingFoot = 0;
                 weightShift = Mathf.MoveTowards(weightShift, 0, seconds * .55f);
@@ -320,7 +320,7 @@ namespace NatureCalls.Player
             return target;
         }
 
-        private void AnimatePalaceCrouch(float seconds)
+        private void AnimateCrouch(float seconds)
         {
             crouchAmount = Mathf.MoveTowards(crouchAmount, posture.IsSquatting ? 1 : 0, seconds / .28f);
             if (!leftLeg.Valid || !rightLeg.Valid || crouchAmount <= 0) return;
@@ -338,9 +338,9 @@ namespace NatureCalls.Player
             rightLeg.End.rotation = rightRotation;
         }
 
-        private void AnimatePalacePants(float seconds)
+        private void AnimatePants(float seconds)
         {
-            pantsAmount = Mathf.MoveTowards(pantsAmount, PalacePantsLowered ? 1 : 0, seconds / .65f);
+            pantsAmount = Mathf.MoveTowards(pantsAmount, PantsLowered ? 1 : 0, seconds / .65f);
             clothing.Animate(Mathf.SmoothStep(0, 1, pantsAmount));
             if (pantsAmount <= 0 || pantsAmount >= 1 || !leftLeg.Valid || !rightLeg.Valid) return;
             var left = Vector3.Lerp(leftLeg.Upper.position, leftLeg.End.position, pantsAmount);
@@ -351,7 +351,7 @@ namespace NatureCalls.Player
 
         private void OnDestroy()
         {
-            palaceMeshes.Clear();
+            armMeshes.Clear();
             clothing.Clear();
         }
 
@@ -406,7 +406,7 @@ namespace NatureCalls.Player
             {
                 // Slot 1 uses a grayscale brush atlas for the recolorable cloth.
                 OutfitRenderer.SetPropertyBlock(tintBlock, 1);
-                if (palaceMeshes.Arms != null) palaceMeshes.Arms.SetPropertyBlock(tintBlock, 1);
+                if (armMeshes.Arms != null) armMeshes.Arms.SetPropertyBlock(tintBlock, 1);
                 return;
             }
             // Legacy primitive player used by the standalone map builder.

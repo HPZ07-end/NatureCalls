@@ -4,13 +4,13 @@ using UnityEngine;
 
 namespace NatureCalls.UI
 {
-    public sealed class PalaceToiletDetails : MonoBehaviour
+    public sealed class ToiletDetails : MonoBehaviour
     {
         public Toilet Selected {get;private set;}
-        public static bool IsSelected(Toilet toilet,Movement player)=>player!=null && player.GetComponent<PalaceToiletDetails>()?.Selected==toilet;
+        public static bool IsSelected(Toilet toilet,Movement player)=>player!=null && player.GetComponent<ToiletDetails>()?.Selected==toilet;
         public static void Show(Toilet toilet,Movement player)
         {
-            var view=player.GetComponent<PalaceToiletDetails>()??player.gameObject.AddComponent<PalaceToiletDetails>();view.Selected=toilet;
+            var view=player.GetComponent<ToiletDetails>()??player.gameObject.AddComponent<ToiletDetails>();view.Selected=toilet;
         }
         private void LateUpdate()
         {
@@ -19,7 +19,7 @@ namespace NatureCalls.UI
             var input=GetComponent<NatureCalls.Input.PlayerInput>();
             if(!p.Controlled || p.IsTraversing || Item.FindCarriedBy(p) is PaperRoll || Map.PalaceRound.Current?.Ended==true ||
                 Vector3.Distance(p.transform.position,Selected.transform.position)>2 ||
-                input!=null && (input.PalaceHandTarget(true) is Item || input.PalaceHandTarget(false) is Item))Selected=null;
+                input!=null && (input.HandTarget(true) is Item || input.HandTarget(false) is Item))Selected=null;
         }
         public void Close()=>Selected=null;
         private void OnGUI()
