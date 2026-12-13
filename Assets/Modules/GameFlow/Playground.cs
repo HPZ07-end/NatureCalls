@@ -26,6 +26,7 @@ namespace NatureCalls.Map
         {
             MapRules.Bind(gameObject.scene);
             FixtureSetup.Install(this);
+            UI.Hud.Attach(this);
             MessSinkRegistry.Register(this);
             stableToilets = FindObjectsByType<Toilet>(FindObjectsSortMode.None).OrderBy(t => StablePath(t.transform), System.StringComparer.Ordinal).ToArray();
             droppingPool = CreateDroppingPool();
@@ -35,7 +36,7 @@ namespace NatureCalls.Map
                 if (Camera != null) Camera.gameObject.SetActive(false);
             }
         }
-        private void OnDestroy() { MapRules.Unbind(gameObject.scene); MessSinkRegistry.Unregister(this); }
+        private void OnDestroy() { UI.Hud.Detach(this); MapRules.Unbind(gameObject.scene); MessSinkRegistry.Unregister(this); }
         public int ToiletIndex(Toilet toilet) => System.Array.IndexOf(stableToilets, toilet);
         private static string StablePath(Transform node)
         {
@@ -64,7 +65,7 @@ namespace NatureCalls.Map
         {
             var needs = Match.Mode == MatchMode.Offline && OfflinePlayer != null ? OfflinePlayer.GetComponent<PlayerNeeds>() : null;
             if (Map.MapRules.Current.Versus && Match.Mode == MatchMode.Offline) Match.SetTidiness(MatchRules.Tidiness(DirtField.Total()));
-            Match.TickOfflineRound();
+            Match.Tick(Time.deltaTime);
         }
 
         public int DroppingCount => messes.Count(mess => mess != null && mess.Kind == MessKind.Dropping);

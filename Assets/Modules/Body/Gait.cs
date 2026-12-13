@@ -13,7 +13,7 @@ namespace NatureCalls.Player
         public float Lean => Falling ? FallSide * FallAmount : (FallSide == 0 ? 1 : FallSide) * Mathf.InverseLerp(30, 100, Mathf.Abs(Balance));
         public string Prompt => Falling ? (FallSeconds >= 1.05f ? "正在起身 · 需要上方净空" : "失去平衡！")
             : Mathf.Abs(Balance) >= 60 ? "步态不稳 · 保持左右迈步节奏，或松键站稳" : "";
-        public bool Eligible => Map.MapRules.Current.Gait && Map.PalaceRound.Current?.Ended != true &&
+        public bool Eligible => Map.MapRules.Current.Gait && !NatureCalls.Map.Match.Frozen &&
             GetComponent<Posture>().State == PostureState.Standing && !GetComponent<Movement>().IsTraversing &&
             !GetComponent<Movement>().Immobile && !GetComponent<Movement>().Airborne && GetComponent<PlayerNeeds>()?.Toileting != true;
         public void Tick(int sample, bool eligible, bool allReleased, float seconds)

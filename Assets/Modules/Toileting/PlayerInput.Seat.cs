@@ -72,7 +72,7 @@ namespace NatureCalls.Input
 
         public static bool CanBeginToileting(Movement player, Toilet target, bool urine, float? lookPitch = null)
         {
-            if (!Map.MapRules.Current.Full || PalaceRound.Current?.Ended == true || player == null || target == null ||
+            if (!Map.MapRules.Current.Full || NatureCalls.Map.Match.Frozen || player == null || target == null ||
                 player.IsTraversing || player.Immobile || player.Airborne || target.IsBroken || target.IsBackflow ||
                 !target.Contains(player) || !target.CanSeat(player) || player.GetComponent<PlayerNeeds>()?.Vomiting == true ||
                 Map.MapRules.Current.Clothing && player.GetComponent<PlayerAppearance>() is not { PantsLowered: true } ||

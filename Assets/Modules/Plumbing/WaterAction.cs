@@ -4,7 +4,7 @@ namespace NatureCalls.Facility
 {
     public static class WaterAction
     {
-        public static bool CanHold(IInteractable target, InteractionContext context) => Map.MapRules.Current.Network && Map.PalaceRound.Current?.Ended != true &&
+        public static bool CanHold(IInteractable target, InteractionContext context) => Map.MapRules.Current.Network && !NatureCalls.Map.Match.Frozen &&
             context.Player != null && !context.Busy && context.Player.GetComponent<PlayerNeeds>()?.Vomiting != true && target != null && target.CanInteract(context) &&
             (target is ToiletFlushButton || Item.FindCarriedBy(context.Player) is Bucket && (target is Sink || target is Toilet { LidOpen: true }));
         public static void Advance(IInteractable target, InteractionContext context, float seconds)

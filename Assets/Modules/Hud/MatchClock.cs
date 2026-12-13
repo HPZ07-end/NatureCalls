@@ -12,6 +12,9 @@ namespace NatureCalls.UI
     /// </summary>
     public sealed class MatchClock : MonoBehaviour
     {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Register() => Hud.Register<MatchClock>(rules => rules.Versus);
+
         [SerializeField] private Text label;
 
         public static double Remaining => Match.Mode == MatchMode.Networked
@@ -20,7 +23,9 @@ namespace NatureCalls.UI
 
         private void Update()
         {
-            if(Map.MapRules.Current.Palace){label.enabled=false;return;}
+            if (!Hud.Visible<MatchClock>()) { label.enabled = false; return; }
+            if (!TryGetComponent<CanvasGroup>(out var group)) group = gameObject.AddComponent<CanvasGroup>();
+            group.alpha = Hud.ShowBars ? 1 : 0;
             var remaining = Remaining;
             label.enabled = remaining >= 0;
             if (remaining >= 0) label.text = "剩余时间  " + RoundClock.Format(remaining);

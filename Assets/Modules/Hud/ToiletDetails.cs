@@ -17,7 +17,7 @@ namespace NatureCalls.UI
             var p=GetComponent<Movement>();
             if(Selected==null)return;
             var input=GetComponent<NatureCalls.Input.PlayerInput>();
-            if(!p.Controlled || p.IsTraversing || Item.FindCarriedBy(p) is PaperRoll || Map.PalaceRound.Current?.Ended==true ||
+            if(!p.Controlled || p.IsTraversing || Item.FindCarriedBy(p) is PaperRoll || NatureCalls.Map.Match.Frozen ||
                 Vector3.Distance(p.transform.position,Selected.transform.position)>2 ||
                 input!=null && (input.HandTarget(true) is Item || input.HandTarget(false) is Item))Selected=null;
         }

@@ -9,6 +9,9 @@ namespace NatureCalls.UI
     /// <summary>Map HUD bars for the local player's Urgency and Disgust (layout in MatchHud.prefab).</summary>
     public sealed class NeedsView : MonoBehaviour
     {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Register() => Hud.Register<NeedsView>(rules => !rules.Palace && Hud.ShowBars);
+
         /// <summary>Hides only the legacy urgency/disgust bars (the versus HUD replaces them).</summary>
         public void SetBarsHidden(bool hidden)
         {
@@ -28,8 +31,9 @@ namespace NatureCalls.UI
 
         private void Update()
         {
-            if(Map.MapRules.Current.Palace){SetBarsHidden(true);return;}
-            if (world == null) world = FindFirstObjectByType<Playground>();
+            SetBarsHidden(!Hud.Visible<NeedsView>());
+            if (!Hud.Visible<NeedsView>()) return;
+            if (world == null) world = Hud.World;
             var target = world != null && world.Camera != null ? world.Camera.Target : null;
             var needs = target != null ? target.GetComponent<PlayerNeeds>() : null;
             var urgency = needs != null ? needs.Urgency : 0;

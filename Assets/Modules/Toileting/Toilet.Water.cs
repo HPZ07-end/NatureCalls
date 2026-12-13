@@ -44,7 +44,7 @@ namespace NatureCalls.Facility
                 }
             }
             TickSeat();
-            if (waterAuthority && Map.MapRules.Current.Network && Map.PalaceRound.Current?.Ended != true && Plumbing == null && !IsBroken && (pipe == null || pipe.HasSupply)) Water.Refill(Time.deltaTime);
+            if (waterAuthority && Map.MapRules.Current.Network && !NatureCalls.Map.Match.Frozen && Plumbing == null && !IsBroken && (pipe == null || pipe.HasSupply)) Water.Refill(Time.deltaTime);
         }
 
         /// <summary>统一管网补水到账后同步水箱刻度；容器存水由 PlumbingNetwork 记账。</summary>
@@ -56,7 +56,7 @@ namespace NatureCalls.Facility
 
         public bool Flush(float held)
         {
-            if (!waterAuthority || !Map.MapRules.Current.Network || Map.PalaceRound.Current?.Ended == true || IsBroken || Plumbing != null && Plumbing.HandleFault) return false;
+            if (!waterAuthority || !Map.MapRules.Current.Network || NatureCalls.Map.Match.Frozen || IsBroken || Plumbing != null && Plumbing.HandleFault) return false;
             PlumbingNetwork network=Network;
             if(Plumbing!=null && Pipe!=null) Water.Load=Pipe.Load;
             float before=Water.Tank+Water.Extra;
@@ -117,7 +117,7 @@ namespace NatureCalls.Facility
 
         public bool Plunge(Movement player)
         {
-            if (!waterAuthority || !Map.MapRules.Current.Network || Map.PalaceRound.Current?.Ended == true || !Water.Blocked || Item.FindCarriedBy(player) is not Plunger ||
+            if (!waterAuthority || !Map.MapRules.Current.Network || NatureCalls.Map.Match.Frozen || !Water.Blocked || Item.FindCarriedBy(player) is not Plunger ||
                 !Interaction.InReach(player, transform) || Time.time - lastStroke < .65f) return false;
             lastStroke = Time.time;
             if (++plungerStrokes >= 4)

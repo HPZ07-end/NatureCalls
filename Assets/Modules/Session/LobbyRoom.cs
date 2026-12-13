@@ -282,15 +282,18 @@ namespace NatureCalls.Network
                 player.GetComponent<NetworkObject>().SpawnAsPlayerObject(member.ClientId, true);
             }
             // The global round clock and everyone's needs start once everyone is on the map.
-            if(Map.MapRules.Current.Palace)
+            RoundEndTime.Value = Match.BeginRound(NetworkManager.ServerTime.Time, RevealDurationSeconds, CleanupDurationSeconds);
+            if (RoundEndTime.Value < 0) return;
+            if (MapRules.Current.Palace)
             {
-                RoundEndTime.Value=NetworkManager.ServerTime.Time+PalaceRound.Duration;
-                VersusPhase.Value=MatchPhase.Playing;VersusElapsed.Value=0;Roles.Clear();nextRandomEvent=-1;
-                foreach(var member in Members)Roles.Add(new MatchRoleEntry{ClientId=member.ClientId,Role=PlayerRole.Keeper});
-                foreach(var player in FindObjectsByType<NeedsSync>(FindObjectsSortMode.None))player.BeginNeeds();
-                PalaceRound.Current.BeginRound();return;
+                VersusPhase.Value = MatchPhase.Playing;
+                VersusElapsed.Value = 0;
+                Roles.Clear();
+                nextRandomEvent = -1;
+                foreach (var member in Members) Roles.Add(new MatchRoleEntry { ClientId = member.ClientId, Role = PlayerRole.Keeper });
+                foreach (var player in FindObjectsByType<NeedsSync>(FindObjectsSortMode.None)) player.BeginNeeds();
+                return;
             }
-            RoundEndTime.Value = NetworkManager.ServerTime.Time + RevealDurationSeconds + Match.RoundSeconds + CleanupDurationSeconds;
             VersusPhase.Value = MatchPhase.Reveal; VersusElapsed.Value = 0; VersusTidiness.Value = 100; nextRandomEvent = NetworkManager.ServerTime.Time + UnityEngine.Random.Range(MatchRules.RandomEventMinSeconds, MatchRules.RandomEventMaxSeconds);
             Roles.Clear();
             var saboteur = (MatchDirector.ForceSaboteur || MatchDirector.CommandLineSaboteur) ? Members[0].ClientId : Members[UnityEngine.Random.Range(0, Members.Count)].ClientId;
@@ -303,10 +306,16 @@ namespace NatureCalls.Network
             if (IsServer && Phase.Value == LobbyPhase.Departing && Time.unscaledTime > departureDeadline)
             { EndRound("转场等待超时，已返回准备房，请重试。"); return; }
             if (Phase.Value != LobbyPhase.InGame) return;
-            if(Map.MapRules.Current.Palace)
+            if (MapRules.Current.Round == RoundMode.None) return;
+            if (MapRules.Current.Palace)
             {
                 if(IsServer && PalaceRound.Current.Phase!=PalaceRoundPhase.Waiting)
-                {VersusElapsed.Value=PalaceRound.Current.Elapsed;VersusPhase.Value=PalaceRound.Current.Ended?MatchPhase.Ended:MatchPhase.Playing;}
+                {
+                    VersusElapsed.Value = PalaceRound.Current.Elapsed;
+                    var published = VersusPhase.Value;
+                    Match.Evaluate(VersusElapsed.Value, 100, false, ref published);
+                    VersusPhase.Value = published;
+                }
                 return;
             }
             ApplyPublishedMatch();
@@ -316,12 +325,14 @@ namespace NatureCalls.Network
             var now = NetworkManager.ServerTime.Time;
             var elapsed = now - (RoundEndTime.Value - (RevealDurationSeconds + Match.RoundSeconds + CleanupDurationSeconds));
             VersusElapsed.Value = System.Math.Max(0, elapsed - RevealDurationSeconds);
-            if (VersusPhase.Value == MatchPhase.Reveal && elapsed >= RevealDurationSeconds) VersusPhase.Value = MatchPhase.Playing;
             if (nextRandomEvent > 0 && Map.MapRules.Current.RandomEvents && now >= nextRandomEvent) { PublishRandomEvent(); nextRandomEvent = now + UnityEngine.Random.Range(MatchRules.RandomEventMinSeconds, MatchRules.RandomEventMaxSeconds); }
             var dirt = NatureCalls.Facility.DirtField.Total();
             VersusTidiness.Value = MatchRules.Tidiness(dirt);
-            if (VersusPhase.Value == MatchPhase.Playing && VersusTidiness.Value <= 0) { BeginSettlement(MatchWinner.Saboteur, "干净值归零，捣蛋者获胜。"); return; }
-            if (VersusPhase.Value != MatchPhase.Ended && RoundClock.IsOver(RoundEndTime.Value, now)) BeginSettlement(MatchWinner.Keepers, "收尾完成，保洁队获胜。");
+            var phase = VersusPhase.Value;
+            var winner = Match.Evaluate(elapsed - RevealDurationSeconds, VersusTidiness.Value, RoundClock.IsOver(RoundEndTime.Value, now), ref phase);
+            VersusPhase.Value = phase;
+            if (winner == MatchWinner.Saboteur) { BeginSettlement(MatchWinner.Saboteur, "干净值归零，捣蛋者获胜。"); return; }
+            if (winner == MatchWinner.Keepers) BeginSettlement(MatchWinner.Keepers, "收尾完成，保洁队获胜。");
         }
 
         private void PublishRandomEvent()
@@ -352,7 +363,7 @@ namespace NatureCalls.Network
         [Rpc(SendTo.Server,InvokePermission=RpcInvokePermission.Everyone)]
         private void ReturnFromPalaceRpc(RpcParams rpc=default)
         {
-            if(PalaceRound.Current?.Ended==true && TryGetMember(rpc.Receive.SenderClientId,out _))EndRound(PalaceRound.Current.ResultText);
+            if(NatureCalls.Map.Match.Frozen && TryGetMember(rpc.Receive.SenderClientId,out _))EndRound(PalaceRound.Current.ResultText);
         }
 
         private void EndRoundNow()

@@ -36,27 +36,18 @@ namespace NatureCalls.Map
         }
         private readonly List<WearEntry> wear=new();
         private readonly Dictionary<Movement,Vector3> positions=new();
-        private float[] visits=Array.Empty<float>();
-        private float[] visitDurations=Array.Empty<float>();
-        public IReadOnlyList<float> ObserverStarts=>visits;
-        public IReadOnlyList<float> ObserverDurations=>visitDurations;
+        private readonly Observer observer = new();
+        public IReadOnlyList<float> ObserverStarts=>observer.visits;
+        public IReadOnlyList<float> ObserverDurations=>observer.visitDurations;
         private void Awake(){Current=this;IsAuthority=Match.Mode!=MatchMode.Networked;}
-        private void Start(){if(Match.Mode!=MatchMode.Networked)BeginRound();}
         private void OnDestroy(){foreach(var entry in wear)if(entry.Point!=null)entry.Point.Completed-=OnRepaired;if(Current==this)Current=null;}
         public void SetAuthority(bool value)=>IsAuthority=value;
         public void BeginRound(int seed=0)
         {
             if(!IsAuthority || Phase!=PalaceRoundPhase.Waiting)return;
             var random=new System.Random(seed==0?Environment.TickCount:seed);
-            var starts=new List<float>();var durations=new List<float>();float next=0;
-            while(true)
-            {
-                next+=25+(float)random.NextDouble()*15;
-                if(next>=Duration)break;
-                float open=6+(float)random.NextDouble()*4;
-                starts.Add(next);durations.Add(open);next+=open;
-            }
-            visits=starts.ToArray();visitDurations=durations.ToArray();PlannedVisits=visits.Length;
+            observer.Schedule(random, Duration);
+            PlannedVisits = observer.visits.Length;
             wear.Clear();positions.Clear();
             foreach(var point in FindObjectsByType<RepairPoint>(FindObjectsSortMode.None))
             {
@@ -96,18 +87,12 @@ namespace NatureCalls.Map
             if(!IsAuthority || Phase!=PalaceRoundPhase.Playing || EyeAlpha<=0)return;
             Suspicion=Mathf.Clamp(Suspicion+Mathf.Max(0,meters)*SuspicionPerMeter,0,100);CheckFailure();
         }
-        private void Update()=>Advance(Time.deltaTime);
         public void Advance(float seconds)
         {
             if(!IsAuthority || Phase!=PalaceRoundPhase.Playing)return;
             float previous=Elapsed;Elapsed=Mathf.Min(Duration,Elapsed+Mathf.Max(0,seconds));EyeAlpha=0;VisitsStarted=0;
-            for(int i=0;i<visits.Length;i++)
-            {
-                float start=visits[i],duration=visitDurations[i];
-                if(Elapsed>=start)VisitsStarted++;
-                float age=Elapsed-start;
-                if(age>=0 && age<duration)EyeAlpha=Mathf.Max(EyeAlpha,Mathf.SmoothStep(0,1,Mathf.Min(age/2,(duration-age)/2)));
-            }
+            EyeAlpha = observer.Sample(Elapsed, out var count);
+            VisitsStarted = count;
             foreach(var player in FindObjectsByType<Movement>(FindObjectsSortMode.None))
             {
                 if(positions.TryGetValue(player,out var before))

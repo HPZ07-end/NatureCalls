@@ -17,7 +17,6 @@ namespace NatureCalls.UI
     {
         public static readonly Color Idle = new(1f, 1f, 1f, .9f);
         public static readonly Color Ready = new(1f, .86f, .3f, 1f);
-        private static Crosshair instance;
         private Playground world;
         private Canvas canvas;
         private RectTransform plus;
@@ -28,22 +27,8 @@ namespace NatureCalls.UI
         /// <summary>Whether the crosshair is highlighting a usable target (for tests).</summary>
         public bool OnTarget { get; private set; }
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Install()
-        {
-            SceneManager.sceneLoaded -= OnSceneLoaded;
-            SceneManager.sceneLoaded += OnSceneLoaded;
-            OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
-        }
-
-        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
-        {
-            if (!Application.isEditor && Application.isBatchMode) return; // dedicated server
-            if (instance != null || FindFirstObjectByType<Playground>() == null) return;
-            var go = new GameObject("Crosshair");
-            SceneManager.MoveGameObjectToScene(go, scene);
-            instance = go.AddComponent<Crosshair>();
-        }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Install() => Hud.Register<Crosshair>("Crosshair", rules => true);
 
         private void Awake()
         {
@@ -75,11 +60,11 @@ namespace NatureCalls.UI
             return image;
         }
 
-        private void OnDestroy() { if (instance == this) instance = null; }
+
 
         private void LateUpdate()
         {
-            if (world == null) world = FindFirstObjectByType<Playground>();
+            if (world == null) world = Hud.World;
             var player = world != null && world.Camera != null ? world.Camera.Target : null;
             var input = player != null ? player.GetComponent<PlayerInput>() : null;
             var posture = player != null ? player.GetComponent<Posture>() : null;

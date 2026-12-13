@@ -10,6 +10,32 @@ namespace NatureCalls.Map
 
     public static class Match
     {
+        // Only the Palace result freezes controls while awaiting an explicit return.
+        public static bool Frozen => MapRules.Current.Palace && PalaceRound.Current?.Ended == true;
+
+        private static readonly IRoundRules versus = new VersusRules();
+        private static readonly IRoundRules palace = new PalaceRules();
+        private static IRoundRules Rules => MapRules.Current.Round switch
+        {
+            RoundMode.Palace => palace,
+            RoundMode.Versus => versus,
+            _ => null
+        };
+
+        internal static double BeginRound(double now, float reveal, float cleanup)
+        {
+            var rules = Rules;
+            if (rules == null) return -1;
+            rules.Begin();
+            return now + rules.Duration(reveal, cleanup);
+        }
+
+        internal static MatchWinner Evaluate(double elapsed, float tidiness, bool expired, ref MatchPhase phase)
+        {
+            var rules = Rules;
+            return rules == null ? MatchWinner.None : rules.Evaluate(elapsed, tidiness, expired, ref phase);
+        }
+
         public const string DressingRoomScenePath = "Assets/Scenes/DressingRoom.unity";
         public static MatchMode Mode { get; private set; }
         public static int MapIndex { get; private set; } = -1;
@@ -45,23 +71,29 @@ namespace NatureCalls.Map
         }
         public static void StartOfflineRound()
         {
+            if (Mode == MatchMode.None && MapRules.Current.Palace) { Rules.Begin(); return; }
             if (Mode != MatchMode.Offline || phaseStart >= 0) return;
-            if(Map.MapRules.Current.Palace){PalaceRound.Current.BeginRound();return;}
-            phaseStart = Time.timeAsDouble; offlineRoundEnd = phaseStart + RevealDurationSeconds + RoundSeconds + CleanupDurationSeconds; nextRandomEvent = phaseStart + UnityEngine.Random.Range(MatchRules.RandomEventMinSeconds, MatchRules.RandomEventMaxSeconds);
+            offlineRoundEnd = BeginRound(Time.timeAsDouble, RevealDurationSeconds, CleanupDurationSeconds);
+            if (!MapRules.Current.Versus) return;
+            phaseStart = Time.timeAsDouble; nextRandomEvent = phaseStart + UnityEngine.Random.Range(MatchRules.RandomEventMinSeconds, MatchRules.RandomEventMaxSeconds);
             MatchContext.Phase = MatchPhase.Reveal; MatchContext.Elapsed = 0; MatchContext.Tidiness = 100;
         }
+        internal static void Tick(float seconds) => Rules?.Advance(seconds);
+
         public static void TickOfflineRound()
         {
-            if(Map.MapRules.Current.Palace)return;
+            if (!MapRules.Current.Versus) return;
             if (Mode != MatchMode.Offline || phaseStart < 0) return;
             var now = Time.timeAsDouble;
             if (MatchContext.Phase == MatchPhase.Ended) { if (settlementUntil >= 0 && now >= settlementUntil) ReturnToDressingRoom(MatchContext.EndReason); return; } var since = now - phaseStart;
-            if (MatchContext.Phase == MatchPhase.Reveal && since >= RevealDurationSeconds) MatchContext.Phase = MatchPhase.Playing;
+            var phase = MatchContext.Phase;
+            var winner = Evaluate(since - RevealDurationSeconds, MatchContext.Tidiness, now >= offlineRoundEnd, ref phase);
+            MatchContext.Phase = phase;
             MatchContext.Elapsed = System.Math.Max(0, since - RevealDurationSeconds);
             MatchContext.BlackoutRemaining = MatchDirector.BlackoutRemaining;
             if (MatchContext.Phase == MatchPhase.Playing && nextRandomEvent > 0 && Map.MapRules.Current.RandomEvents && now >= nextRandomEvent) { MatchDirector.TriggerNextEvent(); nextRandomEvent = now + UnityEngine.Random.Range(MatchRules.RandomEventMinSeconds, MatchRules.RandomEventMaxSeconds); }
-            if (MatchContext.Phase == MatchPhase.Playing && MatchContext.Tidiness <= 0) { Finish(MatchWinner.Saboteur, "干净值归零，捣蛋者获胜。", false); return; }
-            if (now >= offlineRoundEnd) Finish(MatchWinner.Keepers, RoundOverMessage, true);
+            if (winner == MatchWinner.Saboteur) { Finish(MatchWinner.Saboteur, "干净值归零，捣蛋者获胜。", false); return; }
+            if (winner == MatchWinner.Keepers) Finish(MatchWinner.Keepers, RoundOverMessage, true);
         }
         public static void SetTidiness(float value) => MatchContext.Tidiness = Mathf.Clamp(value, 0, 100);
         public static void Finish(MatchWinner winner, string message, bool cleanup)

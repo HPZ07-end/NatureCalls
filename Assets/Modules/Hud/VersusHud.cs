@@ -28,7 +28,6 @@ namespace NatureCalls.UI
         private static readonly Color SaboteurPurple = new(0.62f, 0.30f, 0.85f);
         private static readonly Color[] StageColors = { new(0.55f, 0.55f, 0.55f, 0.75f), new(0.95f, 0.80f, 0.25f), new(1f, 0.52f, 0.15f), new(0.92f, 0.18f, 0.15f) };
 
-        private static VersusHud instance;
         private Playground world;
         private bool palace;
         private Canvas canvas;
@@ -50,22 +49,8 @@ namespace NatureCalls.UI
         private float revealShownAt;
         private readonly Dictionary<Movement, Text> markers = new();
 
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Install()
-        {
-            SceneManager.sceneLoaded -= OnSceneLoaded;
-            SceneManager.sceneLoaded += OnSceneLoaded;
-            OnSceneLoaded(SceneManager.GetActiveScene(), LoadSceneMode.Single);
-        }
-
-        private static void OnSceneLoaded(Scene scene, LoadSceneMode mode)
-        {
-            if (!Application.isEditor && Application.isBatchMode) return; // dedicated server: no HUD
-            if (instance != null || FindFirstObjectByType<Playground>() == null) return;
-            var go = new GameObject("Versus HUD");
-            SceneManager.MoveGameObjectToScene(go, scene);
-            instance = go.AddComponent<VersusHud>();
-        }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Install() => Hud.Register<VersusHud>("Versus HUD", rules => rules.Round != RoundMode.None);
 
         private void Awake()
         {
@@ -87,7 +72,7 @@ namespace NatureCalls.UI
             BuildCards();
         }
 
-        private void OnDestroy() { if (instance == this) instance = null; }
+
 
         // ---------- building ----------
 
@@ -258,7 +243,7 @@ namespace NatureCalls.UI
 
         private Movement LocalPlayer()
         {
-            if (world == null) world = FindFirstObjectByType<Playground>();
+            if (world == null) world = Hud.World;
             return world != null && world.Camera != null ? world.Camera.Target : null;
         }
 
@@ -278,7 +263,6 @@ namespace NatureCalls.UI
             var phase = MatchContext.Phase;
             var versus = phase != MatchPhase.None;
             canvas.enabled = versus;
-            HideLegacyHud(versus);
             if (!versus) { lastPhase = phase; return; }
             var me = LocalPlayer();
             UpdateTop(me);
@@ -287,24 +271,6 @@ namespace NatureCalls.UI
             UpdateCards(phase, me);
             UpdateMarkers(me);
             lastPhase = phase;
-        }
-
-        private void HideLegacyHud(bool versus)
-        {
-            // The old numeric urgency/disgust bars and the countdown clock are replaced in versus rounds.
-            // Only the old bars: the same HUD object also carries the toileting prompts and the E focus prompt.
-            foreach (var view in FindObjectsByType<NeedsView>(FindObjectsSortMode.None))
-            {
-                if (view.TryGetComponent<CanvasGroup>(out var group)) group.alpha = 1f;
-                view.SetBarsHidden(versus);
-            }
-            foreach (var clock in FindObjectsByType<MatchClock>(FindObjectsSortMode.None)) Fade(clock.gameObject, versus);
-        }
-
-        private static void Fade(GameObject target, bool hidden)
-        {
-            if (!target.TryGetComponent<CanvasGroup>(out var group)) group = target.AddComponent<CanvasGroup>();
-            group.alpha = hidden ? 0f : 1f;
         }
 
         private void UpdateTop(Movement me)

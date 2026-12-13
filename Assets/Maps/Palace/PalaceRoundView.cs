@@ -12,6 +12,9 @@ namespace NatureCalls.UI
 {
     public sealed class PalaceRoundView : MonoBehaviour
     {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Register() => Hud.Register<PalaceRoundView>(rules => rules.Palace);
+
         public const float MapWidth=260,MapHeight=198;
         public Material ObserverMaterial;
         private PalaceRound round;
@@ -33,8 +36,8 @@ namespace NatureCalls.UI
         public static Vector2 MapPosition(Vector3 world)=>new((world.x+21)/42*MapWidth,world.z/32*MapHeight);
         private void Start()
         {
-            round=GetComponent<PalaceRound>();world=FindFirstObjectByType<Playground>();
-            if(RuntimeMode.Dedicated)return;
+            round=GetComponent<PalaceRound>();world=Hud.World;
+            if(RuntimeMode.Dedicated || !Hud.Visible<PalaceRoundView>()){enabled=false;return;}
             font=NatureCalls.UI.HandwritingFont.Shared;
             var hud=new GameObject("Palace runtime HUD",typeof(RectTransform),typeof(Canvas),typeof(CanvasScaler),typeof(GraphicRaycaster));
             hud.transform.SetParent(transform,false);canvas=hud.GetComponent<Canvas>();canvas.renderMode=RenderMode.ScreenSpaceCamera;canvas.worldCamera=world.Camera.Output;canvas.planeDistance=.5f;canvas.sortingOrder=150;

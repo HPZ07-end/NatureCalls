@@ -11,7 +11,7 @@ namespace NatureCalls.UI
         private RepairManager manager;
         private Playground world;
         private RepairPoint[] points;
-        private void Start() { manager = GetComponent<RepairManager>(); world = FindFirstObjectByType<Playground>(); points=FindObjectsByType<RepairPoint>(FindObjectsSortMode.None); }
+        private void Start() { manager = GetComponent<RepairManager>(); world = Hud.World; points=FindObjectsByType<RepairPoint>(FindObjectsSortMode.None); }
         private void OnGUI()
         {
             NatureCalls.UI.HandwritingFont.ApplyGui();

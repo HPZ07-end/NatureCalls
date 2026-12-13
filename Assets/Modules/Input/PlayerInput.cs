@@ -127,7 +127,7 @@ namespace NatureCalls.Input
         private void Update()
         {
             var intent = reader.Read();
-            if (PalaceRound.Current?.Ended == true) { CancelInput(); return; }
+            if (NatureCalls.Map.Match.Frozen) { CancelInput(); return; }
             if (requested >= 0 && Time.time > requested + 2) requested = -1;
             RefreshAimPhase();
             if (Map.MapRules.Current.Gait && gait.Falling)
@@ -363,7 +363,7 @@ namespace NatureCalls.Input
         /// <summary>E performs the facility selected by the crosshair (first person) or by proximity (seated, squatting, crawling, aiming).</summary>
         public bool TryInteract()
         {
-            if(PalaceRound.Current?.Ended==true)return false;
+            if(NatureCalls.Map.Match.Frozen)return false;
             if (movement.IsTraversing) return false;
             var resting=movement.GetComponent<FurniturePose>();
             if(resting!=null && resting.Seat!=null)return resting.Seat.Perform(Context());
@@ -384,7 +384,7 @@ namespace NatureCalls.Input
 
         public bool TryAction()
         {
-            if(PalaceRound.Current?.Ended==true)return false;
+            if(NatureCalls.Map.Match.Frozen)return false;
             if (needs != null && needs.Vomiting) return false;
             var stool = DressingRoomStool.CarriedBy(movement);
             if (stool != null) return stool.Place(movement);

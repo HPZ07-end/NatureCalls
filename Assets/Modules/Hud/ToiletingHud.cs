@@ -43,7 +43,7 @@ namespace NatureCalls.UI
 
         private void Update()
         {
-            if (world == null) world = FindFirstObjectByType<Playground>();
+            if (world == null) world = Hud.World;
             var target = world != null && world.Camera != null ? world.Camera.Target : null;
             var input = target != null ? target.GetComponent<PlayerInput>() : null;
             if (input == null || Map.MapRules.Current.Full) { Hide(); return; }

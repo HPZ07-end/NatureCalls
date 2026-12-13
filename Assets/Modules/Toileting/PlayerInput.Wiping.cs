@@ -13,7 +13,7 @@ namespace NatureCalls.Input
         public float WipeProgress => Mathf.Clamp01(autoWipeElapsed / ToiletRules.WipeSeconds);
         public static bool CanAutoWipe(Movement player)
         {
-            if(!Map.MapRules.Current.Full || Map.PalaceRound.Current?.Ended == true || player==null || player.IsTraversing || player.Immobile || player.GaitFalling ||
+            if(!Map.MapRules.Current.Full || NatureCalls.Map.Match.Frozen || player==null || player.IsTraversing || player.Immobile || player.GaitFalling ||
                 player.GetComponent<PlayerNeeds>() is not {Unwiped:true,Toileting:false,Vomiting:false} ||
                 Map.MapRules.Current.Clothing && player.GetComponent<PlayerAppearance>().PantsAmount<.95f || Item.FindCarriedBy(player) is not PaperRoll {RemainingUses:>0})return false;
             var pose=player.GetComponent<FurniturePose>();return pose==null || !pose.Active || pose.Settled;

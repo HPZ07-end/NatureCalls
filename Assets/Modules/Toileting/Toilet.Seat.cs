@@ -15,7 +15,7 @@ namespace NatureCalls.Facility
         }
         public bool CanSit(Movement player)
         {
-            if (!Map.MapRules.Current.Full || Map.PalaceRound.Current?.Ended == true || !CanSeat(player) || IsOccupied || IsBroken || IsBackflow ||
+            if (!Map.MapRules.Current.Full || NatureCalls.Map.Match.Frozen || !CanSeat(player) || IsOccupied || IsBroken || IsBackflow ||
                 player.Airborne || player.IsTraversing || player.Immobile || player.GetComponent<Posture>().IsResting ||
                 player.GetComponent<PlayerNeeds>() is { Vomiting:true } || player.GetComponent<PlayerNeeds>() is { Toileting:true }) return false;
             var delta=TargetCenter-player.ViewOrigin;float along=Vector3.Dot(delta,player.ViewRay.direction);

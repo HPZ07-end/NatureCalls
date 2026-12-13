@@ -116,7 +116,7 @@ namespace NatureCalls.Player
         {
             if (Map.MapRules.Current.Palace)
             {
-                if (Ticking && NeedsAuthority && Map.PalaceRound.Current?.Ended != true)
+                if (Ticking && NeedsAuthority && !NatureCalls.Map.Match.Frozen)
                 {
                     var scale = GetComponent<Movement>().Profile.UrgencyRateScale * Map.MapRules.Current.NeedsRateScale;
                     var bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, scale, Toileting || (Holding & 1) != 0);

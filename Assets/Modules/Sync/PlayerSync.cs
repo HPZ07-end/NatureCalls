@@ -19,6 +19,6 @@ namespace NatureCalls.Network
             movement = GetComponent<Movement>();
             posture = GetComponent<Posture>();
         }
-        protected Facilities ServerFacilities() => IsServer && Map.PalaceRound.Current?.Ended!=true && GetComponent<Gait>()?.Falling != true ? Facilities.Current : null;
+        protected Facilities ServerFacilities() => IsServer && !NatureCalls.Map.Match.Frozen && GetComponent<Gait>()?.Falling != true ? Facilities.Current : null;
     }
 }
