@@ -984,7 +984,7 @@ namespace NatureCalls.Tests
                 Assert.That(shaft.IsOpen, Is.False);
                 Assert.That(shaft.Perform(context), Is.True);
                 yield return Teleport(person, shaft.Top.position + Vector3.forward * .4f);
-                person.Move(Vector2.up, .01f);
+                new GaitDriver().Move(person, -Vector3.forward);
                 yield return null;
                 Assert.That(person.IsTraversing, Is.True, "Walking into an open hatch starts descent.");
                 yield return new WaitForSeconds(1.2f);

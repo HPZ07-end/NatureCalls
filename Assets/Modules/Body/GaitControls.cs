@@ -146,7 +146,7 @@ namespace NatureCalls.Input
         }
         private bool stepReversing;
 
-        internal Vector3 Step(Intent intent, Vector3 forward, double now, bool canStart)
+        internal Vector3 Step(Intent intent, Vector3 forward, double now, bool canStart, float seconds)
         {
             bool selectForward = Pressed(intent.Forward, ref forwardDown);
             bool selectBackward = Pressed(intent.Back, ref backwardDown);
@@ -188,7 +188,7 @@ namespace NatureCalls.Input
             float target;
             if (landingStart < 0)
             {
-                stepSeconds += Time.deltaTime;
+                stepSeconds += seconds;
                 target = Stride(stepSeconds);
                 FootReach = target * .22f;
                 FootLift = Mathf.Lerp(.04f, .10f, Mathf.Clamp01(stepSeconds / .38f)) * Mathf.Clamp01(stepSeconds / .06f);

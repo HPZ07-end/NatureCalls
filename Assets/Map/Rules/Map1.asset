@@ -12,9 +12,9 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: dd0004463525043598609d3809470f30, type: 3}
   m_Name: Map1
   m_EditorClassIdentifier: NatureCalls.Runtime::NatureCalls.Map.MapRules
-  BodyControl: 0
+  BodyControl: 1
   GaitDifficulty: 1
-  OverviewCamera: 0
+  OverviewCamera: 1
   Clothing: 0
   Toileting: 0
   Plumbing: 0

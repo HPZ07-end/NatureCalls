@@ -211,7 +211,9 @@ namespace NatureCalls.Tests
         [Test] public void UnwipedCanPickupThenWipeThreeTimesAndConsumeRoll()
         {
             var toilet = Align(); Score(5, 5);
-            var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).First();
+            var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None)
+                .First(roll => roll.gameObject.scene == world.gameObject.scene && roll.RemainingUses == NeedsRules.PaperRollUnits);
+            Assert.That(paper.RemainingUses, Is.EqualTo(6));
             paper.transform.position = player.transform.position + player.transform.forward * .7f + Vector3.up * .6f; Physics.SyncTransforms();
             TestAim.AimAt(player, paper); input.RefreshFocus();
             var focusInfo = "focus " + (input.Focus?.Target != null ? input.Focus.Target.name : "none") + " posture " + player.GetComponent<Posture>().State + " seat " + (player.Seat != null) + " crawl " + player.IsCrawling + " aiming " + player.Aiming + " pitch " + player.Pitch.ToString("F1");
@@ -269,7 +271,9 @@ namespace NatureCalls.Tests
         [Test] public void ThreeDefecationResultsSetPaperRequiredAndConsumeExactUnits()
         {
             var toilet = Object.FindFirstObjectByType<Toilet>();
-            var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).First();
+            var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None)
+                .First(roll => roll.gameObject.scene == world.gameObject.scene && roll.RemainingUses == NeedsRules.PaperRollUnits);
+            Assert.That(paper.RemainingUses, Is.EqualTo(6));
             paper.transform.position = player.transform.position;
             Assert.That(paper.Pickup(player), Is.True);
             var index = PlayerInput.ToiletIndex(toilet);

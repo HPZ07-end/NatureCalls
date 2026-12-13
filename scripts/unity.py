@@ -291,6 +291,7 @@ EDITOR_METHODS = {
     "playground": "Playground",
     "plumbing": "Plumbing",
     "rules": "Rules",
+    "gait": "Gait",
     "server-lobby-controls": "ServerLobbyControls",
     "setup": "Setup",
     "spawn-points": "SpawnPoints",

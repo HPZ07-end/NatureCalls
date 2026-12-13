@@ -153,15 +153,15 @@ namespace NatureCalls.Player
             previousPosition = position;
             delta.y = 0;
             var airborne = !posture.IsResting && (movement.Controlled ? movement.Airborne : remoteAirborne);
-            bool palace = Map.MapRules.Current.Gait;
-            var squatting = posture.IsSquatting && !palace;
+            bool usesGait = Map.MapRules.Current.Gait;
+            var squatting = posture.IsSquatting && !movement.IsCrouching;
             // Remote planar movement already arrives through NetworkTransform.
             var dt = Time.deltaTime;
             var targetSpeed = squatting || posture.IsResting || delta.sqrMagnitude > .25f || dt <= 0 ? 0 : delta.magnitude / dt;
             speed = Mathf.Lerp(speed, Mathf.Min(movement.Speed, targetSpeed), 1 - Mathf.Exp(-18 * dt));
             var animator = ActiveAnimator;
-            bool palaceLocal = input != null && Map.MapRules.Current.Gait && movement.Controlled;
-            animator.SetFloat(SpeedParameter, palaceLocal ? 0f : speed / movement.Speed);
+            bool localGait = usesGait && input != null && movement.Controlled;
+            animator.SetFloat(SpeedParameter, localGait && input.isActiveAndEnabled ? 0f : speed / movement.Speed);
             animator.SetBool(GroundedParameter, !airborne);
             animator.SetBool(SquattingParameter, squatting);
             animator.SetBool(CrawlingParameter, posture.IsCrawling);
@@ -172,7 +172,7 @@ namespace NatureCalls.Player
                 QueryTriggerInteraction.Ignore))
                 floorOffset = floor.point.y - position.y;
             body.localPosition = bodyOrigin + body.parent.InverseTransformVector(Vector3.up * floorOffset);
-            if (palace)
+            if (usesGait)
             {
                 var skin = OutfitRenderer as SkinnedMeshRenderer;
                 if (clothing.Legs == null || skin != clothing.Legs.transform.parent.GetComponent<SkinnedMeshRenderer>())
@@ -182,7 +182,7 @@ namespace NatureCalls.Player
                 }
                 AnimateCrouch(dt);
             }
-            if (palaceLocal)
+            if (localGait)
             {
                 armMeshes.SetSource(OutfitRenderer as SkinnedMeshRenderer, leftArm.Upper, rightArm.Upper);
                 if (input.TryGetHandPose(true, out var left)) PoseHand(leftArm, left, -1);
@@ -190,7 +190,7 @@ namespace NatureCalls.Player
                 AnimateStep(dt);
             }
             else if (armMeshes.Arms != null) armMeshes.Clear();
-            if (palace) { if (Map.MapRules.Current.Clothing) AnimatePants(dt); AnimateGait(); }
+            if (usesGait) { if (Map.MapRules.Current.Clothing) AnimatePants(dt); AnimateGait(); }
         }
 
         // Furniture applies its pelvis offset after the base character animation.
@@ -322,7 +322,7 @@ namespace NatureCalls.Player
 
         private void AnimateCrouch(float seconds)
         {
-            crouchAmount = Mathf.MoveTowards(crouchAmount, posture.IsSquatting ? 1 : 0, seconds / .28f);
+            crouchAmount = Mathf.MoveTowards(crouchAmount, movement.IsCrouching ? 1 : 0, seconds / .28f);
             if (!leftLeg.Valid || !rightLeg.Valid || crouchAmount <= 0) return;
             float amount = Mathf.SmoothStep(0, 1, crouchAmount);
             var left = leftLeg.End.position;

@@ -35,7 +35,10 @@ namespace NatureCalls.Player
         public const float StandingEyeHeight = 1.65f, CrawlingEyeHeight = .63f;
         public Vector3 ViewOrigin => posture != null && posture.IsResting && GetComponent<FurniturePose>() is FurniturePose rest && rest.Active
             ? rest.EyePosition : transform.position + Vector3.up * (IsCrawling ? (Map.MapRules.Current.Network && Profile.ReachHeight<1.8f ? .38f : CrawlingEyeHeight) : IsCrouching ? 1.05f : StandingEyeHeight);
-        private bool IsCrouching => posture.IsSquatting && Seat == null && Map.MapRules.Current.Gait;
+        // The simple toilet squat is stationary and owns its own exit. Only Ctrl may release a walking crouch.
+        private bool walkingCrouch;
+        internal bool IsCrouching => posture.IsSquatting && Seat == null && Map.MapRules.Current.Gait &&
+            (walkingCrouch || Map.MapRules.Current.Full);
         /// <summary>The first-person view ray, valid in the same frame as a look change (the camera follows it in LateUpdate).</summary>
         public Ray ViewRay => new Ray(ViewOrigin, ViewRotation * Vector3.forward);
         private CharacterController controller;
@@ -197,6 +200,7 @@ namespace NatureCalls.Player
         {
             if(state==PostureState.Standing)RestLookYaw=0;
             bool squat = state == PostureState.Squatting;
+            if (!squat) walkingCrouch = false;
             bool crawl = state == PostureState.Crawling;
             if(Map.MapRules.Current.Network)controller.radius=crawl && Profile.ReachHeight<1.8f?.18f:standingRadius;
             controller.height = crawl ? CrawlingHeight : squat ? SquattingHeight : StandingHeight;
@@ -233,7 +237,11 @@ namespace NatureCalls.Player
         internal void SetCrouching(bool crouching)
         {
             if (!Controlled || IsTraversing || Immobile || GaitFalling || posture.IsResting || Seat != null) return;
-            if (crouching && posture.State == PostureState.Standing) posture.Set(PostureState.Squatting);
+            if (crouching && posture.State == PostureState.Standing)
+            {
+                walkingCrouch = true;
+                posture.Set(PostureState.Squatting);
+            }
             else if (!crouching && IsCrouching && HasStandingClearance()) posture.Set(PostureState.Standing);
         }
 

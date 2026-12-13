@@ -53,7 +53,7 @@ namespace NatureCalls.Input
         public int PaperRemainingUses => HeldItem is PaperRoll roll ? roll.RemainingUses : 0;
         public IInteractable Focus { get; private set; }
         public string FocusPrompt { get; private set; } = "";
-        public string FPrompt => Map.MapRules.Current.Gait ? "" : DressingRoomStool.CarriedBy(movement) != null || HeldItem is StepStool ? "F  放下凳子" :
+        public string FPrompt => MapRules.Current.Palace || MapRules.Current.Full && Unwiped && HeldItem is PaperRoll ? "" : DressingRoomStool.CarriedBy(movement) != null || HeldItem is StepStool ? "F  放下凳子" :
             Unwiped ? (HeldItem is PaperRoll ? "F  擦拭" : "F  用手擦拭") :
             HeldItem is Mop ? "F  长按清理" : "";
         public Vector3 TargetCenter => toilet != null ? toilet.TargetCenter : urinal != null ? urinal.TargetCenter : CurrentLanding;
@@ -163,10 +163,21 @@ namespace NatureCalls.Input
                 if (Map.MapRules.Current.Gait)
                 {
                     if (!bodyController.Tick(intent, delta)) return;
+                    if (MapRules.Current.Versus && !IsToileting)
+                    {
+                        RefreshFocus();
+                        interactionController.Tick(intent);
+                        if (Phase == Stage.Cleaning && intent.HoldUse)
+                        {
+                            ContinueCleaning(true, Time.deltaTime);
+                            return;
+                        }
+                    }
                     if (intent.Pointer && (wasCaptured || !CaptureMouse) && !movement.IsTraversing)
                         handsController.Tick(intent, delta);
                     return;
                 }
+                // compat: Classic bindings for older configurations. All shipped maps use Gait.
                 keys = intent.Move;
                 RefreshFocus();
                 if (!IsToileting) movement.Look(delta);
@@ -321,7 +332,7 @@ namespace NatureCalls.Input
                     .Where(toolbox => toolbox.CanInteract(context) && toolbox.IsTargetedBy(movement))
                     .OrderBy(toolbox => Vector3.Distance(toolbox.AimPoint, view.Value.origin))
                     .FirstOrDefault();
-            FocusPrompt = Focus == null || (Map.MapRules.Current.Gait && Focus is Item) ? "" : Focus.Prompt(context);
+            FocusPrompt = Focus == null || (MapRules.Current.Palace && Focus is Item) ? "" : Focus.Prompt(context);
         }
 
         public bool TryToilet() => toiletingController.TryToilet();

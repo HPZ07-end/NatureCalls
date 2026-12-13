@@ -98,14 +98,34 @@ namespace NatureCalls.Editor
             Validate();
         }
 
+        public static void Gait()
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<Map.MapCatalog>("Assets/Resources/MapCatalog.asset");
+            void Apply(Map.MapRules rules, bool full)
+            {
+                rules.BodyControl = Map.BodyControl.Gait;
+                rules.OverviewCamera = true;
+                if (full)
+                {
+                    rules.Clothing = true;
+                    rules.Toileting = Map.ToiletingMode.Full;
+                }
+                EditorUtility.SetDirty(rules);
+                AssetDatabase.SaveAssetIfDirty(rules);
+            }
+            Apply(catalog.Default, false);
+            Apply(catalog.DressingRoom, false);
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                var entry = catalog[i];
+                if (!entry.Rules.Palace) Apply(entry.Rules, Path.GetFileNameWithoutExtension(entry.ScenePath) == "Map3");
+            }
+            Validate();
+        }
+
         public static void Rules()
         {
             const string path = "Assets/Resources/MapCatalog.asset";
-            if (!File.Exists(path))
-            {
-                var error = AssetDatabase.MoveAsset("Assets/Map/MapCatalog.asset", path);
-                if (error.Length > 0) throw new BuildFailedException(error);
-            }
             var catalog = AssetDatabase.LoadAssetAtPath<Map.MapCatalog>(path);
             if (!AssetDatabase.IsValidFolder("Assets/Map/Rules")) AssetDatabase.CreateFolder("Assets/Map", "Rules");
             Map.MapRules Ensure(string name)
@@ -114,10 +134,16 @@ namespace NatureCalls.Editor
                 var rules = AssetDatabase.LoadAssetAtPath<Map.MapRules>(file);
                 if (rules) return rules;
                 rules = ScriptableObject.CreateInstance<Map.MapRules>();
+                rules.BodyControl = Map.BodyControl.Gait;
+                rules.OverviewCamera = true;
+                if (name == "Map3")
+                {
+                    rules.Clothing = true;
+                    rules.Toileting = Map.ToiletingMode.Full;
+                }
                 if (name == "Palace")
                 {
-                    rules.BodyControl = Map.BodyControl.Gait;
-                    rules.OverviewCamera = rules.Clothing = rules.InteractionChoices = rules.InteractionAudio = true;
+                    rules.Clothing = rules.InteractionChoices = rules.InteractionAudio = true;
                     rules.Toileting = Map.ToiletingMode.Full;
                     rules.Plumbing = Map.PlumbingMode.Network;
                     rules.Round = Map.RoundMode.Palace;

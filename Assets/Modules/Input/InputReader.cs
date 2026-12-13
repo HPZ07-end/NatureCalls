@@ -2,11 +2,16 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("NatureCalls.PlayMode")]
+
 namespace NatureCalls.Input
 {
     internal readonly struct Button
     {
         internal readonly bool Held, Pressed, Released;
+        internal Button(bool held, bool pressed, bool released)
+        { Held = held; Pressed = pressed; Released = released; }
+
         internal Button(ButtonControl button)
         {
             Held = button?.isPressed == true;

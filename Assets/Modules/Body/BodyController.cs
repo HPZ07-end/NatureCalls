@@ -38,7 +38,7 @@ namespace NatureCalls.Input
                 }
                 if (intent.Toilet) owner.TryToilet();
                 if (intent.Urinate) owner.TryUrinate();
-                var displacement = owner.controls.Step(intent, owner.movement.transform.forward, Time.timeAsDouble, canStayStepping);
+                var displacement = owner.controls.Step(intent, owner.movement.transform.forward, Time.timeAsDouble, canStayStepping, Time.deltaTime);
                 if (owner.IsToileting)
                 {
                     if (!owner.posture.IsResting)
