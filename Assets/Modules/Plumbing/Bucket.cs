@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace NatureCalls.Facility
 {
-    public sealed class Bucket : PlaceableItem, ISharedFacilityState
+    public sealed class Bucket : PlaceableItem, ISharedState
     {
         public float WaterLitres { get; private set; }
         public bool HasWater => WaterLitres > .001f;

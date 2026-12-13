@@ -9,7 +9,7 @@ namespace NatureCalls.Network
     /// Shares a player's Urgency and Disgust. The host's <see cref="PlayerNeeds"/> is the authority; peers show
     /// the published copies. The owner reports a finished toileting and the host applies it.
     /// </summary>
-    [RequireComponent(typeof(NetworkObject), typeof(PlayerNeeds), typeof(FacilitySync))]
+    [RequireComponent(typeof(NetworkObject), typeof(PlayerNeeds))]
     public sealed class NeedsSync : NetworkBehaviour
     {
         private readonly NetworkVariable<byte> holdingMask = new(0,
@@ -29,14 +29,12 @@ namespace NatureCalls.Network
         public NetworkVariable<bool> SharedHandsDirty = new(false);
         public NetworkVariable<int> SharedPaperRequired = new(0);
         private PlayerNeeds needs;
-        private FacilitySync facilities;
         private float nextNeedsUpdate;
 
         public override void OnNetworkSpawn()
         {
             needs = GetComponent<PlayerNeeds>();
             needs.NeedsAuthority = IsServer;
-            facilities = GetComponent<FacilitySync>();
         }
 
         public override void OnNetworkDespawn() { if (needs != null) needs.NeedsAuthority = true; }

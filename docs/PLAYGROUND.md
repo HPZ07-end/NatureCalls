@@ -50,7 +50,7 @@ E 只作用于准星指向的设施：拾取卷纸或地上拖把、工具箱取
 - `Facility/Item`：卷纸与拖把共用拾取、容量与丢掷机制；`PaperRoll` 额外维护剩余次数。检测附近玩家并记录拾取者；拾取后随玩家保留并关闭场景渲染与碰撞，R 丢掷后恢复渲染、碰撞及 Rigidbody 运动。联机时由丢掷者本机模拟飞行，其他端经房主转发收到位姿后用 `FollowShared` 平滑跟随，落地后用 `ApplySharedRest` 放到最终位置（见 ARCHITECTURE「网络模型」）。
 - `Network/Session`：官方 MPS Session + Relay 的创建/加入/离开、匿名认证与错误状态；无需云端的 NGO 直连；Lobby 模式下只分配槽位并生成 LobbyRoom。跨场景保留，场景自带的重复对象自毁。
 - `Network/LobbyRoom`：房间成员、准备、外观与阶段（等待/选图/对局），地图加载完成后统一生成玩家。
-- `Network/Avatar`：Owner 本地控制、姿态 NetworkVariable 与镜头绑定生命周期；`Network/AvatarAppearance`：出生颜色与外观编号；`Network/NeedsSync`：急迫值与恶心值同步；`Network/FacilitySync`：门、卷纸、马桶占用与黑色小球的共享状态和请求。
+- `Network/Avatar`：Owner 本地控制、姿态 NetworkVariable 与镜头绑定生命周期；`Network/AvatarAppearance`：出生颜色与外观编号；`Network/NeedsSync`：急迫值与恶心值同步；`Network/PlayerSync 子类`：门、卷纸、马桶占用与黑色小球的共享状态和请求。
 - `Map/Playground`：原型资源引用、4 个出生位置与离线练习（联机对局时不生成离线玩家）。
 - `Map/MapCatalog`、`Map/Match`：可选地图与本局模式、场景切换。
 - `UI/MatchExit`：地图左上角「退出」按钮（`Assets/UI/MatchHud.prefab`），也可在局内按住 `Q` 约 1 秒退出（松开取消，按钮上显示倒计时），联机时先离开房间再回到准备房。
@@ -180,7 +180,7 @@ Inspector 参数位于场景 `Local camera`：Eye Height、Third Person Distance
 
 本地玩家 `Input/PlayerInput` 的只读属性：`Phase`（None/Aligning/Holding/Urinating/Cleaning）、`TargetCenter`、`TargetRadius`（世界坐标/米）、`CurrentLanding`（世界坐标）、`Elapsed`/`Duration`（秒）、`CurrentAccuracy`（0–1 时间比例）、`Unwiped`、`HeldItem`（Item，具体为 PaperRoll/Mop）、`PaperRemainingUses`、`CleaningProgress`（0–1）、`FocusPrompt`、`FPrompt`；需要刷新当前目标时调用 `RefreshFocus`。`Stage.None` 时瞄准值为上一次记录，不应用于显示目标区。另有 `TargetAxes`（目标圈所在平面的两个轴：马桶为地面，小便池为墙面）。`UI/ToiletingHud`（在 `MatchHud.prefab` 上，由 `python3 scripts/unity.py match-flow` 生成）只读取这些属性：底部显示阶段提示、进度条与实时准度（按结算阈值显示绿/黄/红），对位与如厕时在画面上投影目标圈与落点（落点在圈内时变绿），大便后未擦拭时显示红色提醒，左下角显示手持物品与卷纸剩余次数。布局、颜色与字体都在 Prefab 中，美术可直接替换；目前为纯色占位，没有图标与动画。
 
-Owner 本地累计落点在圈内的时间；结束经 `FacilitySync` 上报准度与玩家位置。服务器验证请求者、开始记录、最低时长、设施占用、所在位置以及数值范围后应用需求和污物。此模式不验证客户端每一帧轨迹，不是反作弊方案。清洁服务器记录开始时间，并要求持续心跳、距离、朝向及持有拖把；松开时主动取消，缺失心跳也取消。
+Owner 本地累计落点在圈内的时间；结束经 `PlayerSync 子类` 上报准度与玩家位置。服务器验证请求者、开始记录、最低时长、设施占用、所在位置以及数值范围后应用需求和污物。此模式不验证客户端每一帧轨迹，不是反作弊方案。清洁服务器记录开始时间，并要求持续心跳、距离、朝向及持有拖把；松开时主动取消，缺失心跳也取消。
 ## 联机大厅补充
 
 Map3（后室）接入：运行 `python3 scripts/unity.py map3-integration`。集成可重复运行：整张后室等比放大 `Map3Integration.MapScale` = 1.2（FBX 是真实尺寸，隔间门洞净高 1.86 m 挡住了 2.05 m 高的玩家胶囊体，天花板 2.6 m 偏低；放大后门洞约 2.23 m、天花板约 3.1 m）；隔间里的地面装饰 `StallProps_*` 不带碰撞（曾堵在门口）；天花板换成双面材质 `Assets/Art/Map3/CeilingTileTwoSided.mat`（原面片单面朝上，从下方看不见）；出生点标记改为直立、朝 +X（循环前进方向），贴地 0.1 m（玩家原点在脚底）；场景里的玩家相机保存为开启；每段的地板支撑碰撞体只保留一份；镜子在玻璃面上加一块朝向房间的反射面片（`Map3 Reflection Surface`，原玻璃的轴是 Blender 的、原点在房间中心，反射从未生效）；马桶 `Anchor` 放在马桶前沿朝门一侧（碗口估计和水箱顶冲水按钮都以它为“前”）；卷纸的碰撞体按模型大小设置（原为 1 m 见方的隐形方块）。`map3-screenshots` 借用玩家相机截图后会还原机位并不再保存场景（之前会把相机存成关闭）。两段可走区通过 `Map/Portal` 循环连接，缓冲段只保留静态外观；本版本不做缓冲段真实状态同步、不加入恐怖元素，也不做小便池。

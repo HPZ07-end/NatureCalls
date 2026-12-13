@@ -7,8 +7,8 @@ using UnityEngine.Events;
 
 namespace NatureCalls.Facility
 {
-    public sealed class RepairPoint : InteractableComponent, ISharedFacilityState,
-        ISharedFacilityAuthority, IInteractableProvider, IDirtSource
+    public sealed class RepairPoint : InteractableComponent, ISharedState,
+        ISharedStateAuthority, IInteractableProvider, IDirtSource
     {
         public RepairConfig Config;
         public PipeNode Plumbing;

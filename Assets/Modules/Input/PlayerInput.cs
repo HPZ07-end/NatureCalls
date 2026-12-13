@@ -24,7 +24,7 @@ namespace NatureCalls.Input
         public bool HoldingBowel { get; private set; }
         private Movement movement;
         private Posture posture;
-        private FacilitySync facilities;
+        private DoorSync facilities;
         private NeedsSync needsSync;
         private PlayerNeeds needs;
         public enum Stage { None, Squatting, Aiming, Urinating, Cleaning }
@@ -91,7 +91,7 @@ namespace NatureCalls.Input
             movement = GetComponent<Movement>();
             gait = Gait.Ensure(gameObject);
             posture = GetComponent<Posture>();
-            facilities = GetComponent<FacilitySync>();
+            facilities = GetComponent<DoorSync>();
             needsSync = GetComponent<NeedsSync>();
             needs = GetComponent<PlayerNeeds>();
             if (needs != null) needs.AutoToiletRequested += AutoToilet;
@@ -134,7 +134,7 @@ namespace NatureCalls.Input
             if (Map.MapRules.Current.Gait && gait.Falling)
             {
                 CancelInput();
-                if (Online) facilities.ReportGait(0, false, true);
+                if (Online) facilities.GetComponent<GaitSync>().ReportGait(0, false, true);
                 else gait.Tick(0, false, true, Time.deltaTime);
                 movement.Move(Vector2.zero, Time.deltaTime);
                 return;
@@ -196,7 +196,7 @@ namespace NatureCalls.Input
                     else movement.MoveStep(displacement, Time.deltaTime);
                     gait.PlayStepSound(controls.GaitSample);
                     bool releasedFeet = keyboard?.aKey.isPressed != true && keyboard?.dKey.isPressed != true;
-                    if (Online) facilities.ReportGait(controls.GaitSample, gait.Eligible, releasedFeet);
+                    if (Online) facilities.GetComponent<GaitSync>().ReportGait(controls.GaitSample, gait.Eligible, releasedFeet);
                     else gait.Tick(controls.GaitSample, gait.Eligible, releasedFeet, Time.deltaTime);
                     if (gait.Falling) { CancelInput(); return; }
                     if (mouse != null && (wasCaptured || !CaptureMouse) && !movement.IsTraversing)
@@ -261,7 +261,7 @@ namespace NatureCalls.Input
             HoldingUrine = HoldingBowel = false;
             controls.Cancel();
             if (gait != null && !gait.Falling) gait.State.Suspend();
-            if (Online && Map.MapRules.Current.Gait) facilities.ReportGait(0, false, true);
+            if (Online && Map.MapRules.Current.Gait) facilities.GetComponent<GaitSync>().ReportGait(0, false, true);
             if (Map.MapRules.Current.Gait && movement.Controlled) controls.RelaxHands(movement);
         }
 
@@ -400,17 +400,17 @@ namespace NatureCalls.Input
                 }
                 if (tap && heldHere is Bucket { HasWater: true } bucket && hand.PourPoint.HasValue)
                 {
-                    bool poured = Online ? facilities.RequestPourBucket(bucket, hand.PourPoint.Value) : bucket.PourAt(movement, hand.PourPoint.Value);
+                    bool poured = Online ? facilities.GetComponent<WaterSync>().RequestPourBucket(bucket, hand.PourPoint.Value) : bucket.PourAt(movement, hand.PourPoint.Value);
                     if (poured) PlayFacilityReach();
                     return;
                 }
                 if (hand.Contact == heldHere || (!tap && throwVelocity == Vector3.zero)) return;
                 if (heldHere is IPlaceableItem placeable && (throwVelocity == Vector3.zero || heldHere is PlaceableItem { FloorOnly: true }))
                 {
-                    if (Online) facilities.RequestPlaceItem(heldHere);
+                    if (Online) facilities.GetComponent<ItemSync>().RequestPlaceItem(heldHere);
                     else placeable.Place(movement);
                 }
-                else if (Online) facilities.RequestDrop(heldHere, hand.Point, throwVelocity);
+                else if (Online) facilities.GetComponent<ItemSync>().RequestDrop(heldHere, hand.Point, throwVelocity);
                 else heldHere.Drop(movement, hand.Point, throwVelocity);
                 return;
             }
@@ -429,7 +429,7 @@ namespace NatureCalls.Input
                 var pose=GetComponent<FurniturePose>();
                 if(pose?.Toilet is {} toiletSeat)
                 {
-                    if(!IsToileting){if(Online)facilities.RequestSit(toiletSeat,true);else toiletSeat.Stand(movement);}
+                    if(!IsToileting){if(Online)facilities.GetComponent<ToiletingSync>().RequestSit(toiletSeat,true);else toiletSeat.Stand(movement);}
                     return;
                 }
                 hand.Target=pose?.Seat;
@@ -514,7 +514,7 @@ namespace NatureCalls.Input
             if (fixture != null)
             {
                 toilet = fixture; urinal = null; requested = Time.time;
-                bool started = Online ? facilities.RequestSeat(toilet) : BeginGranted(toilet, null);
+                bool started = Online ? facilities.GetComponent<ToiletingSync>().RequestSeat(toilet) : BeginGranted(toilet, null);
                 if (!started) requested = -1;
                 return started;
             }
@@ -523,7 +523,7 @@ namespace NatureCalls.Input
                 if (candidate.Contains(movement) && (urinal == null || Vector3.Distance(candidate.FrontPosition, transform.position) < Vector3.Distance(urinal.FrontPosition, transform.position))) urinal = candidate;
             if (urinal != null) return false; // urinals only accept V
             urineMode = false; requested = Time.time;
-            bool startedOutside = Online ? facilities.RequestOutside(false) : BeginGranted(null, null);
+            bool startedOutside = Online ? facilities.GetComponent<ToiletingSync>().RequestOutside(false) : BeginGranted(null, null);
             if (!startedOutside) requested = -1;
             return startedOutside;
         }
@@ -553,7 +553,7 @@ namespace NatureCalls.Input
             if (toilet == null)
                 foreach (var candidate in FindObjectsByType<Urinal>(FindObjectsSortMode.None)) if (candidate.Contains(movement)) { urinal = candidate; break; }
             requested = Time.time; urineMode = true;
-            bool started = Online ? (toilet != null ? facilities.RequestUrination(toilet) : urinal != null ? facilities.RequestUrinal(urinal) : facilities.RequestOutside(true)) : BeginGranted(toilet, urinal);
+            bool started = Online ? (toilet != null ? facilities.GetComponent<ToiletingSync>().RequestUrination(toilet) : urinal != null ? facilities.GetComponent<ToiletingSync>().RequestUrinal(urinal) : facilities.GetComponent<ToiletingSync>().RequestOutside(true)) : BeginGranted(toilet, urinal);
             if (!started) requested = -1;
             return started;
         }
@@ -682,7 +682,7 @@ namespace NatureCalls.Input
         {
             if (wetCount >= 12 || (wetCount > 0 && Vector3.Distance(Vector3.ProjectOnPlane(point, Vector3.up), Vector3.ProjectOnPlane(lastWet, Vector3.up)) < .3f)) return; // close enough to join into one trail (UrineTrails)
             lastWet = point; wetCount++;
-            if (Online) facilities.RequestUrineSplash(point);
+            if (Online) facilities.GetComponent<ToiletingSync>().RequestUrineSplash(point);
             else MessSinkRegistry.Current?.AddMess(MessKind.Puddle, point, -1, movement);
         }
         public const float ToiletShuffleRadius = .7f;
@@ -744,13 +744,13 @@ namespace NatureCalls.Input
             dropAnnounced = false; releaseRemaining = -1;
             if (seatedUrine)
             {
-                if (Online) facilities.ReportSeatedUrination(accuracy.Value, position);
+                if (Online) facilities.GetComponent<ToiletingSync>().ReportSeatedUrination(accuracy.Value, position);
                 else ApplyUrination(movement, toilet, null, accuracy.Value, position);
                 seatedUrine = false; urineMode = false; UrineFlowing = false;
                 accuracy = new Accuracy(9999f); Phase = Stage.Squatting; if (needs != null) needs.Aiming = false;
                 return; // still squatting: C poops, Esc stands up
             }
-            if (Online) facilities.ReportResult(accuracy.Value, position);
+            if (Online) facilities.GetComponent<ToiletingSync>().ReportResult(accuracy.Value, position);
             else if (urineMode) ApplyUrination(movement, toilet, urinal, accuracy.Value, position);
             else ApplyResult(movement, toilet, urinal, accuracy.Value, position, ToiletIndex(toilet));
             if (!Online) { toilet?.Release(movement); urinal?.Release(movement); if (needs != null) needs.Toileting = false; }
@@ -778,7 +778,7 @@ namespace NatureCalls.Input
             var playerNeeds = player.GetComponent<PlayerNeeds>(); if (playerNeeds == null || !playerNeeds.Ticking) return;
             playerNeeds.CompleteUrination();
             if (targetToilet != null && value >= NeedsRules.UrinalAccuracy) targetToilet.AddBowlUrine();
-            // Floor wetting happens live while the stream misses (PlayerInput.MaybeWet / FacilitySync.RequestUrineSplash).
+            // Floor wetting happens live while the stream misses (PlayerInput.MaybeWet / DoorSync.RequestUrineSplash).
         }
         public static int ToiletIndex(Toilet target)
         {
@@ -789,7 +789,7 @@ namespace NatureCalls.Input
         }
         public static void ApplyResult(Movement player, Toilet targetToilet, Urinal targetUrinal, float value, Vector3 position, int toiletIndex)
         {
-            var authority = player.GetComponent<FacilitySync>();
+            var authority = player.GetComponent<DoorSync>();
             if (authority != null && authority.IsSpawned && !authority.IsServer) return;
             var playerNeeds = player.GetComponent<PlayerNeeds>();
             var world = FindFirstObjectByType<Playground>();
@@ -823,7 +823,7 @@ namespace NatureCalls.Input
         {
             if (IsToileting || mess == null || !mess.CanClean(movement)) return false;
             cleaning = mess; cleanElapsed = 0; Phase = Stage.Cleaning;
-            if (Online) facilities.RequestClean(mess.Index, true);
+            if (Online) facilities.GetComponent<CleaningSync>().RequestClean(mess.Index, true);
             nextCleanReport = Time.time + .1f;
             return true;
         }
@@ -834,7 +834,7 @@ namespace NatureCalls.Input
             cleanElapsed = Mathf.Min(cleaning.CleaningSeconds, cleanElapsed + Mathf.Max(0, seconds) * (needs != null ? needs.CleaningSpeedMultiplier : 1f));
             if (Online)
             {
-                if (Time.time >= nextCleanReport) { facilities.RequestClean(cleaning.Index, true); nextCleanReport = Time.time + .1f; }
+                if (Time.time >= nextCleanReport) { facilities.GetComponent<CleaningSync>().RequestClean(cleaning.Index, true); nextCleanReport = Time.time + .1f; }
                 return; // Server removes the object; clients never award cleaning themselves.
             }
             if (cleanElapsed + .001f < cleaning.CleaningSeconds) return;
@@ -846,7 +846,7 @@ namespace NatureCalls.Input
         public void CancelCleaning()
         {
             if (Phase != Stage.Cleaning) return;
-            if (Online) facilities.RequestClean(-1, false);
+            if (Online) facilities.GetComponent<CleaningSync>().RequestClean(-1, false);
             cleaning = null; cleanElapsed = 0; Phase = Stage.None;
         }
 
@@ -880,9 +880,9 @@ namespace NatureCalls.Input
             if (needs != null && needs.Vomiting) return false;
             var stool = DressingRoomStool.CarriedBy(movement);
             if (stool != null) return stool.Place(movement);
-            if (HeldItem is Bucket { HasWater: true } filled) return Online ? facilities.RequestPourBucket(filled) : filled.Pour(movement);
+            if (HeldItem is Bucket { HasWater: true } filled) return Online ? facilities.GetComponent<WaterSync>().RequestPourBucket(filled) : filled.Pour(movement);
             if (HeldItem is Item item && item is IPlaceableItem placeable)
-                return Online ? facilities.RequestPlaceItem(item) : placeable.Place(movement);
+                return Online ? facilities.GetComponent<ItemSync>().RequestPlaceItem(item) : placeable.Place(movement);
             if (Unwiped)
             {
                 var paper = HeldItem as PaperRoll;
@@ -901,7 +901,7 @@ namespace NatureCalls.Input
         private bool TryWipe(PaperRoll paper)
         {
             if (!Unwiped) return false;
-            if (Online) return facilities.RequestWipe(requirePaper: paper != null);
+            if (Online) return facilities.GetComponent<ToiletingSync>().RequestWipe(requirePaper: paper != null);
             if (paper == null) { needs.WipeByHand(); return true; }
             int amount = Mathf.Min(needs.PaperRequired, Map.MapRules.Current.Full ? Mathf.Min(1, paper.RemainingUses) : paper.RemainingUses);
             if (amount <= 0 || !paper.Use(amount)) return false;
@@ -925,9 +925,9 @@ namespace NatureCalls.Input
         {
             if (needs != null && needs.Vomiting) return false;
             var carried = Item.FindCarriedBy(movement);
-            if (carried is IPlaceableItem placeable) return Online ? facilities.RequestPlaceItem(carried) : placeable.Place(movement);
+            if (carried is IPlaceableItem placeable) return Online ? facilities.GetComponent<ItemSync>().RequestPlaceItem(carried) : placeable.Place(movement);
             return carried != null && (facilities != null && facilities.IsSpawned
-                ? facilities.RequestThrow(carried, movement.transform.forward) : carried.Throw(movement, movement.transform.forward));
+                ? facilities.GetComponent<ItemSync>().RequestThrow(carried, movement.transform.forward) : carried.Throw(movement, movement.transform.forward));
         }
     }
 }

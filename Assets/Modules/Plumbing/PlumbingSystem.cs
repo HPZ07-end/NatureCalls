@@ -11,7 +11,7 @@ namespace NatureCalls.Facility
     /// 由网络负责供水、排水与堵塞，再把结果镜像回 PipeNode.Water，供尚未迁移的洗手台、浴缸、
     /// 维修点和表现读取；建立失败时退回旧的逐管模拟。
     /// </summary>
-    public sealed class PlumbingSystem : MonoBehaviour, ISharedFacilityAuthority
+    public sealed class PlumbingSystem : MonoBehaviour, ISharedStateAuthority
     {
         private PipeNode[] pipes;
         private bool authority=true;

@@ -142,7 +142,12 @@ namespace NatureCalls.Editor
             player.AddComponent<NatureCalls.Input.PlayerInput>().enabled = false;
             player.AddComponent<NatureCalls.Network.Avatar>();
             player.AddComponent<NatureCalls.Network.AvatarAppearance>();
-            player.AddComponent<NatureCalls.Network.FacilitySync>();
+            player.AddComponent<NatureCalls.Network.DoorSync>();
+            player.AddComponent<NatureCalls.Network.ItemSync>();
+            player.AddComponent<NatureCalls.Network.WaterSync>();
+            player.AddComponent<NatureCalls.Network.CleaningSync>();
+            player.AddComponent<NatureCalls.Network.GaitSync>();
+            player.AddComponent<NatureCalls.Network.ToiletingSync>();
             player.AddComponent<NatureCalls.Network.NeedsSync>();
             var prefab = PrefabUtility.SaveAsPrefabAsset(player, "Assets/Prefabs/Characters/Player.prefab");
             Object.DestroyImmediate(player);

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace NatureCalls.Facility
 {
-    public sealed class WaterValve : InteractableComponent, ISharedFacilityState, IInteractableProvider
+    public sealed class WaterValve : InteractableComponent, ISharedState, IInteractableProvider
     {
         public Pipe Pipe;
         public Renderer Indicator;

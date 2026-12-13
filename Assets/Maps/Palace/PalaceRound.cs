@@ -8,7 +8,7 @@ using UnityEngine;
 namespace NatureCalls.Map
 {
     public enum PalaceRoundPhase : ushort { Waiting, Playing, Succeeded, Failed }
-    public sealed class PalaceRound : MonoBehaviour, ISharedFacilityState, ISharedFacilityAuthority
+    public sealed class PalaceRound : MonoBehaviour, ISharedState, ISharedStateAuthority
     {
         public static PalaceRound Current {get;private set;}
         public const float Duration=600;

@@ -8,7 +8,7 @@ using UnityEngine;
 namespace NatureCalls.Facility
 {
     /// <summary>Palace-only supply isolation and drain segment, shared through Facilities.</summary>
-    public sealed class PipeNode : MonoBehaviour, ISharedFacilityState, ISharedFacilityAuthority
+    public sealed class PipeNode : MonoBehaviour, ISharedState, ISharedStateAuthority
     {
         public PipeNode Parent;
         public Transform InteractionSurface;

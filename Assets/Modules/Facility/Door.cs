@@ -6,7 +6,7 @@ namespace NatureCalls.Facility
 {
     // Room doors share the existing interaction and server-authoritative facility contracts.
     // StallDoor retains the separate stall locking rules.
-    public sealed class Door : InteractableComponent, ISharedFacilityState, IInteractableProvider
+    public sealed class Door : InteractableComponent, ISharedState, IInteractableProvider
     {
         public Transform Leaf;
         public BoxCollider Panel;

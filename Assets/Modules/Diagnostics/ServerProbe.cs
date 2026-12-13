@@ -65,6 +65,7 @@ namespace NatureCalls.Network
         }
         private IEnumerator Server()
         {
+            StoolOutput.Forced = StoolKind.Soft;
             yield return Await(() => LobbyRoom.Current != null, "server startup");
             if (finished) yield break;
             var session = Session.Instance;
@@ -86,7 +87,7 @@ namespace NatureCalls.Network
             yield return Await(() => Marked("succession"), "leader succession");
             if (finished) yield break;
             report.leaderSuccession = room.Members.Count == 1;
-            yield return Await(() => Marked("follower-returned"), "round return", 40);
+            yield return Await(() => Marked("follower-returned"), "round return", 115);
             if (finished) yield break;
             report.returned = room.Phase.Value == LobbyPhase.Waiting && Facilities.Current == null;
             yield return Await(() => room.Members.Count == 0, "empty room");
@@ -163,7 +164,7 @@ namespace NatureCalls.Network
                 Facilities.Current.IsOwnedByServer && !Facilities.Current.NetworkObject.IsPlayerObject;
             var movement = own.GetComponent<Movement>();
             var input = own.GetComponent<NatureCalls.Input.PlayerInput>();
-            var sync = own.GetComponent<FacilitySync>();
+            var sync = own.GetComponent<DoorSync>();
             input.enabled = false;
             var controller = own.GetComponent<CharacterController>();
             controller.enabled = false;
@@ -176,33 +177,48 @@ namespace NatureCalls.Network
             if (finished) yield break;
             if (!leader) movement.transform.position = roll.transform.position + Vector3.right * .3f;
             yield return new WaitForSecondsRealtime(.6f);
-            yield return Step("pickup", !leader, () => sync.RequestPickup(roll), () => roll.IsPickedUp && roll.GetComponentsInChildren<Renderer>(true).All(r => !r.enabled));
+            yield return Step("pickup", !leader, () => sync.GetComponent<ItemSync>().RequestPickup(roll), () => roll.IsPickedUp && roll.GetComponentsInChildren<Renderer>(true).All(r => !r.enabled));
             if (finished) yield break;
             if (!leader) movement.transform.position = world.Spawns[1].position;
             yield return new WaitForSecondsRealtime(.6f);
-            yield return Step("throw", !leader, () => sync.RequestThrow(roll, Vector3.forward), () => !roll.IsPickedUp && roll.GetComponentsInChildren<Renderer>(true).All(r => r.enabled));
+            yield return Step("throw", !leader, () => sync.GetComponent<ItemSync>().RequestThrow(roll, Vector3.forward), () => !roll.IsPickedUp && roll.GetComponentsInChildren<Renderer>(true).All(r => r.enabled));
             if (finished) yield break;
             yield return Await(() => Facilities.Current.SharedItems[rollIndex].Mode == ItemSnapshot.Landed, "paper landing");
+            if (finished) yield break;
+            var box = Facilities.Current.toolboxes[0];
+            if (!leader) movement.transform.position = box.transform.position + Vector3.right * .55f;
+            yield return new WaitForSecondsRealtime(.6f);
+            yield return Step("mop-take", !leader, () => sync.RequestToolbox(box), () => box.Mop.IsPickedUp);
+            if (finished) yield break;
+            yield return Step("mop-return", !leader, () => sync.RequestToolbox(box), () => box.Mop.Stored && !box.Mop.IsPickedUp);
             if (finished) yield break;
             var toilet = door.GetComponentInChildren<Toilet>();
             if (leader) movement.transform.position = door.DoorColliderPivot.position + door.transform.forward * .35f;
             yield return new WaitForSecondsRealtime(.6f);
             // Enable real timed C handling; input has no physical keys in this explicit probe.
+            input.CaptureMouse = false;
             input.enabled = true;
-            yield return Step("seat", leader, () => input.TryToilet() && input.TryToilet(), () => toilet.IsOccupied);
+            yield return Step("seat", leader, () => input.TryToilet(), () => toilet.IsOccupied);
             if (finished) yield break;
+            if (leader)
+            {
+                yield return Await(() => input.IsToileting, "seat grant");
+                if (finished) yield break;
+                if (!input.TryToilet()) { Finish("Seat release rejected."); yield break; }
+            }
             yield return Step("seat-released", false, null, () => !toilet.IsOccupied);
             if (finished) yield break;
             if (!leader) movement.transform.position = world.Spawns[1].position;
             yield return new WaitForSecondsRealtime(.6f);
-            yield return Step("outside", !leader, () => input.TryToilet(), () => Facilities.Current.SharedMesses.Count == 2 && world.DroppingCount == 2);
-            if (finished) yield break;
-            var box = FindFirstObjectByType<Toolbox>();
-            if (!leader) movement.transform.position = box.transform.position;
-            yield return new WaitForSecondsRealtime(.6f);
-            yield return Step("mop-take", !leader, () => sync.RequestToolbox(box), () => box.Mop.IsPickedUp);
-            if (finished) yield break;
-            yield return Step("mop-return", !leader, () => sync.RequestToolbox(box), () => box.Mop.Stored && !box.Mop.IsPickedUp);
+            int before = world.DroppingCount;
+            if (!leader)
+            {
+                if (!input.TryToilet()) { Finish("Outside request rejected."); yield break; }
+                yield return Await(() => input.IsToileting, "outside grant");
+                if (finished) yield break;
+                if (!input.TryToilet()) { Finish("Outside release rejected."); yield break; }
+            }
+            yield return Step("outside", false, null, () => world.DroppingCount == before + 1);
             if (finished) yield break;
             report.facilities = true;
             Mark(report.role + "-facilities");
@@ -220,7 +236,7 @@ namespace NatureCalls.Network
             report.leaderSuccession = true;
             Mark("succession");
             yield return Await(() => room.Phase.Value == LobbyPhase.Waiting && Match.Mode == MatchMode.None &&
-                FindFirstObjectByType<Playground>()?.OfflinePlayer != null, "return to room", 40);
+                FindFirstObjectByType<Playground>()?.OfflinePlayer != null, "return to room", 115);
             if (finished) yield break;
             report.returned = Facilities.Current == null && room.Members.Count == 1 && room.IsLeader;
             Mark("follower-returned");

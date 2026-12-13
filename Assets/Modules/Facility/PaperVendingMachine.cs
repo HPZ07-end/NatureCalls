@@ -7,7 +7,7 @@ using UnityEngine;
 namespace NatureCalls.Facility
 {
     /// <summary>Generic coin-operated paper dispenser. Each instance owns its own coins and stock.</summary>
-    public sealed class PaperVendingMachine : MonoBehaviour, ISharedFacilityState, IInteractableProvider
+    public sealed class PaperVendingMachine : MonoBehaviour, ISharedState, IInteractableProvider
     {
         public Transform VendingMachine;
         public PaperRoll[] VendingStock;

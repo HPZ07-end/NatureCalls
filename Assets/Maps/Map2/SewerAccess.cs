@@ -7,7 +7,7 @@ using UnityEngine;
 namespace NatureCalls.Map
 {
     /// <summary>Map2 bidirectional hatch and ladder traversal.</summary>
-    public sealed class SewerAccess : InteractableComponent, ITraversalFacility, ISharedFacilityState, IInteractableProvider
+    public sealed class SewerAccess : InteractableComponent, ITraversalFacility, ISharedState, IInteractableProvider
     {
         public bool Ascending;
         public bool HasHatch = true;
@@ -82,7 +82,7 @@ namespace NatureCalls.Map
                     (player.GetComponent<Posture>()?.State != PostureState.Standing) ||
                     Mathf.Abs(player.transform.position.y - Top.position.y) >= .45f ||
                     Vector3.ProjectOnPlane(player.transform.position - Top.position, Vector3.up).sqrMagnitude > .5f * .5f) continue;
-                var sync = player.GetComponent<FacilitySync>();
+                var sync = player.GetComponent<DoorSync>();
                 if (sync != null && sync.IsSpawned) sync.RequestTraversal(this);
                 else Traverse(player);
                 nextAutomaticRequest = Time.time + 1f;

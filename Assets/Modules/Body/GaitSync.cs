@@ -1,10 +1,18 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NatureCalls.Facility;
+using NatureCalls.Core;
 using NatureCalls.Player;
 using Unity.Netcode;
 using UnityEngine;
+
 namespace NatureCalls.Network
 {
-    public sealed partial class FacilitySync
+    public sealed class GaitSync : PlayerSync
     {
+        private void Update() { if (IsSpawned) TickGait(); }
+
         private readonly NetworkVariable<float> gaitBalance = new();
         private readonly NetworkVariable<float> gaitFall = new(-1);
         private readonly NetworkVariable<int> gaitSide = new();
@@ -33,9 +41,9 @@ namespace NatureCalls.Network
             gait ??= Gait.Ensure(gameObject);
             if (IsServer)
             {
-                gait.Tick(gaitSample, gaitEligible && Time.time - gaitHeartbeat < .25f && activeMode == 0, gaitReleased, Time.deltaTime);
+                gait.Tick(gaitSample, gaitEligible && Time.time - gaitHeartbeat < .25f && !GetComponent<ToiletingSync>().Active, gaitReleased, Time.deltaTime);
                 gaitBalance.Value = gait.Balance; gaitFall.Value = gait.FallSeconds; gaitSide.Value = gait.FallSide;
-                if (gait.Falling) { cleaningIndex = -1; autoWiping = false; waterTarget = null; }
+                if (gait.Falling) { GetComponent<CleaningSync>().Cancel(); GetComponent<ToiletingSync>().CancelWipe(); GetComponent<WaterSync>().Cancel(); }
             }
             else gait.Apply(gaitBalance.Value, gaitFall.Value, gaitSide.Value);
         }

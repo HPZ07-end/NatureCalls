@@ -57,6 +57,16 @@ namespace NatureCalls.Tests
             }
         }
 
+        private static IEnumerator WaitForOverview(float seconds)
+        {
+            // Match the bounded real-time step used for camera damping.
+            while (seconds > 0)
+            {
+                yield return null;
+                seconds -= Mathf.Min(Time.unscaledDeltaTime, .05f);
+            }
+        }
+
         [UnityTest]
         public IEnumerator PalaceLookDownKeepsHeadingAndSettlesWithoutCameraSway()
         {
@@ -82,7 +92,7 @@ namespace NatureCalls.Tests
                 previous = rig.Eye.position;
                 previousRotation = rig.Eye.rotation;
             }
-            yield return new WaitForSeconds(.7f);
+            yield return WaitForOverview(.85f);
             var settled = rig.Eye.position;
             yield return new WaitForSeconds(.15f);
             Assert.That(Vector3.Distance(settled, rig.Eye.position), Is.LessThan(.005f));
@@ -96,7 +106,7 @@ namespace NatureCalls.Tests
                     player.transform.forward), Is.GreaterThan(.999f));
             }
             player.SetPitch(0);
-            yield return new WaitForSeconds(.8f);
+            yield return WaitForOverview(.85f);
             Assert.That(Vector3.Distance(rig.Eye.position, player.transform.position + Vector3.up * rig.EyeHeight), Is.LessThan(.005f));
         }
 

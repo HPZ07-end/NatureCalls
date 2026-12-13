@@ -11,7 +11,7 @@ namespace NatureCalls.Facility
         public readonly Movement Player;
         public readonly ulong ClientId;
         public readonly bool Online;
-        /// <summary>Online: the local player's request channel to the server (implemented by Network/FacilitySync).</summary>
+        /// <summary>Online: the local player's request channel to the server (implemented by Network/DoorSync).</summary>
         public readonly IFacilityRequests Requests;
         /// <summary>The player is mid-toileting or cleaning. Doors, pickups and the toolbox still work; traversal and busy-gated stations do not.</summary>
         public readonly bool Busy;
@@ -21,7 +21,7 @@ namespace NatureCalls.Facility
 
     /// <summary>
     /// Requests a facility sends to the server when online. Declared here so Facility and Map never reference Network;
-    /// Network/FacilitySync implements it and the server re-validates every request.
+    /// Network/DoorSync implements it and the server re-validates every request.
     /// </summary>
     public interface IFacilityRequests
     {
@@ -48,7 +48,7 @@ namespace NatureCalls.Facility
         bool CanTraverse(Movement player);
         /// <summary>Owner side, after the server granted the traversal: move the player.</summary>
         bool TraverseGranted(Movement player);
-        /// <summary>Opens or closes the passage (a cover). Shared through ISharedFacilityState when the facility implements it.</summary>
+        /// <summary>Opens or closes the passage (a cover). Shared through ISharedState when the facility implements it.</summary>
         void SetOpen(bool value);
     }
     /// <summary>One shared value of a facility: a small state code and an owner (0 = nobody; the meaning is the facility's own).</summary>
@@ -64,7 +64,7 @@ namespace NatureCalls.Facility
     /// stable ids (map hierarchy order), seeds them on the server, publishes what the server changes and applies them on
     /// every peer, including late joiners. The facility never talks to the network itself.
     /// </summary>
-    public interface ISharedFacilityState
+    public interface ISharedState
     {
         int SharedEntryCount { get; }
         SharedFacilityValue ReadShared(int index);
@@ -72,7 +72,7 @@ namespace NatureCalls.Facility
         /// <summary>Server: drop whatever a disconnected client held. The change is published afterwards.</summary>
         void ReleaseOwner(ulong clientId);
     }
-    public interface ISharedFacilityAuthority { void SetAuthority(bool value); }
+    public interface ISharedStateAuthority { void SetAuthority(bool value); }
 
     /// <summary>Network adapters expose an owner id without making Facility depend on Network.</summary>
     public interface IClientOwner { ulong ClientId { get; } }

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace NatureCalls.Facility
 {
-    public sealed class FoldingScreen : InteractableComponent, IInteractableProvider, ISharedFacilityState
+    public sealed class FoldingScreen : InteractableComponent, IInteractableProvider, ISharedState
     {
         [SerializeField] private ScreenSlide slide;
         private bool receivedSnapshot;

@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace NatureCalls.Facility
 {
-    public sealed class FixtureSwitch : InteractableComponent,ISharedFacilityState,IInteractableProvider
+    public sealed class FixtureSwitch : InteractableComponent,ISharedState,IInteractableProvider
     {
         public GameObject Effect;
         public Renderer[] EmissiveParts=System.Array.Empty<Renderer>();

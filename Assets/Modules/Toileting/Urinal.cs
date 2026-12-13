@@ -4,7 +4,7 @@ using NatureCalls.Core;
 using UnityEngine;
 namespace NatureCalls.Facility
 {
-    public sealed class Urinal : MonoBehaviour, ISharedFacilityState, IWaterFixture
+    public sealed class Urinal : MonoBehaviour, ISharedState, IWaterFixture
     {
         public Vector3 Center;
         public Vector3 Front;

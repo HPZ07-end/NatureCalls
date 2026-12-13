@@ -8,7 +8,7 @@ namespace NatureCalls.Network
     /// <summary>
     /// A networked player: gives control, input and the camera to the owner only, and shares the owner's posture.
     /// Appearance, needs and facility requests live in <see cref="AvatarAppearance"/>, <see cref="NeedsSync"/>
-    /// and <see cref="FacilitySync"/> on the same object.
+    /// and <see cref="DoorSync"/> on the same object.
     /// </summary>
     [RequireComponent(typeof(NetworkObject), typeof(Movement), typeof(Posture))]
     public sealed class Avatar : NetworkBehaviour

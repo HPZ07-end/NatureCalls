@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace NatureCalls.Map
 {
-    public sealed class PalaceMaintenanceAccess : InteractableComponent, ITraversalFacility, IInteractableProvider, ISharedFacilityState, ISharedFacilityAuthority
+    public sealed class PalaceMaintenanceAccess : InteractableComponent, ITraversalFacility, IInteractableProvider, ISharedState, ISharedStateAuthority
     {
         public Transform Upper, Lower, Lid, Mouth, PanelGrip;
         public override Vector3 AimPoint=>PanelGrip!=null?PanelGrip.position:Upper!=null && Lower!=null?(Upper.position+Lower.position)/2:transform.position;

@@ -1,3 +1,4 @@
+using NatureCalls.Network;
 using NatureCalls.Facility;
 using UnityEngine;
 namespace NatureCalls.Input
@@ -11,21 +12,21 @@ namespace NatureCalls.Input
             {
                 var heldTarget = hand.WaterTarget;
                 if (target != heldTarget || hand.Dragged || !WaterAction.CanHold(heldTarget, context))
-                { if (Online) facilities.RequestWater(heldTarget, 2); hand.WaterTarget = null; return true; }
+                { if (Online) facilities.GetComponent<WaterSync>().RequestWater(heldTarget, 2); hand.WaterTarget = null; return true; }
                 if (!hand.Pressed)
                 {
-                    if (Online) facilities.RequestWater(heldTarget, 0);
+                    if (Online) facilities.GetComponent<WaterSync>().RequestWater(heldTarget, 0);
                     else if (heldTarget is ToiletFlushButton flush) flush.Toilet.Flush(Time.time - hand.WaterSince);
                     hand.WaterTarget = null; return true;
                 }
-                if (Online) { if (Time.time >= hand.WaterNext) { facilities.RequestWater(heldTarget, 1); hand.WaterNext = Time.time + .1f; } }
+                if (Online) { if (Time.time >= hand.WaterNext) { facilities.GetComponent<WaterSync>().RequestWater(heldTarget, 1); hand.WaterNext = Time.time + .1f; } }
                 else WaterAction.Advance(heldTarget, context, Time.deltaTime);
                 return true;
             }
             if (hand.Pressed && !hand.Dragged && WaterAction.CanHold(target, context))
             {
                 hand.WaterTarget = target; hand.WaterSince = Time.time; hand.WaterNext = Time.time + .1f;
-                if (Online) facilities.RequestWater(target, 1);
+                if (Online) facilities.GetComponent<WaterSync>().RequestWater(target, 1);
                 return true;
             }
             if (target is Toilet toilet && HeldItem is Plunger && toilet.Water.Blocked)
@@ -38,7 +39,7 @@ namespace NatureCalls.Input
                     if (hand.PlungeTravel >= 30)
                     {
                         if (sign < 0) hand.PlungeDown = true;
-                        else if (hand.PlungeDown) { if (Online) facilities.RequestWater(toilet, 3); else toilet.Plunge(movement); hand.PlungeDown = false; }
+                        else if (hand.PlungeDown) { if (Online) facilities.GetComponent<WaterSync>().RequestWater(toilet, 3); else toilet.Plunge(movement); hand.PlungeDown = false; }
                         hand.PlungeTravel = 0;
                     }
                 }
@@ -48,7 +49,7 @@ namespace NatureCalls.Input
         }
         private void CancelWater()
         {
-            if (Online && (controls.Left.WaterTarget != null || controls.Right.WaterTarget != null)) facilities.RequestWater(null, 2);
+            if (Online && (controls.Left.WaterTarget != null || controls.Right.WaterTarget != null)) facilities.GetComponent<WaterSync>().RequestWater(null, 2);
             controls.Left.WaterTarget = controls.Right.WaterTarget = null;
         }
     }

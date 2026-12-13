@@ -189,21 +189,21 @@ namespace NatureCalls.Network
                     movement.transform.position = position;
                 }
                 yield return new WaitForSecondsRealtime(.5f);
-                yield return FacilityStep(actor + "-door-open", acting, () => own.GetComponent<FacilitySync>().RequestDoor(door), () => door.State == StallDoorState.Open);
+                yield return FacilityStep(actor + "-door-open", acting, () => own.GetComponent<DoorSync>().RequestDoor(door), () => door.State == StallDoorState.Open);
                 if (finished) yield break;
-                yield return FacilityStep(actor + "-door-close", acting, () => own.GetComponent<FacilitySync>().RequestDoor(door), () => door.State == StallDoorState.Closed);
+                yield return FacilityStep(actor + "-door-close", acting, () => own.GetComponent<DoorSync>().RequestDoor(door), () => door.State == StallDoorState.Closed);
                 if (finished) yield break;
                 if (acting) movement.transform.position = door.DoorColliderPivot.position + door.transform.forward * .35f;
                 yield return new WaitForSecondsRealtime(.5f);
-                yield return FacilityStep(actor + "-door-lock", acting, () => own.GetComponent<FacilitySync>().RequestDoor(door), () => door.State == StallDoorState.Locked);
+                yield return FacilityStep(actor + "-door-lock", acting, () => own.GetComponent<DoorSync>().RequestDoor(door), () => door.State == StallDoorState.Locked);
                 if (finished) yield break;
-                yield return FacilityStep(actor + "-door-unlock", acting, () => own.GetComponent<FacilitySync>().RequestDoor(door), () => door.State == StallDoorState.Open);
+                yield return FacilityStep(actor + "-door-unlock", acting, () => own.GetComponent<DoorSync>().RequestDoor(door), () => door.State == StallDoorState.Open);
                 if (finished) yield break;
-                yield return FacilityStep(actor + "-door-reset", acting, () => own.GetComponent<FacilitySync>().RequestDoor(door), () => door.State == StallDoorState.Closed);
+                yield return FacilityStep(actor + "-door-reset", acting, () => own.GetComponent<DoorSync>().RequestDoor(door), () => door.State == StallDoorState.Closed);
                 if (finished) yield break;
                 if (acting) movement.transform.position = roll.transform.position + Vector3.right * .3f;
                 yield return new WaitForSecondsRealtime(.5f);
-                yield return FacilityStep(actor + "-pickup", acting, () => own.GetComponent<FacilitySync>().RequestPickup(roll),
+                yield return FacilityStep(actor + "-pickup", acting, () => own.GetComponent<ItemSync>().RequestPickup(roll),
                     () => roll.PickedUpBy == carrier.GetComponent<Movement>() &&
                         roll.GetComponentsInChildren<Renderer>(true).All(r => !r.enabled) &&
                         roll.GetComponentsInChildren<Collider>(true).All(c => !c.enabled));
@@ -211,7 +211,7 @@ namespace NatureCalls.Network
                 // Throw toward the room from an open floor position, independently of the shelf.
                 if (acting) movement.transform.position = session.World.Spawns[0].position;
                 yield return new WaitForSecondsRealtime(.5f);
-                yield return FacilityStep(actor + "-throw", acting, () => own.GetComponent<FacilitySync>().RequestThrow(roll, Vector3.forward),
+                yield return FacilityStep(actor + "-throw", acting, () => own.GetComponent<ItemSync>().RequestThrow(roll, Vector3.forward),
                     () => !roll.IsPickedUp && roll.GetComponentsInChildren<Renderer>(true).All(r => r.enabled) &&
                         roll.GetComponentsInChildren<Collider>(true).All(c => c.enabled) && roll.GetComponent<Rigidbody>() != null);
                 if (finished) yield break;
@@ -225,41 +225,45 @@ namespace NatureCalls.Network
                 if (finished) yield break;
                 var urinal = FindObjectsByType<Urinal>(FindObjectsSortMode.None).OrderBy(u => u.name).First();
                 var input = own.GetComponent<Input.PlayerInput>();
-                int messIndex = actor == "host" ? 0 : 1;
+                int messIndex = Facilities.Current.SharedMesses.Count;
+                input.CaptureMouse = false;
                 if (acting) { movement.transform.position = urinal.FrontPosition; input.enabled = true; }
                 yield return new WaitForSecondsRealtime(.5f);
-                yield return FacilityStep(actor + "-urinal", acting, () => input.TryToilet(), () => urinal.Occupant == carrier.GetComponent<Movement>());
+                yield return FacilityStep(actor + "-urinal", acting, () => input.TryUrinate(), () => urinal.Occupant == carrier.GetComponent<Movement>());
                 if (finished) yield break;
                 if (acting)
                 {
                     float grantDeadline = Time.realtimeSinceStartup + 2;
                     while (input.Phase != Input.PlayerInput.Stage.Urinating && Time.realtimeSinceStartup < grantDeadline) yield return null;
                     if (input.Phase != Input.PlayerInput.Stage.Urinating) { Finish("Urinal grant missing."); yield break; }
-                    input.TickAim(.001f, new Vector2(5, 5));
+                    movement.LookAt(movement.transform.position + movement.transform.right * .8f);
+                    if (!input.TryUrinate()) { Finish("Stream rejected."); yield break; }
                 }
-                yield return FacilityStep(actor + "-puddle", false, null, () => Facilities.Current.SharedMesses.Count > messIndex &&
+                yield return FacilityStep(actor + "-puddle", false, null, () => urinal.Occupant == null && Facilities.Current.SharedMesses.Count > messIndex &&
                     Facilities.Current.SharedMesses[messIndex].Kind == Core.MessKind.Puddle && session.World.Messes[messIndex] != null);
                 if (finished) yield break;
                 input.enabled = false;
                 var box = FindFirstObjectByType<Toolbox>();
                 if (acting) movement.transform.position = box.transform.position;
                 yield return new WaitForSecondsRealtime(.5f);
-                yield return FacilityStep(actor + "-mop-take", acting, () => own.GetComponent<FacilitySync>().RequestToolbox(box), () => box.Mop.PickedUpBy == carrier.GetComponent<Movement>());
+                yield return FacilityStep(actor + "-mop-take", acting, () => own.GetComponent<DoorSync>().RequestToolbox(box), () => box.Mop.PickedUpBy == carrier.GetComponent<Movement>());
                 if (finished) yield break;
                 if (acting)
                 {
-                    movement.transform.SetPositionAndRotation(urinal.FrontPosition - Vector3.forward * .5f, Quaternion.identity);
+                    var puddle = session.World.Messes[messIndex].transform.position;
+                    puddle.y = movement.transform.position.y;
+                    movement.transform.SetPositionAndRotation(puddle, Quaternion.identity);
                     yield return new WaitForSecondsRealtime(.5f);
                     float cleanUntil = Time.realtimeSinceStartup + 3.4f;
                     while (Time.realtimeSinceStartup < cleanUntil)
-                    { own.GetComponent<FacilitySync>().RequestClean(messIndex, true); yield return new WaitForSecondsRealtime(.1f); }
-                    own.GetComponent<FacilitySync>().RequestClean(-1, false);
+                    { own.GetComponent<CleaningSync>().RequestClean(messIndex, true); yield return new WaitForSecondsRealtime(.1f); }
+                    own.GetComponent<CleaningSync>().RequestClean(-1, false);
                 }
                 yield return FacilityStep(actor + "-clean", false, null, () => Facilities.Current.SharedMesses[messIndex].Kind == Core.MessKind.None && session.World.Messes[messIndex] == null);
                 if (finished) yield break;
                 if (acting) movement.transform.position = box.transform.position;
                 yield return new WaitForSecondsRealtime(.5f);
-                yield return FacilityStep(actor + "-mop-return", acting, () => own.GetComponent<FacilitySync>().RequestToolbox(box), () => box.Mop.Stored && box.Mop.PickedUpBy == null);
+                yield return FacilityStep(actor + "-mop-return", acting, () => own.GetComponent<DoorSync>().RequestToolbox(box), () => box.Mop.Stored && box.Mop.PickedUpBy == null);
                 if (finished) yield break;
                 if (acting) controller.enabled = true;
                 if (actor == "host") report.hostFacilities = true;

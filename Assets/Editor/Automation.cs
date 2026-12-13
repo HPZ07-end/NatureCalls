@@ -70,6 +70,34 @@ namespace NatureCalls.Editor
         public static void Plumbing() { NatureCalls.Editor.PlumbingIntegration.Apply(); Validate(); }
         public static void MessArt() { NatureCalls.Editor.MessArtSetup.Apply(); Validate(); }
 
+        public static void Sync()
+        {
+            const string path = "Assets/Prefabs/Characters/Player.prefab";
+            var player = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                if (!player.GetComponent<Network.DoorSync>()) player.AddComponent<Network.DoorSync>();
+                if (!player.GetComponent<Network.ItemSync>()) player.AddComponent<Network.ItemSync>();
+                if (!player.GetComponent<Network.WaterSync>()) player.AddComponent<Network.WaterSync>();
+                if (!player.GetComponent<Network.CleaningSync>()) player.AddComponent<Network.CleaningSync>();
+                if (!player.GetComponent<Network.GaitSync>()) player.AddComponent<Network.GaitSync>();
+                if (!player.GetComponent<Network.ToiletingSync>()) player.AddComponent<Network.ToiletingSync>();
+                // Preserve the existing MonoScript GUID and component file ID on previously generated players.
+                var door = new SerializedObject(player.GetComponent<Network.DoorSync>());
+                var identifier = door.FindProperty("m_EditorClassIdentifier");
+                if (identifier != null)
+                {
+                    var type = typeof(Network.DoorSync);
+                    identifier.stringValue = $"{type.Assembly.GetName().Name}::{type.FullName}";
+                    door.ApplyModifiedPropertiesWithoutUndo();
+                }
+                PrefabUtility.SaveAsPrefabAsset(player, path);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(player); }
+            LobbyFlowBuilder.StripDressingRoomPlayerNetwork();
+            Validate();
+        }
+
         public static void Rules()
         {
             const string path = "Assets/Resources/MapCatalog.asset";

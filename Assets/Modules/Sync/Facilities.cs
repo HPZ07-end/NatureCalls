@@ -37,9 +37,9 @@ namespace NatureCalls.Network
         private Map.Playground world;
         internal ITraversalFacility[] TraversalSources { get; private set; } = Array.Empty<ITraversalFacility>();
         public NetworkList<FacilityStateEntry> SharedFacilityState;
-        // Generic shared state: every ISharedFacilityState under the map, in hierarchy order; entry ids are assigned
+        // Generic shared state: every ISharedState under the map, in hierarchy order; entry ids are assigned
         // consecutively over (source, local index), so every peer derives the same ids from the same map.
-        private ISharedFacilityState[] sharedSources = Array.Empty<ISharedFacilityState>();
+        private ISharedState[] sharedSources = Array.Empty<ISharedState>();
         private int[] sharedFirstId = Array.Empty<int>();
         private float nextRepairSnapshot;
         private void Update()
@@ -48,7 +48,7 @@ namespace NatureCalls.Network
             nextRepairSnapshot = Time.unscaledTime + .1f;
             PublishShared();
         }
-        /// <summary>Provider interactables reachable through the generic FacilitySync.RequestInteract, in hierarchy order.</summary>
+        /// <summary>Provider interactables reachable through the generic DoorSync.RequestInteract, in hierarchy order.</summary>
         internal List<IInteractable> SharedInteractables { get; } = new();
 
 
@@ -78,11 +78,13 @@ namespace NatureCalls.Network
             {
                 TraversalSources = world.gameObject.scene.GetRootGameObjects().SelectMany(root=>root.GetComponentsInChildren<MonoBehaviour>(true)).OfType<ITraversalFacility>()
                     .OrderBy(access => ((MonoBehaviour)access).name).ToArray();
+                toolboxes = FindObjectsByType<Toolbox>(FindObjectsSortMode.None).OrderBy(item => FacilityPath(item.transform), StringComparer.Ordinal).ToArray();
+                foreach (var toolbox in toolboxes) toolbox.Initialize();
                 // Every facility in the map scene, not only under the Playground root (stalls and urinals are scene roots).
                 var owners = world.gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MonoBehaviour>(true))
                     .OrderBy(item => FacilityPath(item.transform), StringComparer.Ordinal).ToArray();
-                sharedSources = owners.OfType<ISharedFacilityState>().ToArray();
-                foreach (var source in owners.OfType<ISharedFacilityAuthority>()) source.SetAuthority(IsServer);
+                sharedSources = owners.OfType<ISharedState>().ToArray();
+                foreach (var source in owners.OfType<ISharedStateAuthority>()) source.SetAuthority(IsServer);
                 sharedFirstId = new int[sharedSources.Length];
                 for (int i = 0, next = 0; i < sharedSources.Length; next += sharedSources[i].SharedEntryCount, i++) sharedFirstId[i] = next;
                 SharedInteractables.Clear();
@@ -105,7 +107,6 @@ namespace NatureCalls.Network
                         .OrderBy(item => FacilityPath(item.transform), StringComparer.Ordinal).ToArray();
                 }
                 urinals = FindObjectsByType<Urinal>(FindObjectsSortMode.None).OrderBy(item => FacilityPath(item.transform), StringComparer.Ordinal).ToArray();
-                toolboxes = FindObjectsByType<Toolbox>(FindObjectsSortMode.None).OrderBy(item => FacilityPath(item.transform), StringComparer.Ordinal).ToArray();
                 doors = sceneDoors;
                 items = sceneItems;
                 toilets = sceneToilets;
@@ -188,7 +189,7 @@ namespace NatureCalls.Network
         }
 
         /// <summary>The published entry for one source's local entry, if the server has published it.</summary>
-        public bool TryGetShared(ISharedFacilityState source, int index, out FacilityStateEntry entry)
+        public bool TryGetShared(ISharedState source, int index, out FacilityStateEntry entry)
         {
             entry = default;
             int i = Array.IndexOf(sharedSources, source);
@@ -222,7 +223,7 @@ namespace NatureCalls.Network
 
         private static Movement MovementOf(ulong clientId)
         {
-            foreach (var sync in FindObjectsByType<FacilitySync>(FindObjectsSortMode.None))
+            foreach (var sync in FindObjectsByType<DoorSync>(FindObjectsSortMode.None))
                 if (sync.IsSpawned && sync.OwnerClientId == clientId) return sync.GetComponent<Movement>();
             return null;
         }

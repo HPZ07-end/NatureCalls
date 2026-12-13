@@ -3,7 +3,7 @@ using NatureCalls.Facility;
 using Unity.Netcode;
 namespace NatureCalls.Network
 {
-    public sealed partial class FacilitySync
+    public sealed partial class ToiletingSync
     {
         public bool RequestSit(Toilet target,bool stand)
         {

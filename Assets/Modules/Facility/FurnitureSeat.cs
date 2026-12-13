@@ -5,7 +5,7 @@ using UnityEngine;
 
 namespace NatureCalls.Facility
 {
-    public sealed class FurnitureSeat : InteractableComponent, IInteractableProvider, ISharedFacilityState, ISharedFacilityAuthority
+    public sealed class FurnitureSeat : InteractableComponent, IInteractableProvider, ISharedState, ISharedStateAuthority
     {
         public Transform Anchor;
         public PipeNode BathPipe;

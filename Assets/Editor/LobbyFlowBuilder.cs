@@ -116,7 +116,12 @@ namespace NatureCalls.Editor
                 // The DressingRoom player is local only: a NetworkObject left on it would be swept into the
                 // host's spawn when a Lobby room starts.
                 RemoveComponent<NeedsSync>(root);
-                RemoveComponent<FacilitySync>(root);
+                RemoveComponent<DoorSync>(root);
+                RemoveComponent<ItemSync>(root);
+                RemoveComponent<WaterSync>(root);
+                RemoveComponent<CleaningSync>(root);
+                RemoveComponent<GaitSync>(root);
+                RemoveComponent<ToiletingSync>(root);
                 RemoveComponent<AvatarAppearance>(root);
                 RemoveComponent<Avatar>(root);
                 RemoveComponent<NetworkTransform>(root);
@@ -514,7 +519,7 @@ namespace NatureCalls.Editor
                 bool changed = false;
                 if (root.GetComponent<PlayerNeeds>() == null) { root.AddComponent<PlayerNeeds>(); changed = true; }
                 if (root.GetComponent<AvatarAppearance>() == null) { root.AddComponent<AvatarAppearance>(); changed = true; }
-                if (root.GetComponent<FacilitySync>() == null) { root.AddComponent<FacilitySync>(); changed = true; }
+                if (root.GetComponent<PlayerSync>() == null) { root.AddComponent<DoorSync>(); changed = true; }
                 if (root.GetComponent<NeedsSync>() == null) { root.AddComponent<NeedsSync>(); changed = true; }
                 if (changed) PrefabUtility.SaveAsPrefabAsset(root, PlayerPrefabPath);
             }
@@ -522,14 +527,19 @@ namespace NatureCalls.Editor
             StripDressingRoomPlayerNetwork();
         }
 
-        private static void StripDressingRoomPlayerNetwork()
+        internal static void StripDressingRoomPlayerNetwork()
         {
             var root = PrefabUtility.LoadPrefabContents(DressingRoomPlayerPath);
             try
             {
-                if (root.GetComponent<NeedsSync>() == null && root.GetComponent<FacilitySync>() == null && root.GetComponent<AvatarAppearance>() == null) return;
+                if (root.GetComponent<NeedsSync>() == null && root.GetComponent<PlayerSync>() == null && root.GetComponent<AvatarAppearance>() == null) return;
                 RemoveComponent<NeedsSync>(root);
-                RemoveComponent<FacilitySync>(root);
+                RemoveComponent<DoorSync>(root);
+                RemoveComponent<ItemSync>(root);
+                RemoveComponent<WaterSync>(root);
+                RemoveComponent<CleaningSync>(root);
+                RemoveComponent<GaitSync>(root);
+                RemoveComponent<ToiletingSync>(root);
                 RemoveComponent<AvatarAppearance>(root);
                 PrefabUtility.SaveAsPrefabAsset(root, DressingRoomPlayerPath);
             }

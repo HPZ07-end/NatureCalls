@@ -8,7 +8,7 @@ namespace NatureCalls.Facility
     /// A toilet a player can sit on. One player at a time: the seat is occupied until that player stands up.
     /// Which toilet a player uses is decided by the stall they stand in (<see cref="StallDoor.Containing"/>).
     /// </summary>
-    public sealed partial class Toilet : InteractableComponent, ISharedFacilityState, IWaterFixture, IInteractableProvider, IHoldInteractable, ISharedFacilityAuthority
+    public sealed partial class Toilet : InteractableComponent, ISharedState, IWaterFixture, IInteractableProvider, IHoldInteractable, ISharedStateAuthority
     {
         public Transform Anchor;
         public Transform Interior;

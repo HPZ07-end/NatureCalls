@@ -261,7 +261,7 @@ namespace NatureCalls.Player
             if (VisionSuppressedForTests) return;
             visionElapsed += seconds; if (visionElapsed < NeedsRules.VisionInterval) return; float interval = visionElapsed; visionElapsed = 0;
             var movement = GetComponent<Movement>(); if (movement == null) return;
-            var sync = GetComponent<Network.FacilitySync>(); if (sync != null && sync.IsSpawned && !sync.IsServer) return;
+            var sync = GetComponent<Network.DoorSync>(); if (sync != null && sync.IsSpawned && !sync.IsServer) return;
             float visibleWeight = 0; var visible = new HashSet<IDirtSource>();
             foreach (var source in DirtField.Sources)
             {

@@ -14,9 +14,9 @@ namespace NatureCalls.Network
             HardStool.Publish = Publish;
             HardStool.RequestKick = (stool, player, velocity) =>
             {
-                var sync = player != null ? player.GetComponent<FacilitySync>() : null;
+                var sync = player != null ? player.GetComponent<DoorSync>() : null;
                 if (sync == null || !sync.IsSpawned) return false;
-                sync.RequestKick(stool, velocity);
+                sync.GetComponent<ItemSync>().RequestKick(stool, velocity);
                 return true; // online: never also simulate locally outside the shared flight
             };
         }

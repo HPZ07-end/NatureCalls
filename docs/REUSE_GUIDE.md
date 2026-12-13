@@ -25,7 +25,7 @@
 
 **不能据此认定已完成的玩法**：冲水、水管堵塞、水闸玩法、设施维修/拆除、事故、Tidiness 和胜利判定。美术模型或预览动画存在不等于有运行时交互。具体设计重新讨论，不从旧文档或模型名称补全规则。
 
-保留名称：Player、Movement、Posture、PlayerInput、CameraController、Facility、Item、Playground、MapCatalog、Match、Session、LobbyRoom、Avatar、FacilitySync、Facilities。本文没有新增或移除运行时类型，也没有把“demo”变成新的命名体系。
+保留名称：Player、Movement、Posture、PlayerInput、CameraController、Facility、Item、Playground、MapCatalog、Match、Session、LobbyRoom、Avatar、PlayerSync 子类、Facilities。本文没有新增或移除运行时类型，也没有把“demo”变成新的命名体系。
 
 ## 3. 现有实现怎样连起来
 
@@ -34,7 +34,7 @@
   ├─ Movement / Posture → CharacterController、角色朝向与姿态
   │                         └─ CameraController / PlayerAppearance 读取状态
   ├─ 离线：直接调用 Facility → PlayerNeeds / Core 规则 → Playground 污物
-  └─ 联机：玩家 FacilitySync → 服务器校验 → Facilities 共享列表
+  └─ 联机：玩家 PlayerSync 子类 → 服务器校验 → Facilities 共享列表
                                                └─ 各端设施应用状态
 
 UI → LobbyController → Session / LobbyRoom / Match
@@ -136,7 +136,7 @@ cameraController.Bind(movement);
 
 `Update` 要求 Movement.Controlled；通常还要求应用有焦点、鼠标已捕获。点击非 UI 区捕获鼠标，Esc 或失焦释放。`CaptureMouse = false` 可取消捕获要求，但不会取消应用焦点检查。
 
-上层操作接口：`bool TryToilet()`、`bool TryInteract()`。R 的 `TryThrowCarriedItem()` 是 private，不能当作新 UI 可直接调用的公开方法；定向丢掷需根据离线/联机路径调用 Item.Throw 或 FacilitySync.RequestThrow。
+上层操作接口：`bool TryToilet()`、`bool TryInteract()`。R 的 `TryThrowCarriedItem()` 是 private，不能当作新 UI 可直接调用的公开方法；定向丢掷需根据离线/联机路径调用 Item.Throw 或 ItemSync.RequestThrow。
 
 表现读取接口：`Phase`、`IsToileting`、`Unwiped`、`HeldItem`、`PaperRemainingUses`、`TargetCenter`、`TargetRadius`、`TargetAxes`、`CurrentLanding`、`Elapsed`、`Duration`、`CurrentAccuracy`、`CleaningProgress`、`Captured`。其中准确率/进度为比例，不是百分数；Elapsed/Duration 为秒。
 
@@ -189,7 +189,7 @@ NeedsRules 是纯 C#，但包含旧玩法时间、阈值、漂移、距离、纸
 
 ### 6.2 联机请求入口
 
-源文件：[FacilitySync](../Assets/Modules/Sync/FacilitySync.cs)、[Facilities](../Assets/Modules/Sync/Facilities.cs)。
+源文件：[PlayerSync](../Assets/Modules/Sync/PlayerSync.cs)、[DoorSync](../Assets/Modules/Facility/DoorSync.cs)、[ItemSync](../Assets/Modules/Facility/ItemSync.cs)、[ToiletingSync](../Assets/Modules/Toileting/ToiletingSync.cs)、[WaterSync](../Assets/Modules/Plumbing/WaterSync.cs)、[CleaningSync](../Assets/Modules/Mess/CleaningSync.cs)、[GaitSync](../Assets/Modules/Body/GaitSync.cs)、[Facilities](../Assets/Modules/Sync/Facilities.cs)。
 
 ```csharp
 bool RequestDoor(StallDoor door)
@@ -204,11 +204,11 @@ bool RequestToolbox(Toolbox toolbox)
 void RequestClean(int index, bool held)
 ```
 
-这些请求由**本地拥有的、已 Spawn 的玩家 FacilitySync** 发起。bool 通常表示本地检查通过并发出了请求，不能当作服务器操作已成功。RequestThrow 还有本地立即模拟，服务器再校验；不应在新 UI 中收到 true 就自行永久更新共享状态。
+这些请求由**本地拥有的、已 Spawn 的玩家 PlayerSync 子类** 发起。bool 通常表示本地检查通过并发出了请求，不能当作服务器操作已成功。RequestThrow 还有本地立即模拟，服务器再校验；不应在新 UI 中收到 true 就自行永久更新共享状态。
 
-离线入口调用设施本地方法；联机入口走 FacilitySync，由服务器调用本地方法校验并发布 Facilities 列表。`ApplyShared*` 是接收后的应用端。客户端不能绕过 Request 直接开门、消费卷纸或改占用，否则会出现仅自己看到的状态。
+离线入口调用设施本地方法；联机入口走 PlayerSync 子类，由服务器调用本地方法校验并发布 Facilities 列表。`ApplyShared*` 是接收后的应用端。客户端不能绕过 Request 直接开门、消费卷纸或改占用，否则会出现仅自己看到的状态。
 
-Facilities 维护一个 generic `SharedFacilityState`，由门、马桶、小便池及其他 `ISharedFacilityState` 设施声明固定条目；Owner 为 0 表示空，其他值是 clientId + 1。`SharedItems` 专用于位姿、速度、使用次数和飞行模拟，`SharedMesses` 专用于动态污物数量。ItemSnapshot.Carrier 使用原始 clientId，Simulator 用 clientId + 1。不要混用。
+Facilities 维护一个 generic `SharedFacilityState`，由门、马桶、小便池及其他 `ISharedState` 设施声明固定条目；Owner 为 0 表示空，其他值是 clientId + 1。`SharedItems` 专用于位姿、速度、使用次数和飞行模拟，`SharedMesses` 专用于动态污物数量。ItemSnapshot.Carrier 使用原始 clientId，Simulator 用 clientId + 1。不要混用。
 
 设施索引在生成 Facilities 时建立，主要按层级名字和 sibling index 排序；门、Item、马桶还按地图 Scene 过滤，小便池/工具箱当前使用全局查找。所有端必须有一致地图版本和层级。它不是持久设施 ID；运行中动态加入设施、多地图 Additive 或各端独立改层级，不能直接依赖当前索引机制。
 
@@ -317,6 +317,6 @@ NGO Scene Management 当前关闭，Scene 由本地加载加 RPC 协调。当前
 
 - **可交互**：继承 `InteractableComponent`（自动在 OnEnable/OnDisable 注册）并实现 `CanInteract`、`Prompt`、`Perform`；`Target` 是准星要命中的物体，`AimPoint` 默认为其碰撞体包围盒中心。一个组件有多个入口时实现 `IInteractableProvider` 并自行注册各入口（参照 `PaperVendingMachine` 或 `Map2Repair` 的 Station）。联机时 `Perform` 调用 `context.Requests.RequestInteract(this)`：服务器按 `Facilities.SharedInteractables` 中的序号找到同一对象，用服务器端上下文重新检查 `CanInteract` 后执行。
 - **移动效果**：实现 `IMovementEffectSource`（`AppliesTo` + 返回 Core `MovementModifier`），在 OnEnable/OnDisable 调用 `MovementEffectRegistry.Register/Unregister`。多个来源由 `MovementRules.Combine` 合并：速度相乘、取最小的非零加速度、强制爬行与禁跳取或。
-- **共享状态**：实现 `ISharedFacilityState`：声明条目数，`ReadShared`/`ApplyShared` 读写每个条目的 `SharedFacilityValue`（State + Owner，含义由设施自己定义），`ReleaseOwner` 释放断线玩家占有的条目。`Facilities` 按地图层级顺序给条目分配连续编号，服务器在开局和每次通用交互、穿越、断线后发布变化，所有客户端（含中途加入）按列表应用。
+- **共享状态**：实现 `ISharedState`：声明条目数，`ReadShared`/`ApplyShared` 读写每个条目的 `SharedFacilityValue`（State + Owner，含义由设施自己定义），`ReleaseOwner` 释放断线玩家占有的条目。`Facilities` 按地图层级顺序给条目分配连续编号，服务器在开局和每次通用交互、穿越、断线后发布变化，所有客户端（含中途加入）按列表应用。
 
 新增用水装置实现 `IWaterFixture`，最多连接一个 `Pipe`；`Backflow()` 只创建共享污物或表现，堵塞值由 `Pipe` 管理。Sink 的洗手入口通过通用 `RequestInteract` 复用联机校验。

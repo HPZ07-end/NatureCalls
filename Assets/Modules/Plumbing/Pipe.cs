@@ -6,7 +6,7 @@ using NatureCalls.Core;
 namespace NatureCalls.Facility
 {
     /// <summary>Shared blocked state for a group of water fixtures.</summary>
-    public sealed class Pipe : MonoBehaviour, ISharedFacilityState, ISharedFacilityAuthority
+    public sealed class Pipe : MonoBehaviour, ISharedState, ISharedStateAuthority
     {
         [SerializeField] private MonoBehaviour[] fixtureComponents;
         [SerializeField] private bool authority = true;

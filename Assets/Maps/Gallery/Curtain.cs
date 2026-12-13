@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace NatureCalls.Facility
 {
-    public sealed class Curtain : InteractableComponent, ISharedFacilityState, IInteractableProvider
+    public sealed class Curtain : InteractableComponent, ISharedState, IInteractableProvider
     {
         public GameObject OpenLeaves, DrawnLeaves, TieRibbon;
         public Transform TiePoint;

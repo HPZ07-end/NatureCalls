@@ -409,8 +409,8 @@ namespace NatureCalls.Input
         public void SplashSelf()
         {
             selfSplashed = true;
-            var sync = GetComponent<FacilitySync>();
-            if (sync != null && sync.IsSpawned) sync.ReportSplash();
+            var sync = GetComponent<DoorSync>();
+            if (sync != null && sync.IsSpawned) sync.GetComponent<ToiletingSync>().ReportSplash();
             else BodyEvents.Splash(movement, BodyEvents.SplashKind.OwnRebound);
             SplashOverlay.Show(new Color(1f, .9f, .25f, .8f), "溅到自己了！", 1.2f);
             SelfSplashed?.Invoke();

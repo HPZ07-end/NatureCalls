@@ -12,8 +12,14 @@ namespace NatureCalls.Facility
         public bool DiscoverTools = true;
         public bool StartWithToolsStored = true;
         public override int Priority => 50;
-        private void Start()
+        private bool initialized;
+        private void Start() => Initialize();
+
+        // Store detaches tools from their prefab. Finish this before assigning shared item IDs.
+        internal void Initialize()
         {
+            if (initialized) return;
+            initialized = true;
             if (DiscoverTools && Wrench == null) Wrench = FindObjectsByType<Wrench>(FindObjectsSortMode.None).OrderBy(item => Vector3.Distance(item.transform.position, transform.position)).FirstOrDefault();
             if (DiscoverTools && Plunger == null) Plunger = FindObjectsByType<Plunger>(FindObjectsSortMode.None).OrderBy(item => Vector3.Distance(item.transform.position, transform.position)).FirstOrDefault();
             if (!StartWithToolsStored) return;

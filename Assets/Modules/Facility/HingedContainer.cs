@@ -3,7 +3,7 @@ using UnityEngine;
 
 namespace NatureCalls.Facility
 {
-    public sealed class HingedContainer : InteractableComponent,ISharedFacilityState,IInteractableProvider
+    public sealed class HingedContainer : InteractableComponent,ISharedState,IInteractableProvider
     {
         public Transform[] Hinges;
         public Collider Shape;

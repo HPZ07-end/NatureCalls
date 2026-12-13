@@ -1,3 +1,4 @@
+using NatureCalls.Network;
 using NatureCalls.Core;
 using NatureCalls.Facility;
 using NatureCalls.Player;
@@ -20,7 +21,7 @@ namespace NatureCalls.Input
         }
         private void StopWipeRequest()
         {
-            if(wipeRequesting && Online)facilities.RequestAutoWipe(false);
+            if(wipeRequesting && Online)facilities.GetComponent<ToiletingSync>().RequestAutoWipe(false);
             wipeRequesting=false;
         }
         private void CancelWipe()
@@ -39,7 +40,7 @@ namespace NatureCalls.Input
             if(Online)
             {
                 if(!wipeRequesting || Time.time>=nextWipeReport)
-                {facilities.RequestAutoWipe(true);wipeRequesting=true;nextWipeReport=Time.time+.1f;}
+                {facilities.GetComponent<ToiletingSync>().RequestAutoWipe(true);wipeRequesting=true;nextWipeReport=Time.time+.1f;}
                 if(autoWipeElapsed>=ToiletRules.WipeSeconds)autoWipeElapsed%=ToiletRules.WipeSeconds;
             }
             else if(autoWipeElapsed+.0001f>=ToiletRules.WipeSeconds)

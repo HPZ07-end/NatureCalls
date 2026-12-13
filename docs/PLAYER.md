@@ -12,7 +12,7 @@ Assets/Prefabs/Characters/Player.prefab
 ├─ PlayerInput
 ├─ PlayerAppearance（引用 Assets/Player/OutfitCatalog.asset）
 ├─ PlayerNeeds
-├─ NetworkObject / NetworkTransform / Network.Avatar / AvatarAppearance / NeedsSync / FacilitySync（DressingRoomPlayer 变体中移除）
+├─ NetworkObject / NetworkTransform / Network.Avatar / AvatarAppearance / NeedsSync / PlayerSync 子类（DressingRoomPlayer 变体中移除）
 └─ Body
    ├─ Characters-Male（Humanoid）
    └─ Characters-Female（Humanoid）

@@ -401,17 +401,17 @@ namespace NatureCalls.Tests
             player = session.Manager.LocalClient.PlayerObject.GetComponent<Movement>();
             input = player.GetComponent<PlayerInput>(); input.enabled = false;
             needs = player.GetComponent<PlayerNeeds>(); needs.BeginRound(1);
-            var sync = player.GetComponent<FacilitySync>(); var urinal = Object.FindFirstObjectByType<Urinal>();
+            var sync = player.GetComponent<DoorSync>(); var urinal = Object.FindFirstObjectByType<Urinal>();
             Place(urinal.FrontPosition, Vector3.forward);
             Assert.That(input.TryUrinate(), Is.True); yield return null;
             Assert.That(urinal.Occupant, Is.SameAs(player));
             float initial = needs.Urgency;
-            sync.ReportResult(0, player.transform.position); yield return null;
+            sync.GetComponent<ToiletingSync>().ReportResult(0, player.transform.position); yield return null;
             Assert.That(needs.Urgency, Is.EqualTo(initial).Within(1.5f), "Early completion is rejected while aiming urgency continues to tick.");
             yield return new WaitForSeconds(NeedsRules.UrinatingSeconds);
-            sync.ReportResult(float.NaN, player.transform.position); yield return null;
+            sync.GetComponent<ToiletingSync>().ReportResult(float.NaN, player.transform.position); yield return null;
             Assert.That(needs.Urgency, Is.EqualTo(initial).Within(10f), "Non-finite accuracy is rejected.");
-            sync.ReportResult(0, player.transform.position + Vector3.right * 50); yield return null;
+            sync.GetComponent<ToiletingSync>().ReportResult(0, player.transform.position + Vector3.right * 50); yield return null;
             Assert.That(needs.Urgency, Is.EqualTo(initial).Within(10f), "Remote result position is rejected.");
             Assert.That(input.TryUrinate(), Is.True, "A second V starts the stream.");
             player.LookAt(player.transform.position + player.transform.right * 2f); input.TickAim(3, Vector2.zero); // looking away misses yield return null;
@@ -419,7 +419,7 @@ namespace NatureCalls.Tests
             Assert.That(needs.Urgency, Is.LessThan(initial), "Urination relieves the current urgency after aim-time growth.");
             Assert.That(Facilities.Current.SharedMesses.Count, Is.EqualTo(1));
             Assert.That(Facilities.Current.SharedMesses[0].Kind, Is.EqualTo(MessKind.Puddle));
-            float after = needs.Urgency; sync.ReportResult(0, player.transform.position); yield return null;
+            float after = needs.Urgency; sync.GetComponent<ToiletingSync>().ReportResult(0, player.transform.position); yield return null;
             Assert.That(needs.Urgency, Is.GreaterThanOrEqualTo(after), "A repeated completion cannot halve twice.");
         }
         [UnityTest] public IEnumerator HostUrinationOnToiletUsesUrineSettlement()
@@ -445,7 +445,7 @@ namespace NatureCalls.Tests
             while (session.Manager.LocalClient.PlayerObject == null && Time.time < deadline) yield return null;
             player = session.Manager.LocalClient.PlayerObject.GetComponent<Movement>();
             input = player.GetComponent<PlayerInput>(); input.enabled = false; needs = player.GetComponent<PlayerNeeds>(); needs.BeginRound(0); needs.VisionSuppressedForTests = true;
-            var sync = player.GetComponent<FacilitySync>(); var box = Object.FindFirstObjectByType<Toolbox>();
+            var sync = player.GetComponent<DoorSync>(); var box = Object.FindFirstObjectByType<Toolbox>();
             Place(box.transform.position, Vector3.forward); Assert.That(sync.RequestToolbox(box), Is.True);
             yield return null; Assert.That(Enumerable.Range(0, Facilities.Current.SharedItems.Count).Any(i => Facilities.Current.SharedItems[i].Mode == ItemSnapshot.Carried), Is.True);
             Facilities.Current.AddMess(MessKind.Dropping, player.transform.position + Vector3.forward * .5f);

@@ -10,7 +10,7 @@ namespace NatureCalls.Map
     public enum SewerRepairProgress : byte { Blocked, Inspected, Isolated, Cleared, Running, Confirmed }
 
     // prototype: replaced by Facility Pipe/WaterValve (planned: plumbing)
-    public sealed class Map2Repair : MonoBehaviour, ISharedFacilityState, IInteractableProvider
+    public sealed class Map2Repair : MonoBehaviour, ISharedState, IInteractableProvider
     {
         public Transform UpstreamWindow, Valve, InspectionPort, DownstreamWindow, Handwheel, InspectionLid, AugerCrank, UpstreamWater, DownstreamWater;
         [SerializeField] private Pipe[] pipes;

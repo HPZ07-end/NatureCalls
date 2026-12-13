@@ -6,7 +6,7 @@ using Unity.Netcode;
 using UnityEngine;
 namespace NatureCalls.Network
 {
-    public sealed partial class FacilitySync
+    public sealed partial class ToiletingSync
     {
         private bool autoWiping;
         private float wipeBegan, wipeHeartbeat;

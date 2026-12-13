@@ -6,7 +6,7 @@ using UnityEngine;
 namespace NatureCalls.Facility
 {
     /// <summary>Saboteur damage state for a shared water fixture or valve.</summary>
-    public sealed class Breakable : InteractableComponent, ISharedFacilityState, IDirtSource, IInteractableProvider, IHoldInteractable
+    public sealed class Breakable : InteractableComponent, ISharedState, IDirtSource, IInteractableProvider, IHoldInteractable
     {
         [SerializeField] private MonoBehaviour target;
         public MonoBehaviour TargetComponent { get => target; set => target = value; }

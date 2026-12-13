@@ -101,14 +101,14 @@ namespace NatureCalls.Input
             {
                 if(target==null || !target.CanSit(movement))return false;
                 controls.CancelStep();
-                return Online ? facilities.RequestSit(target,false) : target.Sit(movement);
+                return Online ? facilities.GetComponent<ToiletingSync>().RequestSit(target,false) : target.Sit(movement);
             }
             if (Map.MapRules.Current.Clothing && GetComponent<PlayerAppearance>().PantsAmount<.95f || !CanBeginToileting(movement,target,urine))return false;
             urineMode = urine;
             if (Online)
             {
                 requested = Time.time;
-                bool sent = urine ? facilities.RequestUrination(target) : facilities.RequestSeat(target);
+                bool sent = urine ? facilities.GetComponent<ToiletingSync>().RequestUrination(target) : facilities.GetComponent<ToiletingSync>().RequestSeat(target);
                 if (!sent) requested = -1;
                 return sent;
             }
@@ -148,7 +148,7 @@ namespace NatureCalls.Input
             if (!urineMode) releaseRemaining = Mathf.Max(0, BowelSeconds - accuracy.Elapsed);
             if (!accuracy.Complete) return;
             float result = urineMode ? accuracy.Value : ReleaseAccuracy();
-            if (Online) facilities.ReportResult(result, FloorUnder(CurrentLanding));
+            if (Online) facilities.GetComponent<ToiletingSync>().ReportResult(result, FloorUnder(CurrentLanding));
             else
             {
                 ApplyResult(movement, toilet, urineMode, result, FloorUnder(CurrentLanding), ButtSplash);
@@ -161,14 +161,14 @@ namespace NatureCalls.Input
 
         private void CancelFullToileting()
         {
-            if (Online) facilities.RequestCancelToileting(); else if(toilet!=null && !toilet.Seated)toilet.Release(movement);
+            if (Online) facilities.GetComponent<ToiletingSync>().RequestCancelToileting(); else if(toilet!=null && !toilet.Seated)toilet.Release(movement);
             needs.Toileting = false; Phase = Stage.None; releaseRemaining = -1;
             UrineFlowing = false; movement.Aiming = false; toilet = null; urineMode = false;
         }
 
         public static void ApplyResult(Movement player, Toilet target, bool urine, float result, Vector3 point, bool splash)
         {
-            var authority = player.GetComponent<FacilitySync>();
+            var authority = player.GetComponent<DoorSync>();
             if (authority != null && authority.IsSpawned && !authority.IsServer) return;
             var state = player.GetComponent<PlayerNeeds>();
             if (state == null || !state.Ticking || target == null) return;

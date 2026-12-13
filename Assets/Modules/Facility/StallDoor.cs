@@ -11,7 +11,7 @@ namespace NatureCalls.Facility
     }
 
     [DisallowMultipleComponent]
-    public sealed class StallDoor : InteractableComponent, ISharedFacilityState, IInteractableProvider
+    public sealed class StallDoor : InteractableComponent, ISharedState, IInteractableProvider
     {
         [Min(.1f)] public float InteractionDistance = 1.5f;
         [Range(-120, 120)] public float OpenAngle = 95f;
