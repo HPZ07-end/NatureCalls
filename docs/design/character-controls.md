@@ -1,6 +1,6 @@
 # Palace 角色操作试玩
 
-2026-12-09。根据《如厕_角色按键交互说明》和用户随后确认的 Palace 试玩修订整理。在换装准备房从单人离线测试或联机选图进入 **Palace**，左键点击游戏画面取得鼠标控制后即可使用。[Glossary](../../GLOSSARY.md) · [PlayerInput](../../Assets/Input/PlayerInput.cs)
+2026-12-09。根据《如厕_角色按键交互说明》和用户随后确认的 Palace 试玩修订整理。在换装准备房从单人离线测试或联机选图进入 **Palace**，左键点击游戏画面取得鼠标控制后即可使用。[Glossary](../../GLOSSARY.md) · [PlayerInput](../../Assets/Modules/Input/PlayerInput.cs)
 
 ## 键位
 

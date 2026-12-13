@@ -55,7 +55,7 @@ MapCatalog → 选择地图 → Match 加载 Scene
 
 ## 4. 角色控制、姿态、镜头和外观接口
 
-源文件：[Movement](../Assets/Player/Movement.cs)、[Posture](../Assets/Player/Posture.cs)、[CameraController](../Assets/Camera/CameraController.cs)、[PlayerAppearance](../Assets/Player/PlayerAppearance.cs)、[PlayerOutfitController](../Assets/Player/PlayerOutfitController.cs)。资产结构另见 [PLAYER](PLAYER.md)。
+源文件：[Movement](../Assets/Modules/Body/Movement.cs)、[Posture](../Assets/Modules/Body/Posture.cs)、[CameraController](../Assets/Modules/Body/Camera/CameraController.cs)、[PlayerAppearance](../Assets/Modules/Body/PlayerAppearance.cs)、[PlayerOutfitController](../Assets/Modules/Lobby/PlayerOutfitController.cs)。资产结构另见 [PLAYER](PLAYER.md)。
 
 ### 4.1 Movement
 
@@ -128,7 +128,7 @@ cameraController.Bind(movement);
 
 ## 5. 输入、交互和玩法状态机
 
-源文件：[PlayerInput](../Assets/Input/PlayerInput.cs)、[Accuracy](../Assets/Core/Accuracy.cs)、[NeedsRules](../Assets/Core/NeedsRules.cs)、[PlayerNeeds](../Assets/Player/PlayerNeeds.cs)。
+源文件：[PlayerInput](../Assets/Modules/Input/PlayerInput.cs)、[Accuracy](../Assets/Core/Toileting/Accuracy.cs)、[NeedsRules](../Assets/Core/Needs/NeedsRules.cs)、[PlayerNeeds](../Assets/Modules/Needs/PlayerNeeds.cs)。
 
 ### 5.1 输入入口和状态读取
 
@@ -177,19 +177,19 @@ NeedsRules 是纯 C#，但包含旧玩法时间、阈值、漂移、距离、纸
 
 ### 6.1 设施本地能力
 
-- [StallDoor](../Assets/Facility/StallDoor.cs)：`CanInteract(Movement)`、`IsInside(Movement)`、`Contains(Movement)`、`Interact(Movement)`、`ApplySharedState(StallDoorState)`；静态 `Containing(Movement)`。State 为 Open/Closed/Locked。依赖 DoorLeaf、DoorColliderPivot；Awake 缺引用会禁用组件。`Toilet` 在 Awake 从子层级寻找。范围由子 Renderer bounds 推导，内外按局部 Z 判断，改变朝向/装饰/层级后需复测。Interact 返回 true 不一定表示状态变化，例如门锁住时外部玩家的尝试仍可返回 true。
-- [Toilet](../Assets/Facility/Toilet.cs)：`CanSeat(Movement)`、`Seat(Movement)`、`Release(Movement)`、`ApplySharedOccupant(Movement)`；读取 Occupant、IsOccupied、TargetCenter、TargetRadius；静态 `SeatedOn(Movement)`。需要 Anchor，Interior 提供目标中心。Seat 只检查局部条件并调用 Movement.Enter，不替代 PlayerInput 的完整使用流程，也不独立校验隔间归属。
-- [Urinal](../Assets/Facility/Urinal.cs)：`Contains(Movement)`、`Occupy(Movement)`、`Release(Movement)`、`ApplySharedOccupant(Movement)`；Center/Front 是局部坐标，TargetCenter/FrontPosition 为世界坐标。距离、占用是交互前提。
-- [Item](../Assets/Facility/Item.cs)：`CanPickup(Movement)`、`Pickup(Movement)`、`Throw(Movement, Vector3 direction)`；静态 `CountCarriedBy`、`FindCarriedBy`。携带容量共用，携带时隐藏 Renderer/Collider，仍留在地图 Scene，不挂到会 Despawn 的玩家下面。丢掷用 Rigidbody。若新 UI 要在手上显示道具，需要另做表现，当前没有手持挂点模型系统。
+- [StallDoor](../Assets/Modules/Facility/StallDoor.cs)：`CanInteract(Movement)`、`IsInside(Movement)`、`Contains(Movement)`、`Interact(Movement)`、`ApplySharedState(StallDoorState)`；静态 `Containing(Movement)`。State 为 Open/Closed/Locked。依赖 DoorLeaf、DoorColliderPivot；Awake 缺引用会禁用组件。`Toilet` 在 Awake 从子层级寻找。范围由子 Renderer bounds 推导，内外按局部 Z 判断，改变朝向/装饰/层级后需复测。Interact 返回 true 不一定表示状态变化，例如门锁住时外部玩家的尝试仍可返回 true。
+- [Toilet](../Assets/Modules/Toileting/Toilet.cs)：`CanSeat(Movement)`、`Seat(Movement)`、`Release(Movement)`、`ApplySharedOccupant(Movement)`；读取 Occupant、IsOccupied、TargetCenter、TargetRadius；静态 `SeatedOn(Movement)`。需要 Anchor，Interior 提供目标中心。Seat 只检查局部条件并调用 Movement.Enter，不替代 PlayerInput 的完整使用流程，也不独立校验隔间归属。
+- [Urinal](../Assets/Modules/Toileting/Urinal.cs)：`Contains(Movement)`、`Occupy(Movement)`、`Release(Movement)`、`ApplySharedOccupant(Movement)`；Center/Front 是局部坐标，TargetCenter/FrontPosition 为世界坐标。距离、占用是交互前提。
+- [Item](../Assets/Modules/Facility/Item.cs)：`CanPickup(Movement)`、`Pickup(Movement)`、`Throw(Movement, Vector3 direction)`；静态 `CountCarriedBy`、`FindCarriedBy`。携带容量共用，携带时隐藏 Renderer/Collider，仍留在地图 Scene，不挂到会 Despawn 的玩家下面。丢掷用 Rigidbody。若新 UI 要在手上显示道具，需要另做表现，当前没有手持挂点模型系统。
 - Item 的 `ApplySharedPickup`、`ApplySharedThrow`、`ApplySharedRest`、`FollowShared` 是应用状态/运动的方法；`Store(Vector3)`、`Take(Movement)` 供工具箱状态使用。它们绕过部分许可检查，不应当作普通客户端交互入口。
-- [PaperRoll](../Assets/Facility/PaperRoll.cs)：继承 Item；`Use()` 消耗，`ApplyUses(int)` 应用剩余次数，0 时停用对象。读取 RemainingUses。单独 Use 不等于已经调用 PlayerNeeds.Wipe。
-- [Mop](../Assets/Facility/Mop.cs)：继承 Item；[Toolbox](../Assets/Facility/Toolbox.cs) 引用唯一 Mop，通过 `CanInteract(Movement)`、`Interact(Movement)` 取出/归还；Start 将未携带的 Mop 收纳。不能仅凭有拖把模型就认为接入完成。
-- [Mess](../Assets/Facility/Mess.cs)：`Configure(int index, MessKind kind, Vector3 position, int toiletIndex)`、`CanClean(Movement)`；需要 Renderer，当前由 Playground primitive 对象池提供。Configure 包含占位形状、颜色和位置偏移，新污物美术需要替换这一表现。Index/Kind/ToiletIndex 供结算与同步使用。
-- [DressingMirror](../Assets/Map/DressingMirror.cs) / [LobbyDoor](../Assets/Map/LobbyDoor.cs)：`CanInteract(Movement)`、`Interact(Movement)` 和 PlayerEntered/PlayerExited/Interacted UnityEvents。交互范围和 UI 事件需要接线；新入口布局可重接事件。
+- [PaperRoll](../Assets/Modules/Facility/PaperRoll.cs)：继承 Item；`Use()` 消耗，`ApplyUses(int)` 应用剩余次数，0 时停用对象。读取 RemainingUses。单独 Use 不等于已经调用 PlayerNeeds.Wipe。
+- [Mop](../Assets/Modules/Mess/Mop.cs)：继承 Item；[Toolbox](../Assets/Modules/Facility/Toolbox.cs) 引用唯一 Mop，通过 `CanInteract(Movement)`、`Interact(Movement)` 取出/归还；Start 将未携带的 Mop 收纳。不能仅凭有拖把模型就认为接入完成。
+- [Mess](../Assets/Modules/Mess/Mess.cs)：`Configure(int index, MessKind kind, Vector3 position, int toiletIndex)`、`CanClean(Movement)`；需要 Renderer，当前由 Playground primitive 对象池提供。Configure 包含占位形状、颜色和位置偏移，新污物美术需要替换这一表现。Index/Kind/ToiletIndex 供结算与同步使用。
+- [DressingMirror](../Assets/Maps/DressingRoom/DressingMirror.cs) / [LobbyDoor](../Assets/Maps/DressingRoom/LobbyDoor.cs)：`CanInteract(Movement)`、`Interact(Movement)` 和 PlayerEntered/PlayerExited/Interacted UnityEvents。交互范围和 UI 事件需要接线；新入口布局可重接事件。
 
 ### 6.2 联机请求入口
 
-源文件：[FacilitySync](../Assets/Network/FacilitySync.cs)、[Facilities](../Assets/Network/Facilities.cs)。
+源文件：[FacilitySync](../Assets/Modules/Sync/FacilitySync.cs)、[Facilities](../Assets/Modules/Sync/Facilities.cs)。
 
 ```csharp
 bool RequestDoor(StallDoor door)
@@ -218,7 +218,7 @@ Facilities 维护一个 generic `SharedFacilityState`，由门、马桶、小便
 
 ## 7. 新地图必须接上的场景契约
 
-源文件：[Playground](../Assets/Map/Playground.cs)、[MapCatalog](../Assets/Map/MapCatalog.cs)、[Match](../Assets/Map/Match.cs)、[MapLayoutIntegration](../Assets/Editor/MapLayoutIntegration.cs)。
+源文件：[Playground](../Assets/Modules/GameFlow/Playground.cs)、[MapCatalog](../Assets/Map/MapCatalog.cs)、[Match](../Assets/Modules/GameFlow/Match.cs)、[MapLayoutIntegration](../Assets/Editor/MapLayoutIntegration.cs)。
 
 ### 7.1 继续使用现有运行时的最小条件
 
@@ -256,7 +256,7 @@ NGO Scene Management 当前关闭，Scene 由本地加载加 RPC 协调。当前
 
 ## 8. 重做 UI 时接哪些数据与命令
 
-源文件：[ToiletingHud](../Assets/UI/ToiletingHud.cs)、[NeedsView](../Assets/UI/NeedsView.cs)、[MatchClock](../Assets/UI/MatchClock.cs)、[MatchExit](../Assets/UI/MatchExit.cs)、[LobbyController](../Assets/UI/Lobby/LobbyController.cs)、[LobbyView](../Assets/UI/Lobby/LobbyView.cs)。
+源文件：[ToiletingHud](../Assets/Modules/Hud/ToiletingHud.cs)、[NeedsView](../Assets/Modules/Hud/NeedsView.cs)、[MatchClock](../Assets/Modules/Hud/MatchClock.cs)、[MatchExit](../Assets/Modules/Hud/MatchExit.cs)、[LobbyController](../Assets/Modules/Lobby/LobbyController.cs)、[LobbyView](../Assets/Modules/Lobby/LobbyView.cs)。
 
 - 本地玩家：现有地图 HUD 用 `Playground.Camera.Target` 取得玩家，继而读 PlayerInput、PlayerNeeds；LobbyController 则用 Playground.OfflinePlayer。重做 UI 时必须明确使用哪个本地玩家来源，不能绑定随便 Find 到的远端玩家。
 - 急迫/恶心条：PlayerNeeds.Urgency / Disgust，用 NeedsRules 的上限归一化；UI 不应每帧自行增长数值。

@@ -127,10 +127,10 @@
 
 ## 参考与语义记录
 
-- [Movement](../../Assets/Player/Movement.cs)：移动、爬行、跳跃和重力。
+- [Movement](../../Assets/Modules/Body/Movement.cs)：移动、爬行、跳跃和重力。
 - [Player Prefab](../../Assets/Prefabs/Characters/Player.prefab)：当前 Speed 为 3.5，JumpSpeed 为 6。
-- [NeedsRules](../../Assets/Core/NeedsRules.cs)：M1 如厕、准度、扰动与清洁基准。
-- [Accuracy](../../Assets/Core/Accuracy.cs)：按时间计算实际准度。
+- [NeedsRules](../../Assets/Core/Needs/NeedsRules.cs)：M1 如厕、准度、扰动与清洁基准。
+- [Accuracy](../../Assets/Core/Toileting/Accuracy.cs)：按时间计算实际准度。
 
 ```text
 Semantic-Diff: none
