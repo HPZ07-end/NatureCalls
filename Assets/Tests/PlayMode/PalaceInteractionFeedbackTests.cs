@@ -57,28 +57,28 @@ namespace NatureCalls.Tests
         [UnityTest]public IEnumerator InvisibleTargetsHaveSelectableTextAndSharedStateSoundsPlayOnce()
         {
             yield return Load();var p=Object.FindFirstObjectByType<Playground>().OfflinePlayer;p.GetComponent<PlayerInput>().enabled=false;
-            var controls=Object.FindObjectsByType<PalacePipeControl>(FindObjectsSortMode.None);
+            var controls=Object.FindObjectsByType<PipeControl>(FindObjectsSortMode.None);
             Assert.That(controls.All(c=>c.GetComponentsInChildren<Renderer>(true).Length==0),Is.True,"No physical interaction markers.");
-            var target=controls.First(c=>c.Action==PalacePipeAction.Cover && !c.Internal && c.Pipe.Level==1);
+            var target=controls.First(c=>c.Action==PipeAction.Cover && !c.Internal && c.Pipe.Level==1);
             Place(p,target.AimPoint+Vector3.back*.5f-Vector3.up*.65f);
-            var menu=p.gameObject.AddComponent<PalaceInteractionChoices>();var context=new InteractionContext(p,0,false,null);
+            var menu=p.gameObject.AddComponent<InteractionChoices>();var context=new InteractionContext(p,0,false,null);
             var first=menu.Resolve(target,context,0);var next=menu.Resolve(target,context,120);Assert.That(next,Is.Not.SameAs(first),"Wheel changes the manually selected action.");
             var sink=Object.FindObjectsByType<Sink>(FindObjectsSortMode.None).First(s=>s.Plumbing!=null);
             sink.Plumbing.InletRepair.Break();sink.Plumbing.ValveOpen=false;Object.FindFirstObjectByType<Wrench>().Take(p);
-            var inlet=sink.Plumbing.GetComponentsInChildren<PalacePipeControl>().First(c=>c.Action==PalacePipeAction.Inlet);
+            var inlet=sink.Plumbing.GetComponentsInChildren<PipeControl>().First(c=>c.Action==PipeAction.Inlet);
             Place(p,inlet.AimPoint+Vector3.back*.5f-Vector3.up*.65f);
             var selected=menu.Resolve(inlet,context,0);
-            for(int i=0;i<12 && selected is PalacePipeControl c && c.Action!=PalacePipeAction.Inlet;i++){yield return null;selected=menu.Resolve(inlet,context,-120);}
+            for(int i=0;i<12 && selected is PipeControl c && c.Action!=PipeAction.Inlet;i++){yield return null;selected=menu.Resolve(inlet,context,-120);}
             Assert.That(selected,Is.SameAs(inlet));Assert.That(selected.Perform(context),Is.True);sink.Plumbing.Advance(6);Assert.That(sink.Plumbing.InletFault,Is.False,"Text-selected repair completes the actual shared facility fault.");
             Item.FindCarriedBy(p)?.ApplySharedRest(p.transform.position+Vector3.right,Quaternion.identity);
-            var audio=Object.FindFirstObjectByType<PalaceInteractionAudio>();
-            var cabinet=Object.FindFirstObjectByType<HingedContainer>();int count=audio.Count(PalaceInteractionAudio.Cue.Cabinet);
+            var audio=Object.FindFirstObjectByType<InteractionAudio>();
+            var cabinet=Object.FindFirstObjectByType<HingedContainer>();int count=audio.Count(InteractionAudio.Cue.Cabinet);
             cabinet.ApplyShared(0,new SharedFacilityValue((ushort)(cabinet.IsOpen?0:1)));audio.Poll();audio.Poll();
-            Assert.That(audio.Count(PalaceInteractionAudio.Cue.Cabinet),Is.EqualTo(count+1));
-            var item=Object.FindFirstObjectByType<Wrench>();count=audio.Count(PalaceInteractionAudio.Cue.Pickup);item.Take(p);audio.Poll();item.ApplySharedPickup(p);audio.Poll();Assert.That(audio.Count(PalaceInteractionAudio.Cue.Pickup),Is.EqualTo(count+1));
-            var toilet=Object.FindFirstObjectByType<Toilet>();count=audio.Count(PalaceInteractionAudio.Cue.Flush);Assert.That(toilet.PalaceFlush(.6f),Is.True);audio.Poll();audio.Poll();Assert.That(audio.Count(PalaceInteractionAudio.Cue.Flush),Is.EqualTo(count+1));
-            var round=PalaceRound.Current;count=audio.Count(PalaceInteractionAudio.Cue.Observer);round.Advance(round.ObserverStarts[0]+1);audio.Poll();audio.Poll();Assert.That(audio.Count(PalaceInteractionAudio.Cue.Observer),Is.EqualTo(count+1));
-            foreach(var cue in new[]{PalaceInteractionAudio.Cue.Cabinet,PalaceInteractionAudio.Cue.Flush,PalaceInteractionAudio.Cue.Pickup,PalaceInteractionAudio.Cue.Observer})
+            Assert.That(audio.Count(InteractionAudio.Cue.Cabinet),Is.EqualTo(count+1));
+            var item=Object.FindFirstObjectByType<Wrench>();count=audio.Count(InteractionAudio.Cue.Pickup);item.Take(p);audio.Poll();item.ApplySharedPickup(p);audio.Poll();Assert.That(audio.Count(InteractionAudio.Cue.Pickup),Is.EqualTo(count+1));
+            var toilet=Object.FindFirstObjectByType<Toilet>();count=audio.Count(InteractionAudio.Cue.Flush);Assert.That(toilet.Flush(.6f),Is.True);audio.Poll();audio.Poll();Assert.That(audio.Count(InteractionAudio.Cue.Flush),Is.EqualTo(count+1));
+            var round=PalaceRound.Current;count=audio.Count(InteractionAudio.Cue.Observer);round.Advance(round.ObserverStarts[0]+1);audio.Poll();audio.Poll();Assert.That(audio.Count(InteractionAudio.Cue.Observer),Is.EqualTo(count+1));
+            foreach(var cue in new[]{InteractionAudio.Cue.Cabinet,InteractionAudio.Cue.Flush,InteractionAudio.Cue.Pickup,InteractionAudio.Cue.Observer})
             {var clip=audio.Clip(cue);var data=new float[clip.samples];clip.GetData(data,0);Assert.That(data.Sum(v=>(double)v*v)/data.Length,Is.GreaterThan(.0001),cue+" contains audible PCM.");}
         }
     }

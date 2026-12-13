@@ -100,7 +100,7 @@ Human Approval:
 
 任务起点 `69360528f223d298de1c71c94143d41df2738890`，公共 `origin/dev` 为 `27ff40dfd8b5591e3b56886e74264cf883e64497`。修复分支 `fix/palace-door-interaction` 基于尚未集成的 Palace/Gallery 美术分支，保留其内容和已有未跟踪 `work/`。
 
-静态 Door 模型原先没有交互组件和门扇碰撞。现将原有门扇接入 `Facility/Door`、`InteractionRegistry` 与 `ISharedFacilityState`/`IInteractableProvider`；在线请求复用 `FacilitySync.RequestInteract` 和服务器校验，不另建同步通道。`StallDoor` 保留隔间锁门职责，没有移除既有名称。房间门放回对应门洞、绕铰链转动；关闭时阻挡，打开后碰撞改为 trigger，仍可瞄准关门且不占用窄走廊。入口背景双扇门可各自开关，地图外墙边界保留。呕吐期间按既有允许开关门的规则接入。
+静态 Door 模型原先没有交互组件和门扇碰撞。现将原有门扇接入 `Facility/Door`、`InteractionRegistry` 与 `ISharedState`/`IInteractableProvider`；在线请求复用 `DoorSync.RequestInteract` 和服务器校验，不另建同步通道。`StallDoor` 保留隔间锁门职责，没有移除既有名称。房间门放回对应门洞、绕铰链转动；关闭时阻挡，打开后碰撞改为 trigger，仍可瞄准关门且不占用窄走廊。入口背景双扇门可各自开关，地图外墙边界保留。呕吐期间按既有允许开关门的规则接入。
 
 场景及接线由 Unity API 生成，保留场景与已有资源 GUID。生成器重建产生较大的场景序列化差异；没有改动 Blender、模型、纹理或第三方资产。
 

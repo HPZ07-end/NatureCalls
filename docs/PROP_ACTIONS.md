@@ -30,9 +30,9 @@
 
 `InteractionRegistry` 对同一命中点选择更具体的子目标，解决手持水桶时水龙头子控件被洗手台父目标抢走的问题。同等层级再按既有优先级。`Facilities.PerformShared` 从服务器的实际坐躺状态推导 busy，客户端不能靠请求标记绕过状态限制。
 
-采用 FurnitureSeat、FurniturePose、HingedContainer、FixtureSwitch、HeldItemVisual、PalacePropSetup；复用 Item、PlaceableItem、Curtain、ScreenSlide、PlanarMirror、Toilet、Sink、InteractionRegistry、FacilitySync、Facilities。没有移除或重命名既有运行时职责，原地图保留原接线和默认行为。
+采用 FurnitureSeat、FurniturePose、HingedContainer、FixtureSwitch、HeldItemVisual、PalacePropSetup；复用 Item、PlaceableItem、Curtain、ScreenSlide、PlanarMirror、Toilet、Sink、InteractionRegistry、同步组件、Facilities。没有移除或重命名既有运行时职责，原地图保留原接线和默认行为。
 
-2026-12-09 输入修订继续使用 PalaceControls 和 PlayerInput，移除 Palace 专用的 ActivatesOnContact 自动触发分支；设施仍执行原 IInteractable.Perform，持续动作沿用 IHoldInteractable，维修进度 UI 改读手选目标。其他地图保留既有输入入口。选点倒水沿用 FacilitySync/Facilities 的服务器校验与共享状态，RPC 增加选点参数，联机两端需使用同版本代码。没有新增替代设施协议或领域概念。
+2026-12-09 输入修订继续使用 GaitControls 和 PlayerInput，移除 Palace 专用的 ActivatesOnContact 自动触发分支；设施仍执行原 IInteractable.Perform，持续动作沿用 IHoldInteractable，维修进度 UI 改读手选目标。其他地图保留既有输入入口。选点倒水沿用 同步组件/Facilities 的服务器校验与共享状态，RPC 增加选点参数，联机两端需使用同版本代码。没有新增替代设施协议或领域概念。
 
 ## 生成与验证
 
@@ -40,7 +40,7 @@ Unity 6000.3.26f1 / Windows x86_64。先保存并关闭同工程 GUI，运行 `p
 
 任务起点 `516b4be90b3d95f51c1f598351871c26ac0e9c69`，任务开始公共 `origin/dev` 为 `f841078b583527f33728e015b9bb89b3c9590e4a`，分支 `feat/palace-prop-actions`。保留已有未跟踪 work 目录。
 
-动作专项覆盖每一件 PlaceableItem 的拾取和可用空地摆放、单件限制、柜门实际网格与角度、窗帘与灯具、打开水龙头后水桶接水、C 如厕和 E 冲水、坐躺状态约束与恢复、三体型骨骼和镜中持物。HostUsesPalacePropsThroughServerRequests 经过真实 FacilitySync RPC，检查家具占用、共享姿态、起身、柜门共享及拾取后的可见手持模型。保留维修、Palace 门/楼梯/路线、旧门/卷纸/管路及 Gallery 水桶回归。
+动作专项覆盖每一件 PlaceableItem 的拾取和可用空地摆放、单件限制、柜门实际网格与角度、窗帘与灯具、打开水龙头后水桶接水、C 如厕和 E 冲水、坐躺状态约束与恢复、三体型骨骼和镜中持物。HostUsesPalacePropsThroughServerRequests 经过真实 同步组件 RPC，检查家具占用、共享姿态、起身、柜门共享及拾取后的可见手持模型。保留维修、Palace 门/楼梯/路线、旧门/卷纸/管路及 Gallery 水桶回归。
 
 截图位于 `Artifacts/PalaceActions/`：三体型的 Armchair、Bed、Bath 动作，mirror-held-flower 反射贴图和 mirror-first-person 玩家画面。已实际打开检查均衡型坐姿、躺姿、浴缸坐姿、高伸型躺姿与镜中花束。截图相机机位仅用于测试，不保存进场景。
 

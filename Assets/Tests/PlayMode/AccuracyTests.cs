@@ -1,3 +1,5 @@
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using System.Collections;
 using System.Linq;
 using NatureCalls.Core;
@@ -32,6 +34,92 @@ namespace NatureCalls.Tests
             if (manager != null) { if (manager.IsListening) manager.Shutdown(); Object.Destroy(manager.gameObject); yield return null; }
             yield return SceneManager.UnloadSceneAsync("Playground");
         }
+        [UnityTest]
+        public IEnumerator FullToiletingAndGaitWorkOnStandardStall()
+        {
+            var original = Map.MapRules.Current;
+            var rules = Object.Instantiate(original);
+            rules.BodyControl = Map.BodyControl.Gait;
+            rules.Clothing = rules.OverviewCamera = true;
+            rules.Toileting = Map.ToiletingMode.Full;
+            Map.MapRules.Current = rules;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            void Keys(params Key[] keys)
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard, new KeyboardState(keys));
+                keyboard.MakeCurrent();
+            }
+            try
+            {
+                input.CaptureMouse = false;
+                input.enabled = true;
+                yield return null;
+                var start = player.transform.position;
+                Keys(Key.A);
+                yield return new WaitForSeconds(.25f);
+                Keys();
+                yield return new WaitForSeconds(.3f);
+                Assert.That(Vector3.Distance(start, player.transform.position), Is.GreaterThan(.05f));
+                var toilet = Object.FindFirstObjectByType<Toilet>();
+                var front = toilet.TargetCenter + toilet.SittingRotation * Vector3.forward * .7f;
+                front.y = player.transform.position.y;
+                var controller = player.GetComponent<CharacterController>();
+                controller.enabled = false;
+                player.transform.position = front;
+                player.LookAt(toilet.TargetCenter);
+                controller.enabled = true;
+                Physics.SyncTransforms();
+                yield return null;
+                Keys(Key.C);
+                yield return null;
+                Keys();
+                yield return new WaitForSeconds(.9f);
+                Assert.That(toilet.SeatReady, Is.True, $"front={front}, bowl={toilet.TargetCenter}, player={player.transform.position}, in stall={toilet.Contains(player)}");
+                player.GetComponent<PlayerAppearance>().LowerPants();
+                yield return new WaitForSeconds(.8f);
+                Keys(Key.C);
+                yield return null;
+                Keys();
+                Assert.That(input.IsToileting, Is.True);
+                yield return new WaitForSeconds(5.2f);
+                Assert.That(needs.Unwiped, Is.True);
+                var paper = Object.FindFirstObjectByType<PaperRoll>();
+                paper.Take(player);
+                int uses = paper.RemainingUses;
+                int required = needs.PaperRequired;
+                InputState.Change(mouse, new MouseState().WithButton(MouseButton.Right));
+                mouse.MakeCurrent();
+                yield return new WaitForSeconds(required * .8f + .3f);
+                Assert.That(needs.Unwiped, Is.False);
+                Assert.That(paper.RemainingUses, Is.EqualTo(uses - required));
+                Assert.That(toilet.BowlPaper, Is.EqualTo(required));
+                var flush = Object.FindObjectsByType<ToiletFlushButton>(FindObjectsSortMode.None).First(b => b.Toilet == toilet);
+                Assert.That(flush.Perform(new InteractionContext(player, 0, false, null)), Is.True);
+                Assert.That(toilet.BowlPaper, Is.Zero);
+                Assert.That(toilet.BowlStools, Is.Zero);
+            }
+            finally
+            {
+                input.enabled = false;
+                settings.updateMode = mode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                Map.MapRules.Current = original;
+                Object.Destroy(rules);
+            }
+        }
+
         private void Place(Vector3 position, Vector3 forward)
         {
             player.GetComponent<CharacterController>().enabled = false;
@@ -123,7 +211,9 @@ namespace NatureCalls.Tests
         [Test] public void UnwipedCanPickupThenWipeThreeTimesAndConsumeRoll()
         {
             var toilet = Align(); Score(5, 5);
-            var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).First();
+            var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None)
+                .First(roll => roll.gameObject.scene == world.gameObject.scene && roll.RemainingUses == NeedsRules.PaperRollUnits);
+            Assert.That(paper.RemainingUses, Is.EqualTo(6));
             paper.transform.position = player.transform.position + player.transform.forward * .7f + Vector3.up * .6f; Physics.SyncTransforms();
             TestAim.AimAt(player, paper); input.RefreshFocus();
             var focusInfo = "focus " + (input.Focus?.Target != null ? input.Focus.Target.name : "none") + " posture " + player.GetComponent<Posture>().State + " seat " + (player.Seat != null) + " crawl " + player.IsCrawling + " aiming " + player.Aiming + " pitch " + player.Pitch.ToString("F1");
@@ -181,7 +271,9 @@ namespace NatureCalls.Tests
         [Test] public void ThreeDefecationResultsSetPaperRequiredAndConsumeExactUnits()
         {
             var toilet = Object.FindFirstObjectByType<Toilet>();
-            var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).First();
+            var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None)
+                .First(roll => roll.gameObject.scene == world.gameObject.scene && roll.RemainingUses == NeedsRules.PaperRollUnits);
+            Assert.That(paper.RemainingUses, Is.EqualTo(6));
             paper.transform.position = player.transform.position;
             Assert.That(paper.Pickup(player), Is.True);
             var index = PlayerInput.ToiletIndex(toilet);
@@ -313,17 +405,17 @@ namespace NatureCalls.Tests
             player = session.Manager.LocalClient.PlayerObject.GetComponent<Movement>();
             input = player.GetComponent<PlayerInput>(); input.enabled = false;
             needs = player.GetComponent<PlayerNeeds>(); needs.BeginRound(1);
-            var sync = player.GetComponent<FacilitySync>(); var urinal = Object.FindFirstObjectByType<Urinal>();
+            var sync = player.GetComponent<DoorSync>(); var urinal = Object.FindFirstObjectByType<Urinal>();
             Place(urinal.FrontPosition, Vector3.forward);
             Assert.That(input.TryUrinate(), Is.True); yield return null;
             Assert.That(urinal.Occupant, Is.SameAs(player));
             float initial = needs.Urgency;
-            sync.ReportResult(0, player.transform.position); yield return null;
+            sync.GetComponent<ToiletingSync>().ReportResult(0, player.transform.position); yield return null;
             Assert.That(needs.Urgency, Is.EqualTo(initial).Within(1.5f), "Early completion is rejected while aiming urgency continues to tick.");
             yield return new WaitForSeconds(NeedsRules.UrinatingSeconds);
-            sync.ReportResult(float.NaN, player.transform.position); yield return null;
+            sync.GetComponent<ToiletingSync>().ReportResult(float.NaN, player.transform.position); yield return null;
             Assert.That(needs.Urgency, Is.EqualTo(initial).Within(10f), "Non-finite accuracy is rejected.");
-            sync.ReportResult(0, player.transform.position + Vector3.right * 50); yield return null;
+            sync.GetComponent<ToiletingSync>().ReportResult(0, player.transform.position + Vector3.right * 50); yield return null;
             Assert.That(needs.Urgency, Is.EqualTo(initial).Within(10f), "Remote result position is rejected.");
             Assert.That(input.TryUrinate(), Is.True, "A second V starts the stream.");
             player.LookAt(player.transform.position + player.transform.right * 2f); input.TickAim(3, Vector2.zero); // looking away misses yield return null;
@@ -331,7 +423,7 @@ namespace NatureCalls.Tests
             Assert.That(needs.Urgency, Is.LessThan(initial), "Urination relieves the current urgency after aim-time growth.");
             Assert.That(Facilities.Current.SharedMesses.Count, Is.EqualTo(1));
             Assert.That(Facilities.Current.SharedMesses[0].Kind, Is.EqualTo(MessKind.Puddle));
-            float after = needs.Urgency; sync.ReportResult(0, player.transform.position); yield return null;
+            float after = needs.Urgency; sync.GetComponent<ToiletingSync>().ReportResult(0, player.transform.position); yield return null;
             Assert.That(needs.Urgency, Is.GreaterThanOrEqualTo(after), "A repeated completion cannot halve twice.");
         }
         [UnityTest] public IEnumerator HostUrinationOnToiletUsesUrineSettlement()
@@ -357,7 +449,7 @@ namespace NatureCalls.Tests
             while (session.Manager.LocalClient.PlayerObject == null && Time.time < deadline) yield return null;
             player = session.Manager.LocalClient.PlayerObject.GetComponent<Movement>();
             input = player.GetComponent<PlayerInput>(); input.enabled = false; needs = player.GetComponent<PlayerNeeds>(); needs.BeginRound(0); needs.VisionSuppressedForTests = true;
-            var sync = player.GetComponent<FacilitySync>(); var box = Object.FindFirstObjectByType<Toolbox>();
+            var sync = player.GetComponent<DoorSync>(); var box = Object.FindFirstObjectByType<Toolbox>();
             Place(box.transform.position, Vector3.forward); Assert.That(sync.RequestToolbox(box), Is.True);
             yield return null; Assert.That(Enumerable.Range(0, Facilities.Current.SharedItems.Count).Any(i => Facilities.Current.SharedItems[i].Mode == ItemSnapshot.Carried), Is.True);
             Facilities.Current.AddMess(MessKind.Dropping, player.transform.position + Vector3.forward * .5f);

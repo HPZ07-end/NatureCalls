@@ -85,7 +85,7 @@ Hub 中安装锁定的 Editor，优先 GUI；旧 Hub headless CLI 已弃用，�
 
 用 VS Code 的 File → Open Folder 打开整个仓库根目录。推荐扩展已写入 `.vscode/extensions.json`：C#、C# Dev Kit、Microsoft Unity。Unity 的 Preferences → External Tools 选择 Visual Studio Code 并 Regenerate project files；之后在 Editor 内双击 `.cs` 会打开对应源码。集成包仍使用 `com.unity.ide.visualstudio`，不是已弃用的 `com.unity.ide.vscode`，配置依据见 [VS Code 官方 Unity 指南](https://code.visualstudio.com/docs/other/unity)。
 
-阅读顺序：先看 [Glossary](../GLOSSARY.md) 的玩法定义，再看 [ARCHITECTURE](ARCHITECTURE.md) 的组件依赖，然后从 `Assets/Input/PlayerInput.cs` 跟进 `Player/Movement.cs`、`Player/Posture.cs` 与 `Camera/CameraController.cs`。网络从 `Network/Session.cs`、`Network/LobbyRoom.cs`、`Network/Avatar.cs` 开始；大厅与换装界面看 `UI/Lobby/LobbyController.cs`，地图初始化入口为 `Map/Playground.cs`，场景生成位于 `Editor/Playground.cs` 与 `Editor/LobbyFlowBuilder.cs`。上述省略 `Assets/` 前缀的组件路径均位于 Assets 目录。
+阅读顺序：先看 [Glossary](../GLOSSARY.md) 的玩法定义，再看 [ARCHITECTURE](ARCHITECTURE.md) 的组件依赖，然后从 `Assets/Modules/Input/PlayerInput.cs` 跟进 `Player/Movement.cs`、`Player/Posture.cs` 与 `Camera/CameraController.cs`。网络从 `Network/Session.cs`、`Network/LobbyRoom.cs`、`Network/Avatar.cs` 开始；大厅与换装界面看 `UI/Lobby/LobbyController.cs`，地图初始化入口为 `Map/Playground.cs`，场景生成位于 `Editor/Playground.cs` 与 `Editor/LobbyFlowBuilder.cs`。上述省略 `Assets/` 前缀的组件路径均位于 Assets 目录。
 
 Unity Editor 用于查看 Scene、Prefab、Inspector 引用及 Play Mode；VS Code 用于读写 C# 和调试。Mac 上可用 Cmd+P 查找文件、F12 跳到定义，通过右键 Find All References 查看调用。不要编辑 Library 下的缓存，也不要为了调参数手改场景 YAML。
 

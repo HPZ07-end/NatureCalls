@@ -22,8 +22,8 @@ namespace NatureCalls.Tests
         }
         [UnityTest] public IEnumerator SharedNetworkConservesWaterAndIsolatesFailures()
         {
-            yield return Load();var system=Object.FindFirstObjectByType<PalacePlumbing>();system.enabled=false;
-            var pipes=Object.FindObjectsByType<PalacePipe>(FindObjectsSortMode.None);
+            yield return Load();var system=Object.FindFirstObjectByType<PlumbingSystem>();system.enabled=false;
+            var pipes=Object.FindObjectsByType<PipeNode>(FindObjectsSortMode.None);
             Assert.That(pipes.Count(p=>p.Bath),Is.EqualTo(1));Assert.That(pipes.Count(p=>p.Sink!=null),Is.GreaterThanOrEqualTo(2));
             foreach(var p in pipes){p.ValveOpen=false;p.Water.Volume=0;}
             var bath=pipes.Single(p=>p.Bath);bath.Water.Add(20,true);bath.DrainOpen=true;
@@ -40,7 +40,7 @@ namespace NatureCalls.Tests
         {
             yield return Load();var t=Object.FindFirstObjectByType<Toilet>();var p=t.Plumbing;
             p.ValveOpen=false;p.FloatRepair.Break();p.Parent.Parent.Water.Load=100;t.Water.Tank=6;t.Water.Pollution=100;
-            Assert.That(t.IsBroken,Is.False);Assert.That(t.PalaceFlush(.6f),Is.True);Assert.That(t.Water.Tank,Is.EqualTo(3));
+            Assert.That(t.IsBroken,Is.False);Assert.That(t.Flush(.6f),Is.True);Assert.That(t.Water.Tank,Is.EqualTo(3));
             Assert.That(p.Parent.Parent.Water.Load,Is.EqualTo(100));Assert.That(p.FloatFault,Is.True);
         }
         [UnityTest] public IEnumerator MaintenanceEntryAdmitsOnlySwiftAndReturnsSafely()
@@ -76,8 +76,8 @@ namespace NatureCalls.Tests
         }
         [UnityTest] public IEnumerator SharedRepairHasSingleWorkerAndPreservesIsolationAndStoredWater()
         {
-            yield return Load();var p=Object.FindObjectsByType<PalacePipe>(FindObjectsSortMode.None).First(p=>p.Level==1);
-            var port=p.GetComponentsInChildren<PalacePipeControl>().First(c=>c.Action==PalacePipeAction.Clear && !c.Internal);
+            yield return Load();var p=Object.FindObjectsByType<PipeNode>(FindObjectsSortMode.None).First(p=>p.Level==1);
+            var port=p.GetComponentsInChildren<PipeControl>().First(c=>c.Action==PipeAction.Clear && !c.Internal);
             var player=Object.FindFirstObjectByType<Playground>().OfflinePlayer;var cc=player.GetComponent<CharacterController>();
             cc.enabled=false;player.transform.position=port.AimPoint+Vector3.back*.5f-Vector3.up*.65f;cc.enabled=true;Physics.SyncTransforms();
             Object.FindFirstObjectByType<Plunger>().Take(player);p.ValveOpen=false;p.CoverOpen=true;p.Water.Load=100;p.Water.Add(4,true);

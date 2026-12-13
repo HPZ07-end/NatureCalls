@@ -114,9 +114,9 @@
 
 ## 2026-11-07 按评分标准整理代码结构
 
-- `Network/Avatar` 拆为四个组件，行为不变：`Avatar`（所有权、控制、镜头、姿态同步）、`AvatarAppearance`（身份颜色与外观编号）、`NeedsSync`（急迫值/恶心值同步与如厕结束上报）、`FacilitySync`（门、卷纸、马桶占用、黑色小球的共享状态与请求）。`match-flow` 为 `Player.prefab` 添加新组件，并从 `DressingRoomPlayer` 变体中移除。拆分过程中 NGO 曾把 DressingRoomPlayer 自动登记进 `DefaultNetworkPrefabs.asset`，导致 EditMode 资源检查失败；已恢复该文件，重新运行 `match-flow` 后不再出现。
+- `Network/Avatar` 拆为四个组件，行为不变：`Avatar`（所有权、控制、镜头、姿态同步）、`AvatarAppearance`（身份颜色与外观编号）、`NeedsSync`（急迫值/恶心值同步与如厕结束上报）、`PlayerSync` 子类（门、卷纸、马桶占用、黑色小球的共享状态与请求）。`match-flow` 为 `Player.prefab` 添加新组件，并从 `DressingRoomPlayer` 变体中移除。拆分过程中 NGO 曾把 DressingRoomPlayer 自动登记进 `DefaultNetworkPrefabs.asset`，导致 EditMode 资源检查失败；已恢复该文件，重新运行 `match-flow` 后不再出现。
 - 黑色小球改用 `UnityEngine.Pool.ObjectPool`，`Playground.RemoveDropping` 回收，再次出现时复用。
-- ARCHITECTURE 新增「分层（MVC）」与「设计模式」两节；IMPLEMENTATION 增加分层与"判定以 IsServer 为准"的规则。专用服务器改造由 Codex 在 `feat/dedicated-server` 上继续，设施同步迁移只需改 `FacilitySync`。
+- ARCHITECTURE 新增「分层（MVC）」与「设计模式」两节；IMPLEMENTATION 增加分层与"判定以 IsServer 为准"的规则。专用服务器改造由 Codex 在 `feat/dedicated-server` 上继续，设施同步迁移只需改 `PlayerSync` 子类。
 - 结果：EditMode 13/13（`Artifacts/20261107T125105Z-4318f3-test-editmode/`），PlayMode 16 通过 + 1 Ignored（`Artifacts/20261107T125317Z-17f522-test-playmode/`），本机双进程探针两端通过（`Builds/macOS/20261107T125122Z-6c477d/`）。
 
 
@@ -133,7 +133,7 @@
 - `multiplayer.py` 两端全部断言通过：Artifacts/20261107T143705Z-695a08-multiplayer。
 - 仓库检查通过，Python 单测 21/21；Windows/跨设备/Relay 未执行。
 
-Semantic-Diff: changed。落实已批准的 NatureCalls/Gameplay/UI/Lobby 与 NatureCalls/Content/Map/MapSelection 领队规则；没有增加其他语义。设施列表从玩家 FacilitySync 移到服务器 Facilities，玩家 RPC 保留；旧 FindHost 依赖移除。
+Semantic-Diff: changed。落实已批准的 NatureCalls/Gameplay/UI/Lobby 与 NatureCalls/Content/Map/MapSelection 领队规则；没有增加其他语义。设施列表从玩家 同步组件 移到服务器 Facilities，玩家 RPC 保留；旧 FindHost 依赖移除。
 
 
 ## 2026-11-07 纯服务器入口与构建
@@ -201,7 +201,7 @@ Semantic-Diff: none。沿用 Automation、Build、Player、Server 现有名称�
 
 - 分支 `feat/toileting-accuracy`；开始 HEAD `9fea68bb9faba36c615e0981c94e995bd213084c`，公共 `origin/dev` 为 `3788310598f688206869a34b9c560a9bceb7b91c`，已 fetch、全文对照 Glossary 并通过 semantic sync 显式确认。实施依据为分支已有 `bf123cf` 与 `9fea68b`，实现期间未改 GLOSSARY。完整 Semantic Diff 为 changed：Added Mess、Facility/Urinal、Facility/Toolbox；Changed Player/Posture/Squatting、Player/Urgency、Player/Disgust、Facility/Toilet、Facility/PaperRoll、Infrastructure/Input；Removed none（路径统一以 NatureCalls/Gameplay 开头，Input 以 NatureCalls/Infrastructure 开头）。
 - Player 契约提交 `d659ad9`；实现与测试提交 `87cbb95cc2d190d3794bf0370fe476b2eccfed09`。测试和构建使用包含该提交运行时代码的工作树；构建后只新增工具箱位于公共区域的测试断言及交付文档，没有改构建所用运行时代码。macOS / Darwin arm64，Unity 6000.3.26f1。
-- 规则集中于 NeedsRules，Accuracy 做时间积分。PlayerInput 阶段为对位、保持、小便、清洁，暴露世界目标区/落点、计时、准度、未擦拭、手持物与消耗/清洁进度。Movement 不再吸附 Anchor；站起返回进入前位置。Item 共用容量和丢掷；PaperRoll 消耗、Mop 唯一实例；Mess 三类共用对象池。网络仍走玩家 FacilitySync → IsServer 校验 → 服务器 Facilities 列表，NeedsSync 同步需求和未擦拭。未新增未经批准的领域规则，无待人类决定的实现阻塞。
+- 规则集中于 NeedsRules，Accuracy 做时间积分。PlayerInput 阶段为对位、保持、小便、清洁，暴露世界目标区/落点、计时、准度、未擦拭、手持物与消耗/清洁进度。Movement 不再吸附 Anchor；站起返回进入前位置。Item 共用容量和丢掷；PaperRoll 消耗、Mop 唯一实例；Mess 三类共用对象池。网络仍走玩家 同步组件 → IsServer 校验 → 服务器 Facilities 列表，NeedsSync 同步需求和未擦拭。未新增未经批准的领域规则，无待人类决定的实现阻塞。
 - Unity API 两次执行 toileting 构建工具：为三个已有小便池安装组件，生成/放置工具箱和 brush 拖把，重新保存 Player/Facilities Prefab 清理过时列表字段。原资产 GUID 保留。Unity 导入自动产生的无关 Android 空图标配置已恢复至任务前状态；未改第三方资源或包版本。
 - 新用例覆盖：阈值边界与按时间计分、漂移幅度、卷纸次数与长按中断；真实 Playground 中三档准度、对位不吸附、站起返回、小便占用/减半/积水、擦拭与拾纸/开门/走出分支、工具箱容量与唯一性/公共位置、拖把丢掷与最近拾取、清洁中断/完成、积水范围与恶心值、Host 共享状态，以及拒绝提前、NaN、远处位置和重复结算。
 
