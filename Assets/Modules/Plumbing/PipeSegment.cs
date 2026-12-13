@@ -87,10 +87,13 @@ namespace NatureCalls.Plumbing
             storedLitres = Math.Min(Capacity, storedLitres + litres);
         }
 
+        // Legacy maps count beyond the blocking threshold and clear the whole segment at once.
+        internal bool LegacyLoad { get; set; }
+
         internal void AddLoad(float amount)
         {
             if (!float.IsFinite(amount) || amount == 0f) return;
-            load = PlumbingConstants.ClampLoad(load + amount);
+            load = LegacyLoad ? Math.Max(0f, load + amount) : PlumbingConstants.ClampLoad(load + amount);
         }
 
         internal void ClearLoad() => load = 0f;

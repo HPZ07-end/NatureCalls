@@ -994,6 +994,26 @@ namespace NatureCalls.Tests
                 Assert.That(ladder.Perform(context), Is.True, "B continues to return the player via the ladder.");
                 yield return new WaitForSeconds(1.8f);
                 Assert.That(person.transform.position.y, Is.GreaterThan(ladder.Landing.position.y + 1f));
+
+                var repair = Object.FindFirstObjectByType<Map2Repair>();
+                var point = repair.GetComponent<RepairPoint>();
+                Assert.That(point.StepIndex, Is.Zero);
+                Assert.That(repair.CanUse(1), Is.False, "The valve cannot be closed before inspection.");
+                var stations = repair.Interactables.ToArray();
+                foreach (int step in new[] { 0, 1, 2, 1, 3 })
+                {
+                    var station = stations[step];
+                    person.transform.position += station.Target.position - Interaction.ReachCenter(person);
+                    if (step == 2)
+                    {
+                        Assert.That(station.Perform(context), Is.False, "Clearing requires the plunger.");
+                        Object.FindFirstObjectByType<Plunger>().Take(person);
+                    }
+                    Assert.That(station.Perform(context), Is.True);
+                    Assert.That(point.ReadShared(0).State, Is.EqualTo((ushort)repair.RepairProgress));
+                }
+                Assert.That(repair.RepairProgress, Is.EqualTo(SewerRepairProgress.Confirmed));
+                Assert.That(point.State, Is.EqualTo(RepairState.Normal));
             }
             var exit = Object.FindFirstObjectByType<MatchExit>();
             Assert.That(exit, Is.Not.Null, "The map shows the top-left exit button.");

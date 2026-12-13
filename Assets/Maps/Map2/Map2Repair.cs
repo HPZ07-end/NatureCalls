@@ -9,13 +9,14 @@ namespace NatureCalls.Map
 {
     public enum SewerRepairProgress : byte { Blocked, Inspected, Isolated, Cleared, Running, Confirmed }
 
-    // prototype: replaced by Facility Pipe/WaterValve (planned: plumbing)
-    public sealed class Map2Repair : MonoBehaviour, ISharedState, IInteractableProvider
+    // Map-specific station references and animation. RepairPoint owns progress and validation.
+    public sealed class Map2Repair : MonoBehaviour, IInteractableProvider
     {
         public Transform UpstreamWindow, Valve, InspectionPort, DownstreamWindow, Handwheel, InspectionLid, AugerCrank, UpstreamWater, DownstreamWater;
         [SerializeField] private Pipe[] pipes;
         public void SetPipes(Pipe[] values) => pipes = values ?? System.Array.Empty<Pipe>();
-        public SewerRepairProgress RepairProgress { get; private set; }
+        private RepairPoint point;
+        public SewerRepairProgress RepairProgress => (SewerRepairProgress)point.StepIndex;
         private Quaternion handwheelRest, lidRest, crankRest; private Vector3 upstreamRest, downstreamRest;
         private readonly List<IInteractable> interactables = new();
         public IEnumerable<IInteractable> Interactables => interactables;
@@ -30,15 +31,15 @@ namespace NatureCalls.Map
             public string Prompt(InteractionContext context) => owner.Prompt(action, context);
             public bool Perform(InteractionContext context) => context.Online ? context.Requests != null && context.Requests.RequestInteract(this) : owner.Interact(action, context.Player, context.ClientId);
         }
-        public int SharedEntryCount => 1;
-        public SharedFacilityValue ReadShared(int index) => new SharedFacilityValue((byte)RepairProgress);
-        public void ApplyShared(int index, SharedFacilityValue value) => ApplyRepairProgress((SewerRepairProgress)value.State);
-        public void ReleaseOwner(ulong clientId) { }
         private void Awake()
         {
             handwheelRest = Handwheel.localRotation; lidRest = InspectionLid.localRotation; crankRest = AugerCrank.localRotation;
             upstreamRest = UpstreamWater.localPosition; downstreamRest = DownstreamWater.localPosition;
-            ApplyRepairProgress(SewerRepairProgress.Blocked);
+            point = gameObject.AddComponent<RepairPoint>();
+            point.StepChanged += index => ApplyRepairProgress((SewerRepairProgress)index);
+            point.ConfigureSteps(new(Upstream, UpstreamWindow), new(ValveAction, Valve),
+                new(Inspection, InspectionPort, typeof(Plunger)), new(ValveAction, Valve),
+                new(Downstream, DownstreamWindow));
             interactables.Clear(); interactables.Add(new Station(this, UpstreamWindow, Upstream)); interactables.Add(new Station(this, Valve, ValveAction));
             interactables.Add(new Station(this, InspectionPort, Inspection)); interactables.Add(new Station(this, DownstreamWindow, Downstream));
         }
@@ -54,21 +55,10 @@ namespace NatureCalls.Map
             Downstream => RepairProgress == SewerRepairProgress.Running ? "E  复查回流水位" : RepairProgress == SewerRepairProgress.Confirmed ? "疏通完成 · 回流正常" : "回流观察窗 · 疏通后复查",
             _ => ""
         };
-        public bool CanUse(int action) => NextRepairStep(action) != RepairProgress;
-        public bool Interact(int action, Movement player, ulong clientId)
-        {
-            if (player == null || !Interaction.InReach(player, action == Upstream ? UpstreamWindow : action == ValveAction ? Valve : action == Inspection ? InspectionPort : DownstreamWindow) || !CanUse(action)) return false;
-            if (action == Inspection && Item.FindCarriedBy(player) is not Plunger) return false;
-            ApplyRepairProgress(NextRepairStep(action)); return true;
-        }
-        private SewerRepairProgress NextRepairStep(int action) => (action, RepairProgress) switch
-        {
-            (Upstream, SewerRepairProgress.Blocked) => SewerRepairProgress.Inspected, (ValveAction, SewerRepairProgress.Inspected) => SewerRepairProgress.Isolated,
-            (Inspection, SewerRepairProgress.Isolated) => SewerRepairProgress.Cleared, (ValveAction, SewerRepairProgress.Cleared) => SewerRepairProgress.Running,
-            (Downstream, SewerRepairProgress.Running) => SewerRepairProgress.Confirmed, _ => RepairProgress
-        };
+        public bool CanUse(int action) => point.AcceptsStep(action);
+        public bool Interact(int action, Movement player, ulong clientId) => point.TryStep(action, player);
         private void ApplyRepairProgress(SewerRepairProgress progress)
-        { RepairProgress = progress; if (progress == SewerRepairProgress.Confirmed && pipes != null) foreach (var pipe in pipes) pipe?.Clear(); UpstreamWater.localPosition = upstreamRest + Vector3.up * (progress < SewerRepairProgress.Cleared ? .1f : 0); DownstreamWater.localPosition = downstreamRest - Vector3.up * (progress < SewerRepairProgress.Running ? .09f : 0); }
+        { if (progress == SewerRepairProgress.Confirmed && pipes != null) foreach (var pipe in pipes) pipe?.Clear(); UpstreamWater.localPosition = upstreamRest + Vector3.up * (progress < SewerRepairProgress.Cleared ? .1f : 0); DownstreamWater.localPosition = downstreamRest - Vector3.up * (progress < SewerRepairProgress.Running ? .09f : 0); }
         private void Update()
         { bool isolated = RepairProgress is SewerRepairProgress.Isolated or SewerRepairProgress.Cleared; Handwheel.localRotation = Quaternion.RotateTowards(Handwheel.localRotation, handwheelRest * Quaternion.AngleAxis(isolated ? 105 : 0, Vector3.forward), Time.deltaTime * 260); InspectionLid.localRotation = Quaternion.RotateTowards(InspectionLid.localRotation, lidRest * Quaternion.AngleAxis(RepairProgress == SewerRepairProgress.Cleared ? 100 : 0, Vector3.right), Time.deltaTime * 250); AugerCrank.localRotation = RepairProgress == SewerRepairProgress.Cleared ? AugerCrank.localRotation * Quaternion.AngleAxis(Time.deltaTime * 360, Vector3.forward) : crankRest; }
     }

@@ -5,6 +5,7 @@ using UnityEngine;
 
 namespace NatureCalls.Facility
 {
+    // legacy: versus sabotage cooldown and immediate wrench repair use a one-slot snapshot.
     /// <summary>Saboteur damage state for a shared water fixture or valve.</summary>
     public sealed class Breakable : InteractableComponent, ISharedState, IDirtSource, IInteractableProvider, IHoldInteractable
     {

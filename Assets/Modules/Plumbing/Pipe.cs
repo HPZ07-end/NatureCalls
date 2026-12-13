@@ -1,3 +1,4 @@
+using NatureCalls.Plumbing;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -11,8 +12,26 @@ namespace NatureCalls.Facility
         [SerializeField] private MonoBehaviour[] fixtureComponents;
         [SerializeField] private bool authority = true;
         private readonly List<IWaterFixture> fixtures = new();
-        public int Accumulation { get; private set; }
-        public bool IsBlocked => PlumbingRules.IsBlocked(Accumulation);
+        // legacy adapter for serialized fixture lists and the original integer load protocol.
+        private readonly PlumbingNetwork network = new();
+        private PipeSegment segment;
+        public PipeSegment Segment
+        {
+            get
+            {
+                if (segment != null) return segment;
+                var main = new PipeSegment("main", PipeSegmentKind.Main, 8, 8) { LegacyLoad = true };
+                if (!network.AddSegment(main, string.Empty, out var error)) throw new InvalidOperationException(error);
+                segment = main;
+                return main;
+            }
+        }
+        public int Accumulation
+        {
+            get => (int)Segment.Load;
+            private set => network.AddLoad(Segment, value - Segment.Load);
+        }
+        public bool IsBlocked => Segment.IsBlocked;
         public event Action<IWaterFixture> BackflowOccurred;
         public int SharedEntryCount => 1;
         public WaterValve SupplyValve;

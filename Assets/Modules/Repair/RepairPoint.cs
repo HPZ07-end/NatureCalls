@@ -28,9 +28,46 @@ namespace NatureCalls.Facility
         public bool IsAuthority { get; private set; } = true;
         private Movement worker;
         private ushort shownCompletions;
-        public int SharedEntryCount => 3;
+        // Ordered operations are shared by all workers. The map supplies stations and their visual feedback.
+        public readonly struct Step
+        {
+            public readonly int Action;
+            public readonly Transform Target;
+            public readonly Type Tool;
+            public Step(int action, Transform target, Type tool = null)
+            { Action = action; Target = target; Tool = tool; }
+        }
+        private Step[] steps;
+        public int StepIndex { get; private set; }
+        public event Action<int> StepChanged;
+        public void ConfigureSteps(params Step[] sequence)
+        {
+            if (sequence == null || sequence.Length == 0) throw new ArgumentException(nameof(sequence));
+            steps = sequence;
+            SetStep(0);
+        }
+        public bool AcceptsStep(int action) => steps != null && StepIndex < steps.Length && steps[StepIndex].Action == action;
+        public bool TryStep(int action, Movement player)
+        {
+            if (!IsAuthority || player == null || !AcceptsStep(action)) return false;
+            var step = steps[StepIndex];
+            if (!Interaction.InReach(player, step.Target) ||
+                step.Tool != null && !step.Tool.IsInstanceOfType(Item.FindCarriedBy(player))) return false;
+            SetStep(StepIndex + 1);
+            if (StepIndex == steps.Length) { Repaired.Invoke(); Completed?.Invoke(this); }
+            return true;
+        }
+        private void SetStep(int index)
+        {
+            StepIndex = Mathf.Clamp(index, 0, steps.Length);
+            Progress = (float)StepIndex / steps.Length;
+            State = StepIndex == steps.Length ? RepairState.Normal : RepairState.Broken;
+            CompletionCount = (ushort)(State == RepairState.Normal ? 1 : 0);
+            StepChanged?.Invoke(StepIndex);
+        }
+        public int SharedEntryCount => steps == null ? 3 : 1;
         public IEnumerable<IInteractable> Interactables { get { yield return this; } }
-        public float DirtWeight => State == RepairState.Normal ? 0 : 1;
+        public float DirtWeight => steps != null || State == RepairState.Normal ? 0 : 1;
         public Vector3 DirtPosition => transform.position;
         public override Vector3 AimPoint => HitArea != null ? HitArea.bounds.center : transform.position;
         public override float Distance => Config != null ? Config.Reach : 1.5f;
@@ -100,10 +137,11 @@ namespace NatureCalls.Facility
             Repaired.Invoke(); Completed?.Invoke(this);
         }
         public void ReleaseOwner(ulong clientId) { if (Repairer == clientId + 1) Interrupt(); }
-        public SharedFacilityValue ReadShared(int index) => index == 0 ? new((ushort)State, Repairer) :
+        public SharedFacilityValue ReadShared(int index) => steps != null ? new((ushort)StepIndex) : index == 0 ? new((ushort)State, Repairer) :
             index == 1 ? new((ushort)Mathf.RoundToInt(Progress * ushort.MaxValue)) : new(CompletionCount);
         public void ApplyShared(int index, SharedFacilityValue value)
         {
+            if (steps != null) { SetStep(value.State); return; }
             if (index == 0) { State = (RepairState)value.State; Repairer = value.Owner; }
             else if (index == 1) Progress = value.State / (float)ushort.MaxValue;
             else CompletionCount = value.State;

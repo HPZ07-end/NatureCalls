@@ -7,9 +7,9 @@ using UnityEngine;
 namespace NatureCalls.Facility
 {
     /// <summary>
-    /// Palace 供排水的编排者。运行时按现有 PipeNode 层级建立 <see cref="PlumbingNetwork"/>，
+    /// 供排水的编排者。运行时按现有 PipeNode 层级建立 <see cref="PlumbingNetwork"/>，
     /// 由网络负责供水、排水与堵塞，再把结果镜像回 PipeNode.Water，供尚未迁移的洗手台、浴缸、
-    /// 维修点和表现读取；建立失败时退回旧的逐管模拟。
+    /// 维修点和表现读取；建立失败时停止供排水并记录错误。
     /// </summary>
     public sealed class PlumbingSystem : MonoBehaviour, ISharedStateAuthority
     {
@@ -40,10 +40,9 @@ namespace NatureCalls.Facility
         public void Step(float dt)
         {
             if(!authority || !float.IsFinite(dt) || dt<=0)return;
-            if(pipes==null)pipes=Collect();
+            if(pipes==null){pipes=Collect();Build();}
             if(dt>.051f){for(float left=dt;left>.00001f;left-=.05f)Step(Mathf.Min(.05f,left));return;}
-            if(Network!=null){StepNetwork(dt);return;}
-            StepLegacy(dt);
+            if(Network!=null) StepNetwork(dt);
         }
 
         // ———————————————— 建网 ————————————————
@@ -101,7 +100,7 @@ namespace NatureCalls.Facility
             Network=null;
             if(pipes!=null)foreach(var pipe in pipes){pipe.PlumbingSystem=null;pipe.Segment=null;pipe.Local=null;pipe.Fixture=null;}
             pipeByNode.Clear();
-            Debug.LogError("PALACE_PLUMBING_NETWORK_FAIL："+error+"（改回旧逐管模拟）");
+            Debug.LogError("PALACE_PLUMBING_NETWORK_FAIL："+error+"（已停止供排水）");
         }
 
         // ———————————————— 网络模式 ————————————————
@@ -214,42 +213,5 @@ namespace NatureCalls.Facility
             else if(pipe.Segment!=null)Network.AddLoad(pipe.Segment,delta);
             else pipe.Water.Load=Mathf.Clamp(pipe.Water.Load+delta,0f,PlumbingConstants.LoadBlocked);
         }
-
-        // ———————————————— 退路：旧逐管模拟 ————————————————
-
-        private void StepLegacy(float dt)
-        {
-            var fixtures=pipes.Where(p=>p.Level==2).ToArray();
-            float total=fixtures.Sum(p=>p.Demand*p.Efficiency);
-            float global=PipeState.SupplyScale(total,4);
-            foreach(var p in fixtures)
-            {
-                float demand=p.Demand*p.Efficiency;
-                float zoneDemand=fixtures.Where(q=>q.Parent==p.Parent).Sum(q=>q.Demand*q.Efficiency);
-                float scale=Mathf.Min(global,PipeState.SupplyScale(zoneDemand,3));
-                float litres=demand*scale*dt; p.ReceiveSupply(litres);SuppliedLitres+=litres;
-            }
-            // Empty downstream first; upstream cannot transfer into unavailable capacity.
-            foreach(var p in pipes)
-            {
-                p.Water.Capacity=p.Capacity;p.Water.Rate=p.DrainRate;
-                if(p.DrainRepair!=null && p.DrainRepair.State!=RepairState.Normal)p.Water.Load=100;
-                if(p.Toilet!=null){p.Toilet.Water.Load=p.Water.Load;continue;} // Toilet flush owns the local bowl state.
-                if(!p.RetainWater)
-                {
-                    float drained=p.Water.DrainTo(p.Parent?.Water,dt);
-                    if(p.Parent==null)DischargedLitres+=drained;
-                }
-                bool dirty=p.Water.Dirty || p.Parent!=null && p.Parent.HasDownstreamBlock && p.Parent.Water.Dirty;
-                float overflow=p.Water.Overflow();
-                if(overflow>0)
-                {
-                    var outlet=p.Level==2?p:fixtures.Where(f=>IsBelow(f,p)).OrderBy(f=>f.SpillPoint.position.y).FirstOrDefault();
-                    (outlet??p).Spill(overflow,dirty);
-                }
-            }
-        }
-
-        private static bool IsBelow(PipeNode f,PipeNode parent) {for(var p=f.Parent;p!=null;p=p.Parent)if(p==parent)return true;return false;}
     }
 }

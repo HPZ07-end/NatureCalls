@@ -11,32 +11,32 @@ namespace NatureCalls.Input
     {
         public const float BowelSeconds = 5f, UrineSeconds = 3f;
         public bool ButtSplash { get; private set; }
-        private readonly System.Collections.Generic.List<Collider> palaceToiletCollisions = new();
+        private readonly System.Collections.Generic.List<Collider> toiletCollisions = new();
         private void UpdateToiletCollision()
         {
             var capsule = GetComponent<CharacterController>();
-            for (int i = palaceToiletCollisions.Count - 1; i >= 0; i--)
+            for (int i = toiletCollisions.Count - 1; i >= 0; i--)
             {
-                var shape = palaceToiletCollisions[i];
+                var shape = toiletCollisions[i];
                 if (shape != null && shape.bounds.Intersects(capsule.bounds)) continue;
                 if (shape != null) Physics.IgnoreCollision(capsule, shape, false);
-                palaceToiletCollisions.RemoveAt(i);
+                toiletCollisions.RemoveAt(i);
             }
             var target = Toilet.AtPlayer(movement);
             if (target == null || !posture.IsSquatting || !GetComponent<PlayerAppearance>().PantsLowered) return;
             // The imported model's solid box covers the bowl opening. Preserve walls/floors, not that coarse box.
             foreach (var shape in target.GetComponentsInChildren<Collider>())
-                if (!shape.isTrigger && !palaceToiletCollisions.Contains(shape))
+                if (!shape.isTrigger && !toiletCollisions.Contains(shape))
                 {
                     Physics.IgnoreCollision(capsule, shape, true);
-                    palaceToiletCollisions.Add(shape);
+                    toiletCollisions.Add(shape);
                 }
         }
         private void RestoreToiletCollision()
         {
             var capsule = GetComponent<CharacterController>();
-            foreach (var shape in palaceToiletCollisions) if (shape != null) Physics.IgnoreCollision(capsule, shape, false);
-            palaceToiletCollisions.Clear();
+            foreach (var shape in toiletCollisions) if (shape != null) Physics.IgnoreCollision(capsule, shape, false);
+            toiletCollisions.Clear();
         }
         public string ToiletPrompt
         {
@@ -178,6 +178,7 @@ namespace NatureCalls.Input
                 if (result >= NeedsRules.UrinalAccuracy) target.AddBowlUrine();
                 return; // Missed urine creates its trail while the stream is flowing.
             }
+            var stool = state.NextStoolKind;
             state.CompleteRelief(false);
             var kind = NeedsRules.Defecation(result);
             int index = ToiletIndex(target);
@@ -186,11 +187,11 @@ namespace NatureCalls.Input
             {
                 if (kind == MessKind.DirtyToilet) MessSinkRegistry.Current?.AddMess(kind, target.TargetCenter, index, player);
                 target.AddBowlStool();
-                // Palace clogging is governed by actual flushes, not the legacy stool-load path.
+                if (!MapRules.Current.Network) StoolOutput.Bowl(target, stool);
             }
             state.MarkUnwiped(null); // Palace keeps this state when the player walks away.
             state.SetPaperRequired(kind == MessKind.None ? (splash ? 3 : 2) : 4);
-            state.SetUnwipedPipe(null); // Paper stays in the bowl; future clogging must not count it twice.
+            state.SetUnwipedPipe(MapRules.Current.Network ? null : target.ConnectedPipe);
             state.SetWipeToilet(target);
         }
     }
