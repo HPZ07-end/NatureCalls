@@ -12,7 +12,7 @@ using PlayerInput = NatureCalls.Input.PlayerInput;
 
 namespace NatureCalls.Tests
 {
-    public sealed class SpaceWallRepairTests
+    public sealed class SpaceWallRepairTests : SpaceSceneTests
     {
         [UnityTest]
         public IEnumerator PlateNearBreakAndHammerHoldCompletesRepair()

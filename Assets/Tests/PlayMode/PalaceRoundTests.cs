@@ -49,11 +49,21 @@ namespace NatureCalls.Tests
                 appearance.SetBodyType(type);
                 yield return null;
                 yield return null;
-                var arms = appearance.PalaceArms as SkinnedMeshRenderer;
+                var arms = appearance.Arms as SkinnedMeshRenderer;
                 Assert.That(arms, Is.Not.Null, type.ToString());
                 Assert.That(arms.transform.IsChildOf(appearance.ActiveAnimator.transform), Is.True, type.ToString());
                 Assert.That(Enumerable.Range(0, arms.sharedMesh.subMeshCount).Any(i => arms.sharedMesh.GetIndexCount(i) > 0), Is.True);
                 Assert.That(world.Camera.Output.cullingMask & (1 << arms.gameObject.layer), Is.Not.Zero);
+            }
+        }
+
+        private static IEnumerator WaitForOverview(float seconds)
+        {
+            // Match the bounded real-time step used for camera damping.
+            while (seconds > 0)
+            {
+                yield return null;
+                seconds -= Mathf.Min(Time.unscaledDeltaTime, .05f);
             }
         }
 
@@ -82,7 +92,7 @@ namespace NatureCalls.Tests
                 previous = rig.Eye.position;
                 previousRotation = rig.Eye.rotation;
             }
-            yield return new WaitForSeconds(.7f);
+            yield return WaitForOverview(.85f);
             var settled = rig.Eye.position;
             yield return new WaitForSeconds(.15f);
             Assert.That(Vector3.Distance(settled, rig.Eye.position), Is.LessThan(.005f));
@@ -96,7 +106,7 @@ namespace NatureCalls.Tests
                     player.transform.forward), Is.GreaterThan(.999f));
             }
             player.SetPitch(0);
-            yield return new WaitForSeconds(.8f);
+            yield return WaitForOverview(.85f);
             Assert.That(Vector3.Distance(rig.Eye.position, player.transform.position + Vector3.up * rig.EyeHeight), Is.LessThan(.005f));
         }
 
@@ -111,11 +121,11 @@ namespace NatureCalls.Tests
                 player.SetPitch(75);
                 yield return new WaitForSeconds(.4f);
                 Assert.That(world.Camera.Output.cullingMask & (1 << NatureCalls.Camera.CameraController.LocalBodyLayer), Is.Not.Zero);
-                appearance.SetPalacePants(true);
+                appearance.SetPants(true);
                 yield return new WaitForSeconds(.75f);
-                Assert.That(appearance.PalacePantsAmount, Is.EqualTo(1));
-                var legs = appearance.PalaceLegs as SkinnedMeshRenderer;
-                var pants = appearance.PalaceTrousers as SkinnedMeshRenderer;
+                Assert.That(appearance.PantsAmount, Is.EqualTo(1));
+                var legs = appearance.Legs as SkinnedMeshRenderer;
+                var pants = appearance.Trousers as SkinnedMeshRenderer;
                 Assert.That(legs, Is.Not.Null);
                 Assert.That(legs.sharedMesh.GetIndexCount(0), Is.GreaterThan(0), "Bare legs are part of the actual character mesh.");
                 Assert.That(legs.sharedMesh.GetIndexCount(1), Is.GreaterThan(0), "Underwear fully covers the upper leg region.");
@@ -130,15 +140,15 @@ namespace NatureCalls.Tests
                 Capture("body-trousers-off-" + type);
                 player.GetComponent<Posture>().Set(PostureState.Squatting);
                 yield return new WaitForSeconds(.4f);
-                Assert.That(appearance.PalaceCrouchAmount, Is.EqualTo(1));
+                Assert.That(appearance.CrouchAmount, Is.EqualTo(1));
                 Capture("body-crouch-" + type);
-                appearance.SetPalacePants(false);
+                appearance.SetPants(false);
                 yield return new WaitForSeconds(.75f);
-                Assert.That(appearance.PalacePantsAmount, Is.Zero);
+                Assert.That(appearance.PantsAmount, Is.Zero);
                 Capture("body-trousers-on-" + type);
                 player.GetComponent<Posture>().Set(PostureState.Standing);
                 yield return new WaitForSeconds(.4f);
-                Assert.That(appearance.PalaceCrouchAmount, Is.Zero);
+                Assert.That(appearance.CrouchAmount, Is.Zero);
             }
         }
 
@@ -155,7 +165,7 @@ namespace NatureCalls.Tests
             try
             {
                 Place(new Vector3(0,30.1f,0),new Vector3(0,31,10));input.CaptureMouse=false;input.enabled=true;Keys();yield return Frames(6);
-                var gait=player.GetComponent<PalaceGait>();
+                var gait=player.GetComponent<Gait>();
                 yield return Step(Key.A,30);yield return Step(Key.D,70);yield return Step(Key.A,30);yield return Step(Key.D,70);yield return Step(Key.A,30);
                 Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.InRange(60,70));
                 yield return Step(Key.D,70);yield return Step(Key.A,30);Assert.That(gait.Falling,Is.True);
@@ -372,7 +382,7 @@ namespace NatureCalls.Tests
                 yield return null;
                 Assert.That(keyboard.spaceKey.isPressed && keyboard.leftShiftKey.isPressed, Is.True, "Virtual device received the keys.");
                 Assert.That(input.HoldingUrine && input.HoldingBowel, Is.True,
-                    $"Palace={input.PalaceTrial} controlled={player.Controlled} space={input.HoldingUrine} shift={input.HoldingBowel}");
+                    $"Palace={NatureCalls.Map.MapRules.Current.Gait} controlled={player.Controlled} space={input.HoldingUrine} shift={input.HoldingBowel}");
                 Assert.That((player.transform.position - origin).sqrMagnitude, Is.LessThan(.005f));
                 Assert.That(player.Airborne, Is.False);
                 Assert.That(needs.Bladder, Is.EqualTo(bladder).Within(.05f));
@@ -414,30 +424,30 @@ namespace NatureCalls.Tests
                 var appearance = player.GetComponent<PlayerAppearance>();
                 Place(new Vector3(0, 1.84f, 12f), new Vector3(0, 2.4f, 15f));
                 yield return new WaitForSeconds(.2f);
-                Assert.That(appearance.PalaceArms, Is.Not.Null, "The controlled rig exposes its own skinned arms.");
-                Assert.That(world.Camera.Output.cullingMask & (1 << appearance.PalaceArms.gameObject.layer), Is.Not.Zero);
-                input.TryGetPalaceHand(false, out var restRight, out _, out _);
+                Assert.That(appearance.Arms, Is.Not.Null, "The controlled rig exposes its own skinned arms.");
+                Assert.That(world.Camera.Output.cullingMask & (1 << appearance.Arms.gameObject.layer), Is.Not.Zero);
+                input.TryGetHand(false, out var restRight, out _, out _);
                 SendMouse(new MouseState().WithButton(MouseButton.Right));
                 yield return null;
                 SendMouse(new MouseState { delta = new Vector2(22f, 72f) }.WithButton(MouseButton.Right));
                 yield return null;
-                input.TryGetPalaceHand(false, out var lifted, out _, out _);
+                input.TryGetHand(false, out var lifted, out _, out _);
                 Assert.That(lifted.y, Is.GreaterThan(restRight.y + .12f));
                 Assert.That(Vector3.Dot(lifted - restRight, player.transform.right), Is.GreaterThan(.035f));
                 SendMouse(new MouseState { delta = new Vector2(-18f, -32f) }.WithButton(MouseButton.Right));
                 yield return null;
-                input.TryGetPalaceHand(false, out var lowered, out _, out _);
+                input.TryGetHand(false, out var lowered, out _, out _);
                 Assert.That(lowered.y, Is.LessThan(lifted.y - .04f));
                 Assert.That(Vector3.Dot(lowered - lifted, player.transform.forward), Is.LessThan(-.025f));
                 SendMouse(new MouseState { delta = new Vector2(-240f, 166f) }.WithButton(MouseButton.Right));
                 yield return null;
-                input.TryGetPalaceHand(false, out var reachedAcross, out _, out _);
+                input.TryGetHand(false, out var reachedAcross, out _, out _);
                 Assert.That(Vector3.Dot(reachedAcross - player.transform.position, player.transform.right), Is.GreaterThan(.06f));
                 yield return null;
                 Capture("first-person-hand");
                 SendMouse(new MouseState());
                 yield return new WaitForSeconds(.55f);
-                input.TryGetPalaceHand(false, out var afterFall, out _, out _);
+                input.TryGetHand(false, out var afterFall, out _, out _);
                 Assert.That(afterFall.y, Is.EqualTo(restRight.y).Within(.06f));
                 Assert.That(Vector3.Dot(afterFall - player.transform.position, player.transform.right), Is.GreaterThan(.065f));
 
@@ -445,7 +455,7 @@ namespace NatureCalls.Tests
                 yield return null;
                 SendMouse(new MouseState { delta = new Vector2(0, 125f) }.WithButton(MouseButton.Right));
                 yield return null;
-                input.TryGetPalaceHand(false, out var doorContact, out _, out _);
+                input.TryGetHand(false, out var doorContact, out _, out _);
                 SendMouse(new MouseState());
                 yield return new WaitForSeconds(.55f);
                 doorRoot = new GameObject("Door touch fixture");
@@ -469,8 +479,8 @@ namespace NatureCalls.Tests
                 SendMouse(new MouseState { delta = new Vector2(0, 125f) }.WithButton(MouseButton.Right));
                 yield return null;
                 Assert.That(door.IsOpen, Is.False, "Reaching selects the door without operating it.");
-                Assert.That(input.PalaceHandTarget(false), Is.SameAs(door));
-                Assert.That(input.PalaceHandPrompt(false), Does.Contain("短点"));
+                Assert.That(input.HandTarget(false), Is.SameAs(door));
+                Assert.That(input.HandPrompt(false), Does.Contain("短点"));
                 SendMouse(new MouseState());
                 yield return null;
                 Assert.That(door.IsOpen, Is.False, "Ending a drag does not confirm the action.");
@@ -498,7 +508,7 @@ namespace NatureCalls.Tests
                 yield return null;
                 SendMouse(new MouseState { delta = new Vector2(0, 125f) }.WithButton(MouseButton.Right));
                 yield return null;
-                Assert.That(input.PalaceHandTarget(false), Is.SameAs(flushControl));
+                Assert.That(input.HandTarget(false), Is.SameAs(flushControl));
                 SendMouse(new MouseState());
                 yield return null;
                 Assert.That(waterToilet.Water.Pollution, Is.EqualTo(100), "Reaching does not flush.");
@@ -520,7 +530,7 @@ namespace NatureCalls.Tests
                 yield return null;
                 SendMouse(new MouseState { delta = new Vector2(0, 100f) }.WithButton(MouseButton.Right));
                 yield return null;
-                input.TryGetPalaceHand(false, out var paperContact, out _, out _);
+                input.TryGetHand(false, out var paperContact, out _, out _);
                 SendMouse(new MouseState());
                 yield return new WaitForSeconds(.55f);
                 var paperPosition = paperContact + forward * .045f;
@@ -528,7 +538,7 @@ namespace NatureCalls.Tests
                 roll.ApplySharedRest(paperPosition, Quaternion.identity);
                 rail = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 rail.name = "Handrail";
-                input.TryGetPalaceHand(true, out var left, out _, out _);
+                input.TryGetHand(true, out var left, out _, out _);
                 rail.transform.position = left;
                 rail.transform.localScale = Vector3.one * .08f;
                 rail.GetComponent<Collider>().isTrigger = true;
@@ -537,14 +547,14 @@ namespace NatureCalls.Tests
                 yield return null;
                 SendMouse(new MouseState());
                 yield return null;
-                Assert.That(input.TryGetPalaceHand(true, out _, out _, out var braced) && braced, Is.True);
+                Assert.That(input.TryGetHand(true, out _, out _, out var braced) && braced, Is.True);
                 SendMouse(new MouseState().WithButton(MouseButton.Right));
                 yield return null;
                 SendMouse(new MouseState { delta = new Vector2(0, 100f) }.WithButton(MouseButton.Right));
                 yield return null;
-                input.TryGetPalaceHand(false, out var paperHand, out _, out _);
+                input.TryGetHand(false, out var paperHand, out _, out _);
                 Assert.That(roll.PickedUpBy, Is.Null, "A reachable item waits for confirmation.");
-                Assert.That(input.PalaceHandTarget(false), Is.SameAs(roll), $"Hand {paperHand}, paper {paperPosition}.");
+                Assert.That(input.HandTarget(false), Is.SameAs(roll), $"Hand {paperHand}, paper {paperPosition}.");
                 SendMouse(new MouseState());
                 yield return null;
                 SendMouse(new MouseState().WithButton(MouseButton.Right));
@@ -552,29 +562,29 @@ namespace NatureCalls.Tests
                 SendMouse(new MouseState());
                 yield return null;
                 Assert.That(player.Pitch, Is.EqualTo(pitch).Within(.1f));
-                Assert.That(input.TryGetPalaceHand(false, out _, out _, out var gripping) && gripping, Is.True);
+                Assert.That(input.TryGetHand(false, out _, out _, out var gripping) && gripping, Is.True);
                 Assert.That(roll.PickedUpBy, Is.EqualTo(player));
 
                 SendMouse(new MouseState().WithButton(MouseButton.Left).WithButton(MouseButton.Right));
                 yield return null;
                 SendMouse(new MouseState { delta = new Vector2(0, -80f) }.WithButton(MouseButton.Left).WithButton(MouseButton.Right));
                 yield return null;
-                Assert.That(appearance.PalacePantsLowered, Is.True);
+                Assert.That(appearance.PantsLowered, Is.True);
                 SendMouse(new MouseState());
                 yield return null;
                 Assert.That(roll.PickedUpBy, Is.EqualTo(player), "The two-button gesture does not release held items.");
-                Assert.That(appearance.PalaceLegs, Is.Not.Null);
+                Assert.That(appearance.Legs, Is.Not.Null);
                 SendMouse(new MouseState().WithButton(MouseButton.Left).WithButton(MouseButton.Right));
                 yield return null;
                 SendMouse(new MouseState { delta = new Vector2(0, 80f) }.WithButton(MouseButton.Left).WithButton(MouseButton.Right));
                 yield return null;
-                Assert.That(appearance.PalacePantsLowered, Is.False);
+                Assert.That(appearance.PantsLowered, Is.False);
                 SendMouse(new MouseState());
                 yield return null;
 
                 needs.MarkUnwiped(null);
                 needs.SetPaperRequired(1);
-                appearance.SetPalacePants(true);
+                appearance.SetPants(true);
                 yield return new WaitForSeconds(.7f);
                 int paperBefore = roll.RemainingUses;
                 SendMouse(new MouseState().WithButton(MouseButton.Right));
@@ -588,7 +598,7 @@ namespace NatureCalls.Tests
                 Assert.That(needs.Unwiped, Is.False);
                 Assert.That(roll.RemainingUses, Is.EqualTo(paperBefore - 1));
                 Assert.That(roll.PickedUpBy, Is.EqualTo(player));
-                Assert.That(input.TryGetPalaceHand(true, out _, out _, out braced) && braced, Is.True);
+                Assert.That(input.TryGetHand(true, out _, out _, out braced) && braced, Is.True);
 
                 SendMouse(new MouseState().WithButton(MouseButton.Right));
                 yield return null;
@@ -657,7 +667,7 @@ namespace NatureCalls.Tests
             }
             IEnumerator Confirm(IInteractable target)
             {
-                Assert.That(input.PalaceHandTarget(false), Is.SameAs(target), input.PalaceHandPrompt(false));
+                Assert.That(input.HandTarget(false), Is.SameAs(target), input.HandPrompt(false));
                 Mouse(true); yield return null;
                 Mouse(false); yield return null;
             }
@@ -666,7 +676,7 @@ namespace NatureCalls.Tests
                 Place(new Vector3(0, 30.1f, 0), new Vector3(0, 31, 10));
                 yield return new WaitForSeconds(.2f);
                 yield return Reach();
-                input.TryGetPalaceHand(false, out var contact, out _, out _);
+                input.TryGetHand(false, out var contact, out _, out _);
                 yield return new WaitForSeconds(.55f);
 
                 var bucket = Object.FindFirstObjectByType<Bucket>();
@@ -691,7 +701,7 @@ namespace NatureCalls.Tests
                 tapObject.transform.position += Vector3.right * 5;
                 fixture.SetActive(true); Physics.SyncTransforms();
                 yield return null;
-                Assert.That(input.PalaceHandTarget(false),Is.SameAs(sink));
+                Assert.That(input.HandTarget(false),Is.SameAs(sink));
                 Mouse(true); yield return new WaitForSeconds(.4f); Mouse(false); yield return null;
                 Assert.That(bucket.WaterLitres, Is.GreaterThan(.1f));
                 float partialWater=bucket.WaterLitres;
@@ -703,7 +713,7 @@ namespace NatureCalls.Tests
                 Mouse(true); yield return null;
                 Mouse(true, new Vector2(0, -95)); yield return null;
                 Mouse(false); yield return null;
-                Assert.That(input.PalaceHandPrompt(false), Does.Contain("倒水"));
+                Assert.That(input.HandPrompt(false), Does.Contain("倒水"));
                 Mouse(true); yield return null;
                 Mouse(false); yield return null;
                 Assert.That(bucket.WaterLitres, Is.EqualTo(2).Within(.01f), "One litre is poured; the remainder stays in the bucket.");
@@ -744,7 +754,7 @@ namespace NatureCalls.Tests
                 Mouse(true); yield return null;
                 Mouse(true, new Vector2(0, -95)); yield return null;
                 Mouse(false); yield return null;
-                Assert.That(input.PalaceHandPrompt(false), Does.Contain("清洁"));
+                Assert.That(input.HandPrompt(false), Does.Contain("清洁"));
                 Mouse(true); yield return new WaitForSeconds(.3f);
                 Assert.That(input.CleaningProgress, Is.GreaterThan(.01f));
                 Mouse(false); yield return null;
@@ -797,9 +807,9 @@ namespace NatureCalls.Tests
             IEnumerator WipeCycle()
             {
                 Mouse(true);yield return new WaitForSeconds(.25f);
-                Assert.That(input.PalaceWipeProgress,Is.InRange(.15f,.7f));
-                Assert.That(input.PalaceHandPrompt(false),Does.Contain("自动擦拭"));
-                input.TryGetPalaceHand(false,out var wipePoint,out _,out _);
+                Assert.That(input.WipeProgress,Is.InRange(.15f,.7f));
+                Assert.That(input.HandPrompt(false),Does.Contain("自动擦拭"));
+                input.TryGetHand(false,out var wipePoint,out _,out _);
                 var visibleHand=Item.FindCarriedBy(player).GetComponent<HeldItemVisual>().Visual.transform.parent;
                 Assert.That(Vector3.Distance(visibleHand.position,wipePoint),Is.LessThan(.16f));
                 yield return new WaitForSeconds(.6f);
@@ -824,9 +834,9 @@ namespace NatureCalls.Tests
                 }
                 Both(Vector2.zero);yield return null;Both(new Vector2(0,-85));yield return null;Mouse(false);
                 yield return new WaitForSeconds(.75f);
-                Assert.That(appearance.PalacePantsLowered,Is.True,"The seated player can lower pants with the actual dual-button gesture.");
+                Assert.That(appearance.PantsLowered,Is.True,"The seated player can lower pants with the actual dual-button gesture.");
                 Both(Vector2.zero);yield return null;Both(new Vector2(0,85));yield return null;Mouse(false);
-                Assert.That(appearance.PalacePantsLowered,Is.True,"Pants cannot be raised until standing.");
+                Assert.That(appearance.PantsLowered,Is.True,"Pants cannot be raised until standing.");
                 needs.SetVersusState(60,80);
                 input.enabled=true;
                 Keys(Key.LeftCtrl, Key.C);
@@ -857,11 +867,11 @@ namespace NatureCalls.Tests
                 Assert.That(paper.RemainingUses, Is.EqualTo(12));
                 input.enabled = true; Keys(Key.LeftCtrl); yield return null;
                 Mouse(true);yield return null;Mouse(true,new Vector2(0,100));yield return null;
-                input.TryGetPalaceHand(false,out var paperContact,out _,out _);
+                input.TryGetHand(false,out var paperContact,out _,out _);
                 Mouse(false);yield return new WaitForSeconds(.55f);
                 paper.ApplySharedRest(paperContact+player.transform.forward*.045f,Quaternion.identity);Physics.SyncTransforms();
                 Mouse(true);yield return null;Mouse(true,new Vector2(0,100));yield return null;
-                Assert.That(input.PalaceHandTarget(false),Is.SameAs(paper));
+                Assert.That(input.HandTarget(false),Is.SameAs(paper));
                 Mouse(false);yield return null;Mouse(true);yield return null;Mouse(false);yield return null;
                 Assert.That(paper.PickedUpBy,Is.SameAs(player),"A seated player reaches and confirms the paper with the mouse.");
                 yield return WipeCycle();
@@ -886,24 +896,24 @@ namespace NatureCalls.Tests
                 yield return new WaitForSeconds(.8f);
                 Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Standing));
                 Assert.That(toilet.IsOccupied,Is.False);
-                appearance.SetPalacePants(false);
+                appearance.SetPants(false);
                 yield return new WaitForSeconds(.7f);
-                Assert.That(appearance.PalacePantsAmount, Is.Zero);
+                Assert.That(appearance.PantsAmount, Is.Zero);
                 toilet.Flush();
                 Assert.That(toilet.BowlStools, Is.Zero);
                 Assert.That(toilet.BowlPaper, Is.Zero);
                 paper.ApplySharedRest(aligned + Vector3.right * 2, Quaternion.identity);
                 input.enabled = false;
-                appearance.SetPalacePants(true);
+                appearance.SetPants(true);
                 yield return new WaitForSeconds(.7f);
 
                 // The same authority result distinguishes rim, floor and splash cleanup requirements.
-                PlayerInput.ApplyPalaceResult(player, toilet, false, 1, aligned, true);
+                PlayerInput.ApplyResult(player, toilet, false, 1, aligned, true);
                 Assert.That(needs.PaperRequired, Is.EqualTo(3));
-                PlayerInput.ApplyPalaceResult(player, toilet, false, .5f, aligned, false);
+                PlayerInput.ApplyResult(player, toilet, false, .5f, aligned, false);
                 Assert.That(needs.PaperRequired, Is.EqualTo(4));
                 Assert.That(world.IsDirty(PlayerInput.ToiletIndex(toilet)), Is.True);
-                PlayerInput.ApplyPalaceResult(player, toilet, false, 0, aligned + Vector3.right, false);
+                PlayerInput.ApplyResult(player, toilet, false, 0, aligned + Vector3.right, false);
                 Assert.That(needs.PaperRequired, Is.EqualTo(4));
                 Capture("palace-rim-and-floor-mess");
 
@@ -914,10 +924,10 @@ namespace NatureCalls.Tests
                 Place(aligned, toilet.TargetCenter);
                 float urinePitch = player.Pitch;
                 player.SetPitch(0);
-                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true), Is.False);
-                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true, urinePitch), Is.True, "The authority can validate transmitted pitch without a remote camera.");
-                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true, float.NaN), Is.False);
-                Assert.That(PlayerInput.CanBeginPalaceToileting(player, toilet, true, 180), Is.False);
+                Assert.That(PlayerInput.CanBeginToileting(player, toilet, true), Is.False);
+                Assert.That(PlayerInput.CanBeginToileting(player, toilet, true, urinePitch), Is.True, "The authority can validate transmitted pitch without a remote camera.");
+                Assert.That(PlayerInput.CanBeginToileting(player, toilet, true, float.NaN), Is.False);
+                Assert.That(PlayerInput.CanBeginToileting(player, toilet, true, 180), Is.False);
                 player.SetPitch(urinePitch);
                 Keys(Key.LeftCtrl, Key.Space, Key.V);
                 yield return null;
@@ -956,17 +966,17 @@ namespace NatureCalls.Tests
             {
                 var front=toilet.TargetCenter+toilet.SittingRotation*Vector3.forward*.8f;front.y=1.84f;Place(front,toilet.TargetCenter);
                 Assert.That(toilet.Sit(player),Is.True);yield return new WaitForSeconds(.85f);
-                appearance.SetPalacePants(true);yield return new WaitForSeconds(.75f);
+                appearance.SetPants(true);yield return new WaitForSeconds(.75f);
                 foreach(bool left in new[]{false,true})
                 {
                     input.enabled=false;input.CaptureMouse=false;input.enabled=true;Keys();Mouse(false,left);yield return null;
                     int required=left?4:2;
                     needs.MarkUnwiped(null);needs.SetPaperRequired(required);paper.ApplyUses(12);
                     Mouse(true,left);yield return null;Mouse(true,left,new Vector2(0,100));yield return null;
-                    input.TryGetPalaceHand(left,out var contact,out _,out _);Mouse(false,left);yield return new WaitForSeconds(.55f);
+                    input.TryGetHand(left,out var contact,out _,out _);Mouse(false,left);yield return new WaitForSeconds(.55f);
                     paper.ApplySharedRest(contact+player.transform.forward*.045f,Quaternion.identity);Physics.SyncTransforms();
                     Mouse(true,left);yield return null;Mouse(true,left,new Vector2(0,100));yield return null;
-                    Assert.That(input.PalaceHandTarget(left),Is.SameAs(paper));
+                    Assert.That(input.HandTarget(left),Is.SameAs(paper));
                     Mouse(false,left);yield return null;Mouse(true,left);yield return null;Mouse(false,left);yield return new WaitForSeconds(.08f);
                     Assert.That(paper.PickedUpBy,Is.SameAs(player));
                     var holdingBone=paper.GetComponent<HeldItemVisual>().Visual.transform.parent;
@@ -978,9 +988,9 @@ namespace NatureCalls.Tests
                     Assert.That(visual.transform.parent,Is.SameAs(holdingBone),"Escape must not bind the item to another arm.");
                     input.CaptureMouse=false;Keys();Mouse(false,left);yield return null;
                     Mouse(true,!left,new Vector2(0,70));yield return null;Mouse(true,!left);yield return new WaitForSeconds(.08f);
-                    input.TryGetPalaceHand(!left,out var high,out _,out _);
+                    input.TryGetHand(!left,out var high,out _,out _);
                     Mouse(true,!left,new Vector2(0,-100));yield return null;Mouse(true,!left);yield return new WaitForSeconds(.08f);
-                    input.TryGetPalaceHand(!left,out var low,out _,out _);
+                    input.TryGetHand(!left,out var low,out _,out _);
                     Assert.That(low.y,Is.LessThan(high.y-.06f),"The free hand can lower after Escape.");
                     Assert.That(Vector3.Distance(freeBone.position,low),Is.LessThan(.16f),"The visible free arm must not be overridden by the legacy held-item animation.");
                     Mouse(false,!left);yield return null;
@@ -1062,7 +1072,7 @@ namespace NatureCalls.Tests
         public IEnumerator PalaceWaterConservesTransfersAndSeparatesUncloggingFromCleaning()
         {
             var input=player.GetComponent<PlayerInput>();
-            var plumbing=Object.FindFirstObjectByType<PalacePlumbing>();
+            var plumbing=Object.FindFirstObjectByType<PlumbingSystem>();
             var bucket=Object.FindFirstObjectByType<Bucket>();
             var sink=Object.FindObjectsByType<Sink>(FindObjectsSortMode.None).First(s=>!s.IsBroken);
             var toilet=Object.FindFirstObjectByType<Toilet>();
@@ -1072,8 +1082,8 @@ namespace NatureCalls.Tests
             if(sink.SupplySwitch!=null)sink.SupplySwitch.ApplyShared(0,new SharedFacilityValue(1));
             var p=sink.transform.position+sink.transform.forward*.6f;p.y=1.84f;Place(p,sink.AimPoint);
             var context=new InteractionContext(player,0,false,null);
-            Assert.That(PalaceWaterAction.CanHold(sink,new InteractionContext(player,0,false,null,true)),Is.False,"Busy players cannot continue water actions.");
-            PalaceWaterAction.Advance(sink,context,0);for(int i=0;i<150;i++){Object.FindFirstObjectByType<PalacePlumbing>().Step(.01f);PalaceWaterAction.Advance(sink,context,.01f);}
+            Assert.That(WaterAction.CanHold(sink,new InteractionContext(player,0,false,null,true)),Is.False,"Busy players cannot continue water actions.");
+            WaterAction.Advance(sink,context,0);for(int i=0;i<150;i++){Object.FindFirstObjectByType<PlumbingSystem>().Step(.01f);WaterAction.Advance(sink,context,.01f);}
             Assert.That(bucket.WaterLitres,Is.EqualTo(1.5f).Within(.01f));
             p=toilet.transform.position+toilet.transform.forward*.55f;p.y=1.84f;Place(p,toilet.TargetCenter);
             Assert.That(toilet.Perform(context),Is.True,"A short selection opens the tank cover.");
@@ -1086,7 +1096,7 @@ namespace NatureCalls.Tests
             toilet.Water.Tank=6;toilet.Water.Pollution=100;BlockToilet(100);
             yield return null;
             var rotation=world.Camera.Output.transform.rotation;
-            Assert.That(toilet.PalaceFlush(1),Is.True);
+            Assert.That(toilet.Flush(1),Is.True);
             Assert.That(toilet.Water.Load,Is.EqualTo(40));Assert.That(toilet.Water.Pollution,Is.Zero);
             yield return new WaitForSeconds(.2f);
             Assert.That(Quaternion.Angle(world.Camera.Output.transform.rotation,rotation),Is.LessThan(.01f),"Room movement does not rotate the player's camera.");

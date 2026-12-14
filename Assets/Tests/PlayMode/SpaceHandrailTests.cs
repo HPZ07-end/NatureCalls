@@ -11,7 +11,7 @@ using PlayerInput = NatureCalls.Input.PlayerInput;
 
 namespace NatureCalls.Tests
 {
-    public sealed class SpaceHandrailTests
+    public sealed class SpaceHandrailTests : SpaceSceneTests
     {
         [UnityTest]
         public IEnumerator EveryHandrailHasAReachableInteraction()

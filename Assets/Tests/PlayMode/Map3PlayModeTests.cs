@@ -209,12 +209,18 @@ namespace NatureCalls.Tests
                 Assert.That(stall.Interact(player), Is.True, "Open Map3 stall before using its toilet.");
             }
             controller.enabled = false;
-            player.transform.SetPositionAndRotation(toilet.Anchor.position, toilet.Anchor.rotation);
+            var front = toilet.TargetCenter + toilet.SittingRotation * Vector3.forward * .7f;
+            front.y = toilet.Anchor.position.y;
+            player.transform.position = front;
+            player.LookAt(toilet.TargetCenter);
+            input.CaptureMouse = false;
             controller.enabled = true;
-            yield return null;
-            Assert.That(input.BeginGranted(toilet, null), Is.True, "Existing local seat flow grants the Map3 toilet.");
-            Assert.That(input.Phase, Is.EqualTo(NatureCalls.Input.PlayerInput.Stage.Squatting));
-            Assert.That(player.Seat, Is.EqualTo(toilet.Anchor));
+            Physics.SyncTransforms();
+            Assert.That(input.TryToilet(), Is.True, "C seats the player on the Map3 toilet.");
+            yield return new WaitForSeconds(.85f);
+            Assert.That(toilet.Occupant, Is.SameAs(player));
+            Assert.That(toilet.SeatReady, Is.True);
+            Assert.That(player.GetComponent<FurniturePose>().Toilet, Is.SameAs(toilet));
             CaptureMap3("toilet_seated.png");
             yield return null;
             controller.enabled = false;
@@ -296,7 +302,13 @@ namespace NatureCalls.Tests
         {
             var portal = Object.FindObjectsByType<Portal>(FindObjectsSortMode.None).First(p => p.CrossingDirectionX > 0);
             var roll = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).First();
-            player.transform.position = portal.transform.position + portal.transform.right * .2f;
+            var direction = portal.transform.TransformDirection(portal.CrossingAxis.normalized);
+            if (direction == Vector3.zero) direction = portal.transform.right;
+            player.transform.position = portal.transform.position - direction * .005f;
+            player.GetComponent<CharacterController>().enabled = true;
+            Physics.SyncTransforms();
+            new GaitDriver().Move(player, direction);
+            Assert.That(Vector3.Dot(player.transform.position - portal.transform.position, direction), Is.Positive);
             roll.ApplySharedPickup(player);
             var before = player.transform.position;
             var paperBefore = roll.transform.position;
@@ -312,7 +324,13 @@ namespace NatureCalls.Tests
         {
             Assert.That(player.GetComponent<NetworkTransform>(), Is.Not.Null);
             var portal = Object.FindFirstObjectByType<Portal>();
-            player.transform.position = portal.transform.position + portal.transform.right * .2f;
+            var direction = portal.transform.TransformDirection(portal.CrossingAxis.normalized);
+            if (direction == Vector3.zero) direction = portal.transform.right;
+            player.transform.position = portal.transform.position - direction * .005f;
+            player.GetComponent<CharacterController>().enabled = true;
+            Physics.SyncTransforms();
+            new GaitDriver().Move(player, direction);
+            Assert.That(Vector3.Dot(player.transform.position - portal.transform.position, direction), Is.Positive);
             var before = player.transform.position;
             portal.SendMessage("OnTriggerEnter", player.GetComponent<CharacterController>(), SendMessageOptions.RequireReceiver);
             Assert.That((player.transform.position - (before + portal.Offset)).sqrMagnitude, Is.LessThan(.0001f));

@@ -1,0 +1,130 @@
+using NatureCalls.Player;
+using UnityEngine;
+
+namespace NatureCalls.Facility
+{
+    [DefaultExecutionOrder(300)]
+    public sealed class HeldItemVisual : MonoBehaviour
+    {
+        private Item item;
+        private PipeNode[] pipes;
+        private GameObject visual;
+        private Transform hand;
+        private bool firstPerson;
+        private bool spaceView;
+        private Vector3 spaceVisualCenter;
+        public GameObject Visual=>visual;
+        private void Awake()=>item=GetComponent<Item>();
+        private void LateUpdate()
+        {
+            var player=item.PickedUpBy;
+            if(player==null){Clear();return;}
+            var appearance=player.GetComponent<PlayerAppearance>();
+            var input = player.Controlled ? player.GetComponent<NatureCalls.Input.PlayerInput>() : null;
+            Vector3 handPoint = default;
+            bool left = false;
+            bool trial = input != null && input.TryGetHeldItem(item, out handPoint, out left);
+            bool space = !trial && player.Controlled && player.gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity" &&
+                (item is SpaceRepairItem || item is SpaceAED) && player.GetComponent<NatureCalls.Map.SpacePracticeNeeds>() != null;
+            var handBone = left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand;
+            if (!trial && appearance != null && appearance.ActiveAnimator != null)
+            {
+                var animator=appearance.ActiveAnimator;
+                Bend(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, player.transform.forward * .6f - Vector3.up * .15f);
+                Bend(animator, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, player.transform.forward + Vector3.up * .2f);
+            }
+            var next = trial ? appearance?.GetHandBone(left) :
+                appearance != null && appearance.ActiveAnimator != null ? PlayerAppearance.FindBone(appearance.ActiveAnimator, handBone) : player.transform;
+            if (next == null) next = player.transform;
+            if (visual != null && hand == next && firstPerson == trial && spaceView == space)
+            {
+                if (trial) visual.transform.position = handPoint;
+                if (space) PositionSpaceVisual(player);
+                AnimateTool(player);
+                return;
+            }
+            Clear();hand=next;firstPerson=trial;spaceView=space;
+            visual=new GameObject("Held "+name);visual.transform.SetParent(hand,false);
+            visual.transform.localPosition=new Vector3(0,.025f,.09f);
+            var sources=item.GetComponentsInChildren<MeshFilter>(true);
+            var bounds=new Bounds();bool first=true;
+            foreach(var source in sources)
+            {
+                var renderer=source.GetComponent<MeshRenderer>();if(renderer==null)continue;
+                if(first){bounds=renderer.bounds;first=false;}else bounds.Encapsulate(renderer.bounds);
+            }
+            spaceVisualCenter = Quaternion.Inverse(item.transform.rotation) * (bounds.center - item.transform.position);
+            foreach(var source in sources)
+            {
+                var renderer=source.GetComponent<MeshRenderer>();if(renderer==null)continue;
+                var go=new GameObject(source.name);go.transform.SetParent(visual.transform,false);
+                var matrix=Matrix4x4.TRS(Vector3.zero,item.transform.rotation,Vector3.one).inverse*source.transform.localToWorldMatrix;
+                go.transform.localPosition=Quaternion.Inverse(item.transform.rotation)*(source.transform.position-bounds.center);
+                go.transform.localRotation=matrix.rotation;go.transform.localScale=matrix.lossyScale;
+                go.AddComponent<MeshFilter>().sharedMesh=source.sharedMesh;go.AddComponent<MeshRenderer>().sharedMaterials=renderer.sharedMaterials;
+                go.layer=trial || space ? 0 : player.Controlled ? NatureCalls.Camera.CameraController.LocalBodyLayer : player.gameObject.layer;
+            }
+            float scale=Mathf.Min(1,.65f/Mathf.Max(.01f,Mathf.Max(bounds.size.x,Mathf.Max(bounds.size.y,bounds.size.z))));
+            var parentScale=hand.lossyScale;
+            visual.transform.localScale=new Vector3(scale/Mathf.Max(.001f,parentScale.x),scale/Mathf.Max(.001f,parentScale.y),scale/Mathf.Max(.001f,parentScale.z));
+            if (trial) visual.transform.position = handPoint;
+            if (space) PositionSpaceVisual(player);
+        }
+        private void PositionSpaceVisual(Movement player)
+        {
+            var rotation = player.ViewRotation * (item.name == "Steel plate" ? Quaternion.Euler(90, 0, 0) : item.name == "Hammer" ? Quaternion.Euler(0, 90, 0) : Quaternion.identity);
+            var offset = new Vector3(.3f, -.3f, .65f);
+            var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
+            if (item.name == "Hammer" && input != null && input.Focus is NatureCalls.Map.SpaceWallRepair && input.SpaceRepairProgress > 0f)
+            {
+                int corner = Mathf.Min(3, Mathf.FloorToInt(input.SpaceRepairProgress * 4));
+                offset += new Vector3(corner % 2 == 0 ? -.15f : .08f, corner < 2 ? .12f : -.06f, .12f + Mathf.Sin(Time.time * 20f) * .055f);
+                rotation *= Quaternion.Euler(Mathf.Sin(Time.time * 20f) * 22f, 0, 0);
+            }
+            visual.transform.SetPositionAndRotation(player.ViewOrigin + player.ViewRotation * offset, rotation);
+            var renderers = visual.GetComponentsInChildren<Renderer>();
+            var direction = player.ViewRotation * Vector3.forward;
+            float extent = 0f;
+            foreach (var renderer in renderers)
+            {
+                var e = renderer.bounds.extents;
+                extent = Mathf.Max(extent, Mathf.Abs(direction.x) * e.x + Mathf.Abs(direction.y) * e.y + Mathf.Abs(direction.z) * e.z);
+            }
+            var hits = Physics.SphereCastAll(player.ViewOrigin, .08f, direction, offset.z + extent + .1f, ~0, QueryTriggerInteraction.Ignore);
+            float nearest = float.PositiveInfinity;
+            foreach (var hit in hits)
+            {
+                if (hit.collider.transform.IsChildOf(player.transform) || hit.collider.transform.IsChildOf(item.transform)) continue;
+                nearest = Mathf.Min(nearest, hit.distance);
+            }
+            float allowed = float.IsPositiveInfinity(nearest) ? offset.z : Mathf.Min(offset.z, nearest - extent - .06f);
+            foreach (var renderer in renderers) renderer.enabled = allowed > .12f;
+            if (allowed > .12f && allowed < offset.z) visual.transform.position -= direction * (offset.z - allowed);
+        }
+        public bool TryGetSpaceDropPose(out Vector3 position, out Quaternion rotation)
+        {
+            position = default; rotation = Quaternion.identity;
+            if (!spaceView || visual == null) return false;
+            rotation = visual.transform.rotation;
+            position = visual.transform.position - rotation * spaceVisualCenter;
+            return true;
+        }
+        private void AnimateTool(Movement player)
+        {
+            if(!Map.MapRules.Current.Gait || visual==null || item is not Wrench && item is not Plunger && item is not Screwdriver)return;
+            pipes??=Object.FindObjectsByType<PipeNode>(FindObjectsSortMode.None);
+            foreach(var pipe in pipes)if(pipe!=null && pipe.Progress>0 && pipe.Worker==player)
+            {
+                visual.transform.localRotation=Quaternion.Euler(item is Plunger?0:Mathf.Sin(Time.time*14)*25,0,0);
+                if(item is Plunger)visual.transform.position+=Vector3.up*(Mathf.Sin(Time.time*8)*.04f);
+                return;
+            }
+            visual.transform.localRotation=Quaternion.identity;
+        }
+        private static void Bend(Animator animator,HumanBodyBones from,HumanBodyBones to,Vector3 direction)
+        {var a=PlayerAppearance.FindBone(animator,from);var b=PlayerAppearance.FindBone(animator,to);if(a!=null && b!=null)a.rotation=Quaternion.FromToRotation(b.position-a.position,direction)*a.rotation;}
+        private void Clear(){if(visual!=null)Destroy(visual);visual=null;hand=null;}
+        private void OnDestroy()=>Clear();
+        private void OnDisable()=>Clear();
+    }
+}

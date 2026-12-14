@@ -33,9 +33,9 @@
 
 新分支 `codex/palace-toileting-flow` 从已推送的手脚控制提交 `1061c1ae9c322e3909ea52d3ec62c35349c7b882` 继续，依赖该功能分支的现有控制和场景；公共 dev 为 `eed85bf5dec793134f7d22bf3493bd02654838d4`，已 sync/ack，无公共 Glossary 差异。用户原有未提交构建记录与 work 目录保留，不纳入本次提交。
 
-复用 PlayerInput、PalaceControls、Toilet、PaperRoll、PlayerNeeds、ToiletingFx、FacilitySync、Facilities、NeedsSync 和原动画骨骼。PlayerInput.PalaceToileting 是同一个 PlayerInput 的部分类型；PalaceToiletRules 只保存批准的纯数值边界，Core 不引用 Unity。旧地图的 C/V、按 F 一次整批擦拭与旧如厕阶段作为 legacy 行为保留，本阶段不迁移或删除。
+复用 PlayerInput、GaitControls、Toilet、PaperRoll、PlayerNeeds、ToiletingFx、同步组件、Facilities、NeedsSync 和原动画骨骼。PlayerInput.Toileting 是同一个 PlayerInput 的部分类型；ToiletRules 只保存批准的纯数值边界，Core 不引用 Unity。旧地图的 C/V、按 F 一次整批擦拭与旧如厕阶段作为 legacy 行为保留，本阶段不迁移或删除。
 
-联机开始仍经 FacilitySync.RequestSeat/RequestUrination，服务器校验裤子、姿态、身体位置、设施状态和占用，再下发许可；结算校验实际时长，服务器重新计算大便落点档位。小便请求携带瞄准俯角，服务器拒绝非有限值和超出角色视角限制的值，再结合该玩家的身体位置与水平朝向重建射线；不依赖没有同步的远端镜头俯角。溅身选择由权威端生成并传给本地表现，避免擦拭次数与溅水画面各自随机。擦拭 RPC 每次只消耗一份，校验纸、脱裤状态、未在排泄以及请求间隔。Toilet 增加一个共享纸量条目，沿用设施共享表，所有联机端需使用同版代码。
+联机开始仍经 ToiletingSync.RequestSeat/RequestUrination，服务器校验裤子、姿态、身体位置、设施状态和占用，再下发许可；结算校验实际时长，服务器重新计算大便落点档位。小便请求携带瞄准俯角，服务器拒绝非有限值和超出角色视角限制的值，再结合该玩家的身体位置与水平朝向重建射线；不依赖没有同步的远端镜头俯角。溅身选择由权威端生成并传给本地表现，避免擦拭次数与溅水画面各自随机。擦拭 RPC 每次只消耗一份，校验纸、脱裤状态、未在排泄以及请求间隔。Toilet 增加一个共享纸量条目，沿用设施共享表，所有联机端需使用同版代码。
 
 原马桶模型使用包住碗口的整块碰撞体。在 Palace 脱裤下蹲进入可用区后，仅对本角色忽略该马桶的粗碰撞，避免完成排泄时把人挤出擦拭区；地板、墙体和其他设施仍碰撞。离开包围盒后恢复该碰撞，停用输入时也恢复。站起净空检查尊重已忽略的碰撞对，避免被碗口占位盒困在蹲姿。落地污物位置不取该占位盒顶面。
 

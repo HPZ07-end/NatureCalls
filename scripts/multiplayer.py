@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("player", type=Path, help="macOS .app or Windows development .exe")
+    parser.add_argument("--prison", action="store_true", help="Select Prison via the lobby and verify shared excavation and roll call")
     args = parser.parse_args()
     player = args.player.resolve()
     if player.suffix == ".app":
@@ -37,6 +38,8 @@ def main():
             command = [str(player), "-batchmode", "-screen-width", "1100", "-screen-height", "760",
                        "-m1-probe", "-m1-role", role, "-m1-port", str(port),
                        "-m1-report", str(directory / (role + ".json")), "-logFile", str(directory / (role + "-player.log"))]
+            if args.prison:
+                command.extend(["-prison-probe", "-port", str(port)])
             children.append(subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT))
             if role == "host":
                 time.sleep(2)

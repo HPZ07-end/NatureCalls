@@ -10,16 +10,85 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace NatureCalls.Tests
 {
+    public abstract class SpaceSceneTests
+    {
+        // Single-scene tests must leave no prototype player or HUD for additive fixtures.
+        [UnityTearDown]
+        public IEnumerator UnloadSpace()
+        {
+            Match.End();
+            var scene = SceneManager.GetSceneByPath("Assets/Scenes/SpaceMapV2Prototype.unity");
+            if (!scene.IsValid() || !scene.isLoaded) yield break;
+            if (SceneManager.sceneCount == 1)
+                SceneManager.SetActiveScene(SceneManager.CreateScene("Space test teardown"));
+            yield return SceneManager.UnloadSceneAsync(scene);
+        }
+    }
+
     public sealed class SpaceCollisionTrace : MonoBehaviour
     {
         public readonly List<string> Hits = new();
         private void OnControllerColliderHit(ControllerColliderHit hit) => Hits.Add(hit.collider.name + ":" + hit.normal.ToString("F2"));
     }
-    public sealed class SpaceMapV2FlightTests
+    public sealed class SpaceMapV2FlightTests : SpaceSceneTests
     {
+        [UnityTest]
+        public IEnumerator SpaceAndShiftFlyWithoutStartingGaitOrChangingCatalogDefaults()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+            var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
+            Assert.That(MapRules.Current.Round, Is.EqualTo(RoundMode.None));
+            Assert.That(Resources.Load<MapCatalog>("MapCatalog").Default.Gait, Is.True);
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            try
+            {
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+                input.CaptureMouse = false;
+                void Keys(params Key[] keys)
+                {
+                    InputSystem.Update();
+                    InputState.Change(keyboard, new KeyboardState(keys));
+                    keyboard.MakeCurrent();
+                }
+                var start = player.transform.position.y;
+                Keys(Key.Space);
+                yield return new WaitForSeconds(.15f);
+                var raised = player.transform.position.y;
+                Assert.That(raised, Is.GreaterThan(start + .05f));
+                Assert.That(input.HoldingUrine, Is.False);
+                Keys();
+                yield return new WaitForSeconds(.1f);
+                Assert.That(player.transform.position.y, Is.EqualTo(raised).Within(.01f));
+                Keys(Key.LeftShift);
+                yield return new WaitForSeconds(.1f);
+                Assert.That(player.transform.position.y, Is.LessThan(raised - .05f));
+                Assert.That(input.HoldingBowel, Is.False);
+            }
+            finally
+            {
+                input.CaptureMouse = true;
+                InputSystem.RemoveDevice(keyboard);
+                settings.updateMode = mode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                Match.End();
+            }
+        }
+
         [UnityTest]
         public IEnumerator VerticalDriftMovesArmsInOppositeDirectionsAndSettles()
         {

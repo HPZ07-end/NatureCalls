@@ -61,14 +61,106 @@ namespace NatureCalls.Editor
         public static void Map3Integration() { NatureCalls.Editor.Map3Integration.Apply(); Validate(); }
         public static void Map3Screenshots() { NatureCalls.Editor.Map3Integration.CaptureCheckScreenshots(); Validate(); }
         public static void PalaceRepairs() => PalaceRepairSetup.Apply();
-        public static void PalacePlumbing() => PalacePlumbingSetup.Apply();
+        public static void SetupPalacePlumbing() => PalacePlumbingSetup.Apply();
         public static void PalaceProps() => PalacePropSetup.Apply();
         public static void Palace() { PalaceBuilder.Build(); Validate(); }
+        public static void Prison() { PrisonBuilder.Build(); }
         public static void Gallery() { GalleryBuilder.Apply(); Validate(); }
         public static void GalleryPalace() { GalleryBuilder.UpdatePalace(); Validate(); }
         public static void GalleryToilets() { GalleryBuilder.UpdateToilets(); Validate(); }
         public static void Plumbing() { NatureCalls.Editor.PlumbingIntegration.Apply(); Validate(); }
         public static void MessArt() { NatureCalls.Editor.MessArtSetup.Apply(); Validate(); }
+
+        public static void Sync()
+        {
+            const string path = "Assets/Prefabs/Characters/Player.prefab";
+            var player = PrefabUtility.LoadPrefabContents(path);
+            try
+            {
+                if (!player.GetComponent<Network.DoorSync>()) player.AddComponent<Network.DoorSync>();
+                if (!player.GetComponent<Network.ItemSync>()) player.AddComponent<Network.ItemSync>();
+                if (!player.GetComponent<Network.WaterSync>()) player.AddComponent<Network.WaterSync>();
+                if (!player.GetComponent<Network.CleaningSync>()) player.AddComponent<Network.CleaningSync>();
+                if (!player.GetComponent<Network.GaitSync>()) player.AddComponent<Network.GaitSync>();
+                if (!player.GetComponent<Network.ToiletingSync>()) player.AddComponent<Network.ToiletingSync>();
+                // Preserve the existing MonoScript GUID and component file ID on previously generated players.
+                var door = new SerializedObject(player.GetComponent<Network.DoorSync>());
+                var identifier = door.FindProperty("m_EditorClassIdentifier");
+                if (identifier != null)
+                {
+                    var type = typeof(Network.DoorSync);
+                    identifier.stringValue = $"{type.Assembly.GetName().Name}::{type.FullName}";
+                    door.ApplyModifiedPropertiesWithoutUndo();
+                }
+                PrefabUtility.SaveAsPrefabAsset(player, path);
+            }
+            finally { PrefabUtility.UnloadPrefabContents(player); }
+            LobbyFlowBuilder.StripDressingRoomPlayerNetwork();
+            Validate();
+        }
+
+        public static void Gait()
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<Map.MapCatalog>("Assets/Resources/MapCatalog.asset");
+            void Apply(Map.MapRules rules, bool full)
+            {
+                rules.BodyControl = Map.BodyControl.Gait;
+                rules.OverviewCamera = true;
+                if (full)
+                {
+                    rules.Clothing = true;
+                    rules.Toileting = Map.ToiletingMode.Full;
+                }
+                EditorUtility.SetDirty(rules);
+                AssetDatabase.SaveAssetIfDirty(rules);
+            }
+            Apply(catalog.Default, false);
+            Apply(catalog.DressingRoom, false);
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                var entry = catalog[i];
+                if (!entry.Rules.Palace) Apply(entry.Rules, Path.GetFileNameWithoutExtension(entry.ScenePath) == "Map3");
+            }
+            Validate();
+        }
+
+        public static void Rules()
+        {
+            const string path = "Assets/Resources/MapCatalog.asset";
+            var catalog = AssetDatabase.LoadAssetAtPath<Map.MapCatalog>(path);
+            if (!AssetDatabase.IsValidFolder("Assets/Map/Rules")) AssetDatabase.CreateFolder("Assets/Map", "Rules");
+            Map.MapRules Ensure(string name)
+            {
+                string file = $"Assets/Map/Rules/{name}.asset";
+                var rules = AssetDatabase.LoadAssetAtPath<Map.MapRules>(file);
+                if (rules) return rules;
+                rules = ScriptableObject.CreateInstance<Map.MapRules>();
+                rules.BodyControl = Map.BodyControl.Gait;
+                rules.OverviewCamera = true;
+                if (name == "Map3")
+                {
+                    rules.Clothing = true;
+                    rules.Toileting = Map.ToiletingMode.Full;
+                }
+                if (name == "Palace")
+                {
+                    rules.Clothing = rules.InteractionChoices = rules.InteractionAudio = true;
+                    rules.Toileting = Map.ToiletingMode.Full;
+                    rules.Plumbing = Map.PlumbingMode.Network;
+                    rules.Round = Map.RoundMode.Palace;
+                    rules.Roles = rules.UrgeWaves = rules.RandomEvents = false;
+                }
+                AssetDatabase.CreateAsset(rules, file);
+                return rules;
+            }
+            catalog.Default = Ensure("Default");
+            catalog.DressingRoom = Ensure("DressingRoom");
+            for (int i = 0; i < catalog.Count; i++)
+                catalog[i].Rules = Ensure(Path.GetFileNameWithoutExtension(catalog[i].ScenePath));
+            EditorUtility.SetDirty(catalog);
+            AssetDatabase.SaveAssetIfDirty(catalog);
+            Validate();
+        }
 
         public static void Facilities()
         {

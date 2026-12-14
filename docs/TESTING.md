@@ -1,3 +1,39 @@
+## 监狱回归（2026-12-14）
+
+同机串行执行 Editor 命令。改生成器后先执行 `python3 scripts/unity.py prison`，验证目录中的规则引用、构建场景和七个坑位。单独复查可运行以下命令。
+
+```sh
+python3 scripts/unity.py test-editmode --test-filter PrisonTests
+python3 scripts/unity.py test-playmode --test-filter Prison
+python3 scripts/multiplayer.py Builds/macOS/<build-id>/NatureCalls.app --prison
+```
+
+PrisonTests 覆盖五种警戒来源、封锁、计次、裤腿、脏水、体型、步态容错、拉稀概率和结算。PrisonSceneTests 验证通路。PrisonGameplayTests 在真实场景中设置起点，以实际玩家请求、可控时间步和步态输入验证取勺、海报、破口、抖落、缺席、检查区域、实际入座与排便结算、冲石、踢入地漏、管网堵塞、清洁、推挤与逃出。截图由游戏相机和全部根 HUD Canvas（监狱 HUD 加通用身体面板）直接渲染到 `Artifacts/PrisonPreview/gameplay-{hud,roll-call,dig,crawl}.png`。
+
+`--prison` 使用开发构建，两进程通过 localhost 大厅进入监狱。Client 请求取勺、揭海报并持续凿五下，Host 推进到首次点名结算。两端分别核对墙进度 5、碎石 1、警戒 70（两人缺席、海报揭开、一个牢房碎石）。再推进到下一次点名触发封锁，Client 请求回房，两端检查成员所在阶段与场景清理。同步标记仅协调检查时机。结果在 `Artifacts/*-multiplayer/{host,client,summary}.json`。默认探针仍走 Playground。两者均不覆盖 Relay 或真人整局操作。
+
+## 模块回归（2026-12-14）
+
+使用 ProjectVersion 指定的 Unity 6000.3.26f1，依次运行以下命令。不要在同一工程打开 GUI。构建后的两个进程测试均在本机执行。外部 Relay 不在默认测试中。
+
+```sh
+python3 scripts/unity.py validate
+python3 scripts/unity.py test-editmode
+python3 scripts/unity.py test-playmode
+python3 scripts/check.py --require-generated
+python3 -m unittest discover -s scripts/tests
+python3 scripts/unity.py build-macos --no-deploy
+python3 scripts/multiplayer.py "$app"
+python3 scripts/server.py "$app"
+python3 scripts/unity.py build-server
+```
+
+将 app 设为本次 macOS summary.json 的 build 路径。双客户端检查两端使用 V 请求小便池、等待授权、再次 V 放水并清洁。三进程专服使用软便固定样本，等入座授权后再发第二次 C。回房等待覆盖揭晓、45 秒测试回合、45 秒收尾及结算。测试报告在 Artifacts 的各次运行目录。新增脚本或移动脚本需要保留对应 .meta。
+
+- FullToiletingAndGaitWorkOnStandardStall 在标准隔间替换配置并验证完整动作。
+- BothDuctsAllowTravelInBothDirectionsAndRestoreStanding 和 LobbyLoadsMap2AndAllowsSewerRoundTrip 分别验证风道、竖井和连续维修。
+- PortalTeleportsPlayerAndCarriedPaperExactly 在接缝处输入步幅，再调用触发回调核对人物与携带物位移。Map3Bowl 验证完整排便入盆。
+
 2026-12-10 检修镜头/手写字体/选中状态/观察者低语：新增 PalacePresentationTests 检查低头后进入检修夹层的实际输出镜头及返回、全部 UGUI 共用字库、中文关键字形、状态必须选择及取纸自动收起、低语单次触发与非静音 PCM。完整 EditMode 90/90、Palace/维修/Host/大厅文字 PlayMode 41/41、Python 48/48、生成/Validate 通过；已检查换装和大厅手写字体截图。[证据与限制](design/palace-presentation.md)。
 
 2026-12-10 Palace 下蹲与反馈：真实 Ctrl/A 输入覆盖三体型下蹲开柜后起身、低顶受阻可移动及移除后起身；验证无可见交互标记、文字切换及实际维修；柜门、冲水、拾取、观察者音效各触发一次、重复状态不重播且 PCM 非静音。完整 EditMode 90/90、相关 PlayMode 36/36、Python 48/48、生成/Validate 通过。[验证记录](design/palace-interaction-feedback.md)。
@@ -8,7 +44,7 @@
 
 2026-12-10 步态修订：失衡改为有效起步间隔，撤销按住时长和单脚超时判定。规则检查等间隔但不等按住时长、长按不摔、绝对/比例容错、连续节奏失衡、停步重置与恢复。真实虚拟键鼠和 Host RPC 使用 0.30/0.70 秒起步间隔，详见 [步态失衡](design/palace-gait-balance.md)。
 
-2026-12-10 Palace 步态失衡：PalaceGaitTests 覆盖时差容错、偏移/反向抵消、停稳恢复、单脚警告与倒地/净空/保护；PlayMode 使用真实虚拟 A/D 输入完成七组长短步触发，并检查倒地停止、持纸保留、三体型与净空等待。Host 经真实 FacilitySync RPC 验证服务器长按计时、倒地拒绝坐椅及恢复。完整 EditMode 85/85，Palace/Host 最终 PlayMode 25/25，Python 48/48；证据和未验收项见 [步态失衡](design/palace-gait-balance.md)。
+2026-12-10 Palace 步态失衡：GaitTests 覆盖时差容错、偏移/反向抵消、停稳恢复、单脚警告与倒地/净空/保护；PlayMode 使用真实虚拟 A/D 输入完成七组长短步触发，并检查倒地停止、持纸保留、三体型与净空等待。Host 经真实 同步组件 RPC 验证服务器长按计时、倒地拒绝坐椅及恢复。完整 EditMode 85/85，Palace/Host 最终 PlayMode 25/25，Python 48/48；证据和未验收项见 [步态失衡](design/palace-gait-balance.md)。
 
 2026-12-09 Palace 如厕闭环第一阶段：PalaceReliefRequiresPantsAndBodyAlignmentAndFinishesOnItsTimer 覆盖真实 C/V 输入、脱裤及身体对准、固定时长、需求分别清空、污染分支、逐次擦拭、碗内纸、提裤冲水和蹲姿起身；HostUsesPalacePropsThroughServerRequests 增查有裤开始、提前完成、重复擦拭和提裤擦拭的服务器拒绝与结果共享。AccuracyTests 增加后续缺水冲水比例边界。PlayMode 65 通过、Relay 1 忽略，EditMode 74/74、Validate、Python 48/48；详细证据与未验收项见 [如厕闭环第一阶段](design/palace-toileting-flow.md)。
 
@@ -18,7 +54,7 @@
 
 2026-12-03 PalaceActionTests 覆盖三体型坐椅/躺床/浴缸姿态及控制恢复、如厕冲水、全部可搬物拾放和单件限制、柜门/窗帘/灯/龙头、镜面持物。HostUsesPalacePropsThroughServerRequests 验证真实家具占用/起身、姿态、柜门和拾取请求；附维修及旧设施回归。最终 PlayMode 15/15、ProjectTests EditMode 6/6，截图、失败修复和未验收项见 [道具动作](PROP_ACTIONS.md)。
 
-2026-12-03 通用维修点：RepairPointTests 覆盖水龙头工具、状态/进度、中断、独占和独立点；HostRepairsPalaceFaucetThroughServerRequests 走真实 FacilitySync RPC 并检查服务器共享完成计数。最终综合 10/10、ProjectTests EditMode 6/6，附原 Palace 路线和门回归；日志与范围见 [维修实现](REPAIR.md)。
+2026-12-03 通用维修点：RepairPointTests 覆盖水龙头工具、状态/进度、中断、独占和独立点；HostRepairsPalaceFaucetThroughServerRequests 走真实 同步组件 RPC 并检查服务器共享完成计数。最终综合 10/10、ProjectTests EditMode 6/6，附原 Palace 路线和门回归；日志与范围见 [维修实现](REPAIR.md)。
 
 2026-12-03 Palace 门：新增 `PalaceDoorsCanBeTargetedOpenedAndClosedFromBothSides`，检查每扇门两侧准星、反复开关、超距拒绝和共享快照恢复。Palace PlayMode 6/6、ProjectTests EditMode 6/6，日志与未验收项见 [Palace](PALACE.md)。
 
@@ -27,7 +63,7 @@
 2026-12-02 Palace 美术版：`PalaceHasCoveredZonesAndThePlayerCanWalkBothRoutes` 使用测试坐标覆盖家具摆放后原规划路线通行及标高，断言场景无路线节点或 LineRenderer。保留三梯上下、离线点击 Palace、现有离线与单进程 LAN Host 加载回归。Windows Unity 6000.3.26f1 PlayMode 5/5、ProjectTests EditMode 6/6，场景生成与 Validate 通过。Blender 源文件重开核对 33 个 FBX。见 [Palace 技术和验证记录](PALACE.md)。
 
 
-2026-12-02 Palace 选图与楼梯：新增 `PalaceThreeStairsConnectLowerFoyerToSalonLibraryAndDining`，使用 Movement.Move 走完三梯上下与平台门洞，并验证标高。原 Palace 巡逻测试增加沿途高度断言。大厅新增 Palace 离线加载、单进程 LAN Host 加载与返回，以及走入实际本地隔间后点击 Palace、冲水确认的回归；与 Gallery 共享水面选项边界/射线检查，现为七图加随机项。Windows Unity 6000.3.26f1 PlayMode 6/6、ProjectTests EditMode 6/6 通过，XML 与日志见 [Palace](PALACE.md)。没有以单进程 Host 结果代替双设备联机，未执行构建与真人键鼠验收。
+2026-12-02 Palace 选图与楼梯：新增 `PalaceThreeStairsConnectLowerFoyerToSalonLibraryAndDining`，使用 Movement.Move 走完三梯上下与平台门洞，并验证标高。原 Palace 巡逻测试增加沿途高度断言。大厅新增 Palace 离线加载、单进程 LAN Host 加载与返回，以及走入实际本地隔间后点击 Palace、冲水确认的回归；与 Gallery 共享水面选项边界/射线检查，现为八图加随机项。Windows Unity 6000.3.26f1 PlayMode 6/6、ProjectTests EditMode 6/6 通过，XML 与日志见 [Palace](PALACE.md)。没有以单进程 Host 结果代替双设备联机，未执行构建与真人键鼠验收。
 
 
 2026-12-02 Palace：`PalaceHasCoveredZonesAndThePlayerCanWalkBothRoutes` 加载独立 Palace 场景，检查 15 个有效天花板与地面、四个出生点、实际玩家 CharacterController 沿两条路线穿越门洞，以及外墙阻挡。`python scripts/unity.py palace` 在 Unity API 生成后检查各门洞胶囊净空与路线逐段胶囊扫描，输出去顶棚平面与含顶棚第一人称截图至 `Artifacts/PalacePreview/`。专项 PlayMode 1/1、Python 单测 48/48 通过；全仓库检查失败于任务前已有 `work/pr50-merge/` 目录被当作缺失文件。记录见 [Palace](PALACE.md)。这是空间验收，不代表 NPC、物品交互或联机通过。
@@ -123,9 +159,9 @@ python3 scripts/multiplayer.py Builds/macOS/<build-id>/NatureCalls.app
 
 Windows 使用 `py -3 scripts/multiplayer.py Builds/Windows/NatureCalls.exe`，必须勾选 Development Build；Release 没有探针，不能用于此命令。脚本为两个自身创建的进程收集 JSON、PNG 和 Player 日志，超时失败会结束这两个进程，不操作 Editor。每端断言和退出码必须同时通过。测试使用短暂分配的本机 UDP 端口，不配置 Cloud。
 
-双进程探针还依次由 Host、Client 发起门开/关/锁/解锁，以及卷纸拾取、丢掷；两端各自检查实际场景的门状态、卷纸携带者、Renderer/Collider 显隐及落点（位置差小于 0.15m）。同一运行目录内的标记文件只协调测试步骤，不写入游戏设施状态；实际交互走 FacilitySync 请求/RPC。测试会临时设置自己角色的位置，不代表人工键鼠路径或大厅/Relay 验收。
+双进程探针还依次由 Host、Client 发起门开/关/锁/解锁，以及卷纸拾取、丢掷；两端各自检查实际场景的门状态、卷纸携带者、Renderer/Collider 显隐及落点（位置差小于 0.15m）。同一运行目录内的标记文件只协调测试步骤，不写入游戏设施状态；实际交互走 同步组件 请求/RPC。测试会临时设置自己角色的位置，不代表人工键鼠路径或大厅/Relay 验收。
 
-MPPM GUI、2–4 人、真实 LAN、Relay、Mac/Windows 互联分别人工记录。按 [PLAYGROUND](PLAYGROUND.md) 启动，逐端验证 WASD/鼠标/C/E/Esc，观察远端移动和蹲下，确认 A 的镜头变化不影响 B；大厅中验证准备/开始按键、人数不足时不能开始、选图与随机地图、对局中双方外观一致；Client 点左上角「退出」后 Host 只剩自己的角色，Host 退出后 Client 回到准备房并看到原因。再测试重新加入、游戏开始后加入被拒、无效地址或 Join Code、房间满员与端口不可达。未执行项不能因脚本通过而勾选。
+MPPM GUI、2–4 人、真实 LAN、Relay、Mac/Windows 互联分别人工记录。按 [PLAYGROUND](PLAYGROUND.md) 启动，逐端验证 W/S 选择方向、A/D 交替迈步、鼠标、C/V、E 和 Esc，观察远端移动和蹲下，确认 A 的镜头变化不影响 B；大厅中验证准备/开始按键、人数不足时不能开始、选图与随机地图、对局中双方外观一致；Client 点左上角「退出」后 Host 只剩自己的角色，Host 退出后 Client 回到准备房并看到原因。再测试重新加入、游戏开始后加入被拒、无效地址或 Join Code、房间满员与端口不可达。未执行项不能因脚本通过而勾选。
 
 ## Semantic Diff
 
@@ -153,7 +189,7 @@ Actions 的 `repository` 在 Linux/macOS/Windows 运行仓库检查与 Python �
 
 ## 专用服务器改造回归（2026-11-07）
 
-`python3 scripts/unity.py facilities` 通过 Unity API 生成/注册服务器拥有的 `Facilities.prefab`，并接线 Network Prefab 与 Playground。设施共享状态断言改读 `Facilities.Current`；玩家交互仍经 `FacilitySync`。新增 PlayMode 用例检查纯服务器不占房间成员名额、按进入顺序选领队、非领队服务器不能开始，以及继任者的准备状态不计入其他成员人数。此单进程用例不替代服务器与两个真实客户端的联机验收。
+`python3 scripts/unity.py facilities` 通过 Unity API 生成/注册服务器拥有的 `Facilities.prefab`，并接线 Network Prefab 与 Playground。设施共享状态断言改读 `Facilities.Current`；玩家交互仍经 `PlayerSync` 子类。新增 PlayMode 用例检查纯服务器不占房间成员名额、按进入顺序选领队、非领队服务器不能开始，以及继任者的准备状态不计入其他成员人数。此单进程用例不替代服务器与两个真实客户端的联机验收。
 
 可用 `--test-filter` 向 Unity 传入明确测试方法名（多个名字以分号分隔）；实际参数记入 summary.json。不要用能匹配父套件的正则排除单个测试。默认不设置 `NATURECALLS_RELAY_TESTS` 时，未筛选运行会明确记录 Relay 用例为 Ignored，不连接 Relay；本地完整回归应不带过滤，预期 18 项中 17 Passed + 1 Ignored。只有单独授权的云验收才设置该变量。
 

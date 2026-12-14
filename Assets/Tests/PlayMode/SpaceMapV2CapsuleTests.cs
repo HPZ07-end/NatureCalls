@@ -14,7 +14,7 @@ using PlayerInput = NatureCalls.Input.PlayerInput;
 
 namespace NatureCalls.Tests
 {
-    public sealed class SpaceMapV2CapsuleTests
+    public sealed class SpaceMapV2CapsuleTests : SpaceSceneTests
     {
         [UnityTest]
         public IEnumerator UrineCollectionUsesActualAmountAndEachDropletOnlyOnce()
