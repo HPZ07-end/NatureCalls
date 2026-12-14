@@ -6,13 +6,16 @@ namespace NatureCalls.Map
     public enum BodyControl { Classic, Gait }
     public enum ToiletingMode { Simple, Full }
     public enum PlumbingMode { Legacy, Network }
-    public enum RoundMode { Versus, Palace, None }
+    public enum RoundMode { Versus, Palace, None, Prison }
 
     [CreateAssetMenu(menuName = "NatureCalls/Map Rules")]
     public sealed class MapRules : ScriptableObject
     {
         public BodyControl BodyControl;
-        [Min(0)] public float GaitDifficulty = 1;
+        [Range(0, 2)] public float GaitDifficulty = 1;
+        public bool PlayerPush;
+        public Core.PrisonSettings PrisonSettings;
+        public bool Prison => Round == RoundMode.Prison;
         public bool OverviewCamera, Clothing;
         public ToiletingMode Toileting;
         public PlumbingMode Plumbing;

@@ -58,6 +58,8 @@ namespace NatureCalls.Facility
                 node.ContinuousSupply = node.Tap == null;
                 sink.Plumbing = node;
             }
+            foreach (var drain in Components<Drain>())
+                drain.Pipe = Node(drain.transform, branch, 2, 1.2f);
             root.AddComponent<PlumbingSystem>();
         }
     }

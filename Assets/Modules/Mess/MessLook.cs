@@ -53,6 +53,10 @@ namespace NatureCalls.Facility
                 var floor = FloorBelow(position);
                 switch (kind)
                 {
+                    case MessKind.Rubble:
+                        Dress(GetComponent<MeshFilter>().sharedMesh, new[] { GetComponent<Renderer>().material }, floor + Vector3.up * .09f, yaw, .18f);
+                        meshRenderer.material.color = Color.gray;
+                        break;
                     case MessKind.Dropping:
                         Dress(seed < .5f ? art.SoftSwirl : art.SoftSquashed, new[] { art.Stool }, floor, yaw, 1f);
                         break;

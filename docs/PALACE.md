@@ -41,7 +41,7 @@ Palace 资产中已移除线路和路线节点。保留上述文字与测试坐�
 
 ## 选图与楼梯验证记录
 
-- 选图：`LobbyLoadsPalaceWithFirstPersonAndOutfit`、`HostLoadsPalaceThroughMapSelection` 分别检查离线和单进程 LAN Host 选图、加载、外观、唯一玩家相机、HUD 与返回。`PalaceIsClickableAfterWalkingIntoTheLocalToilet` 实际走入大厅隔间，检查八个选项（七图及随机项）均处于水面并可射线点击，点击 Palace 后经实体冲水确认进入。保留 Gallery 点击回归。
+- 选图：`LobbyLoadsPalaceWithFirstPersonAndOutfit`、`HostLoadsPalaceThroughMapSelection` 分别检查离线和单进程 LAN Host 选图、加载、外观、唯一玩家相机、HUD 与返回。`PalaceIsClickableAfterWalkingIntoTheLocalToilet` 实际走入大厅隔间，检查九个选项（八图及随机项）均处于水面并可射线点击，点击 Palace 后经实体冲水确认进入。保留 Gallery 点击回归。
 - 楼梯与楼层：`PalaceThreeStairsConnectLowerFoyerToSalonLibraryAndDining` 调用现有 Movement.Move，逐一走上、走下三段楼梯，经过平台门洞进入对应房间，并核对地面高度；原巡逻路线测试增加高度断言。
 - Windows / Unity 6000.3.26f1：最终场景生成与 Validate 通过（`Artifacts/20261202T104901Z-c6cb95-palace/`）；PlayMode 专项 6/6 通过（`Artifacts/20261202T104948Z-b9d2e0-test-playmode/`），ProjectTests EditMode 6/6 通过（`Artifacts/20261202T105117Z-09a790-test-editmode/`），均检查非空 XML、通过项和进程退出码。
 - 初次生成因旧巡逻段仍从原餐厅门位穿墙而失败（`Artifacts/20261202T104807Z-d04dea-palace/`）；改为经过东平台新门洞后重新生成和测试全部通过。

@@ -144,12 +144,15 @@ namespace NatureCalls.Player
             var startPosition = transform.position;
             var effect = MovementEffectRegistry.Combine(this);
             var movement = (posture.IsSquatting && !IsCrouching || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
-            var speed = (posture.IsCrawling ? CrawlingSpeed : speedOverride) * Profile.MoveSpeedScale * effect.SpeedMultiplier;
+            var speed = (posture.IsCrawling ? CrawlingSpeed * (Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.Body(GetComponent<PlayerAppearance>().BodyType).Crawl : 1) : speedOverride) * Profile.MoveSpeedScale * effect.SpeedMultiplier;
             movement = Vector3.ClampMagnitude(movement, 1) * speed;
             planarVelocity = effect.Acceleration > 0 && (!posture.IsSquatting || IsCrouching) && !Immobile && !GaitFalling
                 ? Vector3.MoveTowards(planarVelocity, movement, effect.Acceleration * deltaTime) : movement;
             verticalSpeed = controller.isGrounded && verticalSpeed <= 0 ? -2 : Mathf.Max(verticalSpeed - 20 * deltaTime, -30);
-            controller.Move((planarVelocity + Vector3.up * verticalSpeed) * deltaTime);
+            var motion = (planarVelocity + Vector3.up * verticalSpeed) * deltaTime;
+            if (Map.MapRules.Current.PlayerPush && Map.MapRules.Current.Prison && Map.Prison.Current)
+                motion = Map.Prison.Current.Block(this, motion);
+            controller.Move(motion);
             Airborne = !controller.isGrounded && !posture.IsSquatting;
             RefreshVentPosture();
             GameplayLog.Move(this, direction, startPosition, ref loggedFirstMove);
@@ -240,7 +243,10 @@ namespace NatureCalls.Player
 
         internal void RefreshVentPosture()
         {
-            if (!Controlled || !controller.enabled || posture.IsSquatting || posture.IsResting || Aiming || Immobile || GaitFalling) return;
+            // A walking crouch can enter a lower passage even when the ceiling prevents standing.
+            // Keep seated and toileting squats under their own posture controller.
+            if (!Controlled || !controller.enabled || (posture.IsSquatting && !walkingCrouch) ||
+                posture.IsResting || Aiming || Immobile || GaitFalling) return;
             if (MovementEffectRegistry.ForceCrawl(this))
             { posture.Set(PostureState.Crawling); return; }
             if (posture.IsCrawling && HasStandingClearance())

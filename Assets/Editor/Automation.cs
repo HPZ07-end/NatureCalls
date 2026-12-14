@@ -64,6 +64,7 @@ namespace NatureCalls.Editor
         public static void SetupPalacePlumbing() => PalacePlumbingSetup.Apply();
         public static void PalaceProps() => PalacePropSetup.Apply();
         public static void Palace() { PalaceBuilder.Build(); Validate(); }
+        public static void Prison() { PrisonBuilder.Build(); }
         public static void Gallery() { GalleryBuilder.Apply(); Validate(); }
         public static void GalleryPalace() { GalleryBuilder.UpdatePalace(); Validate(); }
         public static void GalleryToilets() { GalleryBuilder.UpdateToilets(); Validate(); }

@@ -68,7 +68,7 @@ namespace NatureCalls.Network
         private void Update()
         {
             if (!IsSpawned || needs == null) return;
-            if (IsServer && Map.MapRules.Current.Palace) needs.Holding = holdingMask.Value;
+            if (IsServer && (Map.MapRules.Current.Palace || Map.MapRules.Current.Prison)) needs.Holding = holdingMask.Value;
             if (!IsServer) { needs.ApplyShared(SharedUrgency.Value, SharedDisgust.Value, SharedUnwiped.Value, SharedHandsDirty.Value, SharedPaperRequired.Value); needs.ApplyVersusShared(SharedBladder.Value, SharedBowel.Value, SharedComposure.Value, SharedEndurance.Value, SharedVomiting.Value, SharedVomitProgress.Value, SharedComfortBoost.Value, SharedComfort.Value, SharedOutOfControl.Value); }
             else if (Time.time >= nextNeedsUpdate) { nextNeedsUpdate = Time.time + .2f; PublishNeeds(); }
         }

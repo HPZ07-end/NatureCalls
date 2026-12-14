@@ -26,6 +26,7 @@ namespace NatureCalls.Network
             public bool twoPlayers, ownership, singleCamera, independentCamera, remoteMoved,
                 remoteRotated, remoteSquatted, remoteStoodAgain, remoteVisible, distinctSpawns, cleanup;
             public bool hostFacilities, clientFacilities;
+            public int alert, wall, rubble;
         }
         private string reportPath;
         private Report report;
@@ -49,6 +50,11 @@ namespace NatureCalls.Network
         private IEnumerator Start()
         {
             yield return null;
+            if (Environment.GetCommandLineArgs().Contains("-prison-probe"))
+            {
+                yield return PrisonProbe();
+                yield break;
+            }
             // The build opens on the DressingRoom; the probe exercises direct play on the Playground map.
             if (SceneManager.GetActiveScene().path != PlaygroundScene)
             {
@@ -269,6 +275,95 @@ namespace NatureCalls.Network
                 if (actor == "host") report.hostFacilities = true;
                 else report.clientFacilities = true;
             }
+        }
+
+        private IEnumerator PrisonProbe()
+        {
+            bool host = report.role == "host";
+            var lobby = FindFirstObjectByType<UI.LobbyController>();
+            lobby.OpenLobby();
+            lobby.PreferLan = true;
+            if (host) lobby.CreateRoom();
+            else
+            {
+                lobby.GetComponent<UI.LobbyView>().CodeInput.text = "127.0.0.1:" + Argument("-m1-port");
+                lobby.JoinRoom();
+            }
+            session = Session.Instance;
+            if (!session || !session.Manager.IsListening) { Finish("Lobby failed to connect"); yield break; }
+            yield return new WaitUntil(() => LobbyRoom.Current && LobbyRoom.Current.Members.Count == 2);
+            var room = LobbyRoom.Current;
+            if (!host) room.SetReady(true);
+            else
+            {
+                yield return new WaitUntil(() => room.CanStart);
+                room.RequestStart();
+                yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.SelectingMap);
+                room.ChooseMap(Enumerable.Range(0,room.Maps.Count).Single(i => room.Maps[i].Rules.Prison));
+                yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.ConfirmingMap);
+                room.ConfirmMap();
+            }
+            yield return new WaitUntil(() => Map.Prison.Current && Map.Prison.Current.Total == 2 &&
+                Map.Prison.Current.State.Result == Core.Escape.Playing);
+            report.twoPlayers = true;
+            var prison = Map.Prison.Current;
+            var cell = prison.At(1);
+            var player = cell.Player;
+            var sync = player.GetComponent<PrisonSync>();
+            if (sync.IsOwner == host) { Finish("Unexpected cell assignment"); yield break; }
+            report.ownership = true;
+            var world = prison.GetComponent<Map.Playground>();
+            world.Camera.Target.GetComponent<Input.PlayerInput>().enabled = false;
+            if (!host)
+            {
+                player.transform.SetPositionAndRotation(new Vector3(-2.2f,.025f,4.65f),Quaternion.identity);
+                yield return new WaitForSeconds(.6f);
+                sync.Send(true,false);
+            }
+            yield return FacilityStep("spoon",false,null,() => cell.Spoon);
+            if (finished) yield break;
+            if (!host)
+            {
+                player.transform.SetPositionAndRotation(new Vector3(-3,.025f,4.63f),Quaternion.LookRotation(Vector3.left));
+                yield return new WaitForSeconds(.6f);
+                sync.Send(true,false);
+            }
+            yield return FacilityStep("poster",false,null,() => cell.Exposed);
+            if (finished) yield break;
+            float deadline = Time.realtimeSinceStartup + 15;
+            while (cell.Wall.Progress.Hits < 5 && Time.realtimeSinceStartup < deadline)
+            {
+                if (!host) sync.Send(false,true);
+                yield return null;
+            }
+            if (!host) sync.Send(false,false);
+            yield return FacilityStep("dig",false,null,() => cell.Wall.Progress.Hits == 5 &&
+                world.Messes.Count(m => m && m.Kind == Core.MessKind.Rubble) == 1);
+            if (finished) yield break;
+            if (host)
+            {
+                yield return new WaitForSeconds(.4f);
+                prison.Advance(prison.State.Next + prison.Config.Grace - prison.State.Elapsed + .01f);
+            }
+            yield return FacilityStep("inspection",false,null,() => prison.State.Alert == 70);
+            if (finished) yield break;
+            report.alert = prison.State.Alert;
+            report.wall = cell.Wall.Progress.Hits;
+            report.rubble = world.Messes.Count(m => m && m.Kind == Core.MessKind.Rubble);
+            if (report.alert != 70 || report.wall != 5 || report.rubble != 1)
+            { Finish("Prison state diverged"); yield break; }
+            yield return FacilityStep("snapshot",false,null,() => report.alert == 70);
+            if (finished) yield break;
+            if (host) prison.Advance(prison.Config.Interval);
+            yield return FacilityStep("lockdown",false,null,() => prison.State.Alert == 100 && prison.State.Result == Core.Escape.Failed);
+            if (finished) yield break;
+            if (!host) room.ReturnFromPrisonRpc();
+            yield return FacilityStep("return",false,null,() => room && room.Phase.Value == LobbyPhase.Waiting &&
+                !Facilities.Current && !Map.Prison.Current && Map.Match.Mode == Map.MatchMode.None);
+            if (finished) yield break;
+            report.cleanup = true;
+            if (host) yield return new WaitForSeconds(.5f);
+            Finish(null);
         }
 
         private string Marker(string label) => Path.Combine(Path.GetDirectoryName(reportPath), "facility-" + label + ".json");

@@ -46,7 +46,7 @@ namespace NatureCalls.Player
         public bool Ticking { get; private set; }
         internal byte Holding { get; set; }
         internal bool NeedsAuthority { get; set; } = true;
-        public bool Failed => !MatchContext.Versus && NeedsRules.Failed(Urgency, Disgust);
+        public bool Failed => !Map.MapRules.Current.Prison && !MatchContext.Versus && NeedsRules.Failed(Urgency, Disgust);
 
         private Posture posture;
         private StallDoor unwipedStall;
@@ -101,7 +101,7 @@ namespace NatureCalls.Player
         public void BeginRound(float random01)
         {
             Holding = 0;
-            Urgency = NeedsRules.InitialUrgency(random01);
+            Urgency = Map.MapRules.Current.Prison ? 0 : NeedsRules.InitialUrgency(random01);
             Bladder = Urgency; Bowel = 0; Composure = NeedsRules.ComposureMax; Disgust = 0; Comfort = 0; InEndurance = false; Vomiting = false; IsOutOfControl = false; earlyBowelScale = 1f; comfortWindowRemaining = 0;
             Disgust = 0;
             HandsDirty = false;
@@ -130,32 +130,44 @@ namespace NatureCalls.Player
             if (Ticking)
             {
                 float bowelBefore = Bowel;
-                bool paused = (posture.IsSquatting || Toileting || Vomiting) && !Aiming;
                 float aimingRate = Aiming ? NeedsRules.AimingUrgencyRate : 1f;
-                if (!MatchContext.Versus)
+                if (!MatchContext.Versus && !Map.MapRules.Current.Prison)
                 {
                     Urgency = NeedsRules.TickUrgency(Urgency, Time.deltaTime, false, CharacterProfile.For(bodyType).UrgencyRateScale * Map.MapRules.Current.NeedsRateScale * aimingRate);
                     Bladder = Urgency;
                 }
                 else
                 {
-                Bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, CharacterProfile.For(bodyType).UrgencyRateScale * Map.MapRules.Current.NeedsRateScale * aimingRate, false);
-                Bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, MatchContext.BowelMultiplier(GetComponent<Movement>()), CharacterProfile.For(bodyType).UrgencyRateScale * Map.MapRules.Current.NeedsRateScale * aimingRate, Comfort, RoleRegistry.IsSaboteur(GetComponent<Movement>()), false, earlyBowelScale);
-                if (bowelBefore <= 0f && Bowel > 0f) RollNextStool();
-                if (Bowel >= NeedsRules.UrgencyMax && bowelBefore < NeedsRules.UrgencyMax) RollNextStool();
-                if (comfortWindowRemaining > 0) comfortWindowRemaining -= Time.deltaTime; else Comfort = 0;
-                if (earlyScaleRemaining > 0) { earlyScaleRemaining -= Time.deltaTime; if (earlyScaleRemaining <= 0) earlyBowelScale = 1f; }
-                Urgency = NeedsRules.Highest(Bladder, Bowel);
-                if (!InEndurance && !IsOutOfControl && (Bladder >= 100 || Bowel >= 100)) { InEndurance = true; enduranceRemaining = NeedsRules.EnduranceDuration(UnityEngine.Random.value, CharacterProfile.For(bodyType).EnduranceBonus, Comfort); }
-                if (InEndurance) { enduranceRemaining -= Time.deltaTime; if (enduranceRemaining <= 0) { InEndurance = false; BeginLossOfControl(); } }
-                if (ComfortBoostRemaining > 0) ComfortBoostRemaining -= Time.deltaTime;
-                if (!Vomiting)
-                {
-                    if (ComfortBoostRemaining > 0) AddComposure(3f * Time.deltaTime);
-                    else if (Composure > 0 && !VisionSuppressedForTests && DirtField.Local(transform.position) <= 0) AddComposure(Time.deltaTime);
-                }
-                if (Composure <= 0 && !Vomiting) { Vomiting = true; VomitProgress = 0; }
-                if (Vomiting) TickVomit(Time.deltaTime);
+                    var map = Map.MapRules.Current;
+                    if (map.Prison)
+                    {
+                        if (!NeedsAuthority || Map.Match.Frozen) return;
+                        var settings = map.PrisonSettings;
+                        bool paused = Toileting || Vomiting;
+                        float rate = Time.deltaTime * 100 * map.NeedsRateScale / 3f;
+                        if (!paused && (Holding & 1) == 0) Bladder = Mathf.Min(100,Bladder + rate * settings.Body(bodyType).Bladder/settings.BladderSeconds);
+                        if (!paused && (Holding & 2) == 0) Bowel = Mathf.Min(100,Bowel + rate/settings.BowelSeconds);
+                    }
+                    else
+                    {
+                        Bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, CharacterProfile.For(bodyType).UrgencyRateScale * Map.MapRules.Current.NeedsRateScale * aimingRate, false);
+                        Bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, MatchContext.BowelMultiplier(GetComponent<Movement>()), CharacterProfile.For(bodyType).UrgencyRateScale * Map.MapRules.Current.NeedsRateScale * aimingRate, Comfort, RoleRegistry.IsSaboteur(GetComponent<Movement>()), false, earlyBowelScale);
+                    }
+                    if (bowelBefore <= 0f && Bowel > 0f) RollNextStool();
+                    if (Bowel >= NeedsRules.UrgencyMax && bowelBefore < NeedsRules.UrgencyMax) RollNextStool();
+                    if (comfortWindowRemaining > 0) comfortWindowRemaining -= Time.deltaTime; else Comfort = 0;
+                    if (earlyScaleRemaining > 0) { earlyScaleRemaining -= Time.deltaTime; if (earlyScaleRemaining <= 0) earlyBowelScale = 1f; }
+                    Urgency = NeedsRules.Highest(Bladder, Bowel);
+                    if (!InEndurance && !IsOutOfControl && (Bladder >= 100 || Bowel >= 100)) { InEndurance = true; enduranceRemaining = NeedsRules.EnduranceDuration(UnityEngine.Random.value, CharacterProfile.For(bodyType).EnduranceBonus, Comfort) * (map.Prison ? map.PrisonSettings.Body(bodyType).Endurance : 1); }
+                    if (InEndurance && !(map.Prison && Toileting)) { enduranceRemaining -= Time.deltaTime; if (enduranceRemaining <= 0) { InEndurance = false; BeginLossOfControl(); } }
+                    if (ComfortBoostRemaining > 0) ComfortBoostRemaining -= Time.deltaTime;
+                    if (!Vomiting)
+                    {
+                        if (ComfortBoostRemaining > 0) AddComposure(3f * Time.deltaTime);
+                        else if (Composure > 0 && !VisionSuppressedForTests && DirtField.Local(transform.position) <= 0) AddComposure(Time.deltaTime);
+                    }
+                    if (Composure <= 0 && !Vomiting) { Vomiting = true; VomitProgress = 0; }
+                    if (Vomiting) TickVomit(Time.deltaTime);
                 }
             }
             if (!Ticking) return;
@@ -186,9 +198,9 @@ namespace NatureCalls.Player
 
         public void RollNextStool()
         {
-            float urgency01 = (MatchContext.Versus ? Bowel : Urgency) / NeedsRules.UrgencyMax;
+            float urgency01 = (MatchContext.Versus || Map.MapRules.Current.Prison ? Bowel : Urgency) / NeedsRules.UrgencyMax;
             NextStoolKind = StoolRules.Roll(RoleRegistry.IsSaboteur(GetComponent<Movement>()), urgency01,
-                IsOutOfControl || InEndurance, Comfort, UnityEngine.Random.value);
+                IsOutOfControl || InEndurance, Comfort, UnityEngine.Random.value, Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.LooseBonus : 0);
         }
 
         /// <summary>Peers show the authority's values.</summary>
@@ -241,7 +253,7 @@ namespace NatureCalls.Player
             lossTarget = null; float nearest = float.MaxValue;
             foreach (var toilet in toilets) if (toilet.IsAvailable) { float d = Vector3.Distance(movement.transform.position, toilet.TargetCenter); if (d < nearest) { nearest = d; lossTarget = toilet; } }
             float p = lossTarget == null ? 1f : NeedsRules.LossOfControlProbability(Mathf.Clamp01(nearest / 20f), movement.Profile.Control);
-            bool local = UnityEngine.Random.value < p || lossTarget == null;
+            bool local = Map.MapRules.Current.Prison || UnityEngine.Random.value < p || lossTarget == null;
             IsOutOfControl = true; lossControlElapsed = 0;
             if (local) lossTarget = null;
         }

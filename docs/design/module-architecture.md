@@ -6,7 +6,7 @@
 
 A1 已由 MapCatalog 加载 MapRules。A3 按物品、设施、如厕、用水、步态、清洁拆分请求。A5 每帧读取 Intent。A7 归 Body/Camera，A10 通过 Hud 注册，A12 在 Diagnostics。B1–B12 已按职责归档，B13 只提取观察者的时间安排和开眼强度。地图保留检查、怀疑值和结算。具体接入见[架构](../ARCHITECTURE.md)与[复用指南](../REUSE_GUIDE.md)。
 
-已批准 PC-1 和 PC-6 的范围见 Glossary。所有地图启用 Gait 与 OverviewCamera。Map3 与 Palace 启用 Clothing、Full，只有 Palace 使用 Network、Palace 对局、多选和音效。没有实施其他待议语义、地图改名或监狱玩法。
+已批准 PC-1 和 PC-6 的范围见 Glossary。所有地图启用 Gait 与 OverviewCamera。Map3、Palace、Prison 启用 Clothing、Full，Palace 与 Prison 使用 Network。Palace 对局、多选和音效仍为 Palace 专属。PC-4 已按用户授权实现，见 [监狱](../PRISON.md)。
 
 ## 名称对照
 
@@ -63,7 +63,7 @@ A1 已由 MapCatalog 加载 MapRules。A3 按物品、设施、如厕、用水�
 | PC-1（已实施） | 步态与平衡从“仅 Palace”改为所有地图通用；经典 WASD 移动退出正式玩法（是否保留为调试或辅助模式待定） | Player/Posture、Slipping 的 Palace 扩展、Palace 角色操作 |
 | PC-2 | 地图名 `Palace` 改为 `Gallery`；旧 `gallery` 四间房并入，成为其区域；`PalaceRound` 等名称随之改名（**推迟**：2026-12-14 用户决定暂不改胡丹阳的地图） | Content/Map/Gallery、Content/Map/Palace、GameFlow/PalaceRound |
 | PC-3 | Observer 扩展：画廊内部空间、天花板眼睛、馆长手电筒（移动、锥形视野、被墙遮挡） | GameFlow/PalaceRound/Observer |
-| PC-4 | 新增监狱地图：狭小空间、高频便意、玩家互相阻挡与推挤、步态难度更高 | Content/Map（新增）、Player/Urgency 的地图参数 |
+| PC-4（已实现，数值待试玩） | 新增监狱地图：狭小空间、高频便意、玩家互相阻挡与推挤、步态难度更高 | Content/Map（新增）、Player/Urgency 的地图参数 |
 | PC-5 | 新增玩家之间的推挤与外力（被推、被撞会失衡或摔倒） | Player/Posture、Slipping |
 | PC-6（部分范围获批） | 原“仅 Palace”的规则改为可由地图开启：衣物、完整如厕、自动擦拭、统一供排水、水桶、交互多选和交互音效。原提案中的检修通道不在本轮批准范围内 | Facility/Pipe 的 Palace 修订、Toilet、Sink、RepairPoint |
 | PC-7 | 对局流程统一，胜负条件按地图组合（活过时限、怀疑值满、崩坏值满、干净值归零等） | GameFlow、PalaceRound、Tidiness、Role |
@@ -80,7 +80,7 @@ A1 已由 MapCatalog 加载 MapRules。A3 按物品、设施、如厕、用水�
 | --- | --- | --- | --- |
 | A1 | 地图规则配置 | `MapRules` 与 `MapCatalog` | 每张地图一份配置：开启哪些模块、模块参数（如监狱的便意倍率、步态难度）。替换所有按地图写死的分支 |
 | A2 | 玩家生命周期 | `Playground`、`Avatar`、`Match` | 出生点、加入与离开、断线、淘汰后观战、重生 |
-| A3 | 权威与同步框架 | `PlayerSync` 与六个模块同步组件 | 统一的“共享状态 + 请求 + 服务器校验”写法，各模块自带同步。以现有 `ISharedFacilityState` 为起点 |
+| A3 | 权威与同步框架 | `PlayerSync` 与模块同步组件 | 统一的“共享状态 + 请求 + 服务器校验”写法，各模块自带同步。以现有 `ISharedFacilityState` 为起点 |
 | A4 | 物理与外力 | 不存在 | 玩家间碰撞、推挤、冲量、碰撞层。移动目前是 Owner 权威（Player 预制体 `AuthorityMode: 1`），推挤需由服务器判定后把冲量发给被推者的客户端执行 |
 | A5 | 输入与操作方案 | `InputReader`、`PlayerInput` 与控制器 | 按键映射、鼠标锁定、失焦处理、改键。只产出“意图”，不直接驱动身体 |
 | A6 | 交互框架 | 各设施分散实现，`InteractionChoices` | 选目标（准星、锥形、距离）、提示、滚轮多选、按住进度、设施占用 |

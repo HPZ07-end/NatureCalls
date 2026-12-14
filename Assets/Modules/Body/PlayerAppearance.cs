@@ -91,6 +91,12 @@ namespace NatureCalls.Player
             SetBodyType(BodyType);
         }
 
+        internal void ResetClothing()
+        {
+            armMeshes.Clear();
+            clothing.Clear();
+        }
+
         public void SetBodyType(PlayerBodyType bodyType)
         {
             if (!OutfitSelection.IsValidBodyType(bodyType)) return;
@@ -398,7 +404,7 @@ namespace NatureCalls.Player
         {
             tint = color;
             hasTint = true;
-            if (body == null) return;
+            if (body == null || GetComponent<Map.Uniform>()) return;
             tintBlock ??= new MaterialPropertyBlock();
             tintBlock.SetColor("_BaseColor", color);
             tintBlock.SetColor("_Color", color);

@@ -10,14 +10,15 @@ namespace NatureCalls.Map
 
     public static class Match
     {
-        // Only the Palace result freezes controls while awaiting an explicit return.
-        public static bool Frozen => MapRules.Current.Palace && PalaceRound.Current?.Ended == true;
+        public static bool Frozen => MapRules.Current.Prison ? Prison.Current != null && Prison.Current.Ended : MapRules.Current.Palace && PalaceRound.Current?.Ended == true;
 
+        private static readonly IRoundRules prison = new PrisonRules();
         private static readonly IRoundRules versus = new VersusRules();
         private static readonly IRoundRules palace = new PalaceRules();
         private static IRoundRules Rules => MapRules.Current.Round switch
         {
             RoundMode.Palace => palace,
+            RoundMode.Prison => prison,
             RoundMode.Versus => versus,
             _ => null
         };
@@ -62,7 +63,7 @@ namespace NatureCalls.Map
             Prepare(mode, mapIndex, catalog[mapIndex].RoundSeconds);
             SceneManager.LoadScene(catalog[mapIndex].ScenePath, LoadSceneMode.Single);
         }
-        internal static void BeginOfflineInCurrentScene() { if (Mode == MatchMode.None) Prepare(MatchMode.Offline, -1, Map.MapRules.Current.Palace ? PalaceRound.Duration : MatchRules.DefaultLengthSeconds); }
+        internal static void BeginOfflineInCurrentScene() { if (Mode == MatchMode.None) Prepare(MatchMode.Offline, -1, MapRules.Current.Prison ? MapRules.Current.PrisonSettings.Duration : Map.MapRules.Current.Palace ? PalaceRound.Duration : MatchRules.DefaultLengthSeconds); }
         private static void Prepare(MatchMode mode, int mapIndex, float roundSeconds)
         {
             Mode = mode; MapIndex = mapIndex; RoundSeconds = Mathf.Max(1f, roundSeconds); offlineRoundEnd = -1; phaseStart = -1; settlementUntil = -1; nextRandomEvent = -1; ReturnMessage = "";

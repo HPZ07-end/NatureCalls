@@ -16,9 +16,17 @@ namespace NatureCalls.Player
         public bool Eligible => Map.MapRules.Current.Gait && !NatureCalls.Map.Match.Frozen &&
             GetComponent<Posture>().State == PostureState.Standing && !GetComponent<Movement>().IsTraversing &&
             !GetComponent<Movement>().Immobile && !GetComponent<Movement>().Airborne && GetComponent<PlayerNeeds>()?.Toileting != true;
+        // Crouch and crawl still have footfalls even though they suspend balance checks.
+        int lowSteps, lastSample;
+        public int Steps => State.Steps + lowSteps;
         public void Tick(int sample, bool eligible, bool allReleased, float seconds)
         {
-            State.Tick(sample, eligible && Eligible, allReleased, seconds, GetComponent<Movement>().HasStandingClearance(), Map.MapRules.Current.GaitDifficulty);
+            if (Mathf.Abs(sample) == 1 && sample != lastSample && !Falling &&
+                GetComponent<Posture>().State is PostureState.Squatting or PostureState.Crawling &&
+                GetComponent<PlayerNeeds>()?.Toileting != true) lowSteps++;
+            lastSample = sample;
+            State.Tick(sample, eligible && Eligible, allReleased, seconds, GetComponent<Movement>().HasStandingClearance(), Map.MapRules.Current.GaitDifficulty,
+                Map.MapRules.Current.Prison ? Map.Prison.Current.Imbalance(GetComponent<Movement>()) : 1);
             Apply(State.Balance, State.FallSeconds, State.FallSide);
         }
         public void Apply(float balance, float fall, int side)

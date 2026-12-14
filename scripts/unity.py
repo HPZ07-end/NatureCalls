@@ -269,6 +269,7 @@ def auto_deploy():
 
 
 EDITOR_METHODS = {
+    "prison": "Prison",
     "camera": "Camera",
     "dressing-room": "DressingRoom",
     "facilities": "Facilities",
@@ -318,7 +319,7 @@ def run(action, timeout, test_filter=None):
             target = {"build-macos": "osxuniversal", "build-windows": "Win64"}.get(action, player_target())
             command += ["-buildTarget", target, "-standaloneBuildSubtarget", "Player"]
         if action in EDITOR_METHODS:
-            if use_nographics():
+            if action != "prison" and use_nographics():
                 command += ["-nographics"]
             command += ["-quit", "-executeMethod", "NatureCalls.Editor.Automation." +
                         EDITOR_METHODS[action]]

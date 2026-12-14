@@ -171,6 +171,11 @@ namespace NatureCalls.Input
                 if (Map.MapRules.Current.Gait)
                 {
                     if (!bodyController.Tick(intent, delta)) return;
+                    if (MapRules.Current.Prison && !IsToileting)
+                    {
+                        interactionController.Tick(intent);
+                        if (Prison.Current.Driving(movement)) return;
+                    }
                     if (MapRules.Current.Versus && !IsToileting)
                     {
                         RefreshFocus();

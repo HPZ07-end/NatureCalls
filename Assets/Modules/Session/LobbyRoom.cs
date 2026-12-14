@@ -284,7 +284,7 @@ namespace NatureCalls.Network
             // The global round clock and everyone's needs start once everyone is on the map.
             RoundEndTime.Value = Match.BeginRound(NetworkManager.ServerTime.Time, RevealDurationSeconds, CleanupDurationSeconds);
             if (RoundEndTime.Value < 0) return;
-            if (MapRules.Current.Palace)
+            if (MapRules.Current.Palace || MapRules.Current.Prison)
             {
                 VersusPhase.Value = MatchPhase.Playing;
                 VersusElapsed.Value = 0;
@@ -307,6 +307,17 @@ namespace NatureCalls.Network
             { EndRound("转场等待超时，已返回准备房，请重试。"); return; }
             if (Phase.Value != LobbyPhase.InGame) return;
             if (MapRules.Current.Round == RoundMode.None) return;
+            if (MapRules.Current.Prison)
+            {
+                if (IsServer && Prison.Current != null)
+                {
+                    var published = VersusPhase.Value;
+                    VersusElapsed.Value = Prison.Current.State.Elapsed;
+                    Match.Evaluate(VersusElapsed.Value, 100, false, ref published);
+                    VersusPhase.Value = published;
+                }
+                return;
+            }
             if (MapRules.Current.Palace)
             {
                 if(IsServer && PalaceRound.Current.Phase!=PalaceRoundPhase.Waiting)
@@ -359,11 +370,17 @@ namespace NatureCalls.Network
 
         // The round is over: everyone goes back to the DressingRoom and stays in the room for another round.
         private void EndRound(string message) { MatchContext.EndReason = message; EndRoundNow(); }
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void ReturnFromPrisonRpc(RpcParams rpc = default)
+        {
+            if (MapRules.Current.Prison && Match.Frozen && TryGetMember(rpc.Receive.SenderClientId, out _))
+                EndRound(Prison.Current.State.Result.ToString());
+        }
         public void ReturnFromPalace()=>ReturnFromPalaceRpc();
         [Rpc(SendTo.Server,InvokePermission=RpcInvokePermission.Everyone)]
         private void ReturnFromPalaceRpc(RpcParams rpc=default)
         {
-            if(NatureCalls.Map.Match.Frozen && TryGetMember(rpc.Receive.SenderClientId,out _))EndRound(PalaceRound.Current.ResultText);
+            if(MapRules.Current.Palace && NatureCalls.Map.Match.Frozen && TryGetMember(rpc.Receive.SenderClientId,out _))EndRound(PalaceRound.Current.ResultText);
         }
 
         private void EndRoundNow()

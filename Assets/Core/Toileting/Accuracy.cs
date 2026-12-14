@@ -2,7 +2,7 @@ using System;
 namespace NatureCalls.Core
 {
     /// <summary>Dropping is the soft stool heap; LooseStool is the slippery splat (GLOSSARY Mess/StoolKind). Hard stools are Items, not list entries.</summary>
-    public enum MessKind : byte { None, Dropping, Puddle, DirtyToilet, Backflow, Accident, Vomit, LooseStool }
+    public enum MessKind : byte { None, Dropping, Puddle, DirtyToilet, Backflow, Accident, Vomit, LooseStool, Rubble }
     /// <summary>Time-weighted accuracy; caps the last sample at the actual duration.</summary>
     public sealed class Accuracy
     {

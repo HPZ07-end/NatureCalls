@@ -1,3 +1,17 @@
+## 监狱回归（2026-12-14）
+
+同机串行执行 Editor 命令。改生成器后先执行 `python3 scripts/unity.py prison`，验证目录中的规则引用、构建场景和七个坑位。单独复查可运行以下命令。
+
+```sh
+python3 scripts/unity.py test-editmode --test-filter PrisonTests
+python3 scripts/unity.py test-playmode --test-filter Prison
+python3 scripts/multiplayer.py Builds/macOS/<build-id>/NatureCalls.app --prison
+```
+
+PrisonTests 覆盖五种警戒来源、封锁、计次、裤腿、脏水、体型、步态容错、拉稀概率和结算。PrisonSceneTests 验证通路。PrisonGameplayTests 在真实场景中设置起点，以实际玩家请求、可控时间步和步态输入验证取勺、海报、破口、抖落、缺席、检查区域、实际入座与排便结算、冲石、踢入地漏、管网堵塞、清洁、推挤与逃出。截图由游戏相机和全部根 HUD Canvas（监狱 HUD 加通用身体面板）直接渲染到 `Artifacts/PrisonPreview/gameplay-{hud,roll-call,dig,crawl}.png`。
+
+`--prison` 使用开发构建，两进程通过 localhost 大厅进入监狱。Client 请求取勺、揭海报并持续凿五下，Host 推进到首次点名结算。两端分别核对墙进度 5、碎石 1、警戒 70（两人缺席、海报揭开、一个牢房碎石）。再推进到下一次点名触发封锁，Client 请求回房，两端检查成员所在阶段与场景清理。同步标记仅协调检查时机。结果在 `Artifacts/*-multiplayer/{host,client,summary}.json`。默认探针仍走 Playground。两者均不覆盖 Relay 或真人整局操作。
+
 ## 模块回归（2026-12-14）
 
 使用 ProjectVersion 指定的 Unity 6000.3.26f1，依次运行以下命令。不要在同一工程打开 GUI。构建后的两个进程测试均在本机执行。外部 Relay 不在默认测试中。
@@ -49,7 +63,7 @@ python3 scripts/unity.py build-server
 2026-12-02 Palace 美术版：`PalaceHasCoveredZonesAndThePlayerCanWalkBothRoutes` 使用测试坐标覆盖家具摆放后原规划路线通行及标高，断言场景无路线节点或 LineRenderer。保留三梯上下、离线点击 Palace、现有离线与单进程 LAN Host 加载回归。Windows Unity 6000.3.26f1 PlayMode 5/5、ProjectTests EditMode 6/6，场景生成与 Validate 通过。Blender 源文件重开核对 33 个 FBX。见 [Palace 技术和验证记录](PALACE.md)。
 
 
-2026-12-02 Palace 选图与楼梯：新增 `PalaceThreeStairsConnectLowerFoyerToSalonLibraryAndDining`，使用 Movement.Move 走完三梯上下与平台门洞，并验证标高。原 Palace 巡逻测试增加沿途高度断言。大厅新增 Palace 离线加载、单进程 LAN Host 加载与返回，以及走入实际本地隔间后点击 Palace、冲水确认的回归；与 Gallery 共享水面选项边界/射线检查，现为七图加随机项。Windows Unity 6000.3.26f1 PlayMode 6/6、ProjectTests EditMode 6/6 通过，XML 与日志见 [Palace](PALACE.md)。没有以单进程 Host 结果代替双设备联机，未执行构建与真人键鼠验收。
+2026-12-02 Palace 选图与楼梯：新增 `PalaceThreeStairsConnectLowerFoyerToSalonLibraryAndDining`，使用 Movement.Move 走完三梯上下与平台门洞，并验证标高。原 Palace 巡逻测试增加沿途高度断言。大厅新增 Palace 离线加载、单进程 LAN Host 加载与返回，以及走入实际本地隔间后点击 Palace、冲水确认的回归；与 Gallery 共享水面选项边界/射线检查，现为八图加随机项。Windows Unity 6000.3.26f1 PlayMode 6/6、ProjectTests EditMode 6/6 通过，XML 与日志见 [Palace](PALACE.md)。没有以单进程 Host 结果代替双设备联机，未执行构建与真人键鼠验收。
 
 
 2026-12-02 Palace：`PalaceHasCoveredZonesAndThePlayerCanWalkBothRoutes` 加载独立 Palace 场景，检查 15 个有效天花板与地面、四个出生点、实际玩家 CharacterController 沿两条路线穿越门洞，以及外墙阻挡。`python scripts/unity.py palace` 在 Unity API 生成后检查各门洞胶囊净空与路线逐段胶囊扫描，输出去顶棚平面与含顶棚第一人称截图至 `Artifacts/PalacePreview/`。专项 PlayMode 1/1、Python 单测 48/48 通过；全仓库检查失败于任务前已有 `work/pr50-merge/` 目录被当作缺失文件。记录见 [Palace](PALACE.md)。这是空间验收，不代表 NPC、物品交互或联机通过。
