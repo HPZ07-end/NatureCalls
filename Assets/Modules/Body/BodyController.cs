@@ -16,6 +16,37 @@ namespace NatureCalls.Input
             private readonly PlayerInput owner;
             internal BodyController(PlayerInput owner) => this.owner = owner;
 
+            internal void TickFlight(Intent intent, bool accept, bool wasCaptured)
+            {
+                var flight = owner.GetComponent<SpaceHandrailFlight>();
+                var delta = owner.CaptureMouse && !wasCaptured ? Vector2.zero : intent.Look;
+                if (!accept) owner.CancelInput();
+                if (flight != null && (flight.Holding || flight.Flying))
+                {
+                    if (accept && flight.Holding)
+                    {
+                        owner.movement.Look(delta);
+                        if (intent.Interact) flight.Cancel();
+                        else if (intent.Ascend) flight.ChargeFor(Time.deltaTime);
+                        else if (intent.ReleaseThrust) flight.Launch();
+                    }
+                    if (flight.Flying) flight.Advance(Time.deltaTime);
+                    return;
+                }
+                if (accept)
+                {
+                    owner.movement.Look(delta);
+                    owner.RefreshFocus();
+                    if (intent.Toilet) owner.SpacePractice.Relieve(false);
+                    if (intent.Urinate) owner.SpacePractice.Relieve(true);
+                    owner.interactionController.Tick(intent);
+                    if (intent.Interact && owner.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
+                }
+                if (owner.Phase == Stage.Cleaning) owner.ContinueCleaning(accept && intent.HoldUse, Time.deltaTime);
+                float vertical = (intent.Ascend ? 1f : 0f) - (intent.Descend ? 1f : 0f);
+                owner.movement.MoveZeroGravity(accept ? intent.Move : Vector2.zero, accept ? vertical : 0f, Time.deltaTime);
+            }
+
             internal bool Tick(Intent intent, Vector2 delta)
             {
                 bool crouch = intent.Crouch;

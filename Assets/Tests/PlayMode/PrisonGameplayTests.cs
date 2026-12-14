@@ -64,6 +64,19 @@ namespace NatureCalls.Tests
             E();
             Assert.IsTrue(cell.Spoon);
         }
+        [UnityTest] public IEnumerator PrisonKeepsBodySignalsWithoutVersusCards()
+        {
+            yield return null;
+            Assert.IsNotNull(Object.FindFirstObjectByType<UI.PrisonHud>());
+            var shared = Object.FindFirstObjectByType<UI.VersusHud>();
+            Assert.IsNotNull(shared);
+            Assert.IsTrue(shared.GetComponent<Canvas>().enabled);
+            Assert.IsNotNull(shared.transform.Find("Body"));
+            Assert.IsNotNull(shared.transform.Find("Endurance pulse"));
+            foreach (var name in new[] { "Tidiness", "Role", "Reveal", "End" })
+                Assert.IsNull(shared.transform.Find(name), name);
+        }
+
         [UnityTest] public IEnumerator DigAndScatter()
         {
             yield return Shot("hud");

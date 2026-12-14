@@ -31,6 +31,7 @@ namespace NatureCalls.UI
         private Playground world;
         private bool palace;
         private bool bodyOnly; // maps whose own HUD owns the top and end screens (Prison)
+        private bool spacePrototype;
         private Canvas canvas;
         private Font font;
         private RectTransform root;
@@ -51,12 +52,13 @@ namespace NatureCalls.UI
         private readonly Dictionary<Movement, Text> markers = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void Install() => Hud.Register<VersusHud>("Versus HUD", rules => rules.Round != RoundMode.None);
+        private static void Install() => Hud.Register<VersusHud>("Versus HUD", rules => rules.Round != RoundMode.None || Hud.World.SpacePractice);
 
         private void Awake()
         {
             font = NatureCalls.UI.HandwritingFont.Shared;
             palace = Map.MapRules.Current.Palace;
+            spacePrototype = Hud.World != null && Hud.World.SpacePractice;
             canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = palace ? RenderMode.ScreenSpaceCamera : RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = palace ? 140 : 40;
@@ -66,8 +68,8 @@ namespace NatureCalls.UI
             scaler.referenceResolution = new Vector2(1920, 1080);
             scaler.matchWidthOrHeight = 0.5f;
             root = (RectTransform)transform;
-            if (palace) { BuildBody(); return; }
-            bodyOnly = Map.MapRules.Current.Round == Map.RoundMode.Prison;
+            if (palace || spacePrototype) { BuildBody(); return; }
+            bodyOnly = MapRules.Current.Prison;
             if (bodyOnly) { BuildSignals(); BuildBody(); return; }
             BuildSignals();
             BuildTop();
@@ -200,7 +202,7 @@ namespace NatureCalls.UI
         {
             // Urge is shown as body organs, not numbers or "waves": an intestine filling top-down (bowel, with the
             // coming stool kind visible) and a bladder flask filling bottom-up.
-            var panel = Rect("Body", root, Vector2.zero, Vector2.zero, new Vector2(24, 24), new Vector2(372, palace ? 270 : 318));
+            var panel = Rect("Body", root, Vector2.zero, Vector2.zero, new Vector2(24, 24), new Vector2(372, palace || spacePrototype ? 270 : 318));
             var back = Panel(panel, new Color(Ink.r, Ink.g, Ink.b, .55f), RoundSprite()); back.type = Image.Type.Sliced;
             var gut = Rect("Intestine", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -12), new Vector2(206, 222));
             gut.gameObject.AddComponent<CanvasRenderer>(); // a code-built Graphic needs its renderer added explicitly
@@ -216,7 +218,7 @@ namespace NatureCalls.UI
             if (palace) bladderFill.fillAmount = 0;
             bladderLabel = Label(Rect("Bladder label", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(240, -200), new Vector2(112, 30)), 22, Paper, TextAnchor.MiddleCenter, FontStyle.Normal);
             bladderLabel.text = "尿意"; bowelLabel.text = "便意";
-            if (palace) return;
+            if (palace || spacePrototype) return;
             var compBack = Rect("Composure", panel, new Vector2(0, 0), new Vector2(0, 0), new Vector2(16, 14), new Vector2(340, 34));
             var cb = Panel(compBack, new Color(0, 0, 0, .55f), RoundSprite()); cb.type = Image.Type.Sliced;
             var compFill = Stretch("Fill", compBack); compFill.offsetMin = new Vector2(4, 4); compFill.offsetMax = new Vector2(-4, -4);
@@ -252,6 +254,13 @@ namespace NatureCalls.UI
 
         private void Update()
         {
+            if (spacePrototype)
+            {
+                var player = LocalPlayer();
+                canvas.enabled = player != null;
+                if (canvas.enabled) UpdateBody(player);
+                return;
+            }
             if (palace)
             {
                 var player = LocalPlayer();
@@ -305,10 +314,10 @@ namespace NatureCalls.UI
 
         private void UpdateBody(Movement me)
         {
-            var needs = palace && me != null ? me.GetComponent<PlayerNeeds>() : null;
+            var needs = (palace || spacePrototype) && me != null ? me.GetComponent<PlayerNeeds>() : null;
             var bladder = Mathf.Clamp01(needs != null ? needs.Bladder / NeedsRules.UrgencyMax : VersusHudFeed.Bladder(me));
             var bowel = Mathf.Clamp01(needs != null ? needs.Bowel / NeedsRules.UrgencyMax : VersusHudFeed.Bowel(me));
-            var endurance = palace ? 0 : Mathf.Clamp01(VersusHudFeed.Endurance(me));
+            var endurance = palace || spacePrototype ? 0 : Mathf.Clamp01(VersusHudFeed.Endurance(me));
             var alarm = Mathf.Max(endurance, Stage(bowel) == 3 ? .6f : 0f, !palace && VersusHudFeed.LostControl(me) ? 1f : 0f);
             intestine.Set(bowel, needs != null ? needs.NextStoolKind : VersusHudFeed.NextStool(me), VersusHudFeed.Speed(me), alarm);
             bladderFill.fillAmount = Mathf.Lerp(bladderFill.fillAmount, bladder, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 8f));
@@ -318,7 +327,7 @@ namespace NatureCalls.UI
             bladderRim.rectTransform.localScale = new Vector3(shake, shake, 1);
             bowelLabel.text = bowel >= .9f ? "便意！" : "便意";
             bladderLabel.text = bladder >= .9f ? "尿意！" : "尿意";
-            if (palace) return;
+            if (palace || spacePrototype) return;
             var composure = Mathf.Clamp01(VersusHudFeed.Composure(me));
             composureFill.fillAmount = composure;
             composureFill.color = Color.Lerp(new Color(.55f, .75f, .20f), new Color(.40f, .85f, .45f), composure);

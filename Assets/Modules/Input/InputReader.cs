@@ -26,6 +26,7 @@ namespace NatureCalls.Input
         internal Button Forward, Back, LeftFoot, RightFoot, Left, Right;
         internal bool Crouch, HoldUrine, HoldBowel, Jump, Toilet, Urinate, Interact, HoldInteraction;
         internal bool Use, HoldUse, Throw, Release, Exit, Pointer;
+        internal bool Ascend, Descend, ReleaseThrust, HoldThrow, ReleaseThrow;
         internal float Scroll;
     }
 
@@ -67,6 +68,9 @@ namespace NatureCalls.Input
                 Jump = jump.WasPressedThisFrame(), Toilet = toggle.WasPressedThisFrame(), Urinate = urinate.WasPressedThisFrame(),
                 Interact = interact.WasPressedThisFrame(), HoldInteraction = interact.IsPressed(),
                 Use = action.WasPressedThisFrame(), HoldUse = action.IsPressed(), Throw = throwRoll.WasPressedThisFrame(),
+                Ascend = jump.IsPressed(), ReleaseThrust = jump.WasReleasedThisFrame(),
+                Descend = keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true,
+                HoldThrow = throwRoll.IsPressed(), ReleaseThrow = throwRoll.WasReleasedThisFrame(),
                 Release = release.WasPressedThisFrame(), Exit = ExitHeld
             };
         }
