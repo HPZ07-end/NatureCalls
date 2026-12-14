@@ -184,6 +184,8 @@ namespace NatureCalls.Map
             shape.transform.SetParent(tool.transform, false);
             shape.transform.localScale = new Vector3(.16f, .22f, .16f);
             shape.transform.localRotation = Quaternion.Euler(90, 0, 0);
+            var hammerRenderer = hammer.GetComponentInChildren<Renderer>(true);
+            if (hammerRenderer != null) shape.GetComponent<Renderer>().sharedMaterial = hammerRenderer.sharedMaterial;
             Destroy(shape.GetComponent<Collider>());
             var collider = tool.AddComponent<SphereCollider>(); collider.radius = .23f;
             var item = tool.AddComponent<SpaceVacuum>(); item.PromptLabel = "拾取吸取装置"; item.PickupContainer = container;
