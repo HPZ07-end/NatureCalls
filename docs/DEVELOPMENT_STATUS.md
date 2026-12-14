@@ -1,14 +1,26 @@
 # 当前开发状态
 
-2026-12-14，`refactor/modules`，任务基线 `9334ee3`，公共分支 `origin/dev` 为 `75a02f6`，`origin/main` 为 `e43122a`。范围为 Stage 1 与获批 M1，语义变更见 [Glossary](../GLOSSARY.md) 的 PC-1 和 PC-6。尚未推送、合并或部署。
+## 2026-12-14 同步 #66 与 #67
 
-## 地图与运行时
+`refactor/modules` 从 `9ddfe95` 同步 `origin/dev` 的 `da28db1`，公共 `main` 为 `e43122a`。保留 #67 的 InputReader、BodyController、InteractionController 和 Hud 注册入口。#66 的太空原型仅在直接打开场景离线练习时使用独立运行时配置，保留零重力飞行、扶手、维修、投掷和需求显示。8 个脚本通过 Unity 移至 `Assets/Maps/Space`，脚本和元数据与 #66 逐一比对一致。冲突解决本身的 Semantic-Diff 为 none，#67 整体仍为 changed。
+
+Windows Unity 6000.3.26f1 Validate 通过。首轮专项 PlayMode 27/29，太空场景残留影响后续叠加加载的隔间与 HUD 测试。补充场景卸载后原组 29/29 通过，含虚拟键盘升降及悬停、Palace 操作和 Map3 HUD。完整 EditMode 90/90 通过。结果分别见 `Artifacts/20261214T090713Z-2b56f1-test-playmode` 与 `Artifacts/20261214T090838Z-e6c495-test-editmode`。Python 48/48 通过，仓库检查排除本机未跟踪的旧工作树后通过。未执行全量 PlayMode、跨设备联机、构建或部署。
+
+## #66 原型记录
+
+2026-12-12 太空本地测试原型（起点 `75a02f6`；公共 dev `75a02f6` 已 fetch）：用户要求试验空气储备、10 分钟倒计时与破洞维修；仅 `SpaceMapV2Prototype` 本地直接测试启用，不接入联机和正式结算。空气初值 100、每秒基础损耗 0.1、每处破洞额外损耗 0.5 为临时测试数值，维修停止额外漏气；时间到停止计时，不判胜负。macOS Unity 6000.3.26f1 相关 PlayMode 5/5 通过；真人画面、联机、正式结算和完整测试未执行。Semantic-Diff: changed（试验性提案，正式规则及权威术语须团队确认）。[提案](design/space-air-prototype.md)
+
+## #67 原分支验证记录
+
+2026-12-14，`refactor/modules`，任务基线 `9334ee3`，公共分支 `origin/dev` 为 `75a02f6`，`origin/main` 为 `e43122a`。范围为 Stage 1 与获批 M1，语义变更见 [Glossary](../GLOSSARY.md) 的 PC-1 和 PC-6。以下为同步 #66 之前的验证记录。
+
+### 地图与运行时
 
 - MapCatalog 按路径选取 MapRules。7 张目录地图、DressingRoom、Default 共 9 份配置均启用 Gait 和低头俯视。Palace 保持原衣物、完整如厕、供排水和专属对局。Map3 启用衣物、入座、自动擦拭并保留对抗与原管路。其他地图沿用简易如厕与原管路。
 - PlayerInput 分发 Intent。玩家预制体上的 6 个同步组件分别处理物品、门和设施、如厕、用水、步态、清洁。工具箱在建立物品索引前完成初始化。Match 选择对局规则，Hud 管理显示条件。模块接入和保留的兼容代码见[架构](ARCHITECTURE.md)、[复用指南](REUSE_GUIDE.md)和[名称对照](design/module-architecture.md#名称对照)。
 - Map1 双向风道、Map2 竖井与五步维修、Map3 携纸穿过接缝和入座排便有 PlayMode 回归。接缝测试使用步态位移后显式调用触发回调。没有做监狱玩法、地图改名或 Palace 美术与布局修改。基线 248 份脚本的 GUID 均保留。
 
-## 本地验证
+### 本地验证
 
 Unity 6000.3.26f1。以下目录均相对 `Artifacts/`，日期按 UTC 记录。
 

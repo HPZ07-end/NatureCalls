@@ -212,14 +212,14 @@ namespace NatureCalls.Player
         public float CleaningSpeedMultiplier => InEndurance ? 1.4f : 1f;
         public MovementModifier GetModifier(Movement player)
         {
-            if(Map.MapRules.Current.Palace)return new MovementModifier(1,0,false,false);
+            if (Map.MapRules.Current.Palace || GetComponent<Map.SpacePracticeNeeds>() != null) return new MovementModifier(1,0,false,false);
             float high = NeedsRules.Highest(Bladder, Bowel);
             return new MovementModifier((NeedsRules.BlocksRun(high) ? .8f : 1f) * (InEndurance ? 1.25f : 1f) * (ComfortBoostRemaining > 0 ? 1.2f : 1f), 0, false, NeedsRules.BlocksJump(high));
         }
         public bool AppliesTo(Movement player) => player == GetComponent<Movement>();
         public bool ModifyInput(Movement player, ref Vector2 input)
         {
-            if(Map.MapRules.Current.Palace)return false;
+            if (Map.MapRules.Current.Palace || GetComponent<Map.SpacePracticeNeeds>() != null) return false;
             bool changed = false;
             if (IsOutOfControl && lossTarget != null)
             {

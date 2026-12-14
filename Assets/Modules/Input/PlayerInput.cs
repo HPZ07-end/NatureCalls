@@ -18,6 +18,9 @@ namespace NatureCalls.Input
         private WaterController waterController;
         private ToiletingController toiletingController;
         private InputReader reader;
+        internal SpacePracticeNeeds SpacePractice { get; set; }
+        private float spaceThrowHeld;
+        private SpaceRepairItem spaceThrowItem;
         private readonly GaitControls controls = new();
         private Gait gait;
         private GaitControls.Hand carryingHand;
@@ -154,6 +157,11 @@ namespace NatureCalls.Input
                 !IsPointerOverUi())
             { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             bool accept = !CaptureMouse || (Application.isFocused && Captured);
+            if (SpacePractice != null)
+            {
+                bodyController.TickFlight(intent, accept, wasCaptured);
+                return;
+            }
             var keys = Vector2.zero;
             if (accept)
             {
@@ -213,6 +221,9 @@ namespace NatureCalls.Input
 
         private void CancelInput()
         {
+            spaceThrowItem = null;
+            spaceThrowHeld = 0f;
+            TickHeldInteraction(null, false, 0f);
             waterController.Cancel();
             CancelWipe();
             RestoreToiletCollision();
@@ -444,6 +455,14 @@ namespace NatureCalls.Input
         {
             if (needs != null && needs.Vomiting) return false;
             var carried = Item.FindCarriedBy(movement);
+            if (carried is SpaceRepairItem && SpacePractice != null && !Online)
+            {
+                var released = carried.Drop(movement, movement.ViewOrigin + movement.ViewRotation * Vector3.forward * .65f);
+                // Kinematic rest prevents overlap with the player or a wall from ejecting an item
+                // when it is released in zero gravity. Later throws can explicitly re-enable physics.
+                if (released) carried.ApplySharedRest(carried.transform.position, carried.transform.rotation);
+                return released;
+            }
             if (carried is IPlaceableItem placeable) return Online ? facilities.GetComponent<ItemSync>().RequestPlaceItem(carried) : placeable.Place(movement);
             return carried != null && (facilities != null && facilities.IsSpawned
                 ? facilities.GetComponent<ItemSync>().RequestThrow(carried, movement.transform.forward) : carried.Throw(movement, movement.transform.forward));

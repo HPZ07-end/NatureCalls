@@ -114,6 +114,19 @@ namespace NatureCalls.Player
         }
         public void Move(Vector2 direction, float deltaTime) => Move(direction, deltaTime, Speed);
 
+        /// <summary>Local practice flight with immediate stopping and ordinary character collision.</summary>
+        public void MoveZeroGravity(Vector2 direction, float vertical, float deltaTime)
+        {
+            if (!Controlled || !controller.enabled || IsTraversing || posture.IsResting || posture.IsSquatting || Immobile || GaitFalling) return;
+            LastMoveInput = direction;
+            LastInputMagnitude = direction.magnitude;
+            var velocity = transform.TransformDirection(new Vector3(direction.x, 0, direction.y)) + Vector3.up * vertical;
+            controller.Move(Vector3.ClampMagnitude(velocity, 1f) * Speed * deltaTime);
+            verticalSpeed = 0;
+            planarVelocity = Vector3.zero;
+            Airborne = !controller.isGrounded;
+        }
+
         internal void MoveStep(Vector3 displacement, float deltaTime)
         {
             if (deltaTime <= 0) return;
