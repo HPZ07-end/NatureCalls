@@ -17,6 +17,7 @@ namespace NatureCalls.Map
         private bool chestApplied;
         private bool armsApplied;
         private float strokePhase, strokeBlend;
+        private float incapacitatedBlend;
 #if UNITY_EDITOR
         public Vector3 DebugBodyUp { get; private set; }
         public Vector3 DebugHeadOffset { get; private set; }
@@ -55,7 +56,10 @@ namespace NatureCalls.Map
             var fallbackAnchor = body.InverseTransformPoint(transform.position + Vector3.up * Movement.StandingEyeHeight);
             var anchorBefore = head != null ? head.position : body.TransformPoint(fallbackAnchor);
             var bodyBefore = body.localPosition;
-            if (body != null) body.localRotation = bodyRest * Quaternion.Euler(lean.y * 9f, 0, -lean.x * 9f);
+            bool incapacitated = GetComponent<SpacePracticeNeeds>()?.Incapacitated == true;
+            incapacitatedBlend = Mathf.MoveTowards(incapacitatedBlend, incapacitated ? 1f : 0f, dt * .8f);
+            if (body != null) body.localRotation = bodyRest * Quaternion.Euler(lean.y * 9f + incapacitatedBlend * 12f, 0,
+                -lean.x * 9f + incapacitatedBlend * (22f + Mathf.Sin(Time.time * .8f) * 3f));
             var nextChest = PlayerAppearance.FindBone(animator, HumanBodyBones.Chest);
             if (nextChest != null)
             {

@@ -15,6 +15,191 @@ namespace NatureCalls.Editor
         private const string ScenePath = "Assets/Scenes/SpaceMapV2Prototype.unity";
         private const string ModelPath = "Assets/Art/SpaceMapV2/Models/Cabin_Normal.fbx";
 
+        public static void CreateSpaceOxygenStation()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            if (scene.GetRootGameObjects().Any(root => root.name == "Space oxygen station")) throw new InvalidOperationException("Oxygen station already exists.");
+            var metal = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/Metal-Brushed.mat");
+            var highlight = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/SpaceMapV2/AED/AED device yellow.mat");
+            if (metal == null || highlight == null) throw new InvalidOperationException("Station materials missing.");
+            var root = new GameObject("Space oxygen station").transform;
+            root.position = new Vector3(14.55f, 1.65f, -2.12f);
+            GameObject Part(string name, PrimitiveType type, Vector3 position, Vector3 scale, Material material)
+            {
+                var piece = GameObject.CreatePrimitive(type); piece.name = name; piece.transform.SetParent(root, false);
+                piece.transform.localPosition = position; piece.transform.localScale = scale;
+                piece.GetComponent<Renderer>().sharedMaterial = material;
+                return piece;
+            }
+            Part("Urine storage tank", PrimitiveType.Cylinder, new Vector3(-.5f, 0, 0), new Vector3(.75f, .85f, .75f), metal);
+            Part("Filter housing", PrimitiveType.Cube, new Vector3(.35f, -.1f, 0), new Vector3(.7f, 1.3f, .55f), metal);
+            Part("Connecting pipe", PrimitiveType.Cube, new Vector3(-.06f, .18f, 0), new Vector3(.35f, .12f, .12f), metal);
+            var button = Part("Production button", PrimitiveType.Cube, new Vector3(.35f, .15f, .31f), new Vector3(.32f, .28f, .08f), highlight);
+            var indicator = Part("Rotating process indicator", PrimitiveType.Cube, new Vector3(.35f, .52f, .31f), new Vector3(.22f, .05f, .04f), highlight);
+            UnityEngine.Object.DestroyImmediate(indicator.GetComponent<Collider>());
+            var station = root.gameObject.AddComponent<SpaceOxygenStation>(); station.Button = button.GetComponent<Collider>(); station.Indicator = indicator.transform;
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save oxygen station.");
+            Debug.Log("SPACE_OXYGEN_STATION_CREATED");
+        }
+
+        public static void ConfigureAedCabinetInteraction()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var cabinet = scene.GetRootGameObjects().Single(item => item.name == "AED wall cabinet");
+            if (cabinet.GetComponent<HingedContainer>() != null) throw new InvalidOperationException("AED cabinet already configured.");
+            var device = cabinet.transform.Find("AED device placeholder");
+            if (device == null) throw new InvalidOperationException("AED device missing.");
+            var red = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/SpaceMapV2/AED/AED cabinet red.mat");
+            var white = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/SpaceMapV2/AED/AED detail white.mat");
+            if (red == null || white == null) throw new InvalidOperationException("AED materials missing.");
+            var hinge = new GameObject("AED cabinet hinge").transform;
+            hinge.SetParent(cabinet.transform, false); hinge.localPosition = new Vector3(-.4f, 0, -.17f);
+            void Box(string name, Vector3 pos, Vector3 scale, Material material, bool collider)
+            {
+                var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                part.name = name; part.transform.SetParent(hinge, false);
+                part.transform.localPosition = pos; part.transform.localScale = scale;
+                part.GetComponent<Renderer>().sharedMaterial = material;
+                if (!collider) UnityEngine.Object.DestroyImmediate(part.GetComponent<Collider>());
+            }
+            Box("AED door", new Vector3(.4f, 0, 0), new Vector3(.8f, .9f, .05f), red, true);
+            Box("Door cross horizontal", new Vector3(.4f, 0, -.031f), new Vector3(.3f, .07f, .015f), white, false);
+            Box("Door cross vertical", new Vector3(.4f, 0, -.032f), new Vector3(.07f, .3f, .015f), white, false);
+            var shape = cabinet.AddComponent<BoxCollider>(); shape.size = new Vector3(.85f, .95f, .4f); shape.isTrigger = true;
+            var container = cabinet.AddComponent<HingedContainer>();
+            container.Shape = shape; container.Hinges = new[] { hinge }; container.OpenAngle = 95f; container.ReverseOpenDirection = true;
+            var target = device.gameObject.AddComponent<BoxCollider>(); target.center = new Vector3(0, .05f, 0); target.size = new Vector3(.55f, .62f, .18f);
+            var aed = device.gameObject.AddComponent<SpaceAED>(); aed.PickupContainer = container; aed.PromptLabel = "拾取 AED";
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save AED interaction scene.");
+            Debug.Log("SPACE_AED_INTERACTION_OK");
+        }
+
+        public static void CreateEmergencyAedCabinet()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            if (scene.GetRootGameObjects().Any(item => item.name == "AED wall cabinet")) throw new InvalidOperationException("AED cabinet already exists.");
+            const string folder = "Assets/Art/SpaceMapV2/AED";
+            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/Art/SpaceMapV2", "AED");
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) throw new InvalidOperationException("URP shader unavailable.");
+            Material Make(string name, Color color)
+            {
+                var path = folder + "/" + name + ".mat";
+                var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (existing != null) return existing;
+                var material = new Material(shader) { name = name, color = color };
+                AssetDatabase.CreateAsset(material, path);
+                return material;
+            }
+            var cabinetColor = Make("AED cabinet red", new Color(.8f, .08f, .06f));
+            var deviceColor = Make("AED device yellow", new Color(1f, .73f, .05f));
+            var light = Make("AED detail white", new Color(.95f, .95f, .92f));
+            var holder = new GameObject("AED wall cabinet").transform;
+            holder.SetPositionAndRotation(new Vector3(2.45f, 3.2f, 2.94f), Quaternion.identity);
+            void Box(Transform parent, string name, Vector3 position, Vector3 size, Material material)
+            {
+                var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                part.name = name; part.transform.SetParent(parent, false);
+                part.transform.localPosition = position; part.transform.localScale = size;
+                part.GetComponent<Renderer>().sharedMaterial = material;
+            }
+            Box(holder, "Back", new Vector3(0, 0, .12f), new Vector3(.8f, .9f, .06f), cabinetColor);
+            Box(holder, "Left side", new Vector3(-.37f, 0, 0), new Vector3(.06f, .9f, .3f), cabinetColor);
+            Box(holder, "Right side", new Vector3(.37f, 0, 0), new Vector3(.06f, .9f, .3f), cabinetColor);
+            Box(holder, "Top", new Vector3(0, .42f, 0), new Vector3(.8f, .06f, .3f), cabinetColor);
+            Box(holder, "Bottom", new Vector3(0, -.42f, 0), new Vector3(.8f, .06f, .3f), cabinetColor);
+            var device = new GameObject("AED device placeholder").transform; device.SetParent(holder, false);
+            device.localPosition = new Vector3(0, -.05f, -.02f);
+            Box(device, "Device body", Vector3.zero, new Vector3(.51f, .42f, .14f), deviceColor);
+            Box(device, "Handle left", new Vector3(-.14f, .255f, 0), new Vector3(.045f, .1f, .08f), deviceColor);
+            Box(device, "Handle right", new Vector3(.14f, .255f, 0), new Vector3(.045f, .1f, .08f), deviceColor);
+            Box(device, "Handle top", new Vector3(0, .30f, 0), new Vector3(.32f, .045f, .08f), deviceColor);
+            Box(device, "Cross horizontal", new Vector3(0, 0, -.076f), new Vector3(.24f, .06f, .015f), light);
+            Box(device, "Cross vertical", new Vector3(0, 0, -.077f), new Vector3(.06f, .24f, .015f), light);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save AED cabinet scene.");
+            AssetDatabase.SaveAssets();
+            Debug.Log("SPACE_AED_CABINET_CREATED");
+        }
+
+        public static void ResizeCabinetAndPlacePlateOutside()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var holder = scene.GetRootGameObjects().Single(item => item.name == "Engineering props preview");
+            var assembly = holder.GetComponentsInChildren<Transform>(true).Single(item => item.name == "Cabinet assembly 1.5x");
+            var plate = assembly.GetComponentsInChildren<SpaceRepairItem>(true).Single(item => item.name == "Steel plate");
+            var hammer = assembly.GetComponentsInChildren<SpaceRepairItem>(true).Single(item => item.name == "Hammer");
+            plate.transform.SetParent(holder.transform, true);
+            plate.PickupContainer = null;
+            assembly.localScale *= .75f;
+            hammer.transform.localScale /= .75f;
+            Physics.SyncTransforms();
+            var cabinet = assembly.GetComponentsInChildren<Transform>(true).Single(item => item.name == "Tool cabinet");
+            var cabinetRenderers = cabinet.GetComponentsInChildren<Renderer>(true);
+            var bounds = cabinetRenderers[0].bounds;
+            foreach (var renderer in cabinetRenderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
+            var plateBounds = plate.GetComponent<Collider>().bounds;
+            var offsets = new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back };
+            bool placed = false;
+            foreach (var direction in offsets)
+            {
+                float cabinetExtent = Mathf.Abs(direction.x) * bounds.extents.x + Mathf.Abs(direction.z) * bounds.extents.z;
+                float plateExtent = Mathf.Abs(direction.x) * plateBounds.extents.x + Mathf.Abs(direction.z) * plateBounds.extents.z;
+                var desiredCenter = bounds.center + direction * (cabinetExtent + plateExtent + .3f);
+                var position = plate.transform.position + desiredCenter - plateBounds.center;
+                if (!plate.CanRestAt(position, plate.transform.rotation)) continue;
+                plate.transform.position = position;
+                placed = true;
+                break;
+            }
+            if (!placed) throw new InvalidOperationException("No clear position for the steel plate next to the cabinet.");
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save V2 scene.");
+            Debug.Log("SPACE_CABINET_SMALL_PLATE_OUTSIDE_OK");
+        }
+
+        public static void IncreaseEngineeringPlateToTriple()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var roots = scene.GetRootGameObjects();
+            var holder = roots.Single(item => item.name == "Engineering props preview");
+            var plate = holder.GetComponentsInChildren<SpaceRepairItem>(true).Single(item => item.name == "Steel plate");
+            plate.transform.localScale *= 1.5f; // Previous pass made it twice the original size.
+            foreach (var repair in roots.SelectMany(root => root.GetComponentsInChildren<SpaceWallRepair>(true)))
+                repair.InstalledPatch.transform.localScale = Vector3.Scale(repair.InstalledPatch.transform.localScale, new Vector3(1f, 1.5f, 1.5f));
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save V2 scene.");
+            Debug.Log("SPACE_PLATE_TRIPLE_OK");
+        }
+
+        public static void EnlargeEngineeringCabinetAndPlate()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var roots = scene.GetRootGameObjects();
+            var holder = roots.Single(item => item.name == "Engineering props preview");
+            var assembly = holder.GetComponentsInChildren<Transform>(true).Single(item => item.name == "Cabinet assembly 1.5x");
+            var plate = assembly.GetComponentsInChildren<SpaceRepairItem>(true).Single(item => item.name == "Steel plate");
+            var hammer = assembly.GetComponentsInChildren<SpaceRepairItem>(true).Single(item => item.name == "Hammer");
+            var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/SpaceMapV2/Textures/A_Wall_Preview.mat");
+            if (material == null) throw new InvalidOperationException("Space metal texture material missing.");
+            assembly.localScale = Vector3.Scale(assembly.localScale, new Vector3(1.6f, 1.6f, 2f));
+            plate.transform.localScale *= 1.25f;
+            hammer.transform.localScale = Vector3.Scale(hammer.transform.localScale, new Vector3(1f / 1.6f, 1f / 1.6f, .5f));
+            foreach (var renderer in plate.GetComponentsInChildren<Renderer>(true)) renderer.sharedMaterial = material;
+            foreach (var repair in roots.SelectMany(root => root.GetComponentsInChildren<SpaceWallRepair>(true)))
+            {
+                var patch = repair.InstalledPatch;
+                if (patch == null) throw new InvalidOperationException("Missing wall patch: " + repair.name);
+                patch.transform.localScale = Vector3.Scale(patch.transform.localScale, new Vector3(1f, 1.35f, 1.35f));
+                patch.GetComponent<Renderer>().sharedMaterial = material;
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save V2 scene.");
+            Debug.Log("SPACE_CABINET_AND_PLATE_ENLARGED");
+        }
+
         public static void TextureShelterInteriorPlates()
         {
             const string folder = "Assets/Art/SpaceMapV2/Textures/ShelterInterior";

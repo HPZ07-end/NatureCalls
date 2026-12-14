@@ -11,6 +11,7 @@ namespace NatureCalls.Map
         public GameObject Broken;
         private string notice;
         private float noticeUntil;
+        public string Notice => Time.unscaledTime < noticeUntil ? notice : null;
         private void Update()
         {
             // One coordinator handles debug keys for the whole map.
@@ -32,18 +33,18 @@ namespace NatureCalls.Map
         {
             cabin = null;
             var repairs = FindObjectsByType<SpaceWallRepair>(FindObjectsSortMode.None);
-            if (repairs.Length != 3 || repairs.Any(item => item.Preview.Broken.activeInHierarchy) || repairs.Any(item => item.Plate == null || item.Plate.Stored)) return false;
+            if (!CanTriggerRandom()) return false;
             var selected = repairs[Random.Range(0, repairs.Length)];
             selected.Preview.SetBroken(true);
             cabin = selected.gameObject.name.Substring(0, 1);
             return true;
         }
-        private void ShowNotice(string text) { notice = text; noticeUntil = Time.unscaledTime + 5f; }
-        private void OnGUI()
+        public static bool CanTriggerRandom()
         {
-            if (gameObject.name == "C high wall preview" && !string.IsNullOrEmpty(notice) && Time.unscaledTime < noticeUntil)
-                GUI.Box(new Rect(Screen.width * .5f - 180, 30, 360, 30), notice);
+            var repairs = FindObjectsByType<SpaceWallRepair>(FindObjectsSortMode.None);
+            return repairs.Length == 3 && !repairs.Any(item => item.Preview == null || item.Preview.Broken.activeInHierarchy || item.Plate == null || item.Plate.Stored);
         }
+        private void ShowNotice(string text) { notice = text; noticeUntil = Time.unscaledTime + 5f; }
         public void SetBroken(bool value)
         {
             if (value) GetComponent<SpaceWallRepair>()?.ResetPatch();

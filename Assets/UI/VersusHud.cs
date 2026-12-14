@@ -231,6 +231,7 @@ namespace NatureCalls.UI
             if (palace) bladderFill.fillAmount = 0;
             bladderLabel = Label(Rect("Bladder label", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(240, -200), new Vector2(112, 30)), 22, Paper, TextAnchor.MiddleCenter, FontStyle.Normal);
             bladderLabel.text = "尿意"; bowelLabel.text = "便意";
+            if (spacePrototype) { bladderLabel.fontSize = 28; bowelLabel.fontSize = 28; }
             if (palace || spacePrototype) return;
             var compBack = Rect("Composure", panel, new Vector2(0, 0), new Vector2(0, 0), new Vector2(16, 14), new Vector2(340, 34));
             var cb = Panel(compBack, new Color(0, 0, 0, .55f), RoundSprite()); cb.type = Image.Type.Sliced;

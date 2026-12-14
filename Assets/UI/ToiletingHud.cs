@@ -47,6 +47,7 @@ namespace NatureCalls.UI
             var target = world != null && world.Camera != null ? world.Camera.Target : null;
             var input = target != null ? target.GetComponent<PlayerInput>() : null;
             if (input == null || input.PalaceTrial) { Hide(); return; }
+            if (world.OfflinePlayer != null && world.gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity") { Hide(); return; }
 
             var phase = input.Phase;
             var focusPrompt = input.FocusPrompt;

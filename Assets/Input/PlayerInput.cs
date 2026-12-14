@@ -81,6 +81,9 @@ namespace NatureCalls.Input
         private Vector3 initialLanding;
         private float requested = -1, cleanElapsed, nextCleanReport;
         private IHoldInteractable heldInteract;
+        public float SpaceRepairProgress => heldInteract is SpaceWallRepair wall && wall.HoldSeconds > 0 ? Mathf.Clamp01(heldInteractSeconds / wall.HoldSeconds) : 0f;
+        public bool SpaceThrowCharging => spaceThrowItem != null && spaceThrowHeld >= .25f;
+        public float SpaceThrowCharge => Mathf.Clamp01((spaceThrowHeld - .25f) / 1.25f);
         private float heldInteractSeconds;
         private bool heldInteractDone;
         private bool urineMode, seatedUrine;
@@ -160,6 +163,18 @@ namespace NatureCalls.Input
                 !IsPointerOverUi())
             { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             bool accept = !CaptureMouse || (Application.isFocused && Captured);
+            if (spacePractice && GetComponent<SpacePracticeNeeds>()?.Incapacitated == true)
+            {
+                Focus = null; FocusPrompt = "";
+                TickHeldInteraction(null, false, 0f);
+                if (accept)
+                {
+                    movement.Immobile = false;
+                    movement.Look(look.ReadValue<Vector2>());
+                    movement.Immobile = true;
+                }
+                return;
+            }
             var handrailFlight = spacePractice ? GetComponent<SpaceHandrailFlight>() : null;
             if (handrailFlight != null && (handrailFlight.Holding || handrailFlight.Flying))
             {
@@ -230,12 +245,14 @@ namespace NatureCalls.Input
                 if (interact.WasPressedThisFrame())
                 {
                     RefreshFocus();
-                    if (Focus is not IHoldInteractable) TryInteract();
+                    if (spacePractice && Focus is SpaceWallRepair repair && repair.CarryingPlate(movement)) repair.AlignPlate(Context());
+                    else if (Focus is not IHoldInteractable) TryInteract();
                     if (spacePractice && GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
                 }
                 var hold = Focus as IHoldInteractable;
                 TickHeldInteraction(hold, interact.IsPressed(), Time.deltaTime);
-                if (action.WasPressedThisFrame()) { RefreshFocus(); if (!(HeldItem is Wrench || HeldItem is Plunger)) TryAction(); }
+                if (spacePractice && HeldItem is SpaceVacuum vacuum && action.IsPressed()) vacuum.TrySuction(movement);
+                if (action.WasPressedThisFrame()) { RefreshFocus(); if (!(HeldItem is Wrench || HeldItem is Plunger || spacePractice && HeldItem is SpaceVacuum)) TryAction(); }
                 ContinueToolAction(action.IsPressed() && (HeldItem is Wrench || HeldItem is Plunger));
                 if (spacePractice && HeldItem is SpaceRepairItem spaceItem)
                 {
@@ -281,23 +298,6 @@ namespace NatureCalls.Input
                 }
                 else movement.Move(AcceptsWalking ? keys : Vector2.zero, Time.deltaTime);
             }
-        }
-
-        private void OnGUI()
-        {
-            if (Focus is SpaceWallRepair wall && movement != null && movement.Controlled)
-            {
-                var label = wall.Prompt(Context());
-                if (heldInteract == wall && heldInteractSeconds > 0f) label += "  " + Mathf.RoundToInt(Mathf.Clamp01(heldInteractSeconds / wall.HoldSeconds) * 100f) + "%";
-                GUI.Box(new Rect(Screen.width * .5f - 160f, Screen.height * .5f + 35f, 320f, 28f), label);
-            }
-            if (movement != null && movement.Controlled && gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity" && !Online && HeldItem is SpaceRepairItem)
-                GUI.Box(new Rect(Screen.width * .5f - 155f, Screen.height - 175f, 310f, 26f), "按 R 放下，长按 R 蓄力投掷");
-            if (spaceThrowItem == null || spaceThrowHeld < .25f) return;
-            var rect = new Rect(Screen.width * .5f - 100f, Screen.height - 135f, 200f, 22f);
-            GUI.Box(rect, "投掷蓄力 · 松开 R 投出");
-            GUI.Box(new Rect(rect.x, rect.y + 24f, 200f, 12f), "");
-            GUI.Box(new Rect(rect.x, rect.y + 24f, 200f * Mathf.Clamp01((spaceThrowHeld - .25f) / 1.25f), 12f), "");
         }
 
         private void TickHeldInteraction(IHoldInteractable hold, bool pressed, float deltaTime)
@@ -913,6 +913,7 @@ namespace NatureCalls.Input
         /// <summary>E performs the facility selected by the crosshair (first person) or by proximity (seated, squatting, crawling, aiming).</summary>
         public bool TryInteract()
         {
+            if (GetComponent<SpacePracticeNeeds>()?.Incapacitated == true) return false;
             if(PalaceRound.Current?.Ended==true)return false;
             if (movement.IsTraversing) return false;
             var resting=movement.GetComponent<FurniturePose>();
@@ -983,9 +984,22 @@ namespace NatureCalls.Input
         {
             if (needs != null && needs.Vomiting) return false;
             var carried = Item.FindCarriedBy(movement);
-            if (carried is SpaceRepairItem && gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity" && !Online)
+            if ((carried is SpaceRepairItem || carried is SpaceAED) && gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity" && !Online)
             {
-                var released = carried.Drop(movement, movement.ViewOrigin + movement.ViewRotation * Vector3.forward * .65f);
+                var heldVisual = carried.GetComponent<HeldItemVisual>();
+                var position = movement.ViewOrigin + movement.ViewRotation * new Vector3(.3f, -.3f, .65f);
+                var rotation = carried.transform.rotation;
+                if (heldVisual != null && heldVisual.TryGetSpaceDropPose(out var visualPosition, out var visualRotation))
+                {
+                    position = visualPosition; rotation = visualRotation;
+                }
+                if (carried is SpaceRepairItem spaceTool && !spaceTool.CanRestAt(position, rotation))
+                {
+                    GetComponent<SpacePracticeNeeds>()?.Notify("这里放不下工具，请调整位置");
+                    return false;
+                }
+                carried.transform.rotation = rotation;
+                var released = carried.Drop(movement, position);
                 // Kinematic rest prevents overlap with the player or a wall from ejecting an item
                 // when it is released in zero gravity. Later throws can explicitly re-enable physics.
                 if (released) carried.ApplySharedRest(carried.transform.position, carried.transform.rotation);

@@ -14,6 +14,7 @@ namespace NatureCalls.Map
         public Collider HitArea;
         public GameObject InstalledPatch;
         public float PlateRadius = 1.5f;
+        public bool PlateAligned { get; private set; }
         public float HoldSeconds => 3f;
         public override Vector3 AimPoint => HitArea.bounds.center;
         public override float Distance => 1.8f;
@@ -21,18 +22,24 @@ namespace NatureCalls.Map
             Preview != null && Preview.Broken.activeInHierarchy && HitArea != null &&
             Vector3.Distance(context.Player.ViewOrigin, HitArea.ClosestPoint(context.Player.ViewOrigin)) <= Distance;
         private bool HammerHeld(Movement player) => Item.FindCarriedBy(player) == Hammer;
-        private bool PlateReady() => Plate != null && !Plate.Stored && !Plate.IsPickedUp && Plate.gameObject.activeInHierarchy &&
-            Vector3.Distance(Plate.AimPoint, HitArea.bounds.center) <= PlateRadius;
-        public override string Prompt(InteractionContext context) => !HammerHeld(context.Player) ? "需要手持锤子" :
-            !PlateReady() ? "请先把钢板放在破洞附近" : "按住 E 维修（3 秒）";
+        public bool CarryingPlate(Movement player) => Plate != null && Plate.PickedUpBy == player && !PlateAligned;
+        public override string Prompt(InteractionContext context) => CarryingPlate(context.Player) ? "按 E 对准钢板位置" :
+            !PlateAligned ? "请拿钢板对准破洞" : !HammerHeld(context.Player) ? "钢板已对准，请拿锤子" : "按住 E 维修（3 秒）";
+        public bool AlignPlate(InteractionContext context)
+        {
+            if (!CanInteract(context) || !CarryingPlate(context.Player)) return false;
+            Plate.Store(HitArea.bounds.center);
+            PlateAligned = true;
+            if (InstalledPatch != null) InstalledPatch.SetActive(true);
+            return true;
+        }
         public override bool Perform(InteractionContext context)
         {
-            if (!CanInteract(context) || !HammerHeld(context.Player) || !PlateReady()) return false;
-            Plate.Store(HitArea.bounds.center);
+            if (!CanInteract(context) || !HammerHeld(context.Player) || !PlateAligned) return false;
             Preview.SetBroken(false);
             InstalledPatch.SetActive(true);
             return true;
         }
-        public void ResetPatch() { if (InstalledPatch != null) InstalledPatch.SetActive(false); }
+        public void ResetPatch() { PlateAligned = false; if (InstalledPatch != null) InstalledPatch.SetActive(false); }
     }
 }

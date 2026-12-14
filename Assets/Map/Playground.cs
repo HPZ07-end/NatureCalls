@@ -54,6 +54,8 @@ namespace NatureCalls.Map
                 OfflinePlayer.gameObject.AddComponent<SpacePracticeNeeds>();
                 OfflinePlayer.gameObject.AddComponent<SpaceDriftPose>();
                 gameObject.AddComponent<SpacePracticeRound>();
+                gameObject.AddComponent<SpacePracticeHud>();
+                SpaceVacuum.CreateNearTools();
                 return;
             }
             if (StartOffline && Match.Mode != MatchMode.Networked)
