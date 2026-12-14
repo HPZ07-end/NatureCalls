@@ -11,7 +11,7 @@ using UnityEngine.TestTools;
 
 namespace NatureCalls.Tests
 {
-    public sealed class SpaceEngineeringTests
+    public sealed class SpaceEngineeringTests : SpaceSceneTests
     {
         [UnityTest]
         public IEnumerator SteelPlateCollidesWithActualHandrail()

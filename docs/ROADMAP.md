@@ -82,3 +82,7 @@
 ## Palace 对局专项（2026-12-03 用户授权）
 
 本次仅在 Palace 实现已批准的 PalaceRound、实时地图、维修故障调度与 Observer，不推广为其他地图的新模式，也不推进 Stage 2/3 架构拆分。技术与验收见 [Palace 对局](PALACE_RUNTIME.md)。
+
+## 玩法模块化提案（2026-12-14 起草，待批准）
+
+用户提出步态贯穿所有地图、新增监狱地图、Palace 改名 Gallery 并合并现有 gallery，并要求按模块划分以便新地图复用。提案、模块清单与迁移顺序见 [玩法模块化提案](design/module-architecture.md)；其中的语义变化获批写入 GLOSSARY 前不实施。

@@ -10,7 +10,7 @@ using UnityEngine.TestTools;
 
 namespace NatureCalls.Tests
 {
-    public sealed class SpaceFurnitureLayoutTests
+    public sealed class SpaceFurnitureLayoutTests : SpaceSceneTests
     {
         [UnityTest]
         public IEnumerator FurnitureCountsAndMirrorsStayAwayFromDamagePoints()

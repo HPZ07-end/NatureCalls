@@ -12,7 +12,7 @@ using UnityEngine.TestTools;
 
 namespace NatureCalls.Tests
 {
-    public sealed class SpaceMirrorTests
+    public sealed class SpaceMirrorTests : SpaceSceneTests
     {
         [UnityTest]
         public IEnumerator SixMirrorsFaceTheirCabinsAndRender()

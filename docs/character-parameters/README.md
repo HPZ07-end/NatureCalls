@@ -10,7 +10,7 @@
 
 - 公共分支已记录 CharacterProfile（角色参数）方向：玩法能力来自运行时参数，模型负责外观；本地 Glossary 仍保留模型只影响外观的规则。本文提出三种配置，不覆盖既有语义差异。
 - 本次明确方向是小孩移动更快、瞄准更准；三种配置的具体数值及小孩与 Swift 的对应关系仍作为提案。
-- 本版“跑速”指正常 WASD 的常规移动速度，不额外增加冲刺键或体力系统。
+- 本版“跑速”指交替迈步时的常规移动速度，不额外增加冲刺键或体力系统。
 - 如厕速度以一次实际排泄的持续时间表达，不增加尿量或粪便质量等模拟单位。
 - 小便参数针对公共分支已记录的男性站立小便范围，不自行补充女性小便机制。
 
@@ -127,10 +127,10 @@
 
 ## 参考与语义记录
 
-- [Movement](../../Assets/Player/Movement.cs)：移动、爬行、跳跃和重力。
+- [Movement](../../Assets/Modules/Body/Movement.cs)：移动、爬行、跳跃和重力。
 - [Player Prefab](../../Assets/Prefabs/Characters/Player.prefab)：当前 Speed 为 3.5，JumpSpeed 为 6。
-- [NeedsRules](../../Assets/Core/NeedsRules.cs)：M1 如厕、准度、扰动与清洁基准。
-- [Accuracy](../../Assets/Core/Accuracy.cs)：按时间计算实际准度。
+- [NeedsRules](../../Assets/Core/Needs/NeedsRules.cs)：M1 如厕、准度、扰动与清洁基准。
+- [Accuracy](../../Assets/Core/Toileting/Accuracy.cs)：按时间计算实际准度。
 
 ```text
 Semantic-Diff: none

@@ -9,7 +9,7 @@ using UnityEngine.TestTools;
 
 namespace NatureCalls.Tests
 {
-    public sealed class SpaceWallDamagePreviewTests
+    public sealed class SpaceWallDamagePreviewTests : SpaceSceneTests
     {
         [UnityTest]
         public IEnumerator OnlyTheLocalWallSectionChangesState()

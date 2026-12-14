@@ -91,7 +91,7 @@ namespace NatureCalls.Tests
             var lobbyRoom = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Network/LobbyRoom.prefab");
             var network = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Network/Network.prefab");
             var prefabs = AssetDatabase.LoadAssetAtPath<NetworkPrefabsList>("Assets/DefaultNetworkPrefabs.asset");
-            var maps = AssetDatabase.LoadAssetAtPath<MapCatalog>("Assets/Map/MapCatalog.asset");
+            var maps = AssetDatabase.LoadAssetAtPath<MapCatalog>("Assets/Resources/MapCatalog.asset");
             Assert.That(lobbyRoom, Is.Not.Null);
             Assert.That(network, Is.Not.Null);
             Assert.That(prefabs.Contains(lobbyRoom), Is.True, "LobbyRoom must be a registered network prefab.");

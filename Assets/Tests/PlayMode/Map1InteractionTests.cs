@@ -113,9 +113,10 @@ namespace NatureCalls.Tests
             Place(route.TransformPoint(start), downward ? route.right : -route.right);
             bool crawled = false;
             var capsule = player.GetComponent<CharacterController>();
-            for (int step = 0; step < 330; step++)
+            var gait = new GaitDriver();
+            for (int step = 0; step < 700; step++)
             {
-                player.Move(Vector2.up, .02f);
+                gait.Move(player, player.transform.forward);
                 float along = route.InverseTransformPoint(player.transform.position).x;
                 if (along > .23f && along < 7.30f)
                 {
@@ -143,6 +144,7 @@ namespace NatureCalls.Tests
             var backup = rolls.Single(roll => roll.name == "Backup Roll");
             var supply = backup.transform.position;
             Place(new Vector3(supply.x, .015f, supply.z - .55f), Vector3.forward);
+            TestAim.AimAt(player, backup);
             Assert.That(input.TryInteract(), Is.True);
             Assert.That(input.HeldItem, Is.SameAs(backup));
 

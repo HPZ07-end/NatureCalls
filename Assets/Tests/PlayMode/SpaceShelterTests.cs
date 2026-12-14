@@ -11,7 +11,7 @@ using PlayerInput = NatureCalls.Input.PlayerInput;
 
 namespace NatureCalls.Tests
 {
-    public sealed class SpaceShelterTests
+    public sealed class SpaceShelterTests : SpaceSceneTests
     {
         [UnityTest]
         public IEnumerator DoorCanOpenAndPlayerCanEnterAndLeave()

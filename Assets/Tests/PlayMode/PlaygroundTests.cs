@@ -97,7 +97,7 @@ namespace NatureCalls.Tests
             while (session.Manager.LocalClient.PlayerObject == null && Time.time < deadline) yield return null;
             var playerObject = session.Manager.LocalClient.PlayerObject;
             Assert.That(playerObject, Is.Not.Null);
-            var avatar = playerObject.GetComponent<NatureCalls.Network.FacilitySync>();
+            var avatar = playerObject.GetComponent<NatureCalls.Network.DoorSync>();
             var player = playerObject.GetComponent<Movement>();
             var controller = playerObject.GetComponent<CharacterController>();
             var doors = Object.FindObjectsByType<StallDoor>(FindObjectsSortMode.None);
@@ -121,7 +121,7 @@ namespace NatureCalls.Tests
             controller.enabled = false;
             player.transform.position = rolls[0].transform.position + Vector3.back * .4f;
             controller.enabled = true;
-            Assert.That(avatar.RequestPickup(rolls[0]), Is.True);
+            Assert.That(avatar.GetComponent<NatureCalls.Network.ItemSync>().RequestPickup(rolls[0]), Is.True);
             deadline = Time.time + 2;
             while (!rolls[0].IsPickedUp && Time.time < deadline) yield return null;
             Assert.That(rolls[0].PickedUpBy, Is.EqualTo(player));
@@ -129,7 +129,7 @@ namespace NatureCalls.Tests
                 .Any(index => NatureCalls.Network.Facilities.Current.SharedItems[index].Mode == 1 && NatureCalls.Network.Facilities.Current.SharedItems[index].Carrier == avatar.OwnerClientId), Is.True);
             Assert.That(rolls[0].GetComponentsInChildren<Renderer>(true).All(renderer => !renderer.enabled), Is.True);
 
-            Assert.That(avatar.RequestThrow(rolls[0], player.transform.forward), Is.True);
+            Assert.That(avatar.GetComponent<NatureCalls.Network.ItemSync>().RequestThrow(rolls[0], player.transform.forward), Is.True);
             deadline = Time.time + 2;
             while (rolls[0].IsPickedUp && Time.time < deadline) yield return null;
             Assert.That(rolls[0].IsPickedUp, Is.False);
@@ -371,7 +371,7 @@ namespace NatureCalls.Tests
             Assert.That(session.StartDirect(true), Is.True);
             float deadline = Time.time + 5;
             while (session.Manager.LocalClient.PlayerObject == null && Time.time < deadline) yield return null;
-            var avatar = session.Manager.LocalClient.PlayerObject.GetComponent<NatureCalls.Network.FacilitySync>();
+            var avatar = session.Manager.LocalClient.PlayerObject.GetComponent<NatureCalls.Network.DoorSync>();
             var player = avatar.GetComponent<Movement>();
             var toilet = FindToilet();
             player.GetComponent<NatureCalls.Input.PlayerInput>().enabled = true;

@@ -19,12 +19,23 @@ namespace NatureCalls.Tests
         [UnityTest] public IEnumerator Map2Bowl() => Shoot("Assets/Scenes/Map2.unity", "map2");
         [UnityTest] public IEnumerator Map3Bowl() => Shoot("Assets/Scenes/Map3.unity", "map3");
 
-        private static IEnumerator Shoot(string path, string tag)
+        private Scene scene;
+        private Playground world;
+
+        [UnityTearDown]
+        public IEnumerator Unload()
+        {
+            if (world != null) world.StopPractice();
+            Match.End();
+            if (scene.IsValid() && scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
+        }
+
+        private IEnumerator Shoot(string path, string tag)
         {
             yield return SceneManager.LoadSceneAsync(path, LoadSceneMode.Additive);
             yield return null;
-            var scene = SceneManager.GetSceneByPath(path);
-            var world = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Playground>(true)).First();
+            scene = SceneManager.GetSceneByPath(path);
+            world = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Playground>(true)).First();
             var toilet = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Toilet>(true))
                 .OrderBy(t => t.name.Contains("_M_") ? 1 : 0) // Map3: prefer the walkable N segment over its mirrored twin
                 .First(t => t.gameObject.activeInHierarchy && (t.GetComponentInParent<StallDoor>() == null || t.GetComponentInParent<StallDoor>().State != StallDoorState.Locked));
@@ -44,9 +55,30 @@ namespace NatureCalls.Tests
             var stand = toilet.TargetCenter + facing * NatureCalls.Core.NeedsRules.ButtOffset; stand.y = toilet.transform.position.y;
             var controller = player.GetComponent<CharacterController>(); controller.enabled = false;
             player.transform.SetPositionAndRotation(stand, Quaternion.LookRotation(facing)); controller.enabled = true; Physics.SyncTransforms();
-            Assert.That(input.TryToilet(), Is.True, tag + " squat");
-            Assert.That(input.CurrentToilet, Is.SameAs(toilet), tag + " squats on this toilet");
-            for (int i = 0; i < 6; i++) { input.Shuffle(new Vector2(0, -1), .05f); yield return null; } // a little back, toward the tank
+            bool full = MapRules.Current.Full;
+            if (full)
+            {
+                player.GetComponent<PlayerNeeds>().BeginRound(0);
+                input.CaptureMouse = false;
+                input.enabled = true;
+                controller.enabled = false;
+                var front = center + facing * .7f;
+                front.y = toilet.Anchor.position.y;
+                player.transform.position = front;
+                player.LookAt(center);
+                controller.enabled = true;
+                Physics.SyncTransforms();
+                Assert.That(input.TryToilet(), Is.True, tag + " sit");
+                player.GetComponent<PlayerAppearance>().LowerPants();
+                yield return new WaitForSeconds(.9f);
+                Assert.That(toilet.SeatReady, Is.True);
+            }
+            else
+            {
+                Assert.That(input.TryToilet(), Is.True, tag + " squat");
+                Assert.That(input.CurrentToilet, Is.SameAs(toilet), tag + " squats on this toilet");
+                for (int i = 0; i < 6; i++) { input.Shuffle(new Vector2(0, -1), .05f); yield return null; } // a little back, toward the tank
+            }
             player.SetPitch(70);
             PlayerInput.ReleaseScale = 1f;
             try
@@ -55,13 +87,16 @@ namespace NatureCalls.Tests
                 for (float t = 0; t < 1.2f; t += Time.deltaTime) yield return null;
                 world.Camera.UpdateTargets();
                 Render(world.Camera.Output, $"straddle-{tag}.png");
-                Assert.That(input.LastDropInBowl, Is.True, tag + ": straddling toward the tank still goes into the bowl.");
+                if (full)
+                {
+                    yield return new WaitForSeconds(PlayerInput.BowelSeconds);
+                    Assert.That(input.IsToileting, Is.False);
+                    Assert.That(toilet.BowlStools, Is.GreaterThan(2));
+                }
+                else Assert.That(input.LastDropInBowl, Is.True, tag + ": straddling toward the tank still goes into the bowl.");
                 Debug.Log($"BOWL_DIAG|{tag}|straddle|player={player.transform.position}|landing={input.LastDropPoint}|inBowl={input.LastDropInBowl}|eye={world.Camera.Eye.position}|gaze={world.Camera.Gaze}");
             }
             finally { PlayerInput.ReleaseScale = 0f; }
-            world.StopPractice();
-            Match.End(); // loading a map starts an offline versus round; do not leak it into later fixtures
-            yield return SceneManager.UnloadSceneAsync(scene);
         }
 
         private static void Render(Vector3 from, Vector3 at, string name)

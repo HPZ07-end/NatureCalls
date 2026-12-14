@@ -12,7 +12,7 @@ Assets/Prefabs/Characters/Player.prefab
 ├─ PlayerInput
 ├─ PlayerAppearance（引用 Assets/Player/OutfitCatalog.asset）
 ├─ PlayerNeeds
-├─ NetworkObject / NetworkTransform / Network.Avatar / AvatarAppearance / NeedsSync / FacilitySync（DressingRoomPlayer 变体中移除）
+├─ NetworkObject / NetworkTransform / Network.Avatar / AvatarAppearance / NeedsSync / ItemSync / DoorSync / ToiletingSync / WaterSync / GaitSync / CleaningSync（DressingRoomPlayer 变体中移除）
 └─ Body
    ├─ Characters-Male（Humanoid）
    └─ Characters-Female（Humanoid）
@@ -63,16 +63,17 @@ Animator 读取玩家的平面位移、落地状态和 `Posture`，播放原地�
 
 ```text
 Assets/Prefabs/Characters/Player.prefab
-Assets/Player/Movement.cs
-Assets/Player/Posture.cs
-Assets/Player/PlayerAppearance.cs
+Assets/Modules/Body/Movement.cs
+Assets/Modules/Body/Posture.cs
+Assets/Modules/Body/PlayerAppearance.cs
 ```
 
 多人模块维护：
 
 ```text
-Assets/Network/
-Assets/Input/
+Assets/Modules/Sync/
+Assets/Modules/Session/
+Assets/Modules/Input/
 Assets/DefaultNetworkPrefabs.asset
 ```
 
@@ -80,9 +81,9 @@ DressingRoom 与换装维护：
 
 ```text
 Assets/Prefabs/Characters/DressingRoomPlayer.prefab
-Assets/Player/PlayerOutfitController.cs
-Assets/Player/OutfitCatalog.cs / OutfitCatalog.asset
-Assets/Player/LocalProfile.cs
+Assets/Modules/Lobby/PlayerOutfitController.cs
+Assets/Modules/Lobby/OutfitCatalog.cs / Assets/Player/OutfitCatalog.asset
+Assets/Modules/Lobby/LocalProfile.cs
 Assets/Scenes/DressingRoom.unity
 ```
 
@@ -90,9 +91,9 @@ Lobby 模块维护：
 
 ```text
 Assets/UI/Lobby/
-Assets/Network/LobbyRoom.cs
+Assets/Modules/Session/LobbyRoom.cs
 Assets/Prefabs/Network/
-Assets/Map/MapCatalog.cs / MapCatalog.asset、Assets/Map/Match.cs
+Assets/Map/MapCatalog.cs / Assets/Resources/MapCatalog.asset、Assets/Modules/GameFlow/Match.cs
 Assets/Editor/LobbyFlowBuilder.cs
 ```
 
