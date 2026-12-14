@@ -7,6 +7,8 @@ namespace NatureCalls.Facility
     {
         public Transform[] Hinges;
         public Collider Shape;
+        public float OpenAngle = 105f;
+        public bool ReverseOpenDirection;
         public bool IsOpen {get;private set;}
         public int SharedEntryCount=>1;
         // The coarse body collider must not intercept clicks on contents after opening.
@@ -46,7 +48,7 @@ namespace NatureCalls.Facility
         private void Update()
         {
             for(int i=0;i<Hinges.Length;i++)Hinges[i].localRotation=Quaternion.RotateTowards(Hinges[i].localRotation,
-                Quaternion.Euler(0,IsOpen ? (i==0 ? -105 : 105) : 0,0),260*Time.deltaTime);
+                Quaternion.Euler(0,IsOpen ? (i==0 ? -OpenAngle : OpenAngle) * (ReverseOpenDirection ? -1 : 1) : 0,0),260*Time.deltaTime);
         }
         public SharedFacilityValue ReadShared(int index)=>new((ushort)(IsOpen?1:0));
         public void ApplyShared(int index,SharedFacilityValue v)=>IsOpen=v.State!=0;

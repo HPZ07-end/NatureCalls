@@ -161,7 +161,8 @@ namespace NatureCalls.Player
             speed = Mathf.Lerp(speed, Mathf.Min(movement.Speed, targetSpeed), 1 - Mathf.Exp(-18 * dt));
             var animator = ActiveAnimator;
             bool palaceLocal = input != null && input.PalaceTrial && movement.Controlled;
-            animator.SetFloat(SpeedParameter, palaceLocal ? 0f : speed / movement.Speed);
+            bool spacePractice = GetComponent<Map.SpaceDriftPose>() != null;
+            animator.SetFloat(SpeedParameter, palaceLocal || spacePractice ? 0f : speed / movement.Speed);
             animator.SetBool(GroundedParameter, !airborne);
             animator.SetBool(SquattingParameter, squatting);
             animator.SetBool(CrawlingParameter, posture.IsCrawling);

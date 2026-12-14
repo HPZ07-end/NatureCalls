@@ -15,6 +15,8 @@ namespace NatureCalls.Input
     public sealed partial class PlayerInput : MonoBehaviour
     {
         private InputAction move, look, jump, toggle, urinate, interact, action, throwRoll, release;
+        private float spaceThrowHeld;
+        private SpaceRepairItem spaceThrowItem;
         private readonly PalaceControls palace = new();
         private PalaceGait gait;
         private PalaceControls.Hand carryingHand;
@@ -113,6 +115,7 @@ namespace NatureCalls.Input
         private void OnEnable() { move?.Enable(); look?.Enable(); jump?.Enable(); toggle?.Enable(); urinate?.Enable(); interact?.Enable(); action?.Enable(); throwRoll?.Enable(); release?.Enable(); }
         private void OnDisable()
         {
+            spaceThrowItem = null; spaceThrowHeld = 0f;
             move?.Disable(); look?.Disable(); jump?.Disable(); toggle?.Disable(); urinate?.Disable(); interact?.Disable(); action?.Disable(); throwRoll?.Disable(); release?.Disable();
             CancelPalaceInput();
             CancelCleaning();
@@ -126,9 +129,10 @@ namespace NatureCalls.Input
             Phase = Stage.Aiming; if (needs != null) needs.Aiming = true; FinishToileting();
         }
         public static void Unlock() { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
-        private void OnApplicationFocus(bool focused) { if (!focused) { CancelPalaceInput(); Unlock(); } }
+        private void OnApplicationFocus(bool focused) { if (!focused) { spaceThrowItem = null; spaceThrowHeld = 0f; CancelPalaceInput(); Unlock(); } }
         private void Update()
         {
+            bool spacePractice = gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity" && !Online;
             if (PalaceRound.Current?.Ended == true) { CancelPalaceInput(); return; }
             if (requested >= 0 && Time.time > requested + 2) requested = -1;
             RefreshAimPhase();
@@ -156,6 +160,19 @@ namespace NatureCalls.Input
                 !IsPointerOverUi())
             { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             bool accept = !CaptureMouse || (Application.isFocused && Captured);
+            var handrailFlight = spacePractice ? GetComponent<SpaceHandrailFlight>() : null;
+            if (handrailFlight != null && (handrailFlight.Holding || handrailFlight.Flying))
+            {
+                if (accept && handrailFlight.Holding)
+                {
+                    movement.Look(look.ReadValue<Vector2>());
+                    if (interact.WasPressedThisFrame()) handrailFlight.Cancel();
+                    else if (jump.IsPressed()) handrailFlight.ChargeFor(Time.deltaTime);
+                    else if (jump.WasReleasedThisFrame()) handrailFlight.Launch();
+                }
+                if (handrailFlight.Flying) handrailFlight.Advance(Time.deltaTime);
+                return;
+            }
             var keys = Vector2.zero;
             if (accept)
             {
@@ -207,24 +224,36 @@ namespace NatureCalls.Input
                     movement.transform.Rotate(Vector3.up, delta.x * movement.Sensitivity, Space.World);
                     movement.SetPitch(movement.Pitch - delta.y * movement.Sensitivity);
                 }
-                if (jump.WasPressedThisFrame() && !IsToileting) movement.Jump();
-                if (toggle.WasPressedThisFrame()) TryToilet();
-                if (urinate.WasPressedThisFrame()) TryUrinate();
+                if (!spacePractice && jump.WasPressedThisFrame() && !IsToileting) movement.Jump();
+                if (toggle.WasPressedThisFrame()) { if (spacePractice) GetComponent<SpacePracticeNeeds>()?.Relieve(false); else TryToilet(); }
+                if (urinate.WasPressedThisFrame()) { if (spacePractice) GetComponent<SpacePracticeNeeds>()?.Relieve(true); else TryUrinate(); }
                 if (interact.WasPressedThisFrame())
                 {
                     RefreshFocus();
                     if (Focus is not IHoldInteractable) TryInteract();
+                    if (spacePractice && GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
                 }
                 var hold = Focus as IHoldInteractable;
-                if (interact.IsPressed() && hold != null)
-                {
-                    if (heldInteract != hold) { heldInteract = hold; heldInteractSeconds = 0; heldInteractDone = false; }
-                    if (!heldInteractDone) { heldInteractSeconds += Time.deltaTime; if (heldInteractSeconds >= hold.HoldSeconds) { heldInteractDone = Focus.Perform(Context()); } }
-                }
-                else { heldInteract = null; heldInteractSeconds = 0; heldInteractDone = false; }
+                TickHeldInteraction(hold, interact.IsPressed(), Time.deltaTime);
                 if (action.WasPressedThisFrame()) { RefreshFocus(); if (!(HeldItem is Wrench || HeldItem is Plunger)) TryAction(); }
                 ContinueToolAction(action.IsPressed() && (HeldItem is Wrench || HeldItem is Plunger));
-                if (throwRoll.WasPressedThisFrame()) TryThrowCarriedItem();
+                if (spacePractice && HeldItem is SpaceRepairItem spaceItem)
+                {
+                    if (throwRoll.WasPressedThisFrame()) { spaceThrowItem = spaceItem; spaceThrowHeld = 0f; }
+                    if (spaceThrowItem == spaceItem && throwRoll.IsPressed()) spaceThrowHeld += Time.deltaTime;
+                    if (spaceThrowItem == spaceItem && throwRoll.WasReleasedThisFrame())
+                    {
+                        if (spaceThrowHeld < .25f) TryThrowCarriedItem();
+                        else spaceItem.LaunchInZeroGravity(movement, movement.ViewOrigin + movement.ViewRotation * Vector3.forward * .8f,
+                            movement.ViewRotation * Vector3.forward, Mathf.Clamp01((spaceThrowHeld - .25f) / 1.25f));
+                        spaceThrowItem = null; spaceThrowHeld = 0f;
+                    }
+                }
+                else
+                {
+                    spaceThrowItem = null; spaceThrowHeld = 0f;
+                    if (throwRoll.WasPressedThisFrame()) TryThrowCarriedItem();
+                }
             }
             else
             {
@@ -241,7 +270,44 @@ namespace NatureCalls.Input
             if (Phase == Stage.Cleaning) ContinueCleaning(accept && action.IsPressed(), Time.deltaTime);
             // While toileting the body is placed by Shuffle (it may straddle the toilet); a zero Move would still let
             // the CharacterController push it back out of the toilet's collider, which felt like WASD being stuck.
-            if (!IsToileting) movement.Move(AcceptsWalking ? keys : Vector2.zero, Time.deltaTime);
+            if (!IsToileting)
+            {
+                if (spacePractice)
+                {
+                    var keyboard = Keyboard.current;
+                    float vertical = accept ? (jump.IsPressed() ? 1f : 0f) -
+                        (keyboard != null && (keyboard.leftShiftKey.isPressed || keyboard.rightShiftKey.isPressed) ? 1f : 0f) : 0f;
+                    movement.MoveZeroGravity(AcceptsWalking ? keys : Vector2.zero, vertical, Time.deltaTime);
+                }
+                else movement.Move(AcceptsWalking ? keys : Vector2.zero, Time.deltaTime);
+            }
+        }
+
+        private void OnGUI()
+        {
+            if (Focus is SpaceWallRepair wall && movement != null && movement.Controlled)
+            {
+                var label = wall.Prompt(Context());
+                if (heldInteract == wall && heldInteractSeconds > 0f) label += "  " + Mathf.RoundToInt(Mathf.Clamp01(heldInteractSeconds / wall.HoldSeconds) * 100f) + "%";
+                GUI.Box(new Rect(Screen.width * .5f - 160f, Screen.height * .5f + 35f, 320f, 28f), label);
+            }
+            if (movement != null && movement.Controlled && gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity" && !Online && HeldItem is SpaceRepairItem)
+                GUI.Box(new Rect(Screen.width * .5f - 155f, Screen.height - 175f, 310f, 26f), "按 R 放下，长按 R 蓄力投掷");
+            if (spaceThrowItem == null || spaceThrowHeld < .25f) return;
+            var rect = new Rect(Screen.width * .5f - 100f, Screen.height - 135f, 200f, 22f);
+            GUI.Box(rect, "投掷蓄力 · 松开 R 投出");
+            GUI.Box(new Rect(rect.x, rect.y + 24f, 200f, 12f), "");
+            GUI.Box(new Rect(rect.x, rect.y + 24f, 200f * Mathf.Clamp01((spaceThrowHeld - .25f) / 1.25f), 12f), "");
+        }
+
+        private void TickHeldInteraction(IHoldInteractable hold, bool pressed, float deltaTime)
+        {
+            if (pressed && hold != null)
+            {
+                if (heldInteract != hold) { heldInteract = hold; heldInteractSeconds = 0; heldInteractDone = false; }
+                if (!heldInteractDone) { heldInteractSeconds += deltaTime; if (heldInteractSeconds >= hold.HoldSeconds) heldInteractDone = Focus.Perform(Context()); }
+            }
+            else { heldInteract = null; heldInteractSeconds = 0; heldInteractDone = false; }
         }
 
         private void CancelPalaceInput()
@@ -917,6 +983,14 @@ namespace NatureCalls.Input
         {
             if (needs != null && needs.Vomiting) return false;
             var carried = Item.FindCarriedBy(movement);
+            if (carried is SpaceRepairItem && gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity" && !Online)
+            {
+                var released = carried.Drop(movement, movement.ViewOrigin + movement.ViewRotation * Vector3.forward * .65f);
+                // Kinematic rest prevents overlap with the player or a wall from ejecting an item
+                // when it is released in zero gravity. Later throws can explicitly re-enable physics.
+                if (released) carried.ApplySharedRest(carried.transform.position, carried.transform.rotation);
+                return released;
+            }
             if (carried is IPlaceableItem placeable) return Online ? facilities.RequestPlaceItem(carried) : placeable.Place(movement);
             return carried != null && (facilities != null && facilities.IsSpawned
                 ? facilities.RequestThrow(carried, movement.transform.forward) : carried.Throw(movement, movement.transform.forward));

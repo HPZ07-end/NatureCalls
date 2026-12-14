@@ -12,6 +12,8 @@ namespace NatureCalls.Facility
         public BoxCollider Panel;
         public float OpenAngle = 90;
         public bool InitiallyOpen;
+        [Tooltip("Keep the panel solid while open when its full motion should block players.")]
+        public bool SolidWhenOpen;
         public bool IsOpen { get; private set; }
         public int SharedEntryCount => 1;
         public IEnumerable<IInteractable> Interactables { get { yield return this; } }
@@ -54,7 +56,7 @@ namespace NatureCalls.Facility
             // Leaf is a dedicated hinge pivot: identity is its authored closed pose.
             if (Map.PalaceRound.Current == null) ApplyRotation();
             // Match StallDoor: an open leaf remains a ray target without narrowing the passage.
-            Panel.isTrigger = value;
+            Panel.isTrigger = value && !SolidWhenOpen;
             Physics.SyncTransforms();
         }
 

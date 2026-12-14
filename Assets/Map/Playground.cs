@@ -20,6 +20,7 @@ namespace NatureCalls.Map
         [Tooltip("Start the standard offline round when this scene is opened directly.")]
         [SerializeField] private bool startOfflineRoundOnDirectPlay;
         public Movement OfflinePlayer { get; private set; }
+        private bool SpacePractice => gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity" && StartOffline && Match.Mode != MatchMode.Networked;
         // A networked match spawns its players through the Lobby room instead.
 
         private void Awake()
@@ -45,6 +46,16 @@ namespace NatureCalls.Map
         private void Start()
         {
             if (RuntimeMode.Dedicated) return;
+            if (SpacePractice)
+            {
+                // Local prototype: keep the shared player and interactions without starting a versus round.
+                Match.End();
+                Practice();
+                OfflinePlayer.gameObject.AddComponent<SpacePracticeNeeds>();
+                OfflinePlayer.gameObject.AddComponent<SpaceDriftPose>();
+                gameObject.AddComponent<SpacePracticeRound>();
+                return;
+            }
             if (StartOffline && Match.Mode != MatchMode.Networked)
             {
                 if (startOfflineRoundOnDirectPlay) Match.BeginOfflineInCurrentScene();
@@ -60,6 +71,7 @@ namespace NatureCalls.Map
         }
         private void Update()
         {
+            if (SpacePractice) return;
             var needs = Match.Mode == MatchMode.Offline && OfflinePlayer != null ? OfflinePlayer.GetComponent<PlayerNeeds>() : null;
             if (PalaceRound.Current==null && Match.Mode == MatchMode.Offline) Match.SetTidiness(MatchRules.Tidiness(DirtField.Total()));
             Match.TickOfflineRound();
