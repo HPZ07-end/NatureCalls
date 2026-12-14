@@ -30,6 +30,7 @@ namespace NatureCalls.UI
 
         private Playground world;
         private bool palace;
+        private bool bodyOnly; // maps whose own HUD owns the top and end screens (Prison)
         private Canvas canvas;
         private Font font;
         private RectTransform root;
@@ -66,6 +67,8 @@ namespace NatureCalls.UI
             scaler.matchWidthOrHeight = 0.5f;
             root = (RectTransform)transform;
             if (palace) { BuildBody(); return; }
+            bodyOnly = Map.MapRules.Current.Round == Map.RoundMode.Prison;
+            if (bodyOnly) { BuildSignals(); BuildBody(); return; }
             BuildSignals();
             BuildTop();
             BuildBody();
@@ -262,9 +265,10 @@ namespace NatureCalls.UI
             }
             var phase = MatchContext.Phase;
             var versus = phase != MatchPhase.None;
-            canvas.enabled = versus;
-            if (!versus) { lastPhase = phase; return; }
+            canvas.enabled = versus && (!bodyOnly || phase == MatchPhase.Playing);
+            if (!canvas.enabled) { lastPhase = phase; return; }
             var me = LocalPlayer();
+            if (bodyOnly) { UpdateBody(me); UpdateSignals(me); lastPhase = phase; return; }
             UpdateTop(me);
             UpdateBody(me);
             UpdateSignals(me);

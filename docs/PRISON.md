@@ -23,7 +23,7 @@
 
 从第三次有效交替起步开始比较。超过两项容错时，相对差超过阈值的部分乘 40、难度和环境、体型倍率，每步最多 30。湿地和推车分别乘 1.5。
 
-Match 通过 PrisonRules 驱动 Prison。服务器通过玩家 PrisonSync 校验 E 和持续 F 请求。Facilities 发布 ISharedState，碎石随 SharedMesses，马桶和地漏接入 PlumbingNetwork。ProgressPoint 复用计次与破口切换。PrisonHud 从只读 PrisonModel 取数据。生成器同步目录、构建列表、坑位与玩家预制体，保留已有 Prison Settings。
+Match 通过 PrisonRules 驱动 Prison。服务器通过玩家 PrisonSync 校验 E 和持续 F 请求。Facilities 发布 ISharedState，碎石随 SharedMesses，马桶和地漏接入 PlumbingNetwork。ProgressPoint 复用计次与破口切换。PrisonHud 从只读 PrisonModel 取数据，负责警戒、点名、时间、越狱进度和结算卡；监狱里 VersusHud 只保留身体面板和边缘信号（布局见 [设计文档 HUD 节](design/prison.md#hud)）。生成器同步目录、构建列表、坑位与玩家预制体，保留已有 Prison Settings。
 
 ## 重建美术
 

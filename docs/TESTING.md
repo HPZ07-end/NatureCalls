@@ -8,7 +8,7 @@ python3 scripts/unity.py test-playmode --test-filter Prison
 python3 scripts/multiplayer.py Builds/macOS/<build-id>/NatureCalls.app --prison
 ```
 
-PrisonTests 覆盖五种警戒来源、封锁、计次、裤腿、脏水、体型、步态容错、拉稀概率和结算。PrisonSceneTests 验证通路。PrisonGameplayTests 在真实场景中设置起点，以实际玩家请求、可控时间步和步态输入验证取勺、海报、破口、抖落、缺席、检查区域、实际入座与排便结算、冲石、踢入地漏、管网堵塞、清洁、推挤与逃出。截图由游戏相机和 HUD Canvas 直接渲染到 `Artifacts/PrisonPreview/gameplay-{hud,roll-call,dig,crawl}.png`。
+PrisonTests 覆盖五种警戒来源、封锁、计次、裤腿、脏水、体型、步态容错、拉稀概率和结算。PrisonSceneTests 验证通路。PrisonGameplayTests 在真实场景中设置起点，以实际玩家请求、可控时间步和步态输入验证取勺、海报、破口、抖落、缺席、检查区域、实际入座与排便结算、冲石、踢入地漏、管网堵塞、清洁、推挤与逃出。截图由游戏相机和全部根 HUD Canvas（监狱 HUD 加通用身体面板）直接渲染到 `Artifacts/PrisonPreview/gameplay-{hud,roll-call,dig,crawl}.png`。
 
 `--prison` 使用开发构建，两进程通过 localhost 大厅进入监狱。Client 请求取勺、揭海报并持续凿五下，Host 推进到首次点名结算。两端分别核对墙进度 5、碎石 1、警戒 70（两人缺席、海报揭开、一个牢房碎石）。再推进到下一次点名触发封锁，Client 请求回房，两端检查成员所在阶段与场景清理。同步标记仅协调检查时机。结果在 `Artifacts/*-multiplayer/{host,client,summary}.json`。默认探针仍走 Playground。两者均不覆盖 Relay 或真人整局操作。
 

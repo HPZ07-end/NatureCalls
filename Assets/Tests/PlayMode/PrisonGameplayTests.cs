@@ -244,10 +244,18 @@ namespace NatureCalls.Tests
             const string dir = "Artifacts/PrisonPreview";
             Directory.CreateDirectory(dir);
             var camera = world.Camera.Output;
-            var canvas = Object.FindFirstObjectByType<UI.PrisonHud>().GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = camera;
-            canvas.planeDistance = camera.nearClipPlane + .05f;
+            Assert.IsNotNull(Object.FindFirstObjectByType<UI.PrisonHud>());
+            // Overlay canvases are not part of a camera render; move every root HUD canvas onto the camera
+            // so the shot shows what the player sees (prison HUD plus the shared body gauges).
+            var moved = new System.Collections.Generic.List<Canvas>();
+            foreach (var canvas in Object.FindObjectsByType<Canvas>(FindObjectsSortMode.None))
+            {
+                if (!canvas.isRootCanvas || canvas.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+                moved.Add(canvas);
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = camera;
+                canvas.planeDistance = camera.nearClipPlane + .05f + .001f * (200 - canvas.sortingOrder);
+            }
             Canvas.ForceUpdateCanvases();
             var rt = RenderTexture.GetTemporary(1280,720,24);
             var previous = RenderTexture.active;
@@ -265,7 +273,7 @@ namespace NatureCalls.Tests
                 RenderTexture.active = previous;
                 RenderTexture.ReleaseTemporary(rt);
                 Object.Destroy(image);
-                canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                foreach (var canvas in moved) if (canvas) canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             }
         }
     }
