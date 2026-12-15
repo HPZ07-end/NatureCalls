@@ -42,10 +42,40 @@ namespace NatureCalls.Network
         private ISharedState[] sharedSources = Array.Empty<ISharedState>();
         private int[] sharedFirstId = Array.Empty<int>();
         private float nextRepairSnapshot;
+        private readonly List<int> fallingItems = new();
+
+        // Simulator zero denotes a server-simulated fall without a throwing client.
+        internal void TrackFallingItem(Item item)
+        {
+            if (!IsServer || items == null) return;
+            int index = Array.IndexOf(items,item);
+            if (index < 0 || index >= SharedItems.Count) return;
+            SharedItems[index] = Snapshot(item,ItemSnapshot.Flying,0);
+            if (!fallingItems.Contains(index)) fallingItems.Add(index);
+        }
+
+        private void PublishFallingItems()
+        {
+            for (int i=fallingItems.Count-1;i>=0;i--)
+            {
+                int index=fallingItems[i];
+                if (index>=SharedItems.Count || SharedItems[index].Mode!=ItemSnapshot.Flying ||
+                    SharedItems[index].Simulator!=0 || items[index]==null)
+                {
+                    fallingItems.RemoveAt(i);
+                    continue;
+                }
+                var item=items[index];
+                bool settled=item.GetComponent<Rigidbody>().IsSleeping();
+                SharedItems[index]=Snapshot(item,settled?ItemSnapshot.Landed:ItemSnapshot.Flying,0);
+                if (settled) fallingItems.RemoveAt(i);
+            }
+        }
         private void Update()
         {
             if (!IsSpawned || !IsServer || Time.unscaledTime < nextRepairSnapshot) return;
             nextRepairSnapshot = Time.unscaledTime + .1f;
+            PublishFallingItems();
             PublishShared();
         }
         /// <summary>Provider interactables reachable through the generic DoorSync.RequestInteract, in hierarchy order.</summary>

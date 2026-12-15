@@ -854,7 +854,7 @@ namespace NatureCalls.Tests
         public IEnumerator GalleryIsClickableAfterWalkingIntoTheLocalToilet() => ClickableMapAfterWalkingIntoTheLocalToilet("gallery", "Assets/Scenes/Gallery.unity");
 
         [UnityTest]
-        public IEnumerator PalaceIsClickableAfterWalkingIntoTheLocalToilet() => ClickableMapAfterWalkingIntoTheLocalToilet("Palace", "Assets/Scenes/Palace.unity");
+        public IEnumerator PalaceIsClickableAfterWalkingIntoTheLocalToilet() => ClickableMapAfterWalkingIntoTheLocalToilet("Buckingham Palace", "Assets/Scenes/Palace.unity");
 
         private IEnumerator ClickableMapAfterWalkingIntoTheLocalToilet(string mapName, string mapPath)
         {

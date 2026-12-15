@@ -1,8 +1,44 @@
 # 当前开发状态
 
+## 2026-12-15 十二套黏土角色接入
+
+Swift、Balanced、Tall 的视觉预制体已接入常服、宫廷服、囚服和航天服。MapOutfit 持有每种体型的四套网格，PlayerAppearance 和 Uniform 使用现有 SkinnedMeshRenderer、15 骨 Generic 骨架和动画控制器。服装切换沿用玩家对象与换装间颜色，Unity 使用 URP Lit 色板与透明面罩。Blender 程序化凹凸和独立眼球控制未移植。
+
+Windows Unity 6000.3.26f1，基线 ea85f5b。Artifacts/clay-import.log 记录 12 套网格的绑定校验。筛选 PlayMode 13/13 通过（20261215T072107Z-ddbf3d-test-playmode），EditMode 12/12 通过（20261215T072349Z-d2f1a6-test-editmode），含每套网格的 Jump、SquatHold、Crawl 采样与 BakeMesh。未做双设备联机和独立构建。Semantic-Diff: none
+
 ## 2026-12-15 换装间镜前换色与地图服装
 
 准备房两面镜子可按住任一鼠标键向上拖动，伸手摸到领口或头后松开，预览下一种颜色。确认保存体型和颜色，取消恢复。宫廷服与太空服按当前肩宽和躯干长度定位，囚服保留体型网格、编号和接缝。沿用 LocalProfile、LobbyRoom 和 AvatarAppearance。详细验证见 [换装记录](mirror-outfits.md)。
+
+## 2026-12-15 Buckingham Palace 弧顶和黏土表面
+
+[高度和材质说明](Buckingham.md)。33 个区域新增带碰撞的弧顶，舞厅顶心 13.5 m。保留已有房间平面和吊灯维修点。Windows Unity 6000.3.26f1 生成和 Validate 通过，证据见 Artifacts/20261214T171146Z-1713cd-palace。首轮 Palace PlayMode 46/47，短按步幅断言失败。将该段虚拟输入测试改为项目已有的 100 Hz 模拟时钟，保留原断言和运行时步态。重新执行 Palace PlayMode 47/47、Palace|ProjectTests EditMode 22/22，结果见 Artifacts/20261214T172025Z-ff8440-test-playmode 和 Artifacts/20261214T172449Z-603e63-test-editmode。未验收独立构建、双设备及实际帧率。此次美术修订 Semantic-Diff: none。
+
+## 2026-12-15 Buckingham Palace
+
+[重构、操作与 Semantic Diff](Buckingham.md)。Unity 6000.3.26f1 已重建 Palace 场景，33 个区域、51 个门洞、双弧梯、四处取物展示架，选图显示 Buckingham Palace。原有供排水、检修夹层和十分钟对局保留。Windows 场景生成与 Validate 通过。PlayMode 过滤 Palace，47/47 通过，覆盖离线选图、单进程 Host、双弧梯与路线、手部扫掠、按钮回弹、花瓶衰减和移桌后茶杯下落。EditMode 过滤 Palace|ProjectTests，22/22 通过。证据目录为 Artifacts/20261214T161322Z-9ea269-palace、20261214T161358Z-1aba2a-test-playmode、20261214T161815Z-ea8a05-test-editmode。尚未进行真人、双设备、独立构建和性能验收。
+
+## 2026-12-14 三体型低面数角色模型
+
+Blender 4.5 美术源文件位于 [ArtSource/CharacterStudies](../ArtSource/CharacterStudies)，按 Swift、Balanced、Tall 分为三个可编辑集合，每套 3,144 个三角面。建模展示高度为 1.64、2.00 和 2.30 米。手与手臂、脚与腿分别使用连续的低面数网格，已查看肩、肘、膝和踝的正面、侧面及后侧预览。模型为静态分件，骨骼、蒙皮与 Unity 导入留待后续。生成脚本为 `scripts/blender/character_studies.py`，顺序传入源文件和预览输出目录。Semantic-Diff: none
+
+## 2026-12-14 E 三体型对照
+
+同机位、单位缩放渲染 Swift、Balanced、Tall 原预制体，新增 E-lineup 和三张单人图，保留 E-player。Windows Unity 6000.3.26f1 art-preview 通过，已检查正面合照，记录见 `Artifacts/20261214T115530Z-13e81d-art-preview`。仅静态样板。Semantic-Diff: none
+
+## 2026-12-14 原人物光影样板 E
+
+菜单 `NatureCalls/Preview Art ABCDE` 或 `python scripts/unity.py art-preview`。E 复用 Characters-Balanced 原预制体与贴图，展示三种试色、暖光和冷色阴影。已检查 `Artifacts/ArtStudy/E-player.png` 和 `E-room.png`。Windows Unity 6000.3.26f1 预览通过，记录在 `Artifacts/20261214T114717Z-d7ed92-art-preview`。独立静态预览，场景为简化模型，未验证运行时镜头、动作与实时反射。Semantic-Diff: none
+
+## 2026-12-14 圆润清洁员样板 D
+
+在 ABC 基础上加入独立的静态造型和俯视卫生间。菜单更新为 `NatureCalls/Preview Art ABCD`，原命令 `python scripts/unity.py art-preview` 输出八张图。Windows Unity 6000.3.26f1 渲染通过，已检查 `Artifacts/ArtStudy/D-player.png` 和 `D-room.png`，日志见 `Artifacts/20261214T113751Z-627a28-art-preview`。人物由预览几何体搭建，未绑定骨骼，未验证动作和可玩场景。Semantic-Diff: none
+
+## 2026-12-14 人物与卫生间美术样板
+
+基于 dev `93a1aef`。Unity 菜单 `NatureCalls/Preview Art ABC` 或关闭 GUI 后运行 `python scripts/unity.py art-preview`，在独立预览场景中渲染均衡型人物及卫生间。A 细线分色、B 保留贴图、C 粗线高饱和。六张 PNG 输出到 `Artifacts/ArtStudy/`。描边在截图阶段处理，投影使用平面投射，镜面为静态示意。未修改正式场景或玩家资源。
+
+Windows Unity 6000.3.26f1 预览成功，已查看六图对比。记录位于 `Artifacts/20261214T104649Z-ab30f7-art-preview`。Python 单测 48/48 通过。未执行 EditMode、PlayMode、构建或联机测试。Semantic-Diff: none
 
 ## 2026-12-14 同步 #68 与 dev
 

@@ -41,8 +41,8 @@ namespace NatureCalls.Editor
             var switches=new Dictionary<string,int>();
             foreach(var prop in props)
             {
-                if(new[]{"Chair","Armchair","Sofa","Bench","Bed","Bath"}.Contains(prop.name))Seat(prop);
-                if(new[]{"CoffeeTable","DiningTable","Desk","Worktable","Bookcase","StorageRack","Flowers","Barrel","Crate","Candelabrum"}.Contains(prop.name))Carry(prop);
+                if(new[]{"Throne","Chair","Armchair","Sofa","Bench","Bed","Bath"}.Contains(prop.name))Seat(prop);
+                if(new[]{"CoffeeTable","DiningTable","Desk","Worktable","Bookcase","StorageRack","Teacup","Flowers","Barrel","Crate","Candelabrum","Service","Journal","Cookware","Luggage"}.Contains(prop.name))Carry(prop);
                 if(prop.name=="Cabinet" || prop.name=="Wardrobe")Cabinet(prop);
                 if(prop.name=="Mirror")Mirror(prop,world.Camera.Output);
                 if(prop.name=="Window")WindowCurtain(prop);
@@ -109,8 +109,11 @@ namespace NatureCalls.Editor
         private static void Carry(Transform prop)
         {
             var b=Bounds(prop);var c=Get<BoxCollider>(prop);c.center=b.center;c.size=b.size;
-            var item=Get<PlaceableItem>(prop);item.FloorOnly=prop.name!="Flowers" && prop.name!="Candelabrum";
-            item.PromptLabel="搬起"+prop.name;item.PickupHeightOffset=Mathf.Min(1,b.center.y);
+            var item=Get<PlaceableItem>(prop);item.FloorOnly=prop.name is not ("Teacup" or "Flowers" or "Candelabrum" or "Service" or "Journal" or "Cookware");
+            item.PromptLabel="搬起"+(prop.name switch
+            {
+                "Service"=>"餐具", "Journal"=>"书册", "Cookware"=>"锅具", "Luggage"=>"行李箱", _=>prop.name
+            });item.PickupHeightOffset=Mathf.Min(1,b.center.y);
         }
         private static void Tap(Transform prop)
         {
@@ -157,7 +160,17 @@ namespace NatureCalls.Editor
             }
             Get<MeshFilter>(plane).sharedMesh=mesh;var surface=Get<MeshRenderer>(plane);
             surface.sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/DressingRoom/Mirror.mat");surface.shadowCastingMode=ShadowCastingMode.Off;glass.enabled=false;
-            var camera=Get<UnityEngine.Camera>(Child(prop,"Reflection camera",Vector3.zero));camera.enabled=false;camera.targetTexture=AssetDatabase.LoadAssetAtPath<RenderTexture>("Assets/Materials/DressingRoom/Mirror.renderTexture");camera.allowHDR=false;
+            var camera=Get<UnityEngine.Camera>(Child(prop,"Reflection camera",Vector3.zero));camera.enabled=false;
+            const string path="Assets/Materials/Palace/Mirror.renderTexture";
+            var target=AssetDatabase.LoadAssetAtPath<RenderTexture>(path);
+            if(!target)
+            {
+                target=new RenderTexture(896,1024,24,RenderTextureFormat.ARGB32)
+                    { useMipMap=true, autoGenerateMips=true, filterMode=FilterMode.Trilinear, wrapMode=TextureWrapMode.Clamp };
+                AssetDatabase.CreateAsset(target,path);
+            }
+            camera.targetTexture=target;
+            camera.allowHDR=false;
             var mirror=Get<PlanarMirror>(prop);mirror.ViewerCamera=viewer;mirror.ReflectionCamera=camera;mirror.Surface=surface;mirror.Size=Vector2.one;
         }
         private static void WindowCurtain(Transform prop)
@@ -177,12 +190,13 @@ namespace NatureCalls.Editor
                 float min=ids.Min(id=>vertices[id].x),max=ids.Max(id=>vertices[id].x);
                 var mesh=AssetDatabase.LoadAssetAtPath<Mesh>($"{MeshFolder}/Curtain-{side}.asset");if(mesh==null){mesh=new Mesh();AssetDatabase.CreateAsset(mesh,$"{MeshFolder}/Curtain-{side}.asset");}
                 mesh.Clear();mesh.vertices=ids.Select(id=>new Vector3((vertices[id].x-min)/Mathf.Max(.01f,max-min)*.74f+(side==0?-.74f:0),vertices[id].y,vertices[id].z)).ToArray();
-                mesh.triangles=selected.Select(id=>lookup[id]).ToArray();mesh.RecalculateNormals();mesh.RecalculateBounds();EditorUtility.SetDirty(mesh);
+                mesh.uv=mesh.vertices.Select(v=>new Vector2(v.x*1.3f,v.y*.7f)).ToArray();
+                mesh.triangles=selected.Select(id=>lookup[id]).ToArray();mesh.RecalculateNormals();mesh.RecalculateTangents();mesh.RecalculateBounds();EditorUtility.SetDirty(mesh);
                 Get<MeshFilter>(panels[side]).sharedMesh=mesh;Get<MeshRenderer>(panels[side]).sharedMaterials=filter.GetComponent<MeshRenderer>().sharedMaterials;
                 var collider=Get<BoxCollider>(panels[side]);collider.center=mesh.bounds.center;collider.size=mesh.bounds.size;collider.isTrigger=true;
             }
             filter.GetComponent<Renderer>().enabled=false;
-            var curtain=Get<Curtain>(prop);curtain.Slide=Get<ScreenSlide>(prop);curtain.Slide.Configure(panels[0],panels[1],.74f,true);
+            var curtain=Get<Curtain>(prop);curtain.Slide=Get<ScreenSlide>(prop);curtain.Slide.Configure(panels[0],panels[1],.60f,true,.60f);
         }
         private static void Cabinet(Transform prop)
         {
@@ -210,8 +224,9 @@ namespace NatureCalls.Editor
                     string path=$"{MeshFolder}/{prop.name}-{rendererIndex}-{group}.asset";
                     var mesh=AssetDatabase.LoadAssetAtPath<Mesh>(path);if(mesh==null){mesh=new Mesh();AssetDatabase.CreateAsset(mesh,path);}
                     mesh.Clear();mesh.vertices=indices.Select(id=>vertices[id]-pivot).ToArray();
-                    if(source.uv.Length==vertices.Length)mesh.uv=indices.Select(id=>source.uv[id]).ToArray();
-                    mesh.triangles=triangles[group].Select(id=>lookup[id]).ToArray();mesh.RecalculateNormals();mesh.RecalculateBounds();EditorUtility.SetDirty(mesh);
+                    var uv=source.uv;
+                    if(uv.Length==vertices.Length)mesh.uv=indices.Select(id=>uv[id]).ToArray();
+                    mesh.triangles=triangles[group].Select(id=>lookup[id]).ToArray();mesh.RecalculateNormals();if(mesh.uv.Length>0)mesh.RecalculateTangents();mesh.RecalculateBounds();EditorUtility.SetDirty(mesh);
                     var part=Child(parent,$"Cabinet mesh {rendererIndex}-{group}",Vector3.zero);Get<MeshFilter>(part).sharedMesh=mesh;Get<MeshRenderer>(part).sharedMaterials=renderer.sharedMaterials;
                 }
                 renderer.enabled=false;rendererIndex++;

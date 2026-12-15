@@ -26,6 +26,8 @@ namespace NatureCalls.Input
                     { if (owner.Online) owner.facilities.GetComponent<WaterSync>().RequestWater(heldTarget, 2); hand.WaterTarget = null; return true; }
                     if (!hand.Pressed)
                     {
+                        if(Map.MapRules.Current.Palace && heldTarget is ToiletFlushButton key)
+                            key.LastTouch=PalaceTouch.Measure(key,hand.SurfacePoint,hand.ApproachSpeed,Time.time-hand.WaterSince);
                         if (owner.Online) owner.facilities.GetComponent<WaterSync>().RequestWater(heldTarget, 0);
                         else if (heldTarget is ToiletFlushButton flush) flush.Toilet.Flush(Time.time - hand.WaterSince);
                         hand.WaterTarget = null; return true;

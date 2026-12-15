@@ -28,7 +28,35 @@ namespace NatureCalls.Facility
         }
         public void SetToilet(Toilet value) => toilet = value;
 
-        private void Start() { if(SnapOnStart)SnapToModel(); }
+        private Transform enamel;
+        private int observedCount;
+        private float stroke;
+        private float force, side;
+        private void Start()
+        {
+            if(SnapOnStart)SnapToModel();
+            enamel = transform.Find("Flush enamel");
+            if (enamel != null) observedCount = Toilet.FlushCount;
+        }
+        private void LateUpdate()
+        {
+            if (enamel == null || Toilet == null) return;
+            if (observedCount != Toilet.FlushCount)
+            {
+                observedCount = Toilet.FlushCount;
+                stroke = .36f;
+                force=LastTouch.Force;
+                side=LastTouch.Side;
+            }
+            if(stroke<=0)return;
+            stroke = Mathf.Max(0,stroke-Time.deltaTime);
+            float t=.36f-stroke;
+            float press=Mathf.Lerp(.093f,.055f,force);
+            float depth=Mathf.SmoothStep(0,1,Mathf.Min(t/press,stroke/.25f));
+            float rebound=Mathf.Sin(49*t)*Mathf.Exp(-10*t)*force;
+            enamel.localPosition=Vector3.back*((.029f+.015f*force)*depth*(1+.24f*rebound));
+            enamel.localRotation=Quaternion.Euler(0,-7*side*depth,0);
+        }
 
         /// <summary>
         /// The scenes place this target at one fixed offset per toilet, which misses the real button on most models

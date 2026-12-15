@@ -96,8 +96,14 @@ namespace NatureCalls.Player
         {
             if (RuntimeMode.Dedicated || !HasRiggedBody || !OutfitRenderer) return;
             bool space = GetComponent<Map.SpaceDriftPose>() != null;
-            if (space || Map.MapRules.Current.Palace)
-                gameObject.AddComponent<MapOutfit>().Bind(this, space);
+            if (!space && !Map.MapRules.Current.Palace) return;
+            foreach (var animator in rigs)
+            {
+                var wardrobe = animator.transform.parent.GetComponent<MapOutfit>();
+                var skin = animator.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                wardrobe.Dress(skin, space, Map.MapRules.Current.Palace);
+            }
+            if (hasTint) ApplyColor(tint);
         }
 
         internal void ResetClothing()

@@ -80,7 +80,8 @@ namespace NatureCalls.Input
                         return;
                     }
                     if (hand.Contact == heldHere || (!tap && throwVelocity == Vector3.zero)) return;
-                    if (heldHere is IPlaceableItem placeable && (throwVelocity == Vector3.zero || heldHere is PlaceableItem { FloorOnly: true }))
+                    bool loose = Map.MapRules.Current.Palace && heldHere is PlaceableItem { FloorOnly: false };
+                    if (!loose && heldHere is IPlaceableItem placeable && (throwVelocity == Vector3.zero || heldHere is PlaceableItem { FloorOnly: true } || heldHere is StepStool))
                     {
                         if (owner.Online) owner.facilities.GetComponent<ItemSync>().RequestPlaceItem(heldHere);
                         else placeable.Place(owner.movement);
@@ -125,7 +126,11 @@ namespace NatureCalls.Input
                     activate = hand.ContactSeconds >= hold.HoldSeconds;
                 }
                 var heldBefore = owner.HeldItem;
-                if (!activate || !target.Perform(context)) return;
+                if (!activate) return;
+                var touch=MapRules.Current.Palace ? PalaceTouch.Measure(target,hand.SurfacePoint,hand.ApproachSpeed,
+                    Time.unscaledTime-hand.PressedAt) : default;
+                if (!target.Perform(context)) return;
+                if (target is InteractableComponent component) component.LastTouch=touch;
                 hand.Contact = target;
                 owner.PlayFacilityReach();
                 var item = target as Item ?? (heldBefore == null ? owner.HeldItem : null);

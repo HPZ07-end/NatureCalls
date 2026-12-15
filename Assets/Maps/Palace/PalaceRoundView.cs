@@ -33,7 +33,7 @@ namespace NatureCalls.UI
         public int PlayerMarkers=>players.Count;
         public int FaultMarkers=>faults.Count(pair=>pair.Key!=null && pair.Key.State!=RepairState.Normal);
         public bool ResultVisible=>result!=null && result.activeSelf;
-        public static Vector2 MapPosition(Vector3 world)=>new((world.x+21)/42*MapWidth,world.z/32*MapHeight);
+        public static Vector2 MapPosition(Vector3 world)=>new((world.x+29)/58*MapWidth,world.z/50*MapHeight);
         private void Start()
         {
             round=GetComponent<PalaceRound>();world=Hud.World;
@@ -169,8 +169,10 @@ namespace NatureCalls.UI
                 var b=ceiling.GetComponent<Renderer>().bounds;
                 var eye=GameObject.CreatePrimitive(PrimitiveType.Quad);eye.name="Observer eye";eye.transform.SetParent(transform,true);
                 var center=b.center;
+                var shell=transform.Find("Palace art/"+room.name+"/Vault");
+                float surface=shell==null ? b.min.y : b.min.y-3f*shell.localScale.y;
                 if(b.size.x>b.size.z)center.x=Mathf.Lerp(b.min.x,b.max.x,.3f);else center.z=Mathf.Lerp(b.min.z,b.max.z,.3f);
-                Object.Destroy(eye.GetComponent<Collider>());eye.transform.SetPositionAndRotation(new Vector3(center.x,b.min.y-.035f,center.z),Quaternion.Euler(-90,0,0));
+                Object.Destroy(eye.GetComponent<Collider>());eye.transform.SetPositionAndRotation(new Vector3(center.x,surface-.085f,center.z),Quaternion.Euler(-90,0,0));
                 float width=Mathf.Min(5,Mathf.Min(b.size.x-.2f,b.size.z-.2f));eye.transform.localScale=new Vector3(width,width*.55f,1);eye.GetComponent<Renderer>().sharedMaterial=eyeMaterial;
             }
         }

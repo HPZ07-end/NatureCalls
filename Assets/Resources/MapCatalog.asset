@@ -38,7 +38,7 @@ MonoBehaviour:
     ScenePath: Assets/Scenes/Gallery.unity
     RoundSeconds: 180
   - Rules: {fileID: 11400000, guid: 45cf483a2df3f4d6d900c15332b4978f, type: 2}
-    DisplayName: Palace
+    DisplayName: Buckingham Palace
     ScenePath: Assets/Scenes/Palace.unity
     RoundSeconds: 600
   - Rules: {fileID: 11400000, guid: b0c0d86b683e947df9e5bd427c130a37, type: 2}

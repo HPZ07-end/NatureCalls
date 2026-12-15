@@ -1,5 +1,7 @@
 # Palace 宫殿
 
+当前版本见 [Buckingham Palace](Buckingham.md)。下方为旧版施工记录，三梯、房间数量和选图显示名已经更新。
+
 Palace 以用户提供的洛可可宫殿平面图为布局参考，家具比例、墙板与地面纹样参考用户提供的四张道具图鉴及三张纹样图。地图和规则定义见 [Glossary](../GLOSSARY.md)。
 
 ## 打开与生成

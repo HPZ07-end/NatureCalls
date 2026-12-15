@@ -33,6 +33,8 @@ namespace NatureCalls.Input
             internal Vector3 GripPoint;
             internal Vector3 Point;
             internal Vector3 Velocity;
+            internal Vector3 SurfacePoint;
+            internal float ApproachSpeed;
             internal float LastSwing;
             internal float ContactSeconds;
             internal float FallSpeed;
@@ -42,6 +44,7 @@ namespace NatureCalls.Input
             internal void Cancel()
             {
                 Pressed = Visible = Initialized = false;
+                ApproachSpeed=0;
                 Target = Contact = null;
                 CleanTarget = null;
                 PourPoint = null;
@@ -279,7 +282,17 @@ namespace NatureCalls.Input
                 hand.Offset.z = Mathf.MoveTowards(hand.Offset.z, hand.Rest.z, seconds * 1.6f);
             }
 
+            var previousTarget=hand.Target;
             UpdateReach(hand, context, held, canPickUp, shoulder, armLength);
+            if(Map.MapRules.Current.Palace)
+            {
+                // A mouse has no pressure channel. Retain approach speed through the confirming tap.
+                float dt=Mathf.Max(Time.unscaledDeltaTime,.001f);
+                float speed=Mathf.Min(3.5f,(hand.Point-previous).magnitude/dt);
+                if(hand.Target!=null && previousTarget!=hand.Target && previousTarget!=null)hand.ApproachSpeed=0;
+                float fade=hand.Pressed && !hand.Dragged ? 1 : Mathf.Exp(-dt*9);
+                hand.ApproachSpeed=Mathf.Max(speed,hand.ApproachSpeed*fade);
+            }
             if (held != null && hand.Pressed && delta.y >= 12f)
             {
                 var velocity = (hand.Point - previous) / Mathf.Max(Time.unscaledDeltaTime, .012f);
@@ -352,6 +365,7 @@ namespace NatureCalls.Input
                 var hitRail = held == null && hit.collider.name == "Handrail" ? hit.collider : null;
                 if (hit.collider.isTrigger && target == null && hitRail == null) continue;
                 distance = hit.distance;
+                hand.SurfacePoint=hit.point;
                 point = hit.point - ray.direction * .04f;
                 selected = target;
                 rail = hitRail;
@@ -389,6 +403,7 @@ namespace NatureCalls.Input
                     if (along < 0 || along > reach || along > distance + .08f ||
                         Vector3.Distance(near, ray.GetPoint(along)) > .09f) continue;
                     selected = previous;
+                    hand.SurfacePoint=near;
                     hand.Point = shoulder + rotation * LimitOffset(hand, Quaternion.Inverse(rotation) * (near - shoulder), armLength);
                     break;
                 }

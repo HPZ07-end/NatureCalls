@@ -356,6 +356,9 @@ namespace NatureCalls.Tests
             mouse.MakeCurrent();
             input.CaptureMouse = false;
             input.enabled = true;
+            // Use the same 100 Hz gait clock as the stride tests. A slow render must not stretch a 60 ms press.
+            var originalStep = Time.captureDeltaTime;
+            Time.captureDeltaTime = .01f;
             GameObject rail = null;
             GameObject doorRoot = null;
             void SendKeys(params Key[] keys)
@@ -408,6 +411,7 @@ namespace NatureCalls.Tests
                 yield return new WaitForSeconds(.07f);
                 float shortStep = Vector3.Dot(afterLeft - origin, player.transform.forward);
                 float longStep = Vector3.Dot(player.transform.position - afterLeft, player.transform.forward);
+                Time.captureDeltaTime = originalStep;
                 Assert.That(longStep, Is.GreaterThan(shortStep + .1f));
                 Assert.That(input.HoldingUrine || input.HoldingBowel, Is.False);
                 SendKeys(Key.LeftCtrl, Key.C, Key.V, Key.E, Key.F, Key.R);
@@ -618,6 +622,7 @@ namespace NatureCalls.Tests
             }
             finally
             {
+                Time.captureDeltaTime = originalStep;
                 input.enabled = false;
                 if (rail != null) Object.Destroy(rail);
                 if (doorRoot != null) Object.Destroy(doorRoot);

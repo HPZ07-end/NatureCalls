@@ -85,6 +85,51 @@ namespace NatureCalls.Tests
             }
         }
 
+        [TestCase("Swift")]
+        [TestCase("Balanced")]
+        [TestCase("Tall")]
+        public void OutfitsFollowOriginalAnimationTracks(string body)
+        {
+            var path = $"Assets/Art/Prefabs/Characters/Characters-{body}.prefab";
+            var root = PrefabUtility.LoadPrefabContents(path);
+            var baked = new Mesh();
+            try
+            {
+                var wardrobe = root.GetComponent<MapOutfit>();
+                var animator = root.GetComponentInChildren<Animator>(true);
+                var renderer = animator.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                Assert.That(renderer.sharedMesh, Is.EqualTo(wardrobe.Daily));
+                var original = AssetDatabase.LoadAssetAtPath<GameObject>(
+                    $"Assets/Art/Models/Characters/Characters-{body}.fbx");
+                var reference = original.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                Assert.That(renderer.bones.Select(b => b.name), Is.EqualTo(reference.bones.Select(b => b.name)));
+                foreach (var mesh in new[] { wardrobe.Daily, wardrobe.Palace, wardrobe.Prison, wardrobe.Space })
+                {
+                    Assert.That(mesh.bindposes, Is.EqualTo(reference.sharedMesh.bindposes), mesh.name);
+                    Assert.That(mesh.boneWeights.Select(w => w.boneIndex0).Distinct().Count(),
+                        Is.EqualTo(renderer.bones.Length), mesh.name);
+                    renderer.sharedMesh = mesh;
+                    foreach (var pose in new[] { "Jump", "SquatHold", "Crawl" })
+                    {
+                        var clip = AssetDatabase.LoadAssetAtPath<AnimationClip>(
+                            $"Assets/Art/Animations/Characters/Characters-{body}-{pose}.anim");
+                        Assert.That(animator.runtimeAnimatorController.animationClips, Does.Contain(clip));
+                        foreach (var track in AnimationUtility.GetCurveBindings(clip))
+                            Assert.That(animator.transform.Find(track.path), Is.Not.Null, track.path);
+                        clip.SampleAnimation(animator.gameObject, clip.length * .5f);
+                        renderer.BakeMesh(baked);
+                        Assert.That(baked.vertexCount, Is.EqualTo(mesh.vertexCount));
+                        Assert.That(baked.bounds.size.magnitude, Is.InRange(.5f, 3f), mesh.name + pose);
+                    }
+                }
+            }
+            finally
+            {
+                Object.DestroyImmediate(baked);
+                PrefabUtility.UnloadPrefabContents(root);
+            }
+        }
+
         [Test]
         public void LobbyFlowAssetsAreWired()
         {

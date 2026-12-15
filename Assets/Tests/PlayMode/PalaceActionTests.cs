@@ -41,6 +41,83 @@ namespace NatureCalls.Tests
             var controller=player.GetComponent<CharacterController>();controller.enabled=false;player.transform.position=p;player.LookAt(target);controller.enabled=true;Physics.SyncTransforms();
         }
         [UnityTest]
+        public IEnumerator LiftingTheTableReleasesItsTeaService()
+        {
+            var table=Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None)
+                .First(t=>t.name=="DiningTable" && t.transform.parent.name=="State dining");
+            var cups=Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None)
+                .Where(t=>t.name=="Teacup" && Vector3.Distance(t.transform.position,table.transform.position)<1.6f).ToArray();
+            Assert.That(cups.Length,Is.EqualTo(6));
+            Place(table.transform.position+Vector3.right*1.04f,table.AimPoint);
+            Assert.That(table.Pickup(player),Is.True);
+            yield return new WaitForSeconds(.6f);
+            foreach(var cup in cups)
+            {
+                Assert.That(cup.GetComponent<Rigidbody>().useGravity,Is.True);
+                Assert.That(cup.transform.position.y,Is.LessThan(PalaceBuilderFloor+.35f));
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DisplayBaysRespectBodyAndSupport()
+        {
+            var shelves=Object.FindObjectsByType<PalaceShelf>(FindObjectsSortMode.None);
+            Assert.That(shelves.Length,Is.EqualTo(4));
+            var appearance=player.GetComponent<PlayerAppearance>();
+            var posture=player.GetComponent<Posture>();
+            foreach(var shelf in shelves)
+            {
+                var cup=shelf.GetComponent<PlaceableItem>();
+                var feet=shelf.Home+Vector3.forward*.64f;
+                feet.y=PalaceBuilderFloor;
+                Place(feet,shelf.Home);
+                appearance.SetBodyType(PlayerBodyType.Balanced);
+                posture.Set(PostureState.Standing);
+                Assert.That(cup.CanPickup(player),Is.False,shelf.Bay.ToString());
+                if(shelf.Bay==PalaceShelf.Kind.Stool)
+                {
+                    var stool=Object.FindFirstObjectByType<StepStool>();
+                    stool.transform.position=feet-Vector3.up*.04f;
+                    Place(feet+Vector3.up*.18f,shelf.Home);
+                    Assert.That(StepStool.FindSupport(player,out _),Is.True);
+                }
+                else if(shelf.Bay==PalaceShelf.Kind.Tall)appearance.SetBodyType(PlayerBodyType.Tall);
+                else
+                {
+                    posture.Set(PostureState.Squatting);
+                    if(shelf.Bay==PalaceShelf.Kind.Swift)
+                    {
+                        Assert.That(cup.CanPickup(player),Is.False);
+                        appearance.SetBodyType(PlayerBodyType.Swift);
+                    }
+                }
+                Assert.That(cup.CanPickup(player),Is.True,shelf.Bay.ToString());
+                // Sweep the player's actual right hand from its resting position.
+                bool reached=false;
+                Vector3 shoulder=default;float length=0;
+                for(int i=0;i<5 && !reached;i++)
+                {
+                    var at=new Vector3(shelf.Home.x+.23f,player.transform.position.y,shelf.Home.z+.29f+.08f*i);
+                    Place(at,at+Vector3.back+Vector3.up*1.65f);
+                    yield return null;
+                    appearance.TryGetArm(false,out shoulder,out length);
+                    var gait=new NatureCalls.Input.GaitControls();
+                    for(int dy=0;dy<48 && !reached;dy++)
+                    {
+                        gait.UpdateHand(gait.Right,new NatureCalls.Input.Button(true,dy==0,false),
+                            new Vector2(0,10),Context,null,true,out _);
+                        reached=gait.Right.Target==cup;
+                    }
+                }
+                Assert.That(reached,Is.True,$"{shelf.Bay} shoulder {shoulder} arm {length} cup {shelf.Home}");
+                Assert.That(cup.Pickup(player),Is.True);
+                Assert.That(cup.Drop(player,feet+Vector3.up+Vector3.forward),Is.True);
+                Assert.That(cup.GetComponent<Rigidbody>().useGravity,Is.True);
+            }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator GaitFallBlocksMovementWaitsForClearanceAndRetainsItem()
         {
             var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.transform.position=new Vector3(0,30,0);floor.transform.localScale=new Vector3(10,.2f,10);
@@ -159,6 +236,11 @@ namespace NatureCalls.Tests
             var flush=Object.FindObjectsByType<ToiletFlushButton>(FindObjectsSortMode.None).Single(f=>f.Toilet==toilet);
             var p=flush.AimPoint+toilet.transform.forward*.55f;p.y=PalaceBuilderFloor;Place(p,flush.AimPoint);
             Assert.That(flush.Perform(Context),Is.True);Assert.That(toilet.BowlStools,Is.Zero);Assert.That(toilet.BowlUrine,Is.False);Assert.That(toilet.FlushCount,Is.GreaterThan(0));
+            var key=flush.transform.Find("Flush enamel");
+            yield return new WaitForSeconds(.08f);
+            Assert.That(key.localPosition.z,Is.LessThan(-.005f));
+            yield return new WaitForSeconds(.4f);
+            Assert.That(key.localPosition,Is.EqualTo(Vector3.zero));
         }
         [UnityTest]
         public IEnumerator OneHeldItemIsAttachedToHandAndRenderedInTheMirror()
@@ -176,6 +258,14 @@ namespace NatureCalls.Tests
             Assert.That(mirror.RenderReflection(),Is.True);
             Assert.That((mirror.ReflectionCamera.cullingMask & (1<<NatureCalls.Camera.CameraController.LocalBodyLayer))!=0,Is.True);
             Assert.That(visual.Visual.GetComponentsInChildren<Renderer>().Any(r=>GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(mirror.ReflectionCamera),r.bounds)),Is.True,"Hand-held object is inside the reflected camera frustum.");
+            float peak=0;
+            for(float until=Time.time+.9f;Time.time<until;)
+            {
+                peak=Mathf.Max(peak,Quaternion.Angle(Quaternion.identity,visual.Visual.transform.localRotation));
+                yield return null;
+            }
+            Assert.That(peak,Is.GreaterThan(.2f));
+            Assert.That(Quaternion.Angle(Quaternion.identity,visual.Visual.transform.localRotation),Is.LessThan(.15f));
             SaveTexture(mirror.ReflectionCamera.targetTexture,"mirror-held-flower");
             Capture(world.Camera.Output,"mirror-first-person");
             Place(new Vector3(0,PalaceBuilderFloor,12),new Vector3(0,PalaceBuilderFloor,16));
@@ -234,9 +324,15 @@ namespace NatureCalls.Tests
         {
             foreach(var item in Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None))
             {
+                if(item.TryGetComponent<PalaceShelf>(out var bay))
+                {
+                    player.GetComponent<PlayerAppearance>().SetBodyType(bay.Bay==PalaceShelf.Kind.Swift ? PlayerBodyType.Swift : PlayerBodyType.Tall);
+                    player.GetComponent<Posture>().Set(bay.Bay is PalaceShelf.Kind.Swift or PalaceShelf.Kind.Crouch ? PostureState.Squatting : PostureState.Standing);
+                }
                 var original=item.transform.position;var rotation=item.transform.rotation;
                 var start=original+Vector3.forward*.65f;start.y=item.transform.parent!=null && item.transform.parent.name=="Entrance hall"?.04f:PalaceBuilderFloor;
                 Place(start,item.AimPoint);Assert.That(item.Pickup(player),Is.True,item.name+" pickup");
+                player.GetComponent<Posture>().Set(PostureState.Standing);
                 Place(new Vector3(0,PalaceBuilderFloor,29.5f),new Vector3(5,PalaceBuilderFloor,29.5f));
                 Assert.That(item.Place(player),Is.True,item.name+" placement on clear floor");yield return null;
                 item.Store(original);item.ApplySharedRest(original,rotation);

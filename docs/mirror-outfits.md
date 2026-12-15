@@ -4,11 +4,15 @@
 
 | 场景 | 表现 |
 | --- | --- |
-| Palace | 立领、领巾、胸针、肩章和双排扣 |
-| Prison | 复用各体型的囚服网格和编号，去掉底图橙色，使选色作用于布料 |
+| Palace | 三角帽、翻领、肩章、双排扣和开襟长外套 |
+| Prison | 条纹帽、条纹制服、腰带和动态编号 |
 | SpaceMapV2Prototype | 颈环、护肩、胸前面板、背包和气瓶 |
 
-宫廷服和太空服由原有可染色衣服与随躯干移动的配件组成。体型切换时重新读取当前骨架的双肩和骨盆。玩家主色仍来自 OutfitCatalog，沿用 LocalProfile、LobbyRoom 和 AvatarAppearance，未增加网络字段。不同照明会影响实际明暗。太空走现有单人试玩场景，不修改选图目录。玩法场景的反射镜没有换色入口。
+每个体型的 MapOutfit 持有四套蒙皮网格，准备房和普通场景默认使用常服。三种主题服装共用对应体型的原骨架、动画路径和材质槽 1 的选色逻辑。玩家主色来自 OutfitCatalog，沿用 LocalProfile、LobbyRoom 和 AvatarAppearance。太空走现有单人试玩场景。玩法场景的反射镜没有换色入口。
+
+### 重新导入
+
+用 Blender 4.5 在后台执行 `scripts/blender/clay_outfits.py`，在 `--` 之后传入含 `NatureCalls-Clay-{Daily,Palace,Prison,Space}.blend` 的源文件目录。脚本将每套分件按原绑定骨骼转到骨架空间，生成十二个中间文件。把环境变量 `CLAY_INPUT` 指向该目录，在 Unity 中执行 `NatureCalls.Editor.ClayImport.Import`。导入器核对骨骼位置并复用原绑定矩阵，更新 `Assets/Art/Models/Characters/Clay` 中的网格和材质以及三个视觉预制体。中间文件留在工程外。
 
 ## 验证记录
 

@@ -16,9 +16,6 @@ namespace NatureCalls.Editor
         internal const string PlayerPath = "Assets/Prefabs/Characters/Player.prefab";
         private const string Art = "Assets/Art/";
         private const string Animations = Art + "Animations/Characters/";
-        private const string Meshes = Art + "Models/Characters/";
-        private const string Materials = Art + "Materials/Characters/";
-        private const string Textures = Art + "Textures/Characters/";
 
         [MenuItem("NatureCalls/Configure Player Appearance")]
         public static void Apply()
@@ -54,77 +51,16 @@ namespace NatureCalls.Editor
 
         private static void ConfigureArt(string name)
         {
-            var modelPath = Meshes + name + ".fbx";
-            var importer = (ModelImporter)AssetImporter.GetAtPath(modelPath);
-            var wasReadable = importer.isReadable;
-            if (!wasReadable) { importer.isReadable = true; importer.SaveAndReimport(); }
-            try
+            EditPrefab(VisualPath(name), root =>
             {
-                var coat = CoatMaterial(name);
-                EditPrefab(VisualPath(name), root =>
-                {
-                    var animator = root.GetComponentInChildren<Animator>(true);
-                    var renderer = root.GetComponentInChildren<SkinnedMeshRenderer>(true);
-                    var source = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath).GetComponentInChildren<SkinnedMeshRenderer>().sharedMesh;
-                    var mesh = Object.Instantiate(source);
-                    var uv = mesh.uv;
-                    var triangles = mesh.triangles;
-                    // Coat is the bottom-left tile of the 4 × 4 painted atlas.
-                    bool Coat(int triangle) => uv[triangles[triangle]].x < .25f && uv[triangles[triangle]].y < .25f;
-                    var starts = Enumerable.Range(0, triangles.Length / 3).Select(i => i * 3).ToArray();
-                    int[] Indices(bool cloth) => starts.Where(i => Coat(i) == cloth)
-                        .SelectMany(i => new[] { triangles[i], triangles[i + 1], triangles[i + 2] }).ToArray();
-                    mesh.subMeshCount = 2;
-                    mesh.SetTriangles(Indices(false), 0, false);
-                    mesh.SetTriangles(Indices(true), 1, false);
-                    renderer.sharedMesh = SaveData(mesh, Meshes + name + "-CoatSlots.asset");
-                    renderer.sharedMaterials = new[] { AssetDatabase.LoadAssetAtPath<Material>(Materials + name + "-Paint.mat"), coat };
-                    PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
-                    ConfigurePostures(name, animator, renderer.bones);
-                });
-            }
-            finally
-            {
-                if (!wasReadable) { importer.isReadable = false; importer.SaveAndReimport(); }
-            }
-        }
-
-        private static Material CoatMaterial(string name)
-        {
-            var source = new Texture2D(2, 2);
-            if (!ImageConversion.LoadImage(source, File.ReadAllBytes(Textures + name + ".png")))
-                throw new InvalidOperationException("Invalid paint atlas for " + name);
-            int size = source.width / 4;
-            var paint = source.GetPixels(0, 0, size, size);
-            float average = paint.Average(p => p.grayscale);
-            var brush = new Texture2D(size, size, TextureFormat.RGB24, false);
-            brush.SetPixels(paint.Select(p =>
-            {
-                var value = Mathf.Clamp01(.82f + (p.grayscale - average) * 1.2f);
-                return new Color(value, value, value);
-            }).ToArray());
-            brush.Apply();
-            var path = Textures + name + "-Coat.png";
-            File.WriteAllBytes(path, brush.EncodeToPNG());
-            AssetDatabase.ImportAsset(path, ImportAssetOptions.ForceSynchronousImport);
-            Object.DestroyImmediate(source);
-            Object.DestroyImmediate(brush);
-            var materialPath = Materials + name + "-Coat.mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
-            if (material == null)
-            {
-                material = new Material(AssetDatabase.LoadAssetAtPath<Material>(Materials + name + "-Paint.mat"));
-                AssetDatabase.CreateAsset(material, materialPath);
-            }
-            material.SetTexture("_BaseMap", AssetDatabase.LoadAssetAtPath<Texture2D>(path));
-            material.SetTextureScale("_BaseMap", Vector2.one * 4);
-            var original = paint[0];
-            original.r = paint.Average(p => p.r);
-            original.g = paint.Average(p => p.g);
-            original.b = paint.Average(p => p.b);
-            material.SetColor("_BaseColor", original);
-            EditorUtility.SetDirty(material);
-            return material;
+                var animator = root.GetComponentInChildren<Animator>(true);
+                var renderer = root.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                var wardrobe = root.GetComponent<MapOutfit>();
+                renderer.sharedMesh = wardrobe.Daily;
+                renderer.sharedMaterials = new[] { wardrobe.Paint, wardrobe.Fabric };
+                PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+                ConfigurePostures(name, animator, renderer.bones);
+            });
         }
 
         private static void ConfigurePostures(string name, Animator animator, Transform[] bones)

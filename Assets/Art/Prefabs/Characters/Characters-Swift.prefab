@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7264686052864096222}
+  - component: {fileID: 5905492121125134022}
   m_Layer: 0
   m_Name: Characters-Swift
   m_TagString: Untagged
@@ -32,6 +33,25 @@ Transform:
   - {fileID: 4116258105588029702}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &5905492121125134022
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7565710612540131881}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d60d0a46376310946b9e40bc31b10e8b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NatureCalls.Runtime::NatureCalls.Player.MapOutfit
+  Daily: {fileID: 4300000, guid: 6beae6a35a379b546ac307e2b235518e, type: 2}
+  Palace: {fileID: 4300000, guid: 3b4602fac432d5447aca6ed4827619ba, type: 2}
+  Prison: {fileID: 4300000, guid: ea8149ff43cbaf146b0d4e960314349d, type: 2}
+  Space: {fileID: 4300000, guid: 5d603ff1e4dbd2a4e9037b4e02b28248, type: 2}
+  Paint: {fileID: 2100000, guid: 65eafb7d4abccbd428ef831fa15025f3, type: 2}
+  Fabric: {fileID: 2100000, guid: 90ba69e900224914094e6315d89958e9, type: 2}
+  Visor: {fileID: 2100000, guid: 5a8870fe73db8f642ab2d56396315314, type: 2}
 --- !u!1001 &4509611264470220525
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -83,15 +103,19 @@ PrefabInstance:
     - target: {fileID: -1493441998816286417, guid: 631e0aaa23ded4e49b20bae6acf14a9a, type: 3}
       propertyPath: m_Mesh
       value: 
-      objectReference: {fileID: 4300000, guid: 4c6cbd519bfc8ad4f8cb3a22270b8a46, type: 2}
+      objectReference: {fileID: 4300000, guid: 6beae6a35a379b546ac307e2b235518e, type: 2}
     - target: {fileID: -1493441998816286417, guid: 631e0aaa23ded4e49b20bae6acf14a9a, type: 3}
       propertyPath: m_Materials.Array.size
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: -1493441998816286417, guid: 631e0aaa23ded4e49b20bae6acf14a9a, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 65eafb7d4abccbd428ef831fa15025f3, type: 2}
+    - target: {fileID: -1493441998816286417, guid: 631e0aaa23ded4e49b20bae6acf14a9a, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: 44c168ee9461fb04abbda4890b5d6020, type: 2}
+      objectReference: {fileID: 2100000, guid: 90ba69e900224914094e6315d89958e9, type: 2}
     - target: {fileID: 919132149155446097, guid: 631e0aaa23ded4e49b20bae6acf14a9a, type: 3}
       propertyPath: m_Name
       value: Character Model
