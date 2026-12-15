@@ -22,6 +22,8 @@ namespace NatureCalls.UI
         private void Refresh()
         {
             Check.SetActive(Selected);
+            if (Swatch != null)
+                Swatch.rectTransform.sizeDelta = Vector2.one * (Selected ? 24 : 18);
             Label.color = Selected ? SelectedInk : hovered ? Color.white : Ink;
         }
     }

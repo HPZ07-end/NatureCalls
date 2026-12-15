@@ -40,7 +40,8 @@ namespace NatureCalls.Map
             var copy = skin.sharedMaterials;
             copy[1] = coat;
             skin.sharedMaterials = copy;
-            skin.SetPropertyBlock(null,1);
+            // Preserve the same catalogue tint block as the lobby and the first-person sleeve mesh.
+            skin.SetPropertyBlock(block,1);
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
             var previous = RenderTexture.active;
             var rt = RenderTexture.GetTemporary(512,512);
@@ -50,6 +51,14 @@ namespace NatureCalls.Map
             numbered.ReadPixels(new Rect(0,0,512,512),0,0);
             RenderTexture.active = previous;
             RenderTexture.ReleaseTemporary(rt);
+            // Remove the baked orange hue while retaining fabric shading and dark seam values.
+            var pixels = numbered.GetPixels32();
+            for (int i=0;i<pixels.Length;i++)
+            {
+                byte value = (byte)Mathf.Min(255, pixels[i].r * 1.32f);
+                pixels[i] = new Color32(value,value,value,pixels[i].a);
+            }
+            numbered.SetPixels32(pixels);
             string[] glyphs = {"010110010010111","111001111100111","111001111001111","101101111001001","000000111000000"};
             int col = 147;
             foreach (int digit in new[]{slot,4,0})
