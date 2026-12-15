@@ -11,6 +11,11 @@ namespace NatureCalls.Input
 {
     public sealed partial class PlayerInput
     {
+        private int vacuumFrame = -1;
+        internal bool UsingVacuum => vacuumFrame == Time.frameCount;
+        private int thrustFrame = -1;
+        internal bool Thrusting => thrustFrame == Time.frameCount;
+
         private sealed class BodyController
         {
             private readonly PlayerInput owner;
@@ -47,6 +52,7 @@ namespace NatureCalls.Input
                 {
                     owner.movement.Look(delta);
                     owner.RefreshFocus();
+                    if (intent.HoldUse && owner.HeldItem is SpaceVacuum) owner.vacuumFrame = Time.frameCount;
                     if (owner.SpacePractice != null)
                     {
                         if (intent.Toilet) owner.SpacePractice.Relieve(false);
@@ -73,7 +79,11 @@ namespace NatureCalls.Input
                 }
                 if (owner.Phase == Stage.Cleaning) owner.ContinueCleaning(accept && intent.HoldUse, Time.deltaTime);
                 float vertical = (intent.Ascend ? 1f : 0f) - (intent.Descend ? 1f : 0f);
+                var before = owner.movement.transform.position;
                 owner.movement.MoveZeroGravity(accept ? intent.Move : Vector2.zero, accept ? vertical : 0f, Time.deltaTime);
+                if (accept && (intent.Move.sqrMagnitude > .001f || vertical != 0) &&
+                    (owner.movement.transform.position - before).sqrMagnitude > .00000001f)
+                    owner.thrustFrame = Time.frameCount;
             }
 
             internal bool Tick(Intent intent, Vector2 delta)

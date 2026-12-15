@@ -93,6 +93,13 @@ namespace NatureCalls.Network
             }
             else tool.ApplySharedRest(position, rotation);
             host.SharedItems[index] = Facilities.Snapshot(tool, launch ? ItemSnapshot.Flying : ItemSnapshot.Landed, 0);
+            if (!launch) SpacePlacedRpc();
+        }
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        private void SpacePlacedRpc()
+        {
+            if (TryGetComponent<NatureCalls.Input.PlayerInput>(out var input)) input.SpacePlacements++;
         }
 
         [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]

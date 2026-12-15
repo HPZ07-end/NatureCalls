@@ -86,6 +86,12 @@ namespace NatureCalls.Tests
             Assert.That(flight.Holding, Is.True);
             flight.ChargeFor(1.5f);
             Assert.That(flight.Charge, Is.EqualTo(1).Within(.001f));
+            yield return null;
+            var sound = Object.FindFirstObjectByType<SpaceAudio>();
+            var charge = sound.transform.Find("Space audio charge").GetComponent<AudioSource>();
+            Assert.AreEqual(1, sound.GripCount);
+            Assert.Greater(charge.volume, 0);
+            Assert.Greater(charge.pitch, 2);
             player.LookAt(player.ViewOrigin + Vector3.forward * 5f);
             var start = player.transform.position;
             flight.Launch();
@@ -93,6 +99,8 @@ namespace NatureCalls.Tests
             Assert.That(flight.Flying, Is.False);
             Assert.That(player.transform.position.z, Is.GreaterThan(start.z));
             Assert.That(player.transform.position.z, Is.LessThan(3.3f));
+            yield return new WaitForSeconds(.2f);
+            Assert.AreEqual(0, charge.volume);
             Match.End();
         }
     }

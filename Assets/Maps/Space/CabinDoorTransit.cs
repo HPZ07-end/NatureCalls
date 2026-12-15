@@ -36,6 +36,7 @@ namespace NatureCalls.Map
         {
             if (!CanInteract(context)) return false;
             Move(context.Player, IsOutside(context.Player) ? Inside : Outside);
+            if (context.Player.TryGetComponent<NatureCalls.Input.PlayerInput>(out var input)) input.SpaceTransits++;
             return true;
         }
 

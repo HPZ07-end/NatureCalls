@@ -25,6 +25,118 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator EachCabinPlaysTransitInBothDirections()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var sound = Object.FindFirstObjectByType<SpaceAudio>();
+            var player = sound.GetComponent<Playground>().OfflinePlayer;
+            var context = new InteractionContext(player, 0, false, null);
+            foreach (var clip in new[] { "AirlockOpen", "AirlockClose", "LockerOpen", "LockerClose", "Transit" })
+                Assert.IsNotNull(Resources.Load<AudioClip>("Audio/Space/Generated/" + clip), clip);
+            int count = 0;
+            foreach (var door in Object.FindObjectsByType<CabinDoorTransit>(FindObjectsSortMode.None))
+            {
+                var body = player.GetComponent<CharacterController>();
+                body.enabled = false;
+                player.transform.position = door.Outside.position;
+                body.enabled = true;
+                Physics.SyncTransforms();
+                foreach (var destination in new[] { door.Inside, door.Outside })
+                {
+                    Assert.IsTrue(door.Perform(context), door.name);
+                    Assert.Less(Vector3.Distance(player.transform.position, destination.position), .01f);
+                    yield return null;
+                    Assert.AreEqual(++count, sound.TransitCount);
+                }
+            }
+            Assert.AreEqual(6, count);
+            Assert.Zero(sound.DoorCount);
+        }
+
+        [UnityTest]
+        public IEnumerator SpaceAudioFollowsWarningsStormImpactAndBreach()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var round = Object.FindFirstObjectByType<SpacePracticeRound>();
+            round.enabled = false;
+            var sound = round.GetComponent<SpaceAudio>();
+            var loop = sound.transform.Find("Space audio event").GetComponent<AudioSource>();
+            var leak = sound.transform.Find("Space audio leak").GetComponent<AudioSource>();
+            foreach (var path in new[] { "Ambient/StationHum",
+                "Generated/WarningAlarm", "Generated/RadiationStorm", "Generated/AirLeak", "Generated/HullBreach",
+                "Generated/MetalRumble", "Generated/MeteorImpact", "Generated/AllClear" })
+            {
+                var clip = Resources.Load<AudioClip>("Audio/Space/" + path);
+                Assert.IsNotNull(clip, path);
+                Assert.Greater(clip.length, 1, path);
+            }
+            Assert.IsTrue(round.StartRadiation());
+            yield return null;
+            Assert.AreEqual(SpaceAudio.Phase.Warning, sound.Current);
+            var fx = round.GetComponent<SpaceEventEffects>();
+            foreach (var cabin in "ABCD")
+            {
+                var lamp = round.transform.Find(cabin + " warning beacon");
+                Debug.Log($"SPACE_BEACON {cabin} {lamp.position}");
+                Assert.That(lamp.position.y, Is.InRange(4f, 7f));
+                Assert.IsTrue(lamp.GetComponentInChildren<Light>().enabled);
+            }
+            Assert.AreSame(Resources.Load<AudioClip>("Audio/Space/Generated/WarningAlarm"), loop.clip);
+            round.Advance(15);
+            yield return null;
+            Assert.AreEqual(SpaceAudio.Phase.Radiation, sound.Current);
+            Assert.AreEqual(1f, fx.Interference);
+            var player = round.GetComponent<Playground>().OfflinePlayer;
+            var shelter = GameObject.Find("Emergency shelter");
+            var door = shelter.GetComponent<Door>();
+            var body = player.GetComponent<CharacterController>();
+            body.enabled = false;
+            player.transform.position += shelter.transform.TransformPoint(new Vector3(0, 1.35f, 0)) - player.ViewOrigin;
+            body.enabled = true;
+            door.SetOpen(false);
+            yield return null;
+            Assert.IsTrue(fx.Protected);
+            Assert.Less(fx.Interference, .2f);
+            int before = sound.DoorCount;
+            door.SetOpen(true);
+            yield return null;
+            Assert.AreEqual(before + 1, sound.DoorCount);
+            door.SetOpen(true);
+            yield return null;
+            Assert.AreEqual(before + 1, sound.DoorCount);
+            Assert.IsFalse(fx.Protected);
+            Assert.AreSame(Resources.Load<AudioClip>("Audio/Space/Generated/RadiationStorm"), loop.clip);
+            round.Advance(10);
+            yield return null;
+            Assert.AreEqual(SpaceAudio.Phase.Quiet, sound.Current);
+            Assert.IsTrue(round.StartMeteor());
+            round.Advance(15);
+            yield return null;
+            Assert.AreEqual(SpaceAudio.Phase.Impact, sound.Current);
+            Assert.Greater(fx.Shake, .5f);
+            Assert.IsTrue(round.transform.Find("Impact sparks").GetComponent<MeshRenderer>().enabled);
+            Assert.IsFalse(fx.Leaking);
+            round.Advance(5);
+            yield return null;
+            Assert.AreEqual(SpaceAudio.Phase.Quiet, sound.Current);
+            Assert.AreEqual(1f, leak.spatialBlend);
+            var wall = System.Array.Find(Object.FindObjectsByType<SpaceWallRepair>(FindObjectsSortMode.None), w => w.Leaking);
+            Assert.That(Vector3.Distance(wall.AimPoint, leak.transform.position), Is.LessThan(.01f));
+            Assert.IsTrue(fx.Leaking);
+            Assert.Zero(fx.Shake);
+            Assert.Zero(fx.Interference);
+            Assert.IsFalse(round.transform.Find("A warning beacon").GetComponentInChildren<Light>().enabled);
+            wall.Preview.SetBroken(false);
+            yield return null;
+            Assert.IsFalse(fx.Leaking);
+            Match.End();
+        }
+
+        [UnityTest]
         public IEnumerator SoloIncapacitationEndsPracticeAndFreezesClock()
         {
             Match.End();

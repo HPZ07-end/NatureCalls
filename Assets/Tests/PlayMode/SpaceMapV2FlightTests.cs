@@ -64,18 +64,34 @@ namespace NatureCalls.Tests
                     InputState.Change(keyboard, new KeyboardState(keys));
                     keyboard.MakeCurrent();
                 }
+                var world = Object.FindFirstObjectByType<Playground>();
+                var jet = world.transform.Find("Space audio thruster").GetComponent<AudioSource>();
+                Assert.AreEqual("Thruster", jet.clip.name);
+                Assert.AreEqual(0, jet.volume);
                 var start = player.transform.position.y;
                 Keys(Key.Space);
                 yield return new WaitForSeconds(.15f);
+                Assert.Greater(jet.volume, .01f);
+                float angle = 0;
+                for (int frame = 0; frame < 4; frame++)
+                {
+                    angle = Mathf.Max(angle, Quaternion.Angle(world.Camera.Eye.rotation, player.ViewRotation));
+                    yield return null;
+                }
+                Assert.That(angle, Is.InRange(.02f, .55f));
                 var raised = player.transform.position.y;
                 Assert.That(raised, Is.GreaterThan(start + .05f));
                 Assert.That(input.HoldingUrine, Is.False);
                 Keys();
                 yield return new WaitForSeconds(.1f);
                 Assert.That(player.transform.position.y, Is.EqualTo(raised).Within(.01f));
+                yield return new WaitForSeconds(.25f);
+                Assert.AreEqual(0, jet.volume);
+                Assert.Less(Quaternion.Angle(world.Camera.Eye.rotation, player.ViewRotation), .01f);
                 Keys(Key.LeftShift);
                 yield return new WaitForSeconds(.1f);
                 Assert.That(player.transform.position.y, Is.LessThan(raised - .05f));
+                Assert.Greater(jet.volume, 0);
                 Assert.That(input.HoldingBowel, Is.False);
             }
             finally

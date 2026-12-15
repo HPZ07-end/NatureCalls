@@ -48,9 +48,13 @@ namespace NatureCalls.Tests
             Assert.That(station.Confirming, Is.True);
             Assert.That(input.TryInteract(), Is.True, "E confirms production");
             Assert.That(round.OxygenProcessing, Is.True);
+            yield return null;
+            Assert.IsTrue(round.GetComponent<SpaceEventEffects>().Producing);
             Assert.That(round.CollectedUrine, Is.EqualTo(100f));
             round.Advance(3f);
             Assert.That(round.OxygenProcessing, Is.False);
+            yield return null;
+            Assert.IsFalse(round.GetComponent<SpaceEventEffects>().Producing);
             Assert.That(round.CollectedUrine, Is.EqualTo(48f).Within(.02f));
             Assert.That(round.Air, Is.EqualTo(100f).Within(.02f));
             Assert.That(round.StartOxygenProduction(), Is.False, "full air leaves remaining urine untouched");

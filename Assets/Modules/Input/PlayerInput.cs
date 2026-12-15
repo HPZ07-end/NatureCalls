@@ -86,6 +86,8 @@ namespace NatureCalls.Input
         private IHoldInteractable heldInteract;
         public float SpaceRepairProgress => MapRules.Current.Space && Focus is SpaceWallRepair target
             ? target.Progress : heldInteract is SpaceWallRepair wall && wall.HoldSeconds > 0 ? Mathf.Clamp01(heldInteractSeconds / wall.HoldSeconds) : 0f;
+        internal int SpacePlacements { get; set; }
+        internal int SpaceTransits { get; set; }
         public bool SpaceThrowCharging => spaceThrowItem != null && spaceThrowHeld >= .25f;
         public float SpaceThrowCharge => Mathf.Clamp01((spaceThrowHeld - .25f) / 1.25f);
         private float heldInteractSeconds;
@@ -117,6 +119,7 @@ namespace NatureCalls.Input
         private void OnEnable() => reader?.Enable();
         private void OnDisable()
         {
+            Rescue?.Close();
             Rescue = null;
             reader?.Disable();
             CancelInput();
@@ -139,6 +142,7 @@ namespace NatureCalls.Input
             {
                 if (Rescue.Tick(intent.Release))
                 {
+                    Rescue.Close();
                     Rescue = null;
                     RescueTarget = null;
                     if (Application.isFocused && CaptureMouse && movement.Controlled)
@@ -529,7 +533,11 @@ namespace NatureCalls.Input
                 var released = carried.Drop(movement, position);
                 // Kinematic rest prevents overlap with the player or a wall from ejecting an item
                 // when it is released in zero gravity. Later throws can explicitly re-enable physics.
-                if (released) carried.ApplySharedRest(carried.transform.position, carried.transform.rotation);
+                if (released)
+                {
+                    carried.ApplySharedRest(carried.transform.position, carried.transform.rotation);
+                    SpacePlacements++;
+                }
                 return released;
             }
             if (carried is IPlaceableItem placeable) return Online ? facilities.GetComponent<ItemSync>().RequestPlaceItem(carried) : placeable.Place(movement);

@@ -1,3 +1,17 @@
+太空 AED 复苏监护。服务端确认后约 4.2 秒渐进扫描、分项读数、轻颤与本地心跳呼吸音，成功后手动退出。Mac 构建与同机双端 space 通过，覆盖稳定状态、按钮退出和结算返回。Esc、画面与听感待人工验收。HEAD 0ac08fd、dev 93a1aef、main e43122a。Semantic-Diff: none（表现）。
+
+太空 AED 第一阶段。新增动态模拟心电图、恢复读数、编号高亮和三种本地电极片音效。Mac 构建、同机双端 space 通过，覆盖错放、连接、等待确认与复活。未人工验收画面及听感。HEAD 0ac08fd、dev 93a1aef、main e43122a，Glossary 未变化。Semantic-Diff: none（表现）。
+
+太空门和工具放下音效。胶囊与应急舱、工具柜与 AED 柜按开关状态在门边播放。切舱和成功放下只在操作者端播放。PlayMode 37/37，补测 SpaceShelterTests 7/7（含六向切舱），Mac 开发版与同机双端 space 通过。未人工试听或跨机测试。HEAD 0ac08fd、dev 93a1aef、main e43122a，Glossary 未变化。Semantic-Diff: none（声音反馈）。
+
+太空工具音画反馈。维修四角锤击与火花、吸取气流与液体音、制氧气泡与进度灯、抓握与拾取提示、扶手和工具蓄力声。PlayMode 37/37、Mac 开发版和同机双进程 space 通过。双端验证制氧动画启停及维修敲击触发，真人听感与画面待验。HEAD 0ac08fd、dev 93a1aef、main e43122a，Glossary 未变化。Semantic-Diff: none（音画表现）。
+
+太空灾难特效。四舱顶部警报灯、辐射边缘干扰、撞击震动和火花、破洞气流与屏蔽舱安全灯根据现有事件和本地保护状态呈现。PlayMode 29/29，Mac 开发版和同机双进程 space 通过，覆盖预警、开关门、保护差异、撞击、气流启停、救援、结算和返回。未人工验收画面与听感，未测跨机及课程服务器。HEAD 0ac08fd、dev 93a1aef、main e43122a，Glossary 未变化。Semantic-Diff: none（音画表现）。
+
+太空喷气反馈。仅本地实际推进时播放合成喷气声并轻微扰动第一人称镜头，未改移动和交互射线。PlayMode 13/13，覆盖上下推进音量、镜头目标与停止回稳。真人听感和双端体验待验。远程获取超时，HEAD 0ac08fd、缓存 dev 93a1aef、main e43122a。Semantic-Diff: none（音画表现）。
+
+太空音效第一批。保留 StationHum.mp3，七段合成音效由太空客户端根据现有状态播放。PlayMode 26/26，验证导入、阶段切换和漏气定位。未验证真人听感、双端声音或发布构建。远程同步超时，本地 HEAD 0ac08fd、dev 93a1aef、main e43122a。Semantic-Diff: none（仅音频表现）。
+
 2026-12-15 太空团队结算（Proposed Change）。空气耗尽、全员倒地立即失败，超时时仍有人倒地失败，否则全员获胜。任务报告显示 8 秒后返回准备房。PlayMode 33/33、Mac 开发版和双进程 space 通过。覆盖胜负边界、离线单人倒地、双端救援后胜利和留房返回。未实测完整十分钟、双端失败、跨机或课程服务器。HEAD 33e6aba，dev 93a1aef，main e43122a，Glossary 未变化。Semantic-Diff: changed（太空结算规则待团队确认）。
 
 2026-12-15 太空集体事件自动调度（Proposed Change）。离线及联机服务器共用时间表，暂定开局后 90、390、510 秒辐射，240 秒陨石，自动预警间隔至少 60 秒。保留手动测试。PlayMode 23/23、Mac 开发版和双进程 space 通过。离线加速验证四个时点，局域网模拟时间验证前两个时点和后续维修、救援及返回。未实测完整十分钟、跨机或课程服务器。HEAD 33e6aba，dev 93a1aef，main e43122a，Glossary 未变化。Semantic-Diff: changed（自动事件时间表待团队确认）。

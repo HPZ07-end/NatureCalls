@@ -415,14 +415,15 @@ namespace NatureCalls.Network
             float cleanAir = shared.SpaceAir;
             yield return new WaitForSeconds(.8f);
             if (cleanAir - shared.SpaceAir > .16f) { Finish("Pollution continued after cleanup"); yield break; }
+            var stationEffects = FindFirstObjectByType<Map.SpaceEventEffects>();
             var panel = shared.Station.AimPoint;
             Position(panel, Vector3.forward);
             yield return FacilityStep("oxygen-range", false, null, () => Vector3.Distance(pilot.ViewOrigin, panel) < 1);
             if (finished) yield break;
             yield return FacilityStep("oxygen-start", !host, () => { items.RequestSpaceOxygen(); return true; },
-                () => shared.SpaceProcessing > 0);
+                () => shared.SpaceProcessing > 0 && stationEffects.Producing);
             if (finished) yield break;
-            yield return FacilityStep("oxygen-done", false, null, () => shared.SpaceProcessing == 0 &&
+            yield return FacilityStep("oxygen-done", false, null, () => shared.SpaceProcessing == 0 && !stationEffects.Producing &&
                 shared.SpaceAir > 99.8f && shared.SpaceUrine > 0 && shared.SpaceUrine < stock + 100);
         }
 
@@ -465,24 +466,30 @@ namespace NatureCalls.Network
             MoveEye(guest, start, Vector3.forward);
             yield return FacilityStep("aed-ready", false, null, () => Vector3.Distance(start, pilot.ViewOrigin) < .2f);
             if (finished) yield break;
+            var placementAudio = FindFirstObjectByType<Map.SpaceAudio>();
+            int placements = placementAudio.PlacementCount;
             yield return FacilityStep("aed-drop", !host, () => { guestTools.ReleaseSpaceTool(aed, 0); return true; }, () =>
-                !aed.IsPickedUp && Vector3.Distance(start, aed.transform.position) < 1.5f);
+                !aed.IsPickedUp && placementAudio.PlacementCount == placements + (host ? 0 : 1) && Vector3.Distance(start, aed.transform.position) < 1.5f);
             if (finished) yield break;
             var shelter = shared.ShelterDoor;
             MoveEye(guest, shelter.transform.TransformPoint(new Vector3(0, 1.65f, -.35f)), Vector3.back);
             yield return FacilityStep("protected", false, null, () => Map.SpacePracticeRound.IsSheltered(pilot, shelter));
             if (finished) yield break;
+            var audio = FindFirstObjectByType<Map.SpaceAudio>();
+            var effects = FindFirstObjectByType<Map.SpaceEventEffects>();
             var inside = guest.GetComponent<NeedsSync>();
             var outside = leader.GetComponent<NeedsSync>();
             // Move the simulated start time without changing the test deadline or firing events directly.
             if (host) Map.Match.RoundSecondsOverrideForTests = (float)LobbyRoom.Current.RoundRemaining + 89.5f;
-            yield return FacilityStep("storm-warning", false, null, () => shared.Warning);
+            yield return FacilityStep("storm-warning", false, null, () => shared.Warning && audio.Current == Map.SpaceAudio.Phase.Warning);
             if (finished) yield break;
-            yield return new WaitWhile(() => shared.Warning);
-            yield return FacilityStep("storm-damage", false, null, () => outside.SpaceHealth < 98 && inside.SpaceHealth == 90);
+            yield return new WaitWhile(() => shared.Warning && audio.Current == Map.SpaceAudio.Phase.Warning);
+            yield return FacilityStep("storm-damage", false, null, () => outside.SpaceHealth < 98 && inside.SpaceHealth == 90 &&
+                effects.Protected == !host && effects.Interference == (host ? 1f : .12f));
             if (finished) yield break;
+            int doorSounds = audio.DoorCount;
             yield return FacilityStep("shelter-open", !host, () => guest.GetComponent<DoorSync>().RequestInteract(shelter),
-                () => shelter.IsOpen && inside.SpaceHealth < 89);
+                () => shelter.IsOpen && audio.DoorCount > doorSounds && inside.SpaceHealth < 89 && !effects.Protected);
             if (finished) yield break;
             yield return FacilityStep("shelter-close", !host, () => guest.GetComponent<DoorSync>().RequestInteract(shelter),
                 () => !shelter.IsOpen);
@@ -492,15 +499,15 @@ namespace NatureCalls.Network
             if (finished) yield break;
             float protectedHealth = inside.SpaceHealth;
             if (host) Map.Match.RoundSecondsOverrideForTests = (float)LobbyRoom.Current.RoundRemaining + 239.5f;
-            yield return FacilityStep("meteor-warning", false, null, () => shared.Warning);
+            yield return FacilityStep("meteor-warning", false, null, () => shared.Warning && audio.Current == Map.SpaceAudio.Phase.Warning);
             if (finished) yield break;
             float airBefore = shared.SpaceAir;
-            yield return new WaitWhile(() => shared.Warning);
-            yield return FacilityStep("impact", false, null, () => outside.SpaceHealth < 78 && !shared.LeakingWall &&
+            yield return new WaitWhile(() => shared.Warning && audio.Current == Map.SpaceAudio.Phase.Warning);
+            yield return FacilityStep("impact", false, null, () => outside.SpaceHealth < 78 && !shared.LeakingWall && effects.Shake > 0 && !effects.Leaking &&
                 inside.SpaceHealth == protectedHealth && airBefore - shared.SpaceAir < 2);
             if (finished) yield break;
             yield return FacilityStep("leak", false, null, () => shared.CurrentHazard == Facilities.Hazard.None &&
-                shared.LeakingWall != null && Mathf.Abs(outside.SpaceHealth - 65) < .1f &&
+                effects.Leaking && shared.LeakingWall != null && Mathf.Abs(outside.SpaceHealth - 65) < .1f &&
                 inside.SpaceHealth == protectedHealth && shared.EventText(pilot).Contains(shared.LeakingWall.name.Substring(0, 1)));
             if (finished) yield break;
             var wall = shared.LeakingWall;
@@ -534,7 +541,7 @@ namespace NatureCalls.Network
                 yield return null;
             }
             if (!host) guestTools.RequestSpaceRepair(null, false, false);
-            yield return FacilityStep("interrupted", false, null, () => wall.Leaking && wall.Progress == 0 &&
+            yield return FacilityStep("interrupted", false, null, () => wall.Leaking && wall.Progress == 0 && audio.StrikeCount > 0 &&
                 firstAir - shared.SpaceAir > .45f);
             if (finished) yield break;
             until = Time.time + 5;
@@ -543,7 +550,7 @@ namespace NatureCalls.Network
                 if (!host) guestTools.RequestSpaceRepair(wall, false, true);
                 yield return null;
             }
-            yield return FacilityStep("repaired", false, null, () => !shared.LeakingWall && wall.InstalledPatch.activeSelf &&
+            yield return FacilityStep("repaired", false, null, () => !shared.LeakingWall && !effects.Leaking && wall.InstalledPatch.activeSelf &&
                 plate.Stored && hammer.PickedUpBy == pilot);
             if (finished) yield break;
             yield return new WaitForSeconds(.25f);
@@ -581,14 +588,21 @@ namespace NatureCalls.Network
                 input.Rescue.Drag(Map.SpaceRescuePanel.Pad(pad).center, true, false);
                 input.Rescue.Drag(Map.SpaceRescuePanel.Socket(slot).center, false, true);
             }
-            if (host) { Place(0, 1); Place(1, 1); }
+            bool cues = true;
+            if (host)
+            {
+                Place(0, 1);
+                cues = audio.LastPadCue && audio.LastPadCue.name == "PadMiss";
+                Place(1, 1);
+                cues &= audio.LastPadCue && audio.LastPadCue.name == "PadConnect";
+            }
             yield return new WaitForSeconds(.25f);
             yield return FacilityStep("rescue-partial", false, null, () => inside.SpaceHealth == 0 && pilot.Immobile);
             if (finished) yield break;
             if (host) Place(0, 0);
             yield return new WaitForSeconds(.4f);
             yield return FacilityStep("rescue-await-confirm", false, null, () => inside.SpaceHealth == 0 && pilot.Immobile &&
-                (!host || input.Rescue is { Ready: true }));
+                (!host || cues && audio.LastPadCue && audio.LastPadCue.name == "PadReady" && input.Rescue is { Ready: true }));
             if (finished) yield break;
             yield return FacilityStep("rescue-complete", host, () =>
             {
@@ -599,7 +613,15 @@ namespace NatureCalls.Network
             },
                 () => Mathf.Abs(inside.SpaceHealth - 30) < .01f && !pilot.Immobile &&
                     !pilot.transform.Find("Space emergency marker") && outside.SpaceHealth == hostHealth &&
-                    (!host || input.Rescue == null));
+                    (!host || input.Rescue is { Stable: true }));
+            if (finished) yield break;
+            yield return FacilityStep("monitor-exit", host, () =>
+            {
+                var button = Map.SpaceRescuePanel.Confirm.center;
+                input.Rescue.Drag(button, true, false);
+                input.Rescue.Drag(button, false, true);
+                return true;
+            }, () => !host || input.Rescue == null);
         }
 
         private IEnumerator LobbyProbe(bool space)

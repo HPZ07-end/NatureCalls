@@ -107,6 +107,7 @@ namespace NatureCalls.Map
         private float bladderFullSeconds, bowelFullSeconds, noticeUntil;
         public string Notice { get; private set; } = "";
         public bool NoticeVisible => !string.IsNullOrEmpty(Notice) && Time.unscaledTime < noticeUntil;
+        internal int SuctionCount { get; set; }
         public int Accidents { get; private set; }
 
         private void Awake()

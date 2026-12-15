@@ -193,6 +193,7 @@ namespace NatureCalls.Tests
             Assert.That(pieces[0].isKinematic, Is.True);
             yield return new WaitForSeconds(.8f);
             Assert.That(waste.GetComponentsInChildren<Rigidbody>(), Has.Length.EqualTo(2));
+            Assert.AreEqual(1, Object.FindFirstObjectByType<SpaceAudio>().SlurpCount);
             Object.Destroy(waste.gameObject);
             Match.End();
         }

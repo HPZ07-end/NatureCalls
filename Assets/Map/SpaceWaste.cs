@@ -34,6 +34,7 @@ namespace NatureCalls.Map
                 if (round != null) round.AddCollectedUrine(amount);
             }
             foreach (var collider in piece.GetComponentsInChildren<Collider>()) collider.enabled = false;
+            if (player.Controlled && player.TryGetComponent<SpacePracticeNeeds>(out var needs)) needs.SuctionCount++;
             StartCoroutine(SuctionPieceAnimation(piece, player));
             return true;
         }

@@ -17,6 +17,7 @@ namespace NatureCalls.Map
         private void Awake()
         {
             world = GetComponent<Playground>();
+            if (!Core.RuntimeMode.Dedicated) gameObject.AddComponent<SpaceAudio>();
             round = GetComponent<SpacePracticeRound>();
             var marker = GameObject.Find("C high wall preview");
             wall = marker != null ? marker.GetComponent<SpaceWallDamagePreview>() : null;
