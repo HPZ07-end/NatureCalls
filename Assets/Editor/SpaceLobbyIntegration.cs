@@ -1,0 +1,46 @@
+using System.Linq;
+using NatureCalls.Map;
+using UnityEditor;
+using UnityEngine;
+
+namespace NatureCalls.Editor
+{
+    public static class SpaceLobbyIntegration
+    {
+        [MenuItem("NatureCalls/Space/Register lobby preview")]
+        public static void Register()
+        {
+            const string path = "Assets/Map/Rules/Space.asset";
+            if (!AssetDatabase.LoadAssetAtPath<SceneAsset>(MapCatalog.SpaceScene))
+                throw new System.InvalidOperationException("Space scene missing");
+            var rules = AssetDatabase.LoadAssetAtPath<MapRules>(path);
+            if (!rules)
+            {
+                rules = ScriptableObject.CreateInstance<MapRules>();
+                rules.Round = RoundMode.Space;
+                rules.Roles = rules.UrgeWaves = rules.RandomEvents = false;
+                AssetDatabase.CreateAsset(rules, path);
+            }
+            var catalog = AssetDatabase.LoadAssetAtPath<MapCatalog>("Assets/Resources/MapCatalog.asset");
+            var entries = Enumerable.Range(0, catalog.Count).Select(i => catalog[i]).ToList();
+            var entry = entries.SingleOrDefault(e => e.ScenePath == MapCatalog.SpaceScene);
+            if (entry == null)
+            {
+                entry = new MapCatalog.Entry { ScenePath = MapCatalog.SpaceScene, Rules = rules, RoundSeconds = 600 };
+                entries.Add(entry);
+            }
+            if (entry.DisplayName != "space")
+            {
+                entry.DisplayName = "space";
+                catalog.SetMaps(entries.ToArray());
+                EditorUtility.SetDirty(catalog);
+                AssetDatabase.SaveAssetIfDirty(catalog);
+            }
+            var scenes = EditorBuildSettings.scenes.ToList();
+            var existing = scenes.SingleOrDefault(s => s.path == MapCatalog.SpaceScene);
+            if (existing == null) scenes.Add(new EditorBuildSettingsScene(MapCatalog.SpaceScene, true));
+            else existing.enabled = true;
+            EditorBuildSettings.scenes = scenes.ToArray();
+        }
+    }
+}

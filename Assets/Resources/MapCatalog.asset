@@ -45,5 +45,9 @@ MonoBehaviour:
     DisplayName: prison
     ScenePath: Assets/Scenes/Prison.unity
     RoundSeconds: 480
+  - Rules: {fileID: 11400000, guid: 3e3f80a9bc5924181b4bf55b51599c42, type: 2}
+    DisplayName: space
+    ScenePath: Assets/Scenes/SpaceMapV2Prototype.unity
+    RoundSeconds: 600
   Default: {fileID: 11400000, guid: e1a860062b7054c759a40375bf7ef946, type: 2}
   DressingRoom: {fileID: 11400000, guid: 5ff0d822ca8904f7c8b36f065844b9eb, type: 2}

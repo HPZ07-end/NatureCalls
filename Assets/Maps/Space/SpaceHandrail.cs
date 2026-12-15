@@ -9,7 +9,7 @@ namespace NatureCalls.Map
         public BoxCollider Panel;
         public override Vector3 AimPoint => Panel.bounds.center;
         public override float Distance => 1.8f;
-        public override bool CanInteract(InteractionContext context) => !context.Online && !context.Busy && context.Player != null && Panel != null &&
+        public override bool CanInteract(InteractionContext context) => (!context.Online || MapRules.Current.Space) && !context.Busy && context.Player != null && Panel != null &&
             Vector3.Distance(context.Player.ViewOrigin, Panel.ClosestPoint(context.Player.ViewOrigin)) < Distance;
         public override string Prompt(InteractionContext context) => "E  抓住扶手";
         public override bool Perform(InteractionContext context)

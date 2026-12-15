@@ -6,8 +6,7 @@ using UnityEngine;
 namespace NatureCalls.Map
 {
     /// <summary>
-    /// Local-practice entrance for a closed cabin door. It is intentionally not networked and
-    /// is used by the local space-map prototype until the map receives a multiplayer design.
+    /// A fixed passage. Only the local player's position changes.
     /// </summary>
     [DisallowMultipleComponent]
     public sealed class CabinDoorTransit : InteractableComponent
@@ -23,7 +22,7 @@ namespace NatureCalls.Map
 
         public override bool CanInteract(InteractionContext context)
         {
-            if (context.Online || context.Busy || context.Player == null || Panel == null || Inside == null || Outside == null)
+            if ((context.Online && !MapRules.Current.Space) || context.Busy || context.Player == null || Panel == null || Inside == null || Outside == null)
                 return false;
             var origin = context.Player.ViewOrigin;
             return Vector3.Distance(origin, Panel.ClosestPoint(origin)) <= Distance;
@@ -48,7 +47,10 @@ namespace NatureCalls.Map
             var controller = player.GetComponent<CharacterController>();
             var offset = destination.position - player.transform.position;
             if (controller != null) controller.enabled = false;
-            player.transform.SetPositionAndRotation(destination.position, destination.rotation);
+            var sync = player.GetComponent<Unity.Netcode.Components.NetworkTransform>();
+            if (sync != null && sync.CanCommitToTransform)
+                sync.Teleport(destination.position, destination.rotation, player.transform.localScale);
+            else player.transform.SetPositionAndRotation(destination.position, destination.rotation);
             if (controller != null) controller.enabled = true;
             CinemachineCore.OnTargetObjectWarped(player.transform, offset);
             Physics.SyncTransforms();

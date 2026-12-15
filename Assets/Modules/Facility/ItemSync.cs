@@ -30,6 +30,132 @@ namespace NatureCalls.Network
     public sealed class ItemSync : PlayerSync
     {
         private Item[] items => Facilities.Current != null ? Facilities.Current.items : null;
+        private float nextVacuum;
+        internal void UseSpaceVacuum()
+        {
+            if (!IsSpawned || !IsOwner || !Map.MapRules.Current.Space || Time.time < nextVacuum) return;
+            nextVacuum = Time.time + .1f;
+            VacuumRpc(movement.Pitch);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void VacuumRpc(float pitch)
+        {
+            var host = ServerFacilities();
+            if (!host || !Map.MapRules.Current.Space || !host.Vacuum || host.Vacuum.PickedUpBy != movement ||
+                !float.IsFinite(pitch) || GetComponent<NeedsSync>().SpaceHealth <= 0) return;
+            var tool = host.Vacuum;
+            var direction = Quaternion.Euler(Mathf.Clamp(pitch, -movement.PitchLimit, movement.PitchLimit),
+                movement.transform.eulerAngles.y, 0) * Vector3.forward;
+            tool.TrySuction(movement, new Ray(movement.ViewOrigin, direction), host);
+        }
+
+        internal void ReleaseSpaceTool(Item tool, float held)
+        {
+            if (!IsSpawned || !IsOwner || !Map.MapRules.Current.Space || tool.PickedUpBy != movement) return;
+            int index = Array.IndexOf(items, tool);
+            if (index < 0) return;
+            var position = movement.ViewOrigin + movement.ViewRotation * new Vector3(.3f, -.3f, .65f);
+            var rotation = movement.ViewRotation * (tool.name == "Steel plate" ? Quaternion.Euler(90, 0, 0) :
+                tool.name == "Hammer" ? Quaternion.Euler(0, 90, 0) : Quaternion.identity);
+            if (tool.TryGetComponent<HeldItemVisual>(out var visual) && visual.TryGetSpaceDropPose(out var point, out var pose))
+            {
+                position = point;
+                rotation = pose;
+            }
+            ReleaseSpaceToolRpc(index, position, rotation, movement.Pitch, held);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void ReleaseSpaceToolRpc(int index, Vector3 position, Quaternion rotation, float pitch, float held)
+        {
+            var host = ServerFacilities();
+            if (!host || !Map.MapRules.Current.Space || index < 0 || index >= host.items.Length ||
+                host.items[index] is not Item tool || (tool is not SpaceRepairItem && tool is not SpaceAED) || tool.PickedUpBy != movement ||
+                GetComponent<NeedsSync>().SpaceHealth <= 0 || !float.IsFinite(held) || !float.IsFinite(pitch) ||
+                !(Mathf.Abs(Quaternion.Dot(rotation, rotation) - 1f) < .01f)) return;
+            var throwable = tool as SpaceRepairItem;
+            bool launch = throwable != null && held >= .25f;
+            var direction = Quaternion.Euler(Mathf.Clamp(pitch, -movement.PitchLimit, movement.PitchLimit),
+                movement.transform.eulerAngles.y, 0) * Vector3.forward;
+            if (launch) position = movement.ViewOrigin + direction * .85f;
+            if (!((position - movement.ViewOrigin).sqrMagnitude < 2.25f) || !SpaceRepairItem.CanRestAt(tool, position, rotation) ||
+                Physics.Linecast(movement.ViewOrigin, position, ~0, QueryTriggerInteraction.Ignore))
+            {
+                BlockedSpaceDropRpc();
+                return;
+            }
+            CancelSpaceRepair();
+            if (launch)
+            {
+                tool.transform.rotation = rotation;
+                if (!throwable.LaunchInZeroGravity(movement, position, direction, Mathf.Clamp01((held - .25f) / 1.25f))) return;
+            }
+            else tool.ApplySharedRest(position, rotation);
+            host.SharedItems[index] = Facilities.Snapshot(tool, launch ? ItemSnapshot.Flying : ItemSnapshot.Landed, 0);
+        }
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        private void BlockedSpaceDropRpc() => GetComponent<Map.SpacePracticeNeeds>()?.Notify("空间不足，请调整工具位置");
+
+        private Map.SpaceWallRepair repairing;
+        private float startedRepair, lastRepair, nextHold;
+        private bool sentHold;
+
+        internal void RequestSpaceRepair(Map.SpaceWallRepair wall, bool pressed, bool held)
+        {
+            if (!IsOwner || !IsSpawned || !Map.MapRules.Current.Space) return;
+            bool align = wall && pressed && wall.CarryingPlate(movement);
+            bool hammer = wall && held && wall.PlateAligned && wall.Hammer.PickedUpBy == movement;
+            if (!align && !hammer && !sentHold) return;
+            if (hammer && sentHold && Time.time < nextHold) return;
+            sentHold = hammer;
+            nextHold = Time.time + .1f;
+            RepairSpaceRpc(align, hammer);
+        }
+
+        private void CancelSpaceRepair()
+        {
+            if (repairing) repairing.SetProgress(0);
+            repairing = null;
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void RepairSpaceRpc(bool align, bool hammer)
+        {
+            if (!Map.MapRules.Current.Space) return;
+            var host = ServerFacilities();
+            var wall = host ? host.LeakingWall : null;
+            var context = new InteractionContext(movement, OwnerClientId, false, null);
+            if (!wall || !wall.CanInteract(context) || GetComponent<NeedsSync>().SpaceHealth <= 0)
+            { CancelSpaceRepair(); return; }
+            if (align && wall.AlignPlate(context)) host.SpaceWallChanged();
+            if (!hammer || !wall.PlateAligned || wall.Hammer.PickedUpBy != movement)
+            { CancelSpaceRepair(); return; }
+            if (repairing != wall || Time.time - lastRepair > .4f) startedRepair = Time.time;
+            repairing = wall;
+            lastRepair = Time.time;
+            float progress = (Time.time - startedRepair) / wall.HoldSeconds;
+            wall.SetProgress(progress);
+            if (progress < 1) return;
+            host.TickBeforeRepair();
+            wall.Perform(context);
+            CancelSpaceRepair();
+            host.SpaceWallChanged();
+        }
+
+        internal void RequestSpaceOxygen()
+        {
+            if (IsOwner && IsSpawned && Map.MapRules.Current.Space) OxygenRpc();
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void OxygenRpc()
+        {
+            if (Map.MapRules.Current.Space && LobbyRoom.Current && LobbyRoom.Current.RoundRemaining > 0)
+                ServerFacilities()?.ProduceSpaceOxygen(movement);
+        }
+
         public bool RequestPickup(Item roll)
         {
             if (!IsSpawned || !IsOwner || items == null) return false;
@@ -118,6 +244,7 @@ namespace NatureCalls.Network
             if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.items.Length ||
                 index >= host.SharedItems.Count) return;
             var roll = host.items[index];
+            if (Map.MapRules.Current.Space && ((roll is not SpaceRepairItem && roll is not SpaceAED) || GetComponent<NeedsSync>().SpaceHealth <= 0)) return;
             if (!roll.Pickup(movement)) return;
             host.SharedItems[index] = Facilities.Snapshot(roll, 1, OwnerClientId);
         }
@@ -131,6 +258,7 @@ namespace NatureCalls.Network
             var state = host.SharedItems[index];
             if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId) return;
             var roll = host.items[index];
+            if (Map.MapRules.Current.Space) return;
             if (!IsOwnedByServer) roll.FollowShared(position, rotation, velocity);
             var flying = Moving(ItemSnapshot.Flying, OwnerClientId + 1, position, rotation, velocity);
             flying.Uses = state.Uses;
@@ -202,9 +330,15 @@ namespace NatureCalls.Network
             }
         }
 
-        private void Update() { if (IsSpawned) ReportFlights(); }
+        private void Update()
+        {
+            if (!IsSpawned) return;
+            if (IsServer && repairing && Time.time - lastRepair > .4f) CancelSpaceRepair();
+            ReportFlights();
+        }
         public override void OnNetworkDespawn()
         {
+            if (IsServer) CancelSpaceRepair();
             // Detach carried objects before NGO destroys this avatar, including on receiving peers.
             var shared = Facilities.Current;
             if (items != null) for (int i = 0; i < items.Length; i++)

@@ -35,5 +35,8 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/Scenes/Prison.unity
     guid: 0f2908e40e63e4b31934a714014fd2d5
+  - enabled: 1
+    path: Assets/Scenes/SpaceMapV2Prototype.unity
+    guid: 81b1d81c4c3454b7cbddec9e29827843
   m_configObjects: {}
   m_UseUCBPForAssetBundles: 0

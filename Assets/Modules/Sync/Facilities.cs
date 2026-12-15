@@ -27,7 +27,7 @@ namespace NatureCalls.Network
     }
     /// <summary>Server-owned facility state for one map, independent of every player.</summary>
     [RequireComponent(typeof(NetworkObject))]
-    public sealed class Facilities : NetworkBehaviour
+    public sealed partial class Facilities : NetworkBehaviour
     {
         public static Facilities Current { get; private set; }
         // dedicated: item pose, velocity, uses, and flight ownership need streaming snapshots.
@@ -72,6 +72,7 @@ namespace NatureCalls.Network
         public override void OnNetworkSpawn()
         {
             Current = this;
+            if (Map.MapRules.Current.Space) InitSpace();
             Map.Playground.MessAuthority = AddMessWithSource;
             world = FindFirstObjectByType<Map.Playground>();
             if (world != null)
@@ -243,7 +244,11 @@ namespace NatureCalls.Network
                 }
                 // The simulating player already has the roll in flight; everyone else follows its reports.
                 else if (state.Mode == ItemSnapshot.Flying && state.Simulator != NetworkManager.LocalClientId + 1)
-                    items[index].FollowShared(state.Position, state.Rotation, state.Velocity);
+                {
+                    if (items[index] is SpaceRepairItem && Map.MapRules.Current.Space)
+                        items[index].ApplySharedRest(state.Position, state.Rotation);
+                    else items[index].FollowShared(state.Position, state.Rotation, state.Velocity);
+                }
                 else if (state.Mode == ItemSnapshot.Landed)
                     items[index].ApplySharedRest(state.Position, state.Rotation);
             }

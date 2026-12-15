@@ -49,6 +49,7 @@ namespace NatureCalls.Network
         public NetworkVariable<MatchWinner> VersusWinner = new(MatchWinner.None);
         public NetworkVariable<int> VersusReason = new(0);
         public NetworkVariable<MatchSettlementNet> Settlement = new();
+        public float SpaceAir => Facilities.Current ? Facilities.Current.SpaceAir : SpacePracticeRound.MaximumAir;
         private double nextRandomEvent = -1;
         private double settlementUntil = -1;
         private bool settlementPending;
@@ -196,7 +197,7 @@ namespace NatureCalls.Network
         private void ChooseMapRpc(int choice, RpcParams rpc = default)
         {
             if (!FromLeader(rpc) || Phase.Value != LobbyPhase.SelectingMap || !MapSelection.IsValid(choice, maps.Count)) return;
-            SelectedMap.Value = MapSelection.Resolve(choice, maps.Count, count => UnityEngine.Random.Range(0, count));
+            SelectedMap.Value = maps.ResolveChoice(choice, count => UnityEngine.Random.Range(0, count));
             Phase.Value = LobbyPhase.ConfirmingMap;
         }
 
@@ -282,6 +283,12 @@ namespace NatureCalls.Network
                 player.GetComponent<NetworkObject>().SpawnAsPlayerObject(member.ClientId, true);
             }
             // The global round clock and everyone's needs start once everyone is on the map.
+            if (MapRules.Current.Space)
+            {
+                Roles.Clear();
+                RoundEndTime.Value = NetworkManager.ServerTime.Time + Match.RoundSeconds;
+                return;
+            }
             RoundEndTime.Value = Match.BeginRound(NetworkManager.ServerTime.Time, RevealDurationSeconds, CleanupDurationSeconds);
             if (RoundEndTime.Value < 0) return;
             if (MapRules.Current.Palace || MapRules.Current.Prison)
@@ -307,6 +314,22 @@ namespace NatureCalls.Network
             { EndRound("转场等待超时，已返回准备房，请重试。"); return; }
             if (Phase.Value != LobbyPhase.InGame) return;
             if (MapRules.Current.Round == RoundMode.None) return;
+            if (MapRules.Current.Space)
+            {
+                if (!IsServer || !spawnedPlayers || RoundEndTime.Value < 0) return;
+                var space = Facilities.Current;
+                if (!space) return;
+                if (space.Result.Ended)
+                {
+                    if (space.ReturnIn <= 0) EndRound(space.Result.Message);
+                    return;
+                }
+                double serverNow = NetworkManager.ServerTime.Time;
+                space.AdvanceSpace(Math.Min(serverNow, RoundEndTime.Value));
+                space.CheckSpaceResult(serverNow, RoundRemaining);
+                if (space.Result.Ended) RoundEndTime.Value = serverNow;
+                return;
+            }
             if (MapRules.Current.Prison)
             {
                 if (IsServer && Prison.Current != null)

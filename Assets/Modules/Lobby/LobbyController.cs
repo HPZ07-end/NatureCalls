@@ -28,6 +28,7 @@ namespace NatureCalls.UI
         private readonly List<Button> mapButtons = new();
         private bool offlineMapSelection;
         private int pendingOfflineMap = -1;
+        private float spaceRequestedAt = -1;
         public bool AwaitingMapConfirmation => offlineMapSelection ? pendingOfflineMap >= 0 :
             Room != null && Room.Phase.Value == LobbyPhase.ConfirmingMap;
         public bool CanConfirmMap => AwaitingMapConfirmation && (offlineMapSelection || Room.IsLeader);
@@ -282,12 +283,15 @@ namespace NatureCalls.UI
         {
             if (offlineMapSelection)
             {
-                var index = MapSelection.Resolve(choice, maps.Count, count => Random.Range(0, count));
+                var index = maps.ResolveChoice(choice, count => Random.Range(0, count));
                 pendingOfflineMap = index;
                 return;
             }
             var room = Room;
-            if (room != null && room.IsLeader) room.ChooseMap(choice);
+            if (room == null || !room.IsLeader) return;
+            spaceRequestedAt = choice >= 0 && choice < maps.Count && maps[choice].ScenePath == MapCatalog.SpaceScene
+                ? Time.unscaledTime : -1;
+            room.ChooseMap(choice);
         }
 
         public void BackFromMap()
@@ -330,6 +334,10 @@ namespace NatureCalls.UI
             view.MapOptions.gameObject.SetActive(!AwaitingMapConfirmation);
             view.MapBack.gameObject.SetActive(canChoose);
             view.MapHint.text = canChoose ? "选择本局地图" : "等待领队选择地图…";
+            if (!selectingMap || !canChoose || AwaitingMapConfirmation || offlineMapSelection) spaceRequestedAt = -1;
+            if (spaceRequestedAt >= 0)
+                view.MapHint.text = Time.unscaledTime - spaceRequestedAt < 3
+                    ? "等待服务器确认 space…" : "未确认 space，请试局域网";
             if (AwaitingMapConfirmation)
             {
                 int selected = offlineMapSelection ? pendingOfflineMap : room.SelectedMap.Value;

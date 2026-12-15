@@ -5,8 +5,8 @@ using UnityEngine;
 
 namespace NatureCalls.Map
 {
-    /// <summary>Local practice prototype, not a network-authoritative repair.</summary>
-    public sealed class SpaceWallRepair : InteractableComponent, IHoldInteractable
+    /// <summary>Shared wall state. Only the server advances online repairs.</summary>
+    public sealed class SpaceWallRepair : InteractableComponent, IHoldInteractable, ISharedState
     {
         public SpaceWallDamagePreview Preview;
         public SpaceRepairItem Hammer;
@@ -18,7 +18,7 @@ namespace NatureCalls.Map
         public float HoldSeconds => 3f;
         public override Vector3 AimPoint => HitArea.bounds.center;
         public override float Distance => 1.8f;
-        public override bool CanInteract(InteractionContext context) => !context.Online && !context.Busy && context.Player != null &&
+        public override bool CanInteract(InteractionContext context) => (!context.Online || MapRules.Current.Space) && !context.Busy && context.Player != null &&
             Preview != null && Preview.Broken.activeInHierarchy && HitArea != null &&
             Vector3.Distance(context.Player.ViewOrigin, HitArea.ClosestPoint(context.Player.ViewOrigin)) <= Distance;
         private bool HammerHeld(Movement player) => Item.FindCarriedBy(player) == Hammer;
@@ -40,6 +40,22 @@ namespace NatureCalls.Map
             InstalledPatch.SetActive(true);
             return true;
         }
-        public void ResetPatch() { PlateAligned = false; if (InstalledPatch != null) InstalledPatch.SetActive(false); }
+        public float Progress { get; private set; }
+        public bool Leaking => Preview && Preview.Broken.activeInHierarchy;
+        public int SharedEntryCount => 1;
+        // Low bits are the breach and plate flags. The remaining bits hold progress in thousandths.
+        public SharedFacilityValue ReadShared(int index) => new((ushort)(
+            (Leaking ? 1 : 0) | (PlateAligned ? 2 : 0) | (Mathf.RoundToInt(Progress * 1000) << 2)));
+        public void ApplyShared(int index, SharedFacilityValue value)
+        {
+            bool broken = (value.State & 1) != 0;
+            if (broken != Leaking) Preview.SetBroken(broken);
+            PlateAligned = (value.State & 2) != 0;
+            Progress = (value.State >> 2) / 1000f;
+            if (InstalledPatch) InstalledPatch.SetActive(PlateAligned);
+        }
+        public void ReleaseOwner(ulong clientId) { }
+        internal void SetProgress(float fraction) => Progress = Mathf.Clamp01(fraction);
+        public void ResetPatch() { Progress = 0; PlateAligned = false; if (InstalledPatch != null) InstalledPatch.SetActive(false); }
     }
 }

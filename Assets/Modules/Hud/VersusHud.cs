@@ -58,7 +58,7 @@ namespace NatureCalls.UI
         {
             font = NatureCalls.UI.HandwritingFont.Shared;
             palace = Map.MapRules.Current.Palace;
-            spacePrototype = Hud.World != null && Hud.World.SpacePractice;
+            spacePrototype = MapRules.Current.Space || Hud.World != null && Hud.World.SpacePractice;
             canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = palace ? RenderMode.ScreenSpaceCamera : RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = palace ? 140 : 40;

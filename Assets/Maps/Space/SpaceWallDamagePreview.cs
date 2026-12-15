@@ -16,6 +16,17 @@ namespace NatureCalls.Map
         {
             // One coordinator handles debug keys for the whole map.
             if (gameObject.name != "C high wall preview") return;
+            if (MapRules.Current.Space)
+            {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                var shared = Network.Facilities.Current;
+                if (shared && shared.IsHost && Keyboard.current?.f8Key.wasPressedThisFrame == true)
+                {
+                    if (!shared.TriggerSpaceLeak()) ShowNotice("已有破洞或钢板已用完，请重新开局");
+                }
+#endif
+                return;
+            }
             var keyboard = Keyboard.current;
             if (keyboard == null) return;
             if (keyboard.f7Key.wasPressedThisFrame)

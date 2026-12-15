@@ -1,14 +1,55 @@
 using System.Linq;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using Hazard = NatureCalls.Network.Facilities.Hazard;
 using NatureCalls.Facility;
 using NatureCalls.Player;
 
 namespace NatureCalls.Map
 {
+    internal enum SpaceOutcome : byte { Playing, Survived, OutOfAir, CrewDown, RescueIncomplete }
+
+    internal readonly struct SpaceResult
+    {
+        internal readonly SpaceOutcome Outcome;
+        internal readonly int Active, Total;
+        internal readonly float Air, Elapsed;
+        internal readonly double ReturnAt;
+        internal bool Ended => Outcome != SpaceOutcome.Playing;
+        internal string Reason => Outcome switch
+        {
+            SpaceOutcome.Survived => "任务时间结束，全员存活",
+            SpaceOutcome.OutOfAir => "空间站空气储备耗尽",
+            SpaceOutcome.CrewDown => "全员倒地，无法继续救援",
+            SpaceOutcome.RescueIncomplete => "时间已到，仍有队友等待救援",
+            _ => ""
+        };
+        internal string Message => (Outcome == SpaceOutcome.Survived ? "团队胜利 · " : "团队失败 · ") + Reason;
+
+        internal static SpaceOutcome Evaluate(float air, int active, int total, double remaining)
+        {
+            if (total <= 0) return SpaceOutcome.Playing;
+            if (air <= 0) return SpaceOutcome.OutOfAir;
+            if (active == 0) return SpaceOutcome.CrewDown;
+            if (remaining > 0) return SpaceOutcome.Playing;
+            return active == total ? SpaceOutcome.Survived : SpaceOutcome.RescueIncomplete;
+        }
+
+        internal SpaceResult(SpaceOutcome outcome, int active, int total, float air, float elapsed, double returnAt)
+        {
+            Outcome = outcome;
+            Active = active;
+            Total = total;
+            Air = air;
+            Elapsed = elapsed;
+            ReturnAt = returnAt;
+        }
+    }
+
     /// <summary>Local space prototype; values are temporary and are not multiplayer-authoritative.</summary>
     public sealed class SpacePracticeRound : MonoBehaviour
     {
+        internal SpaceResult Result { get; private set; }
         public const float Duration = 600f;
         public const float MaximumAir = 100f;
         // Temporary tuning values, in air points per second.
@@ -30,31 +71,23 @@ namespace NatureCalls.Map
         public RadiationStage Radiation { get; private set; }
         public float RadiationRemaining { get; private set; }
         public float RadiationClearedUntil { get; private set; }
-        public float Air { get; private set; } = MaximumAir;
-        public float CollectedUrine { get; private set; }
+        private readonly SpaceAirSupply supply = new();
         public const float AirPerUrine = .2f;
         public const float OxygenProcessSeconds = 3f;
-        public float OxygenProcessRemaining { get; private set; }
-        private float urineReserved;
-        public bool OxygenProcessing => OxygenProcessRemaining > 0f;
-        public float AvailableOxygen => CollectedUrine * AirPerUrine;
-        public bool StartOxygenProduction()
-        {
-            if (OxygenProcessing || Remaining <= 0f || AvailableOxygen <= .0001f || Air >= MaximumAir) return false;
-            urineReserved = CollectedUrine;
-            OxygenProcessRemaining = OxygenProcessSeconds;
-            return true;
-        }
-        public void AddCollectedUrine(float amount)
-        {
-            if (!float.IsNaN(amount) && !float.IsInfinity(amount) && amount > 0f) CollectedUrine += amount;
-        }
+        public float Air => supply.Air;
+        public float CollectedUrine => supply.CollectedUrine;
+        public float OxygenProcessRemaining => supply.OxygenProcessRemaining;
+        public bool OxygenProcessing => supply.OxygenProcessing;
+        public float AvailableOxygen => supply.AvailableOxygen;
+        public bool StartOxygenProduction() => Remaining > 0 && supply.StartOxygenProduction();
+        public void AddCollectedUrine(float amount) => supply.AddCollectedUrine(amount);
         public float Remaining { get; private set; } = Duration;
         public int LeakCount => repairs == null ? 0 : repairs.Count(item => item != null && item.Preview != null &&
             item.Preview.Broken != null && item.Preview.Broken.activeInHierarchy);
         public int WastePieceCount => FindObjectsByType<SpaceWaste>(FindObjectsSortMode.None)
             .Where(waste => waste.gameObject.scene == gameObject.scene)
             .Sum(waste => waste.GetComponentsInChildren<Rigidbody>().Count(piece => !piece.isKinematic));
+        private readonly SpaceHazardSchedule schedule = new();
         private SpaceWallRepair[] repairs;
         private Transform shelter;
         private Door shelterDoor;
@@ -70,16 +103,31 @@ namespace NatureCalls.Map
         }
         private void Update()
         {
+            if (Result.Ended)
+            {
+                if (Time.unscaledTimeAsDouble >= Result.ReturnAt) Match.ReturnToDressingRoom(Result.Message);
+                return;
+            }
             if (Keyboard.current?.f6Key.wasPressedThisFrame == true) world?.OfflinePlayer?.GetComponent<SpacePracticeNeeds>()?.ApplyDamage(SpacePracticeNeeds.MaximumHealth);
             if (Keyboard.current?.f9Key.wasPressedThisFrame == true) StartRadiation();
             if (Keyboard.current?.f10Key.wasPressedThisFrame == true && !StartMeteor())
                 world?.OfflinePlayer?.GetComponent<SpacePracticeNeeds>()?.Notify("无法触发撞击：请先处理破洞或重新进入场景");
             Advance(Time.deltaTime);
+            var pilot = world?.OfflinePlayer;
+            if (!pilot) return;
+            var needs = pilot.GetComponent<SpacePracticeNeeds>();
+            int active = needs.Incapacitated ? 0 : 1;
+            var outcome = SpaceResult.Evaluate(Air, active, 1, Remaining);
+            if (outcome == SpaceOutcome.Playing) return;
+            Result = new SpaceResult(outcome, active, 1, Air, Duration - Remaining,
+                Time.unscaledTimeAsDouble + Core.MatchRules.SettlementSeconds);
+            needs.FinishRound();
         }
 
         public bool StartRadiation()
         {
             if (Radiation != RadiationStage.Idle || Meteor != MeteorStage.Idle || Remaining <= 0f || shelter == null || shelterDoor == null) return false;
+            schedule.RecordStart(Duration - Remaining);
             Radiation = RadiationStage.Warning;
             RadiationRemaining = RadiationWarningSeconds;
             RadiationClearedUntil = 0f;
@@ -90,6 +138,7 @@ namespace NatureCalls.Map
         public bool StartMeteor()
         {
             if (Meteor != MeteorStage.Idle || Radiation != RadiationStage.Idle || Remaining <= 0f || shelter == null || shelterDoor == null || !SpaceWallDamagePreview.CanTriggerRandom()) return false;
+            schedule.RecordStart(Duration - Remaining);
             Meteor = MeteorStage.Warning;
             MeteorRemaining = MeteorWarningSeconds;
             MeteorResult = null; MeteorResultUntil = 0f;
@@ -105,8 +154,11 @@ namespace NatureCalls.Map
             MeteorResultUntil = Time.unscaledTime + 6f;
         }
 
-        public bool IsSheltered(Movement player)
+        public bool IsSheltered(Movement player) => IsSheltered(player, shelterDoor);
+
+        internal static bool IsSheltered(Movement player, Door shelterDoor)
         {
+            var shelter = shelterDoor ? shelterDoor.transform : null;
             if (player == null || shelter == null || shelterDoor == null || shelterDoor.IsOpen) return false;
             var point = shelter.InverseTransformPoint(player.ViewOrigin);
             return point.y >= .1f && point.y <= 2.6f && Mathf.Abs(point.x) <= 1.15f &&
@@ -135,28 +187,92 @@ namespace NatureCalls.Map
             while (unprocessed > 0f)
             {
                 float step = Meteor == MeteorStage.Idle ? unprocessed : Mathf.Min(unprocessed, MeteorRemaining);
+                step = Mathf.Min(step, (float)schedule.UntilNext(Duration - Remaining));
                 if (OxygenProcessing) step = Mathf.Min(step, OxygenProcessRemaining);
                 AdvanceRadiation(step);
                 if (Meteor == MeteorStage.Impact && world != null && world.OfflinePlayer != null && !IsSheltered(world.OfflinePlayer))
                     world.OfflinePlayer.GetComponent<SpacePracticeNeeds>()?.ApplyDamage(step * MeteorDamagePerSecond);
-                Air = Mathf.Max(0f, Air - (BaseAirPerSecond + LeakCount * LeakAirPerSecond + WastePieceCount * WasteAirPerSecond) * step);
+                supply.Advance(step, WastePieceCount, LeakCount);
                 Remaining = Mathf.Max(0f, Remaining - step);
                 unprocessed -= step;
-                if (OxygenProcessing)
+                if (Meteor != MeteorStage.Idle)
                 {
-                    OxygenProcessRemaining = Mathf.Max(0f, OxygenProcessRemaining - step);
-                    if (!OxygenProcessing)
-                    {
-                        float used = Mathf.Min(urineReserved, CollectedUrine, Mathf.Max(0f, MaximumAir - Air) / AirPerUrine);
-                        CollectedUrine -= used; Air = Mathf.Min(MaximumAir, Air + used * AirPerUrine);
-                        urineReserved = 0f;
-                    }
+                    MeteorRemaining -= step;
+                    if (MeteorRemaining <= 0f) FinishMeteorPhase();
                 }
-                if (Meteor == MeteorStage.Idle) continue;
-                MeteorRemaining -= step;
-                if (MeteorRemaining <= 0f) FinishMeteorPhase();
+                switch (schedule.TakeDue(Duration - Remaining, Remaining))
+                {
+                    case Hazard.Radiation: StartRadiation(); break;
+                    case Hazard.Meteor: StartMeteor(); break;
+                }
             }
         }
 
+    }
+
+    // Elapsed round seconds at the start of each warning. Each slot is consumed once,
+    // even when a manual event or a missing repair plate prevents it from starting.
+    internal sealed class SpaceHazardSchedule
+    {
+        private static readonly (double Time, Hazard Kind)[] Slots =
+        {
+            (90, Hazard.Radiation), (240, Hazard.Meteor),
+            (390, Hazard.Radiation), (510, Hazard.Radiation)
+        };
+        private int next;
+        private double earliest;
+        internal void RecordStart(double elapsed) => earliest = elapsed + 60;
+        internal double UntilNext(double elapsed) => next < Slots.Length
+            ? System.Math.Max(0, Slots[next].Time - elapsed) : double.PositiveInfinity;
+
+        internal Hazard TakeDue(double elapsed, double remaining)
+        {
+            if (next >= Slots.Length || elapsed < Slots[next].Time) return Hazard.None;
+            var slot = Slots[next++];
+            double duration = slot.Kind == Hazard.Meteor
+                ? SpacePracticeRound.MeteorWarningSeconds + SpacePracticeRound.MeteorImpactSeconds
+                : SpacePracticeRound.RadiationWarningSeconds + SpacePracticeRound.RadiationStormSeconds;
+            return slot.Time < earliest || remaining <= duration ? Hazard.None : slot.Kind;
+        }
+    }
+
+    // One calculation for local practice and the authoritative network round.
+    internal sealed class SpaceAirSupply
+    {
+        private const float MaximumAir = SpacePracticeRound.MaximumAir;
+        public float Air { get; private set; } = MaximumAir;
+        public float CollectedUrine { get; private set; }
+        private const float AirPerUrine = SpacePracticeRound.AirPerUrine;
+        private const float OxygenProcessSeconds = SpacePracticeRound.OxygenProcessSeconds;
+        public float OxygenProcessRemaining { get; private set; }
+        private float urineReserved;
+        public bool OxygenProcessing => OxygenProcessRemaining > 0f;
+        public float AvailableOxygen => CollectedUrine * AirPerUrine;
+        public bool StartOxygenProduction()
+        {
+            if (OxygenProcessing || AvailableOxygen <= .0001f || Air >= MaximumAir) return false;
+            urineReserved = CollectedUrine;
+            OxygenProcessRemaining = OxygenProcessSeconds;
+            return true;
+        }
+        public void AddCollectedUrine(float amount)
+        {
+            if (!float.IsNaN(amount) && !float.IsInfinity(amount) && amount > 0f) CollectedUrine += amount;
+        }
+
+        public void Advance(float seconds, int pieces, int leaks = 0)
+        {
+            float rate = SpacePracticeRound.BaseAirPerSecond + pieces * SpacePracticeRound.WasteAirPerSecond
+                + leaks * SpacePracticeRound.LeakAirPerSecond;
+            float step = OxygenProcessing ? Mathf.Min(seconds, OxygenProcessRemaining) : seconds;
+            Air = Mathf.Max(0, Air - rate * step);
+            if (!OxygenProcessing) return;
+            OxygenProcessRemaining -= step;
+            if (OxygenProcessing) return;
+            float used = Mathf.Min(urineReserved, CollectedUrine, (MaximumAir - Air) / AirPerUrine);
+            CollectedUrine -= used;
+            Air = Mathf.Clamp(Air + used * AirPerUrine - rate * (seconds - step), 0, MaximumAir);
+            urineReserved = 0;
+        }
     }
 }
