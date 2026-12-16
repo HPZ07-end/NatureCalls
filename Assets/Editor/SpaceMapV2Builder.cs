@@ -15,6 +15,612 @@ namespace NatureCalls.Editor
         private const string ScenePath = "Assets/Scenes/SpaceMapV2Prototype.unity";
         private const string ModelPath = "Assets/Art/SpaceMapV2/Models/Cabin_Normal.fbx";
 
+        public static void RestyleEmergencyShelter()
+        {
+            const string folder = "Assets/Art/SpaceMapV2/Textures";
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/IndustrialEmergencyShelter.png");
+            var labelTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/EquipmentSigns/EmergencyShelterLabel.png");
+            var oldExterior = AssetDatabase.LoadAssetAtPath<Material>(folder + "/ShelterExterior/ShelterExterior.mat");
+            var oldInterior = AssetDatabase.LoadAssetAtPath<Material>(folder + "/ShelterInterior/Shelter interior wall.mat");
+            var oldTrim = AssetDatabase.LoadAssetAtPath<Material>(folder + "/ShelterInterior/Shelter interior trim.mat");
+            var trim = AssetDatabase.LoadAssetAtPath<Material>(folder + "/IndustrialPropSteel.mat");
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            var unlit = Shader.Find("Universal Render Pipeline/Unlit");
+            if (texture == null || labelTexture == null || oldExterior == null || oldInterior == null || oldTrim == null || trim == null || shader == null || unlit == null)
+                throw new InvalidOperationException("Shelter assets are missing.");
+            var path = folder + "/IndustrialEmergencyShelter.mat";
+            var signPath = folder + "/EquipmentSigns/EmergencyShelterLabel.mat";
+            if (AssetDatabase.LoadAssetAtPath<Material>(path) != null || AssetDatabase.LoadAssetAtPath<Material>(signPath) != null)
+                throw new InvalidOperationException("Shelter materials already exist; refusing to overwrite.");
+            var exterior = new Material(shader) { name = "Industrial emergency shelter" };
+            exterior.SetTexture("_BaseMap", texture); exterior.SetFloat("_Metallic", .18f); exterior.SetFloat("_Smoothness", .3f);
+            AssetDatabase.CreateAsset(exterior, path);
+            var sign = new Material(unlit) { name = "Emergency shelter label" };
+            sign.SetTexture("_BaseMap", labelTexture);
+            AssetDatabase.CreateAsset(sign, signPath);
+            foreach (var name in new[] { "Circle", "Cross", "Triangle" })
+            {
+                var symbol = AssetDatabase.LoadAssetAtPath<Material>(folder + "/EquipmentSigns/" + name + ".mat");
+                if (symbol == null) throw new InvalidOperationException("Missing door symbol material: " + name);
+                symbol.SetColor("_BaseColor", new Color(.55f, .5f, .6f, 1)); EditorUtility.SetDirty(symbol);
+            }
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var shelter = scene.GetRootGameObjects().Single(root => root.name == "Emergency shelter");
+            var door = shelter.GetComponent<Door>();
+            if (door == null || door.Leaf == null || door.Panel == null || door.Leaf.Find("Emergency shelter label") != null)
+                throw new InvalidOperationException("Shelter door is missing or already labeled.");
+            int changed = 0;
+            foreach (var renderer in shelter.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = renderer.sharedMaterials; bool replaced = false;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    if (mats[i] == oldExterior || mats[i] == oldInterior) { mats[i] = exterior; replaced = true; }
+                    else if (mats[i] == oldTrim) { mats[i] = trim; replaced = true; }
+                }
+                if (!replaced) continue;
+                renderer.sharedMaterials = mats; PrefabUtility.RecordPrefabInstancePropertyModifications(renderer); changed++;
+            }
+            if (changed == 0) throw new InvalidOperationException("No original shelter materials found.");
+            Physics.SyncTransforms();
+            var bounds = door.Panel.bounds;
+            var forward = shelter.transform.forward;
+            float depth = Mathf.Abs(forward.x) * bounds.extents.x + Mathf.Abs(forward.z) * bounds.extents.z;
+            var label = GameObject.CreatePrimitive(PrimitiveType.Quad); label.name = "Emergency shelter label";
+            label.transform.SetParent(door.Leaf, true);
+            label.transform.SetPositionAndRotation(bounds.center - forward * (depth + .025f) + Vector3.up * (bounds.extents.y * .48f), shelter.transform.rotation);
+            var parentScale = door.Leaf.lossyScale;
+            label.transform.localScale = new Vector3(Mathf.Min(bounds.size.x * .85f, 1.1f) / Mathf.Max(.001f, parentScale.x), .22f / Mathf.Max(.001f, parentScale.y), 1f);
+            label.GetComponent<Renderer>().sharedMaterial = sign; UnityEngine.Object.DestroyImmediate(label.GetComponent<Collider>());
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save emergency shelter restyle.");
+            AssetDatabase.SaveAssets();
+            Debug.Log("SPACE_SHELTER_RESTYLE_OK|parts=" + changed);
+        }
+
+        public static void CenterHatchSymbolsAndMatchWallColor()
+        {
+            const string folder = "Assets/Art/SpaceMapV2/Textures";
+            const string materialPath = folder + "/IndustrialHatchMetal.mat";
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/IndustrialPropMetal.png");
+            var wall = AssetDatabase.LoadAssetAtPath<Material>(folder + "/IndustrialCabinWall.mat");
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (texture == null || wall == null || shader == null || AssetDatabase.LoadAssetAtPath<Material>(materialPath) != null)
+                throw new InvalidOperationException("Missing hatch assets or hatch material already exists.");
+            var hatch = new Material(shader) { name = "Industrial hatch warm grey" };
+            hatch.SetTexture("_BaseMap", texture);
+            hatch.SetColor("_BaseColor", new Color(1.07f, 1.12f, 1.18f, 1f));
+            hatch.SetFloat("_Metallic", .12f); hatch.SetFloat("_Smoothness", .28f);
+            AssetDatabase.CreateAsset(hatch, materialPath);
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var holder = scene.GetRootGameObjects().Single(root => root.name == "Cabin entrances").transform;
+            var visuals = holder.Cast<Transform>().Where(item => item.name == "CabinDoor visual").ToArray();
+            int changed = 0;
+            foreach (var name in new[] { "A", "C", "D" })
+            {
+                var door = holder.Find("B to " + name);
+                var symbol = holder.Find("B to " + name + " symbol");
+                if (door == null || symbol == null) throw new InvalidOperationException("Hatch or symbol missing: " + name);
+                var visual = visuals.OrderBy(item => Vector3.Distance(Vector3.ProjectOnPlane(item.position - door.position, Vector3.up), Vector3.zero)).First();
+                var barrier = visual.GetComponentsInChildren<Renderer>(true).Single(item => item.name == "Fixed_Circular_Barrier");
+                var bounds = barrier.bounds;
+                float depth = Mathf.Abs(door.forward.x) * bounds.extents.x + Mathf.Abs(door.forward.z) * bounds.extents.z;
+                symbol.position = bounds.center - door.forward * (depth + .035f);
+                symbol.rotation = door.rotation;
+                foreach (var renderer in visual.GetComponentsInChildren<Renderer>(true))
+                {
+                    var list = renderer.sharedMaterials; bool replaced = false;
+                    for (int i = 0; i < list.Length; i++) if (list[i] == wall) { list[i] = hatch; replaced = true; }
+                    if (!replaced) continue;
+                    renderer.sharedMaterials = list; PrefabUtility.RecordPrefabInstancePropertyModifications(renderer); changed++;
+                }
+            }
+            if (changed == 0) throw new InvalidOperationException("No hatch surfaces used the wall material.");
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save centered hatch signs.");
+            AssetDatabase.SaveAssets();
+            Debug.Log("SPACE_HATCH_CENTERED_OK|parts=" + changed);
+        }
+
+        public static void InspectHatchSurfaces()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var holder = scene.GetRootGameObjects().Single(root => root.name == "Cabin entrances").transform;
+            var visuals = holder.Cast<Transform>().Where(item => item.name == "CabinDoor visual").ToArray();
+            foreach (var name in new[] { "A", "C", "D" })
+            {
+                var door = holder.Find("B to " + name);
+                var visual = visuals.OrderBy(item => Vector3.Distance(Vector3.ProjectOnPlane(item.position - door.position, Vector3.up), Vector3.zero)).First();
+                Debug.Log($"HATCH_POS|{name}|door={door.position}|forward={door.forward}|visual={visual.position}");
+                foreach (var renderer in visual.GetComponentsInChildren<Renderer>(true).Where(item => item.name.Contains("Barrier")))
+                    Debug.Log($"HATCH_SURFACE|{name}|{renderer.name}|center={renderer.bounds.center}|extents={renderer.bounds.extents}");
+            }
+        }
+
+        public static void ApplyLargeEquipmentSignsAndHatchSymbols()
+        {
+            const string folder = "Assets/Art/SpaceMapV2/Textures/EquipmentSigns";
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var roots = scene.GetRootGameObjects();
+            var aed = roots.Single(root => root.name == "AED wall cabinet").transform;
+            var hinge = aed.Find("AED cabinet hinge");
+            var station = roots.Single(root => root.name == "Space oxygen station").transform;
+            var entrances = roots.Single(root => root.name == "Cabin entrances").transform;
+            var wall = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/SpaceMapV2/Textures/IndustrialCabinWall.mat");
+            var shader = Shader.Find("Universal Render Pipeline/Unlit");
+            if (hinge == null || wall == null || shader == null) throw new InvalidOperationException("Missing AED, wall material or shader.");
+            Material SignMaterial(string name)
+            {
+                var texture = AssetDatabase.LoadAssetAtPath<Texture2D>($"{folder}/{name}.png");
+                if (texture == null) throw new InvalidOperationException("Missing sign texture: " + name);
+                var path = $"{folder}/{name}.mat";
+                if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) throw new InvalidOperationException("Sign material already exists: " + path);
+                var material = new Material(shader) { name = name + " sign" };
+                material.SetTexture("_BaseMap", texture);
+                material.SetFloat("_Surface", 1f); material.SetOverrideTag("RenderType", "Transparent");
+                material.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+                material.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+                material.SetInt("_ZWrite", 0); material.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+                material.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+                AssetDatabase.CreateAsset(material, path); return material;
+            }
+            var names = new[] { "AED", "UrineTank", "WaterFilter", "Oxygen", "Circle", "Cross", "Triangle" };
+            var materials = names.ToDictionary(name => name, SignMaterial);
+            void Quad(Transform parent, string name, Vector3 position, Quaternion rotation, Vector2 size, Material material)
+            {
+                var obj = GameObject.CreatePrimitive(PrimitiveType.Quad); obj.name = name; obj.transform.SetParent(parent, false);
+                obj.transform.localPosition = position; obj.transform.localRotation = rotation; obj.transform.localScale = new Vector3(size.x, size.y, 1);
+                obj.GetComponent<Renderer>().sharedMaterial = material;
+                UnityEngine.Object.DestroyImmediate(obj.GetComponent<Collider>());
+            }
+            foreach (var old in new[] { hinge.Find("AED label"), station.Find("Tank label"), station.Find("Filter label"), station.Find("Oxygen label") })
+            {
+                if (old == null) throw new InvalidOperationException("Expected old label not found.");
+                UnityEngine.Object.DestroyImmediate(old.gameObject);
+            }
+            Quad(hinge, "AED label texture", new Vector3(.4f, 0, -.04f), Quaternion.identity, new Vector2(.55f, .20f), materials["AED"]);
+            var front = Quaternion.Euler(0, 180, 0);
+            Quad(station, "Urine tank label texture", new Vector3(-.5f, .18f, .395f), front, new Vector2(.65f, .16f), materials["UrineTank"]);
+            Quad(station, "Water filter label texture", new Vector3(.35f, -.17f, .286f), front, new Vector2(.62f, .15f), materials["WaterFilter"]);
+            Quad(station, "Oxygen label texture", new Vector3(.35f, -.39f, .286f), front, new Vector2(.55f, .15f), materials["Oxygen"]);
+            var visuals = entrances.Cast<Transform>().Where(item => item.name == "CabinDoor visual").ToArray();
+            var mapping = new[] { ("A", "Circle"), ("C", "Cross"), ("D", "Triangle") };
+            foreach (var entry in mapping)
+            {
+                var door = entrances.Find("B to " + entry.Item1);
+                if (door == null) throw new InvalidOperationException("Missing entrance B to " + entry.Item1);
+                var visual = visuals.OrderBy(item => Vector3.Distance(Vector3.ProjectOnPlane(item.position - door.position, Vector3.up), Vector3.zero)).First();
+                var renderers = visual.GetComponentsInChildren<Renderer>(true);
+                float top = renderers.Max(item => item.bounds.max.y);
+                foreach (var renderer in renderers)
+                {
+                    var list = renderer.sharedMaterials;
+                    bool changed = false;
+                    for (int i = 0; i < list.Length; i++)
+                        if (list[i] != null && (list[i].name == "IndustrialPropSteel" || list[i].name == "IndustrialPropBlue")) { list[i] = wall; changed = true; }
+                    if (changed) { renderer.sharedMaterials = list; PrefabUtility.RecordPrefabInstancePropertyModifications(renderer); }
+                }
+                var symbol = new GameObject("B to " + entry.Item1 + " symbol").transform;
+                symbol.SetParent(entrances, false);
+                symbol.SetPositionAndRotation(new Vector3(door.position.x, Mathf.Min(top + .45f, 5.8f), door.position.z) - door.forward * .18f, door.rotation);
+                Quad(symbol, entry.Item2 + " decal", Vector3.zero, Quaternion.identity, new Vector2(.85f, .85f), materials[entry.Item2]);
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save equipment signs.");
+            AssetDatabase.SaveAssets();
+            Debug.Log("SPACE_LARGE_SIGNS_OK|circle=A|cross=C|triangle=D");
+        }
+
+        public static void RefineSpaceEquipmentLabels()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var roots = scene.GetRootGameObjects();
+            var aed = roots.Single(root => root.name == "AED wall cabinet");
+            var hinge = aed.transform.Find("AED cabinet hinge");
+            var device = aed.transform.Find("AED device placeholder");
+            var station = roots.Single(root => root.name == "Space oxygen station").transform;
+            var entrances = roots.Single(root => root.name == "Cabin entrances").transform;
+            var steel = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/SpaceMapV2/Textures/IndustrialPropSteel.mat");
+            if (hinge == null || device == null || steel == null) throw new InvalidOperationException("Space equipment not ready.");
+            foreach (var node in new[] { hinge.Find("Door cross horizontal"), hinge.Find("Door cross vertical"), device.Find("Cross horizontal"), device.Find("Cross vertical") })
+            {
+                if (node == null) throw new InvalidOperationException("Expected AED cross missing.");
+                UnityEngine.Object.DestroyImmediate(node.gameObject);
+            }
+            void Label(Transform parent, string name, string text, Vector3 position, Quaternion rotation, float size, Color color)
+            {
+                if (parent.Find(name) != null) throw new InvalidOperationException("Label already exists: " + name);
+                var label = new GameObject(name).AddComponent<TextMesh>();
+                label.transform.SetParent(parent, false); label.transform.localPosition = position; label.transform.localRotation = rotation;
+                label.text = text; label.anchor = TextAnchor.MiddleCenter; label.alignment = TextAlignment.Center;
+                label.fontSize = 64; label.characterSize = size; label.color = color;
+            }
+            Label(hinge, "AED label", "AED", new Vector3(.4f, 0, -.033f), Quaternion.identity, .005f, Color.white);
+            var front = Quaternion.Euler(0, 180, 0);
+            var ink = new Color(.08f, .1f, .12f);
+            Label(station, "Tank label", "URINE TANK", new Vector3(-.5f, .18f, .39f), front, .0028f, ink);
+            Label(station, "Filter label", "WATER FILTER", new Vector3(.35f, -.15f, .282f), front, .0022f, ink);
+            Label(station, "Oxygen label", "OXYGEN", new Vector3(.35f, -.36f, .282f), front, .0028f, ink);
+            int changed = 0;
+            foreach (var visual in entrances.GetComponentsInChildren<Transform>(true).Where(t => t.name == "CabinDoor visual"))
+            foreach (var renderer in visual.GetComponentsInChildren<Renderer>(true))
+            {
+                var materials = renderer.sharedMaterials;
+                bool replaced = false;
+                for (int i = 0; i < materials.Length; i++)
+                    if (materials[i] != null && materials[i].name == "IndustrialPropBlue") { materials[i] = steel; replaced = true; }
+                if (!replaced) continue;
+                renderer.sharedMaterials = materials; PrefabUtility.RecordPrefabInstancePropertyModifications(renderer); changed++;
+            }
+            if (changed == 0) throw new InvalidOperationException("No colored hatch materials found.");
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save equipment labels.");
+            Debug.Log("SPACE_EQUIPMENT_LABELS_OK|hatchParts=" + changed);
+        }
+
+        public static void UnifyIndustrialSpaceProps()
+        {
+            const string folder = "Assets/Art/SpaceMapV2/Textures";
+            const string uvFolder = folder + "/IndustrialGeneratedUV";
+            if (AssetDatabase.IsValidFolder(uvFolder)) throw new InvalidOperationException("Industrial UV assets already exist; refusing to overwrite.");
+            var metalTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/IndustrialPropMetal.png");
+            var fabricTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/IndustrialPropFabric.png");
+            var floorTexture = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/IndustrialWarmFloor.png");
+            var floorMaterial = AssetDatabase.LoadAssetAtPath<Material>(folder + "/IndustrialCabinFloor.mat");
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (metalTexture == null || fabricTexture == null || floorTexture == null || floorMaterial == null || shader == null)
+                throw new InvalidOperationException("Industrial textures or material missing.");
+            floorMaterial.SetTexture("_BaseMap", floorTexture); EditorUtility.SetDirty(floorMaterial);
+            Material Make(string name, Texture2D texture, Color color, float metallic)
+            {
+                var path = folder + "/" + name + ".mat";
+                if (AssetDatabase.LoadAssetAtPath<Material>(path) != null) throw new InvalidOperationException("Material exists: " + path);
+                var value = new Material(shader) { name = name };
+                value.SetTexture("_BaseMap", texture); value.SetColor("_BaseColor", color);
+                value.SetFloat("_Metallic", metallic); value.SetFloat("_Smoothness", metallic > 0 ? .35f : .15f);
+                AssetDatabase.CreateAsset(value, path); return value;
+            }
+            var neutral = Make("IndustrialPropSteel", metalTexture, Color.white, .3f);
+            var accent = Make("IndustrialPropBlue", metalTexture, new Color(.65f, .72f, .8f), .25f);
+            var dark = Make("IndustrialPropDark", metalTexture, new Color(.55f, .55f, .55f), .25f);
+            var red = Make("IndustrialPropRed", metalTexture, new Color(1f, .2f, .16f), .12f);
+            var yellow = Make("IndustrialPropYellow", metalTexture, new Color(1f, .8f, .2f), .12f);
+            var fabric = Make("IndustrialPropFabric", fabricTexture, Color.white, 0f);
+            if (string.IsNullOrEmpty(AssetDatabase.CreateFolder(folder, "IndustrialGeneratedUV"))) throw new IOException("Cannot create industrial UV folder.");
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var roots = scene.GetRootGameObjects();
+            var names = new[] { "Toilet capsules", "Cabin furniture preview", "Handrails preview", "Engineering props preview", "AED wall cabinet", "Space oxygen station", "Emergency shelter", "Cabin entrances" };
+            var cached = new System.Collections.Generic.Dictionary<Mesh, Mesh>();
+            int changed = 0;
+            foreach (var root in roots.Where(item => names.Contains(item.name)))
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!filter.gameObject.activeInHierarchy || filter.sharedMesh == null) continue;
+                if (root.name == "Cabin entrances" && !filter.GetComponentsInParent<Transform>().Any(t => t.name == "CabinDoor visual")) continue;
+                var renderer = filter.GetComponent<Renderer>();
+                if (renderer == null || filter.name.Contains("Mirror_Surface") || filter.name.Contains("Reflection") || filter.name.Contains("Screen_Surface")) continue;
+                var sourceMaterials = renderer.sharedMaterials;
+                var next = new Material[sourceMaterials.Length];
+                bool changedMaterial = false;
+                for (int i = 0; i < sourceMaterials.Length; i++)
+                {
+                    var source = sourceMaterials[i];
+                    if (source == null) { next[i] = source; continue; }
+                    string n = source.name.ToLowerInvariant();
+                    if (n.Contains("shelterexterior") || n.Contains("shelter interior") || n.Contains("mirror") || n.Contains("screen") || n.Contains("glass")) { next[i] = source; continue; }
+                    next[i] = n.Contains("aed cabinet red") ? red : n.Contains("aed device yellow") ? yellow :
+                        n.Contains("aed detail white") ? source : n.Contains("padding") || n.Contains("cushion") || n.Contains("mattress") || n.Contains("blanket") || n.Contains("fabric") ? fabric :
+                        n.Contains("dark") || n.Contains("gasket") || n.Contains("seal") || n.Contains("recess") ? dark :
+                        n.Contains("violet") || n.Contains("lavender") || n.Contains("blue") ? accent : neutral;
+                    changedMaterial |= next[i] != source;
+                }
+                if (!changedMaterial) continue;
+                var mesh = filter.sharedMesh;
+                if (mesh.uv.Length != mesh.vertexCount)
+                {
+                    if (!cached.TryGetValue(mesh, out var copy))
+                    {
+                        copy = UnityEngine.Object.Instantiate(mesh); copy.name = mesh.name + " industrial UV";
+                        var vertices = copy.vertices; var normals = copy.normals; var b = copy.bounds;
+                        var size = Vector3.Max(b.size, Vector3.one * .0001f); var uv = new Vector2[vertices.Length];
+                        for (int i = 0; i < vertices.Length; i++)
+                        {
+                            var p = vertices[i] - b.min; var n = normals.Length == vertices.Length ? normals[i] : Vector3.up;
+                            float x = Mathf.Abs(n.x), y = Mathf.Abs(n.y), z = Mathf.Abs(n.z);
+                            uv[i] = x >= y && x >= z ? new Vector2(p.z / size.z, p.y / size.y) : y >= z ? new Vector2(p.x / size.x, p.z / size.z) : new Vector2(p.x / size.x, p.y / size.y);
+                        }
+                        copy.uv = uv; AssetDatabase.CreateAsset(copy, $"{uvFolder}/Mesh_{cached.Count:D3}.asset"); cached.Add(mesh, copy);
+                    }
+                    filter.sharedMesh = copy; PrefabUtility.RecordPrefabInstancePropertyModifications(filter);
+                }
+                renderer.sharedMaterials = next; PrefabUtility.RecordPrefabInstancePropertyModifications(renderer); changed++;
+            }
+            if (changed == 0) throw new InvalidOperationException("No industrial props updated.");
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save industrial props scene.");
+            AssetDatabase.SaveAssets();
+            Debug.Log($"SPACE_INDUSTRIAL_PROPS_OK|renderers={changed}|uvMeshes={cached.Count}");
+        }
+
+        public static void ReportSpaceArt()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            foreach (var root in scene.GetRootGameObjects())
+            {
+                if (!new[] { "Toilet capsules", "Cabin furniture preview", "Handrails preview", "Engineering props preview", "AED wall cabinet", "Space oxygen station", "Emergency shelter" }.Contains(root.name) && !root.GetComponentsInChildren<CabinDoorTransit>(true).Any()) continue;
+                foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    var renderer = filter.GetComponent<Renderer>();
+                    if (renderer == null || filter.sharedMesh == null || !filter.gameObject.activeInHierarchy) continue;
+                    string path = filter.name;
+                    for (var parent = filter.transform.parent; parent != null && parent != root.transform; parent = parent.parent) path = parent.name + "/" + path;
+                    var mesh = filter.sharedMesh;
+                    Debug.Log($"SPACE_ART|{root.name}|{path}|uv={mesh.uv.Length}/{mesh.vertexCount}|materials={string.Join(",", renderer.sharedMaterials.Select(m => m != null ? m.name : "null"))}");
+                }
+            }
+        }
+
+        public static void ApplyIndustrialCabinTextures()
+        {
+            const string folder = "Assets/Art/SpaceMapV2/Textures";
+            var old = AssetDatabase.LoadAssetAtPath<Material>(folder + "/A_Wall_Preview.mat");
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (old == null || shader == null) throw new InvalidOperationException("Existing hull material or URP shader missing.");
+            Material Make(string name)
+            {
+                var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(folder + "/" + name + ".png");
+                if (texture == null) throw new InvalidOperationException("Missing texture " + name);
+                var path = folder + "/" + name + ".mat";
+                var material = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (material != null) return material;
+                material = new Material(shader) { name = name };
+                material.SetTexture("_BaseMap", texture);
+                material.SetFloat("_Metallic", .12f); material.SetFloat("_Smoothness", .28f);
+                AssetDatabase.CreateAsset(material, path);
+                return material;
+            }
+            var walls = Make("IndustrialCabinWall");
+            var horizontal = Make("IndustrialCabinFloor");
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var roots = scene.GetRootGameObjects();
+            var model = roots.Single(item => item.name == "SpaceMap V2");
+            int wallCount = 0, horizontalCount = 0;
+            foreach (var renderer in model.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer.sharedMaterial != old) continue;
+                bool flat = renderer.name.Contains("Floor") || renderer.name.Contains("Roof") || renderer.name == "Ceiling";
+                renderer.sharedMaterial = flat ? horizontal : walls;
+                if (flat) horizontalCount++; else wallCount++;
+                PrefabUtility.RecordPrefabInstancePropertyModifications(renderer);
+            }
+            foreach (var root in roots.Where(item => item.name.EndsWith("high wall preview", StringComparison.Ordinal)))
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer.sharedMaterial != old || renderer.name == "Installed steel patch") continue;
+                renderer.sharedMaterial = walls; wallCount++;
+            }
+            if (wallCount == 0 || horizontalCount == 0) throw new InvalidOperationException("Expected textured hull surfaces not found.");
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save industrial hull textures.");
+            AssetDatabase.SaveAssets();
+            Debug.Log($"SPACE_INDUSTRIAL_HULL_OK|walls={wallCount}|horizontal={horizontalCount}");
+        }
+
+        public static void TextureOxygenStation()
+        {
+            const string texturePath = "Assets/Art/SpaceMapV2/Textures/OxygenStationMetal.png";
+            const string materialPath = "Assets/Art/SpaceMapV2/Textures/OxygenStationMetal.mat";
+            var texture = AssetDatabase.LoadAssetAtPath<Texture2D>(texturePath);
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (texture == null || shader == null) throw new InvalidOperationException("Oxygen station texture or shader missing.");
+            var material = AssetDatabase.LoadAssetAtPath<Material>(materialPath);
+            if (material == null)
+            {
+                material = new Material(shader) { name = "Oxygen station metal" };
+                material.SetTexture("_BaseMap", texture);
+                material.SetFloat("_Metallic", .25f);
+                material.SetFloat("_Smoothness", .42f);
+                AssetDatabase.CreateAsset(material, materialPath);
+            }
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var station = scene.GetRootGameObjects().Single(item => item.name == "Space oxygen station").transform;
+            foreach (var name in new[] { "Urine storage tank", "Filter housing", "Connecting pipe" })
+            {
+                var part = station.Find(name);
+                if (part == null || part.GetComponent<Renderer>() == null) throw new InvalidOperationException("Missing station part: " + name);
+                part.GetComponent<Renderer>().sharedMaterial = material;
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save oxygen station texture.");
+            AssetDatabase.SaveAssets();
+            Debug.Log("SPACE_OXYGEN_TEXTURE_OK");
+        }
+
+        public static void CreateSpaceOxygenStation()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            if (scene.GetRootGameObjects().Any(root => root.name == "Space oxygen station")) throw new InvalidOperationException("Oxygen station already exists.");
+            var metal = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Materials/Metal-Brushed.mat");
+            var highlight = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/SpaceMapV2/AED/AED device yellow.mat");
+            if (metal == null || highlight == null) throw new InvalidOperationException("Station materials missing.");
+            var root = new GameObject("Space oxygen station").transform;
+            root.position = new Vector3(14.55f, 1.65f, -2.12f);
+            GameObject Part(string name, PrimitiveType type, Vector3 position, Vector3 scale, Material material)
+            {
+                var piece = GameObject.CreatePrimitive(type); piece.name = name; piece.transform.SetParent(root, false);
+                piece.transform.localPosition = position; piece.transform.localScale = scale;
+                piece.GetComponent<Renderer>().sharedMaterial = material;
+                return piece;
+            }
+            Part("Urine storage tank", PrimitiveType.Cylinder, new Vector3(-.5f, 0, 0), new Vector3(.75f, .85f, .75f), metal);
+            Part("Filter housing", PrimitiveType.Cube, new Vector3(.35f, -.1f, 0), new Vector3(.7f, 1.3f, .55f), metal);
+            Part("Connecting pipe", PrimitiveType.Cube, new Vector3(-.06f, .18f, 0), new Vector3(.35f, .12f, .12f), metal);
+            var button = Part("Production button", PrimitiveType.Cube, new Vector3(.35f, .15f, .31f), new Vector3(.32f, .28f, .08f), highlight);
+            var indicator = Part("Rotating process indicator", PrimitiveType.Cube, new Vector3(.35f, .52f, .31f), new Vector3(.22f, .05f, .04f), highlight);
+            UnityEngine.Object.DestroyImmediate(indicator.GetComponent<Collider>());
+            var station = root.gameObject.AddComponent<SpaceOxygenStation>(); station.Button = button.GetComponent<Collider>(); station.Indicator = indicator.transform;
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save oxygen station.");
+            Debug.Log("SPACE_OXYGEN_STATION_CREATED");
+        }
+
+        public static void ConfigureAedCabinetInteraction()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var cabinet = scene.GetRootGameObjects().Single(item => item.name == "AED wall cabinet");
+            if (cabinet.GetComponent<HingedContainer>() != null) throw new InvalidOperationException("AED cabinet already configured.");
+            var device = cabinet.transform.Find("AED device placeholder");
+            if (device == null) throw new InvalidOperationException("AED device missing.");
+            var red = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/SpaceMapV2/AED/AED cabinet red.mat");
+            var white = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/SpaceMapV2/AED/AED detail white.mat");
+            if (red == null || white == null) throw new InvalidOperationException("AED materials missing.");
+            var hinge = new GameObject("AED cabinet hinge").transform;
+            hinge.SetParent(cabinet.transform, false); hinge.localPosition = new Vector3(-.4f, 0, -.17f);
+            void Box(string name, Vector3 pos, Vector3 scale, Material material, bool collider)
+            {
+                var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                part.name = name; part.transform.SetParent(hinge, false);
+                part.transform.localPosition = pos; part.transform.localScale = scale;
+                part.GetComponent<Renderer>().sharedMaterial = material;
+                if (!collider) UnityEngine.Object.DestroyImmediate(part.GetComponent<Collider>());
+            }
+            Box("AED door", new Vector3(.4f, 0, 0), new Vector3(.8f, .9f, .05f), red, true);
+            Box("Door cross horizontal", new Vector3(.4f, 0, -.031f), new Vector3(.3f, .07f, .015f), white, false);
+            Box("Door cross vertical", new Vector3(.4f, 0, -.032f), new Vector3(.07f, .3f, .015f), white, false);
+            var shape = cabinet.AddComponent<BoxCollider>(); shape.size = new Vector3(.85f, .95f, .4f); shape.isTrigger = true;
+            var container = cabinet.AddComponent<HingedContainer>();
+            container.Shape = shape; container.Hinges = new[] { hinge }; container.OpenAngle = 95f; container.ReverseOpenDirection = true;
+            var target = device.gameObject.AddComponent<BoxCollider>(); target.center = new Vector3(0, .05f, 0); target.size = new Vector3(.55f, .62f, .18f);
+            var aed = device.gameObject.AddComponent<SpaceAED>(); aed.PickupContainer = container; aed.PromptLabel = "拾取 AED";
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save AED interaction scene.");
+            Debug.Log("SPACE_AED_INTERACTION_OK");
+        }
+
+        public static void CreateEmergencyAedCabinet()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            if (scene.GetRootGameObjects().Any(item => item.name == "AED wall cabinet")) throw new InvalidOperationException("AED cabinet already exists.");
+            const string folder = "Assets/Art/SpaceMapV2/AED";
+            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/Art/SpaceMapV2", "AED");
+            var shader = Shader.Find("Universal Render Pipeline/Lit");
+            if (shader == null) throw new InvalidOperationException("URP shader unavailable.");
+            Material Make(string name, Color color)
+            {
+                var path = folder + "/" + name + ".mat";
+                var existing = AssetDatabase.LoadAssetAtPath<Material>(path);
+                if (existing != null) return existing;
+                var material = new Material(shader) { name = name, color = color };
+                AssetDatabase.CreateAsset(material, path);
+                return material;
+            }
+            var cabinetColor = Make("AED cabinet red", new Color(.8f, .08f, .06f));
+            var deviceColor = Make("AED device yellow", new Color(1f, .73f, .05f));
+            var light = Make("AED detail white", new Color(.95f, .95f, .92f));
+            var holder = new GameObject("AED wall cabinet").transform;
+            holder.SetPositionAndRotation(new Vector3(2.45f, 3.2f, 2.94f), Quaternion.identity);
+            void Box(Transform parent, string name, Vector3 position, Vector3 size, Material material)
+            {
+                var part = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                part.name = name; part.transform.SetParent(parent, false);
+                part.transform.localPosition = position; part.transform.localScale = size;
+                part.GetComponent<Renderer>().sharedMaterial = material;
+            }
+            Box(holder, "Back", new Vector3(0, 0, .12f), new Vector3(.8f, .9f, .06f), cabinetColor);
+            Box(holder, "Left side", new Vector3(-.37f, 0, 0), new Vector3(.06f, .9f, .3f), cabinetColor);
+            Box(holder, "Right side", new Vector3(.37f, 0, 0), new Vector3(.06f, .9f, .3f), cabinetColor);
+            Box(holder, "Top", new Vector3(0, .42f, 0), new Vector3(.8f, .06f, .3f), cabinetColor);
+            Box(holder, "Bottom", new Vector3(0, -.42f, 0), new Vector3(.8f, .06f, .3f), cabinetColor);
+            var device = new GameObject("AED device placeholder").transform; device.SetParent(holder, false);
+            device.localPosition = new Vector3(0, -.05f, -.02f);
+            Box(device, "Device body", Vector3.zero, new Vector3(.51f, .42f, .14f), deviceColor);
+            Box(device, "Handle left", new Vector3(-.14f, .255f, 0), new Vector3(.045f, .1f, .08f), deviceColor);
+            Box(device, "Handle right", new Vector3(.14f, .255f, 0), new Vector3(.045f, .1f, .08f), deviceColor);
+            Box(device, "Handle top", new Vector3(0, .30f, 0), new Vector3(.32f, .045f, .08f), deviceColor);
+            Box(device, "Cross horizontal", new Vector3(0, 0, -.076f), new Vector3(.24f, .06f, .015f), light);
+            Box(device, "Cross vertical", new Vector3(0, 0, -.077f), new Vector3(.06f, .24f, .015f), light);
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save AED cabinet scene.");
+            AssetDatabase.SaveAssets();
+            Debug.Log("SPACE_AED_CABINET_CREATED");
+        }
+
+        public static void ResizeCabinetAndPlacePlateOutside()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var holder = scene.GetRootGameObjects().Single(item => item.name == "Engineering props preview");
+            var assembly = holder.GetComponentsInChildren<Transform>(true).Single(item => item.name == "Cabinet assembly 1.5x");
+            var plate = assembly.GetComponentsInChildren<SpaceRepairItem>(true).Single(item => item.name == "Steel plate");
+            var hammer = assembly.GetComponentsInChildren<SpaceRepairItem>(true).Single(item => item.name == "Hammer");
+            plate.transform.SetParent(holder.transform, true);
+            plate.PickupContainer = null;
+            assembly.localScale *= .75f;
+            hammer.transform.localScale /= .75f;
+            Physics.SyncTransforms();
+            var cabinet = assembly.GetComponentsInChildren<Transform>(true).Single(item => item.name == "Tool cabinet");
+            var cabinetRenderers = cabinet.GetComponentsInChildren<Renderer>(true);
+            var bounds = cabinetRenderers[0].bounds;
+            foreach (var renderer in cabinetRenderers.Skip(1)) bounds.Encapsulate(renderer.bounds);
+            var plateBounds = plate.GetComponent<Collider>().bounds;
+            var offsets = new[] { Vector3.right, Vector3.left, Vector3.forward, Vector3.back };
+            bool placed = false;
+            foreach (var direction in offsets)
+            {
+                float cabinetExtent = Mathf.Abs(direction.x) * bounds.extents.x + Mathf.Abs(direction.z) * bounds.extents.z;
+                float plateExtent = Mathf.Abs(direction.x) * plateBounds.extents.x + Mathf.Abs(direction.z) * plateBounds.extents.z;
+                var desiredCenter = bounds.center + direction * (cabinetExtent + plateExtent + .3f);
+                var position = plate.transform.position + desiredCenter - plateBounds.center;
+                if (!plate.CanRestAt(position, plate.transform.rotation)) continue;
+                plate.transform.position = position;
+                placed = true;
+                break;
+            }
+            if (!placed) throw new InvalidOperationException("No clear position for the steel plate next to the cabinet.");
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save V2 scene.");
+            Debug.Log("SPACE_CABINET_SMALL_PLATE_OUTSIDE_OK");
+        }
+
+        public static void IncreaseEngineeringPlateToTriple()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var roots = scene.GetRootGameObjects();
+            var holder = roots.Single(item => item.name == "Engineering props preview");
+            var plate = holder.GetComponentsInChildren<SpaceRepairItem>(true).Single(item => item.name == "Steel plate");
+            plate.transform.localScale *= 1.5f; // Previous pass made it twice the original size.
+            foreach (var repair in roots.SelectMany(root => root.GetComponentsInChildren<SpaceWallRepair>(true)))
+                repair.InstalledPatch.transform.localScale = Vector3.Scale(repair.InstalledPatch.transform.localScale, new Vector3(1f, 1.5f, 1.5f));
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save V2 scene.");
+            Debug.Log("SPACE_PLATE_TRIPLE_OK");
+        }
+
+        public static void EnlargeEngineeringCabinetAndPlate()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var roots = scene.GetRootGameObjects();
+            var holder = roots.Single(item => item.name == "Engineering props preview");
+            var assembly = holder.GetComponentsInChildren<Transform>(true).Single(item => item.name == "Cabinet assembly 1.5x");
+            var plate = assembly.GetComponentsInChildren<SpaceRepairItem>(true).Single(item => item.name == "Steel plate");
+            var hammer = assembly.GetComponentsInChildren<SpaceRepairItem>(true).Single(item => item.name == "Hammer");
+            var material = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/SpaceMapV2/Textures/A_Wall_Preview.mat");
+            if (material == null) throw new InvalidOperationException("Space metal texture material missing.");
+            assembly.localScale = Vector3.Scale(assembly.localScale, new Vector3(1.6f, 1.6f, 2f));
+            plate.transform.localScale *= 1.25f;
+            hammer.transform.localScale = Vector3.Scale(hammer.transform.localScale, new Vector3(1f / 1.6f, 1f / 1.6f, .5f));
+            foreach (var renderer in plate.GetComponentsInChildren<Renderer>(true)) renderer.sharedMaterial = material;
+            foreach (var repair in roots.SelectMany(root => root.GetComponentsInChildren<SpaceWallRepair>(true)))
+            {
+                var patch = repair.InstalledPatch;
+                if (patch == null) throw new InvalidOperationException("Missing wall patch: " + repair.name);
+                patch.transform.localScale = Vector3.Scale(patch.transform.localScale, new Vector3(1f, 1.35f, 1.35f));
+                patch.GetComponent<Renderer>().sharedMaterial = material;
+            }
+            EditorSceneManager.MarkSceneDirty(scene);
+            if (!EditorSceneManager.SaveScene(scene)) throw new IOException("Cannot save V2 scene.");
+            Debug.Log("SPACE_CABINET_AND_PLATE_ENLARGED");
+        }
+
         public static void TextureShelterInteriorPlates()
         {
             const string folder = "Assets/Art/SpaceMapV2/Textures/ShelterInterior";

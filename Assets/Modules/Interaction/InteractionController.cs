@@ -27,11 +27,13 @@ namespace NatureCalls.Input
                 if (intent.Interact)
                 {
                     owner.RefreshFocus();
-                    if (owner.Focus is not IHoldInteractable) owner.TryInteract();
+                    if (owner.SpacePractice != null && owner.Focus is SpaceWallRepair repair && repair.CarryingPlate(owner.movement)) repair.AlignPlate(owner.Context());
+                    else if (owner.Focus is not IHoldInteractable) owner.TryInteract();
                 }
                 if (intent.Interact && owner.SpacePractice != null && owner.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
                 owner.TickHeldInteraction(owner.Focus as IHoldInteractable, intent.HoldInteraction, Time.deltaTime);
-                if (intent.Use) { owner.RefreshFocus(); if (!(owner.HeldItem is Wrench || owner.HeldItem is Plunger)) owner.TryAction(); }
+                if (owner.SpacePractice != null && owner.HeldItem is SpaceVacuum vacuum && intent.HoldUse) vacuum.TrySuction(owner.movement);
+                if (intent.Use) { owner.RefreshFocus(); if (!(owner.HeldItem is Wrench || owner.HeldItem is Plunger || owner.SpacePractice != null && owner.HeldItem is SpaceVacuum)) owner.TryAction(); }
                 owner.ContinueToolAction(intent.HoldUse && (owner.HeldItem is Wrench || owner.HeldItem is Plunger));
                 if (owner.SpacePractice != null) owner.TickSpaceThrow(intent);
                 else if (intent.Throw) owner.TryThrowCarriedItem();
@@ -58,24 +60,6 @@ namespace NatureCalls.Input
             }
             spaceThrowItem = null;
             spaceThrowHeld = 0f;
-        }
-
-        private void OnGUI()
-        {
-            if (SpacePractice == null || !movement.Controlled) return;
-            if (Focus is SpaceWallRepair wall)
-            {
-                var label = wall.Prompt(Context());
-                if (heldInteract == wall && heldInteractSeconds > 0f) label += "  " + Mathf.RoundToInt(Mathf.Clamp01(heldInteractSeconds / wall.HoldSeconds) * 100f) + "%";
-                GUI.Box(new Rect(Screen.width * .5f - 160f, Screen.height * .5f + 35f, 320f, 28f), label);
-            }
-            if (HeldItem is SpaceRepairItem)
-                GUI.Box(new Rect(Screen.width * .5f - 155f, Screen.height - 175f, 310f, 26f), "按 R 放下，长按 R 蓄力投掷");
-            if (spaceThrowItem == null || spaceThrowHeld < .25f) return;
-            var rect = new Rect(Screen.width * .5f - 100f, Screen.height - 135f, 200f, 22f);
-            GUI.Box(rect, "投掷蓄力 · 松开 R 投出");
-            GUI.Box(new Rect(rect.x, rect.y + 24f, 200f, 12f), "");
-            GUI.Box(new Rect(rect.x, rect.y + 24f, 200f * Mathf.Clamp01((spaceThrowHeld - .25f) / 1.25f), 12f), "");
         }
 
         private void TickHeldInteraction(IHoldInteractable hold, bool pressed, float deltaTime)

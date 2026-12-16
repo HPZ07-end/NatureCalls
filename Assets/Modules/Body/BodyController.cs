@@ -21,6 +21,13 @@ namespace NatureCalls.Input
                 var flight = owner.GetComponent<SpaceHandrailFlight>();
                 var delta = owner.CaptureMouse && !wasCaptured ? Vector2.zero : intent.Look;
                 if (!accept) owner.CancelInput();
+                if (owner.SpacePractice.Incapacitated)
+                {
+                    owner.Focus = null; owner.FocusPrompt = "";
+                    owner.TickHeldInteraction(null, false, 0f);
+                    if (accept) { owner.movement.Immobile = false; owner.movement.Look(delta); owner.movement.Immobile = true; }
+                    return;
+                }
                 if (flight != null && (flight.Holding || flight.Flying))
                 {
                     if (accept && flight.Holding)
