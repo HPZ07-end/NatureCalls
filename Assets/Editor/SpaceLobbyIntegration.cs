@@ -7,7 +7,7 @@ namespace NatureCalls.Editor
 {
     public static class SpaceLobbyIntegration
     {
-        [MenuItem("NatureCalls/Space/Register lobby preview")]
+        [MenuItem("NatureCalls/Space/Register lobby map")]
         public static void Register()
         {
             const string path = "Assets/Map/Rules/Space.asset";
@@ -17,9 +17,15 @@ namespace NatureCalls.Editor
             if (!rules)
             {
                 rules = ScriptableObject.CreateInstance<MapRules>();
-                rules.Round = RoundMode.Space;
+                rules.BodyControl = BodyControl.Classic;
                 rules.Roles = rules.UrgeWaves = rules.RandomEvents = false;
                 AssetDatabase.CreateAsset(rules, path);
+            }
+            if (rules.Round != RoundMode.Space)
+            {
+                rules.Round = RoundMode.Space;
+                EditorUtility.SetDirty(rules);
+                AssetDatabase.SaveAssetIfDirty(rules);
             }
             var catalog = AssetDatabase.LoadAssetAtPath<MapCatalog>("Assets/Resources/MapCatalog.asset");
             var entries = Enumerable.Range(0, catalog.Count).Select(i => catalog[i]).ToList();
@@ -29,9 +35,11 @@ namespace NatureCalls.Editor
                 entry = new MapCatalog.Entry { ScenePath = MapCatalog.SpaceScene, Rules = rules, RoundSeconds = 600 };
                 entries.Add(entry);
             }
-            if (entry.DisplayName != "space")
+            if (entry.DisplayName != "太空" || entry.RoundSeconds != 600 || entry.Rules != rules)
             {
-                entry.DisplayName = "space";
+                entry.DisplayName = "太空";
+                entry.RoundSeconds = 600;
+                entry.Rules = rules;
                 catalog.SetMaps(entries.ToArray());
                 EditorUtility.SetDirty(catalog);
                 AssetDatabase.SaveAssetIfDirty(catalog);

@@ -15,7 +15,14 @@ namespace NatureCalls.Facility
         public bool IsOn{get;private set;}
         public int SharedEntryCount=>1;
         public IEnumerable<IInteractable> Interactables{get{yield return this;}}
-        private void Awake()=>IsOn=InitiallyOn;
+        private Transform knob;
+        private PalaceSpring travel;
+        private void Awake()
+        {
+            IsOn=InitiallyOn;
+            knob=transform.Find("Switch enamel");
+            travel.Reset(IsOn?1:0);
+        }
         public override bool CanInteract(InteractionContext c)=>!c.Busy && c.Player!=null && (Sink==null || !Sink.IsBroken) &&
             (Repair==null || Repair.State==RepairState.Normal) && Vector3.Distance(c.Player.ViewOrigin,Shape.ClosestPoint(c.Player.ViewOrigin))<=Distance;
         public override string Prompt(InteractionContext c)=>"E  "+(IsOn?"关闭":"打开")+Label;
@@ -25,10 +32,31 @@ namespace NatureCalls.Facility
             if(c.Online)return c.Requests!=null && c.Requests.RequestInteract(this);
             IsOn=!IsOn;Refresh();Map.PalaceRound.Current?.RecordUse(this);return true;
         }
-        private void LateUpdate()=>Refresh();
+        private void LateUpdate()
+        {
+            if(knob!=null && Map.MapRules.Current.Palace)
+            {
+                bool on=IsOn && (Sink==null || !Sink.IsBroken) && (Repair==null || Repair.State==RepairState.Normal);
+                travel.Advance(on?1:0,Time.deltaTime,16,11+LastTouch.Force*8);
+            }
+            Refresh();
+        }
         private void Refresh()
         {
             bool on=IsOn && (Sink==null || !Sink.IsBroken) && (Repair==null || Repair.State==RepairState.Normal);
+            if(knob!=null && Map.MapRules.Current.Palace)
+            {
+                // Refresh can also be called by interaction and network snapshots. Integrate once in LateUpdate.
+                float pos=travel.Position;
+                knob.localRotation=Quaternion.Euler(0,90+(Sink!=null?80*pos:0),LastTouch.Side*travel.Velocity*.32f);
+                knob.localPosition=Vector3.left*(.024f*pos);
+            }
+            else if(knob!=null)
+            {
+                var target=Quaternion.Euler(0,90+(on && Sink!=null?80:0),0);
+                knob.localRotation=Quaternion.RotateTowards(knob.localRotation,target,Time.deltaTime*310);
+                knob.localPosition=Vector3.MoveTowards(knob.localPosition,on?Vector3.left*.024f:Vector3.zero,Time.deltaTime*.16f);
+            }
             if(Effect!=null)Effect.SetActive(on);
             foreach(var part in EmissiveParts)if(part!=null)part.enabled=on;
         }

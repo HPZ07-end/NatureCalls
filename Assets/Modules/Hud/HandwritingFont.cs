@@ -21,7 +21,22 @@ namespace NatureCalls.UI
             if(Shared==null)return;
             foreach(var label in Object.FindObjectsByType<Text>(FindObjectsInactive.Include,FindObjectsSortMode.None))if(label.font!=Shared)label.font=Shared;
             foreach(var label in Object.FindObjectsByType<TextMesh>(FindObjectsInactive.Include,FindObjectsSortMode.None))
-                if(label.font!=Shared){label.font=Shared;var renderer=label.GetComponent<MeshRenderer>();if(renderer!=null)renderer.sharedMaterial=Shared.material;}
+            {
+                var renderer=label.GetComponent<MeshRenderer>();
+                if(label.font!=Shared)
+                {
+                    label.font=Shared;
+                    if(renderer!=null)renderer.sharedMaterial=Shared.material;
+                    // The serialized mesh keeps the atlas UVs baked at edit time; rebuild it so the
+                    // glyphs are re-baked into the runtime dynamic atlas.
+                    label.text=label.text;
+                }
+                else if(renderer!=null&&renderer.sharedMaterial!=Shared.material)
+                {
+                    renderer.sharedMaterial=Shared.material;
+                    label.text=label.text;
+                }
+            }
         }
         public static void ApplyGui()
         {

@@ -147,6 +147,7 @@ namespace NatureCalls.Facility
 
     public abstract class InteractableComponent : MonoBehaviour, IInteractable
     {
+        internal PalaceTouch LastTouch { get; set; }
         public virtual int Priority => 0;
         public virtual Transform Target => transform;
         public virtual Vector3 AimPoint

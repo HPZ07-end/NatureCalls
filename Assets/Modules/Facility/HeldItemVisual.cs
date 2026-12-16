@@ -11,6 +11,8 @@ namespace NatureCalls.Facility
         private GameObject visual;
         private Transform hand;
         private bool firstPerson;
+        private PalaceSpring pitch, roll;
+        private Vector3 previousGrip;
         private bool spaceView;
         private Vector3 spaceVisualCenter;
         public GameObject Visual=>visual;
@@ -68,7 +70,16 @@ namespace NatureCalls.Facility
             var parentScale=hand.lossyScale;
             visual.transform.localScale=new Vector3(scale/Mathf.Max(.001f,parentScale.x),scale/Mathf.Max(.001f,parentScale.y),scale/Mathf.Max(.001f,parentScale.z));
             if (trial) visual.transform.position = handPoint;
-            if (space) PositionSpaceVisual(player);
+            if(Map.MapRules.Current.Palace && item is PlaceableItem piece)
+            {
+                var touch=piece.LastTouch;
+                var arm=touch.Fresh ? touch.Offset : new Vector3(.38f,0,.65f);
+                float impulse=(piece.FloorOnly ? 67f : 258f)*(.55f+touch.Force);
+                roll.Reset(0,impulse*(.5f+Mathf.Abs(arm.x))*Mathf.Sign(arm.x));
+                pitch.Reset(0,impulse*(arm.z*.54f-.18f*arm.y));
+                previousGrip=player.transform.InverseTransformPoint(visual.transform.position);
+            }
+            if (space) { visual.transform.SetParent(null, true); PositionSpaceVisual(player); }
         }
         private void PositionSpaceVisual(Movement player)
         {
@@ -112,6 +123,19 @@ namespace NatureCalls.Facility
         }
         private void AnimateTool(Movement player)
         {
+            if (Map.MapRules.Current.Palace && item is PlaceableItem portable)
+            {
+                float dt=Time.deltaTime;
+                float frequency=portable.FloorOnly ? 13 : name=="Flowers" ? 22 : 29;
+                var grip=player.transform.InverseTransformPoint(visual.transform.position);
+                var speed=firstPerson && dt>.0001f ? Vector3.ClampMagnitude((grip-previousGrip)/dt,2) : Vector3.zero;
+                previousGrip=grip;
+                float inertia=portable.FloorOnly ? 1.7f : 4;
+                float x=pitch.Advance((speed.z-.4f*speed.y)*inertia,dt,7.5f,frequency);
+                float z=roll.Advance(-speed.x*inertia,dt,7.5f,frequency);
+                visual.transform.localRotation=Quaternion.Euler(Mathf.Clamp(x,-15,15),0,Mathf.Clamp(z,-18,18));
+                return;
+            }
             if(!Map.MapRules.Current.Gait || visual==null || item is not Wrench && item is not Plunger && item is not Screwdriver)return;
             pipes??=Object.FindObjectsByType<PipeNode>(FindObjectsSortMode.None);
             foreach(var pipe in pipes)if(pipe!=null && pipe.Progress>0 && pipe.Worker==player)

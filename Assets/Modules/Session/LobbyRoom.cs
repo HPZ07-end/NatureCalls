@@ -3,13 +3,16 @@ using System.Collections.Generic;
 using NatureCalls.Core;
 using NatureCalls.Map;
 using NatureCalls.Player;
+using NatureCalls.UI;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using PlayerInput = NatureCalls.Input.PlayerInput;
 
 namespace NatureCalls.Network
 {
-    public enum LobbyPhase : byte { Waiting, SelectingMap, InGame, ConfirmingMap, Departing }
+    /// <summary>The shared room phases of LOBBY-FLOW-CONTRACT@1.0.0. Entry is local UI only.</summary>
+    public enum LobbyPhase : byte { Waiting, Meeting, MapDoorUnlocked, MapSelected, Departing, InGame }
 
     public struct LobbyMember : INetworkSerializeByMemcpy, IEquatable<LobbyMember>
     {
@@ -18,21 +21,31 @@ namespace NatureCalls.Network
         public int Outfit;
         public PlayerBodyType BodyType;
         public bool Ready;
+        /// <summary>Mirror color (0–3), one per slot.</summary>
+        public int Color;
+        /// <summary>Second preparation, at the mirror; the host takes part in this one too.</summary>
+        public bool MeetingReady;
 
         public bool Equals(LobbyMember other) =>
-            ClientId == other.ClientId && Slot == other.Slot && Outfit == other.Outfit && BodyType == other.BodyType && Ready == other.Ready;
+            ClientId == other.ClientId && Slot == other.Slot && Outfit == other.Outfit && BodyType == other.BodyType &&
+            Ready == other.Ready && Color == other.Color && MeetingReady == other.MeetingReady;
         public override bool Equals(object obj) => obj is LobbyMember other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(ClientId, Slot, Outfit, BodyType, Ready);
+        public override int GetHashCode() => HashCode.Combine(ClientId, Slot, Outfit, BodyType, Ready, Color, MeetingReady);
     }
 
     /// <summary>
-    /// Host-authoritative room state shared by all players: members, ready flags, outfits and the chosen map.
-    /// Spawned by <see cref="Session"/> when a Lobby room is created; survives the map scene load.
+    /// Host-authoritative room state shared by all players: members, both preparation stages, mirror colors,
+    /// the chosen map and the map door. Spawned by <see cref="Session"/> when a Lobby room is created and
+    /// kept while a map loads, so a round can return to the same room.
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
     public sealed class LobbyRoom : NetworkBehaviour
     {
         public static LobbyRoom Current { get; private set; }
+        /// <summary>Server sentence for the requesting client; the lobby UI shows it above the controls.</summary>
+        public static event Action<string> Feedback;
+        /// <summary>Local feedback (map door, mirrors); the lobby UI shows it and then lets it fade.</summary>
+        public static void PublishFeedback(string message) => Feedback?.Invoke(message);
 
         [SerializeField] private MapCatalog maps;
         public NetworkList<LobbyMember> Members;
@@ -50,6 +63,7 @@ namespace NatureCalls.Network
         public NetworkVariable<int> VersusReason = new(0);
         public NetworkVariable<MatchSettlementNet> Settlement = new();
         public float SpaceAir => Facilities.Current ? Facilities.Current.SpaceAir : SpacePracticeRound.MaximumAir;
+        private readonly LobbyFlow flow = new();
         private double nextRandomEvent = -1;
         private double settlementUntil = -1;
         private bool settlementPending;
@@ -60,8 +74,12 @@ namespace NatureCalls.Network
         private readonly HashSet<ulong> loaded = new();
         private readonly HashSet<ulong> departed = new();
         private float departureDeadline;
+        private float loadDeadline;
+        private float nextAvatarSweep;
         private bool spawnedPlayers;
         private bool serverLoaded;
+        // Compartment placement is one-time per client; walking around afterwards must never be undone.
+        private readonly HashSet<ulong> placed = new();
 
         public MapCatalog Maps => maps;
         public bool IsLeader => IsClient && Members.Count > 0 && LocalClientId == LeaderId;
@@ -75,6 +93,7 @@ namespace NatureCalls.Network
             Current = this;
             DontDestroyOnLoad(gameObject);
             SceneManager.sceneLoaded += SceneLoaded;
+            if (IsClient) HideOfflinePlayer();
             if (IsServer)
             {
                 NetworkManager.OnClientConnectedCallback += AddMember;
@@ -92,7 +111,23 @@ namespace NatureCalls.Network
                 NetworkManager.OnClientConnectedCallback -= AddMember;
                 NetworkManager.OnClientDisconnectCallback -= RemoveMember;
             }
+            ShowOfflinePlayer();
             if (Current == this) Current = null;
+        }
+
+        /// <summary>The room's avatars replace the single-player dressing-room walker.</summary>
+        private static void HideOfflinePlayer()
+        {
+            var world = FindFirstObjectByType<Playground>();
+            var player = world != null ? world.OfflinePlayer : null;
+            if (player != null && player.gameObject.activeSelf) player.gameObject.SetActive(false);
+        }
+
+        private static void ShowOfflinePlayer()
+        {
+            var world = FindFirstObjectByType<Playground>();
+            var player = world != null ? world.OfflinePlayer : null;
+            if (player != null && !player.gameObject.activeSelf) player.gameObject.SetActive(true);
         }
 
         public bool TryGetMember(ulong clientId, out LobbyMember member)
@@ -103,6 +138,7 @@ namespace NatureCalls.Network
             return false;
         }
 
+        /// <summary>Non-leader room-list readiness, from the Glossary Lobby start rule.</summary>
         public int ReadyMembers()
         {
             int ready = 0;
@@ -111,45 +147,154 @@ namespace NatureCalls.Network
             return ready;
         }
 
+        public int MeetingReadyMembers()
+        {
+            int ready = 0;
+            foreach (var member in Members)
+                if (member.MeetingReady) ready++;
+            return ready;
+        }
+
+        public bool AllMeetingReady => Members.Count > 0 && MeetingReadyMembers() == Members.Count;
+
         /// <summary>Seconds left in the running round, or -1 before the players have spawned.</summary>
         public double RoundRemaining => RoundEndTime.Value < 0 ? -1 : RoundClock.Remaining(RoundEndTime.Value, NetworkManager.ServerTime.Time);
 
         public bool CanStart => Phase.Value == LobbyPhase.Waiting && LobbyRules.CanStart(Members.Count, ReadyMembers());
 
+        /// <summary>Concrete reason the local player cannot start right now; None when they can.</summary>
+        public LobbyRefusal StartRefusal
+        {
+            get
+            {
+                if (Phase.Value != LobbyPhase.Waiting) return LobbyRefusal.WrongPhase;
+                if (!IsLeader) return LobbyRefusal.NotHost;
+                if (Members.Count < LobbyRules.MinPlayers) return LobbyRefusal.NotEnoughPlayers;
+                if (Members.Count > LobbyRules.MaxPlayers) return LobbyRefusal.TooManyPlayers;
+                return ReadyMembers() >= Members.Count - 1 ? LobbyRefusal.None : LobbyRefusal.NotAllReady;
+            }
+        }
+
+        /// <summary>Host-side map-choice reason: the door must be unlocked and the chosen map offered by the lobby.</summary>
+        public LobbyRefusal MapChoiceRefusal(int catalogIndex)
+        {
+            if (Phase.Value != LobbyPhase.MapDoorUnlocked && Phase.Value != LobbyPhase.MapSelected) return LobbyRefusal.WrongPhase;
+            if (!IsLeader) return LobbyRefusal.NotHost;
+            if (catalogIndex == MapSelection.Random) return RandomAllowedMap() >= 0 ? LobbyRefusal.None : LobbyRefusal.MapUnavailable;
+            return IsAllowedCatalogMap(catalogIndex) ? LobbyRefusal.None : LobbyRefusal.MapUnavailable;
+        }
+
+        /// <summary>
+        /// The shipped lobby offers only Palace, Prison and Space. Regression tests keep the other
+        /// catalog maps reachable by setting this before creating the room.
+        /// </summary>
+        public static bool AllowAllMapsForTests { get; set; }
+
+        public bool IsAllowedCatalogMap(int catalogIndex)
+        {
+            if (maps == null || catalogIndex < 0 || catalogIndex >= maps.Count) return false;
+            return AllowAllMapsForTests || LobbyMapGate.IsOfferedPath(maps[catalogIndex].ScenePath);
+        }
+
+        public LobbyRefusal OpenDoorRefusal =>
+            Phase.Value != LobbyPhase.MapSelected ? LobbyRefusal.WrongPhase :
+            !IsLeader ? LobbyRefusal.NotHost :
+            SelectedMap.Value < 0 ? LobbyRefusal.NoMapSelected :
+            Members.Count < LobbyRules.MinPlayers ? LobbyRefusal.NotEnoughPlayers :
+            AllMeetingReady ? LobbyRefusal.None : LobbyRefusal.NotReady;
+
+        public int CatalogIndexFor(int offeredIndex)
+        {
+            if (maps == null) return -1;
+            return LobbyMapGate.CatalogIndex(offeredIndex, maps.Count, index => maps[index].ScenePath);
+        }
+
+        public int OfferedIndexOf(int catalogIndex)
+        {
+            if (maps == null || catalogIndex < 0 || catalogIndex >= maps.Count) return -1;
+            var path = maps[catalogIndex].ScenePath;
+            for (int index = 0; index < LobbyMapGate.Options.Length; index++)
+                if (string.Equals(LobbyMapGate.Options[index].ScenePath, path, StringComparison.OrdinalIgnoreCase)) return index;
+            return -1;
+        }
+
         public void SetReady(bool ready) => SetReadyRpc(ready);
+        public void SetColor(int color) => SetColorRpc(color);
+        public void SetMeetingReady(bool ready) => SetMeetingReadyRpc(ready);
         public void SetAppearance(PlayerBodyType bodyType, int outfit) => SetAppearanceRpc(bodyType, outfit);
         public void RequestStart() => RequestStartRpc();
         public void CancelMapSelection() => CancelMapSelectionRpc();
         public void ChooseMap(int choice) => ChooseMapRpc(choice);
-        public void ConfirmMap() => ConfirmMapRpc();
+        public void ConfirmMap() => OpenMapDoorRpc();
         public void EndForTests(MatchWinner winner = MatchWinner.Keepers) { if (IsServer) BeginSettlement(winner, ReasonFor(winner)); }
+
+        /// <summary>Server-only fixture: adds a member without a transport client (regression tests, probes).</summary>
+        public bool ServerAddMemberForTests(ulong clientId, int slot, bool ready = false, bool meetingReady = false)
+        {
+            if (!IsServer || TryGetMember(clientId, out _)) return false;
+            if (flow.Join(clientId, slot, out int assigned) != LobbyRefusal.None) return false;
+            var participant = flow.Find(clientId);
+            participant.Ready = ready;
+            participant.MeetingReady = meetingReady;
+            Members.Add(new LobbyMember
+            {
+                ClientId = clientId, Slot = assigned, Color = participant.Color,
+                Ready = ready, MeetingReady = meetingReady
+            });
+            PublishFlow();
+            return true;
+        }
+
+        /// <summary>Server-only fixture: removes a member through the same path as a disconnect.</summary>
+        public void ServerRemoveMemberForTests(ulong clientId) => RemoveMember(clientId);
+
+        /// <summary>Server-only fixture: second preparation for a member without a transport client.</summary>
+        public void ServerSetMeetingReady(ulong clientId, bool ready)
+        {
+            if (!IsServer) return;
+            flow.SetMeetingReady(clientId, ready);
+            PublishFlow();
+        }
+
+        // ---- Membership ----
 
         private void AddMember(ulong clientId)
         {
+            if (!IsServer) return;
             if ((!IsHost && clientId == NetworkManager.ServerClientId) || TryGetMember(clientId, out _)) return;
-            if (Phase.Value == LobbyPhase.ConfirmingMap) { SelectedMap.Value = -1; Phase.Value = LobbyPhase.Waiting; }
-            Members.Add(new LobbyMember { ClientId = clientId, Slot = Session.Instance.Slot(clientId), Outfit = 0 });
+            int preferred = Session.Instance != null ? Session.Instance.Slot(clientId) : -1;
+            var refusal = flow.Join(clientId, preferred, out int slot);
+            if (refusal != LobbyRefusal.None)
+            {
+                NetworkManager.DisconnectClient(clientId, "无法加入房间：" + LobbyText.Describe(refusal));
+                return;
+            }
+            var participant = flow.Find(clientId);
+            Members.Add(new LobbyMember { ClientId = clientId, Slot = slot, Color = participant?.Color ?? slot, Outfit = 0 });
+            PublishFlow();
         }
 
         private void RemoveMember(ulong clientId)
         {
-            if (Phase.Value == LobbyPhase.ConfirmingMap) { SelectedMap.Value = -1; Phase.Value = LobbyPhase.Waiting; }
+            if (!IsServer) return;
+            var wasDeparting = Phase.Value == LobbyPhase.Departing;
+            flow.Leave(clientId);
             for (int index = 0; index < Members.Count; index++)
                 if (Members[index].ClientId == clientId) { Members.RemoveAt(index); break; }
+            PublishFlow();
             loaded.Remove(clientId);
             departed.Remove(clientId);
-            if (Phase.Value == LobbyPhase.Departing) TryFinishDeparture();
+            if (wasDeparting) TryFinishDeparture();
             if (Members.Count == 0)
             {
                 if (Phase.Value == LobbyPhase.InGame) EndRoundNow();
-                else Phase.Value = LobbyPhase.Waiting;
+                else { flow.ReturnToWaiting(); PublishFlow(); }
                 loaded.Clear();
                 serverLoaded = false;
                 spawnedPlayers = false;
                 return;
             }
-            if (Phase.Value == LobbyPhase.SelectingMap && Members.Count < LobbyRules.MinPlayers) Phase.Value = LobbyPhase.Waiting;
-            else if (Phase.Value == LobbyPhase.InGame) TrySpawnPlayers();
+            if (Phase.Value == LobbyPhase.InGame) TrySpawnPlayers();
         }
 
         private void ChangeMember(ulong clientId, Func<LobbyMember, LobbyMember> change)
@@ -159,6 +304,50 @@ namespace NatureCalls.Network
         }
 
         private bool FromLeader(RpcParams rpc) => Members.Count > 0 && rpc.Receive.SenderClientId == LeaderId;
+
+        /// <summary>Server: copy the pure state machine onto the replicated members and phase.</summary>
+        private void PublishFlow()
+        {
+            if (!IsServer) return;
+            Phase.Value = flow.Phase switch
+            {
+                LobbyFlowPhase.Meeting => LobbyPhase.Meeting,
+                LobbyFlowPhase.MapDoorUnlocked => LobbyPhase.MapDoorUnlocked,
+                LobbyFlowPhase.MapSelected => LobbyPhase.MapSelected,
+                LobbyFlowPhase.Departing => LobbyPhase.Departing,
+                LobbyFlowPhase.InGame => LobbyPhase.InGame,
+                _ => LobbyPhase.Waiting
+            };
+            SelectedMap.Value = flow.SelectedMap;
+            for (int index = 0; index < Members.Count; index++)
+            {
+                var member = Members[index];
+                var participant = flow.Find(member.ClientId);
+                if (participant == null) continue;
+                if (member.Slot == participant.Slot && member.Color == participant.Color &&
+                    member.Ready == participant.Ready && member.MeetingReady == participant.MeetingReady) continue;
+                member.Slot = participant.Slot;
+                member.Color = participant.Color;
+                member.Ready = participant.Ready;
+                member.MeetingReady = participant.MeetingReady;
+                Members[index] = member;
+            }
+            RefreshAvatarColors();
+        }
+
+        private void RefreshAvatarColors()
+        {
+            if (!IsServer) return;
+            foreach (var client in NetworkManager.ConnectedClientsList)
+            {
+                var player = client.PlayerObject;
+                if (player == null || !player.TryGetComponent<AvatarAppearance>(out var avatar)) continue;
+                if (TryGetMember(client.ClientId, out var member) && avatar.ColorIndex.Value != member.Color)
+                    avatar.ColorIndex.Value = member.Color;
+            }
+        }
+
+        // ---- Requests ----
 
         [Rpc(SendTo.Server)]
         private void SetAppearanceRpc(PlayerBodyType bodyType, int outfit, RpcParams rpc = default)
@@ -175,40 +364,76 @@ namespace NatureCalls.Network
         [Rpc(SendTo.Server)]
         private void SetReadyRpc(bool ready, RpcParams rpc = default)
         {
-            if (Phase.Value != LobbyPhase.Waiting) return;
-            ChangeMember(rpc.Receive.SenderClientId, member => { member.Ready = ready; return member; });
+            var refusal = flow.SetRoomReady(rpc.Receive.SenderClientId, ready);
+            if (refusal != LobbyRefusal.None && refusal != LobbyRefusal.HostDoesNotReady)
+                FeedbackRpc(LobbyText.Describe(refusal, PhaseKey(flow.Phase)), RpcTarget.Single(rpc.Receive.SenderClientId, RpcTargetUse.Temp));
+            PublishFlow();
+        }
+
+        [Rpc(SendTo.Server)]
+        private void SetColorRpc(int color, RpcParams rpc = default)
+        {
+            var refusal = flow.SetColor(rpc.Receive.SenderClientId, color);
+            if (refusal != LobbyRefusal.None)
+                FeedbackRpc(LobbyText.Describe(refusal, PhaseKey(flow.Phase)), RpcTarget.Single(rpc.Receive.SenderClientId, RpcTargetUse.Temp));
+            PublishFlow();
+        }
+
+        [Rpc(SendTo.Server)]
+        private void SetMeetingReadyRpc(bool ready, RpcParams rpc = default)
+        {
+            var refusal = flow.SetMeetingReady(rpc.Receive.SenderClientId, ready);
+            if (refusal != LobbyRefusal.None)
+                FeedbackRpc(LobbyText.Describe(refusal, PhaseKey(flow.Phase)), RpcTarget.Single(rpc.Receive.SenderClientId, RpcTargetUse.Temp));
+            PublishFlow();
         }
 
         [Rpc(SendTo.Server)]
         private void RequestStartRpc(RpcParams rpc = default)
         {
-            if (FromLeader(rpc) && CanStart) Phase.Value = LobbyPhase.SelectingMap;
+            var refusal = flow.Start(rpc.Receive.SenderClientId);
+            if (refusal != LobbyRefusal.None)
+                FeedbackRpc(StartReason(refusal), RpcTarget.Single(rpc.Receive.SenderClientId, RpcTargetUse.Temp));
+            PublishFlow();
         }
 
         [Rpc(SendTo.Server)]
         private void CancelMapSelectionRpc(RpcParams rpc = default)
         {
-            if (FromLeader(rpc) && Phase.Value == LobbyPhase.ConfirmingMap)
-            { SelectedMap.Value = -1; Phase.Value = LobbyPhase.SelectingMap; return; }
-            if (FromLeader(rpc) && Phase.Value == LobbyPhase.SelectingMap) Phase.Value = LobbyPhase.Waiting;
+            var refusal = flow.CancelMap(rpc.Receive.SenderClientId);
+            if (refusal != LobbyRefusal.None)
+                FeedbackRpc(LobbyText.Describe(refusal, PhaseKey(flow.Phase)), RpcTarget.Single(rpc.Receive.SenderClientId, RpcTargetUse.Temp));
+            PublishFlow();
         }
 
         [Rpc(SendTo.Server)]
         private void ChooseMapRpc(int choice, RpcParams rpc = default)
         {
-            if (!FromLeader(rpc) || Phase.Value != LobbyPhase.SelectingMap || !MapSelection.IsValid(choice, maps.Count)) return;
-            SelectedMap.Value = maps.ResolveChoice(choice, count => UnityEngine.Random.Range(0, count));
-            Phase.Value = LobbyPhase.ConfirmingMap;
+            int catalog = choice == MapSelection.Random ? RandomAllowedMap() : choice;
+            if (!IsAllowedCatalogMap(catalog))
+            {
+                FeedbackRpc(LobbyText.Describe(LobbyRefusal.MapUnavailable), RpcTarget.Single(rpc.Receive.SenderClientId, RpcTargetUse.Temp));
+                return;
+            }
+            var refusal = flow.SelectMap(rpc.Receive.SenderClientId, catalog);
+            if (refusal != LobbyRefusal.None)
+                FeedbackRpc(LobbyText.Describe(refusal, PhaseKey(flow.Phase)), RpcTarget.Single(rpc.Receive.SenderClientId, RpcTargetUse.Temp));
+            PublishFlow();
         }
 
         [Rpc(SendTo.Server)]
-        private void ConfirmMapRpc(RpcParams rpc = default)
+        private void OpenMapDoorRpc(RpcParams rpc = default)
         {
-            if (!FromLeader(rpc) || Phase.Value != LobbyPhase.ConfirmingMap || SelectedMap.Value < 0 || SelectedMap.Value >= maps.Count) return;
-            if (!LobbyRules.CanStart(Members.Count, ReadyMembers())) { SelectedMap.Value = -1; Phase.Value = LobbyPhase.Waiting; return; }
-            int mapIndex = SelectedMap.Value;
-            Phase.Value = LobbyPhase.Departing;
-            departed.Clear(); departureDeadline = Time.unscaledTime + 10;
+            var refusal = flow.OpenMapDoor(rpc.Receive.SenderClientId);
+            if (refusal != LobbyRefusal.None)
+            {
+                FeedbackRpc(LobbyText.Describe(refusal, PhaseKey(flow.Phase)), RpcTarget.Single(rpc.Receive.SenderClientId, RpcTargetUse.Temp));
+                return;
+            }
+            departed.Clear();
+            departureDeadline = Time.unscaledTime + 10;
+            DespawnAvatars();
+            PublishFlow();
             BeginDepartureRpc();
         }
 
@@ -216,7 +441,7 @@ namespace NatureCalls.Network
         private void BeginDepartureRpc()
         {
             if (!IsClient) return;
-            var presentation = FindFirstObjectByType<NatureCalls.UI.ToiletLobby>();
+            var presentation = FindFirstObjectByType<LobbyDeparture>();
             if (presentation != null) presentation.PlayDeparture(() => DepartureReadyRpc());
             else DepartureReadyRpc();
         }
@@ -225,18 +450,22 @@ namespace NatureCalls.Network
         private void DepartureReadyRpc(RpcParams rpc = default)
         {
             if (Phase.Value != LobbyPhase.Departing || !TryGetMember(rpc.Receive.SenderClientId, out _)) return;
-            departed.Add(rpc.Receive.SenderClientId); TryFinishDeparture();
+            departed.Add(rpc.Receive.SenderClientId);
+            TryFinishDeparture();
         }
 
         private void TryFinishDeparture()
         {
             if (!IsServer || Phase.Value != LobbyPhase.Departing || Members.Count == 0) return;
-            foreach (var member in Members) if (!departed.Contains(member.ClientId)) return;
+            foreach (var member in Members)
+                if (!departed.Contains(member.ClientId)) return;
             int mapIndex = SelectedMap.Value;
-            Phase.Value = LobbyPhase.InGame;
+            flow.BeginGame();
+            PublishFlow();
             loaded.Clear();
             serverLoaded = false;
             spawnedPlayers = false;
+            loadDeadline = Time.unscaledTime + 20;
             LoadMapRpc(mapIndex);
         }
 
@@ -246,12 +475,22 @@ namespace NatureCalls.Network
             Match.Begin(MatchMode.Networked, maps, mapIndex);
         }
 
+        // ---- Map loading and the round (unchanged responsibilities) ----
+
         private void SceneLoaded(Scene scene, LoadSceneMode mode)
         {
             if (Match.Mode == MatchMode.Networked && Match.MapIndex >= 0 && scene.path == maps[Match.MapIndex].ScenePath)
             {
                 if (IsServer) { serverLoaded = true; TrySpawnPlayers(); }
                 if (IsClient) MapLoadedRpc();
+                return;
+            }
+            if (IsServer && scene.path == Match.DressingRoomScenePath && Phase.Value != LobbyPhase.InGame)
+            {
+                // Back in the room: keep the room, drop both preparations, and put everyone in a compartment again.
+                flow.ReturnToWaiting();
+                PublishFlow();
+                nextAvatarSweep = 0;
             }
         }
 
@@ -280,6 +519,7 @@ namespace NatureCalls.Network
                 var appearance = player.GetComponent<AvatarAppearance>();
                 appearance.OutfitIndex.Value = member.Outfit;
                 appearance.BodyType.Value = member.BodyType;
+                appearance.ColorIndex.Value = member.Color;
                 player.GetComponent<NetworkObject>().SpawnAsPlayerObject(member.ClientId, true);
             }
             // The global round clock and everyone's needs start once everyone is on the map.
@@ -310,9 +550,25 @@ namespace NatureCalls.Network
 
         private void Update()
         {
-            if (IsServer && Phase.Value == LobbyPhase.Departing && Time.unscaledTime > departureDeadline)
+            if (!IsServer) return;
+            if (Phase.Value == LobbyPhase.Departing && Time.unscaledTime > departureDeadline)
             { EndRound("转场等待超时，已返回准备房，请重试。"); return; }
-            if (Phase.Value != LobbyPhase.InGame) return;
+            if (Phase.Value == LobbyPhase.InGame)
+            {
+                if (!spawnedPlayers && Time.unscaledTime > loadDeadline)
+                { EndRound("地图加载超时，已返回准备房，请重试。"); return; }
+                UpdateRound();
+                return;
+            }
+            if (Time.unscaledTime >= nextAvatarSweep && SceneManager.GetActiveScene().path == Match.DressingRoomScenePath)
+            {
+                nextAvatarSweep = Time.unscaledTime + 1f;
+                EnsureLobbyAvatars();
+            }
+        }
+
+        private void UpdateRound()
+        {
             if (MapRules.Current.Round == RoundMode.None) return;
             if (MapRules.Current.Space)
             {
@@ -343,7 +599,7 @@ namespace NatureCalls.Network
             }
             if (MapRules.Current.Palace)
             {
-                if(IsServer && PalaceRound.Current.Phase!=PalaceRoundPhase.Waiting)
+                if (IsServer && PalaceRound.Current.Phase != PalaceRoundPhase.Waiting)
                 {
                     VersusElapsed.Value = PalaceRound.Current.Elapsed;
                     var published = VersusPhase.Value;
@@ -369,6 +625,100 @@ namespace NatureCalls.Network
             if (winner == MatchWinner.Keepers) BeginSettlement(MatchWinner.Keepers, "收尾完成，保洁队获胜。");
         }
 
+        // ---- Lobby avatars (shared DressingRoom scene) ----
+
+        private void EnsureLobbyAvatars()
+        {
+            if (!IsServer || Phase.Value == LobbyPhase.Departing || Phase.Value == LobbyPhase.InGame) return;
+            if (FindFirstObjectByType<LobbySpawnPoint>() == null) return;
+            foreach (var member in Members)
+            {
+                if (!NetworkManager.ConnectedClients.TryGetValue(member.ClientId, out var client))
+                    continue; // Test members and disconnecting clients have no avatar.
+                if (client.PlayerObject != null && client.PlayerObject.IsSpawned)
+                {
+                    PlaceOnce(member.ClientId, client.PlayerObject);
+                    continue;
+                }
+                var spawn = LobbySpawnPoint.ForSlot(member.Slot);
+                if (spawn == null) continue;
+                var prefab = NetworkManager.NetworkConfig.PlayerPrefab;
+                if (prefab == null) return;
+                var player = Instantiate(prefab, spawn.transform.position, spawn.transform.rotation);
+                var appearance = player.GetComponent<AvatarAppearance>();
+                if (appearance != null)
+                {
+                    // In the hall the identity is the mirror color; the chosen outfit belongs to the map.
+                    appearance.OutfitIndex.Value = -1;
+                    appearance.BodyType.Value = member.BodyType;
+                    appearance.ColorIndex.Value = member.Color;
+                }
+                player.GetComponent<NetworkObject>().SpawnAsPlayerObject(member.ClientId, true);
+                placed.Add(member.ClientId);
+            }
+        }
+
+        private void PlaceOnce(ulong clientId, NetworkObject player)
+        {
+            if (!placed.Add(clientId)) return;
+            if (!TryGetMember(clientId, out var member)) return;
+            var spawn = LobbySpawnPoint.ForSlot(member.Slot);
+            if (spawn == null) return;
+            var movement = player.GetComponent<Movement>();
+            if (movement == null) return;
+            var controller = movement.GetComponent<CharacterController>();
+            if (controller != null) controller.enabled = false;
+            movement.transform.SetPositionAndRotation(spawn.transform.position, spawn.transform.rotation);
+            if (controller != null) controller.enabled = movement.Controlled;
+            Physics.SyncTransforms();
+        }
+
+        private void DespawnAvatars()
+        {
+            if (!IsServer) return;
+            placed.Clear();
+            foreach (var client in NetworkManager.ConnectedClientsList)
+            {
+                var player = client.PlayerObject;
+                if (player != null && player.IsSpawned) player.Despawn(true);
+            }
+        }
+
+        // ---- Feedback ----
+
+        [Rpc(SendTo.SpecifiedInParams)]
+        private void FeedbackRpc(string message, RpcParams rpc = default) => Feedback?.Invoke(message);
+
+        private string StartReason(LobbyRefusal refusal) => refusal switch
+        {
+            LobbyRefusal.NotEnoughPlayers => $"至少需要 {LobbyRules.MinPlayers} 名玩家，当前 {Members.Count} 人。",
+            LobbyRefusal.NotAllReady => $"还有 {Members.Count - 1 - ReadyMembers()} 名玩家没有准备。",
+            LobbyRefusal.TooManyPlayers => $"房间最多 {LobbyRules.MaxPlayers} 名玩家。",
+            _ => LobbyText.Describe(refusal, PhaseKey(flow.Phase))
+        };
+
+        private static string PhaseKey(LobbyFlowPhase phase) => phase switch
+        {
+            LobbyFlowPhase.Waiting => "waiting",
+            LobbyFlowPhase.Meeting => "meeting",
+            LobbyFlowPhase.MapDoorUnlocked => "map_door_unlocked",
+            LobbyFlowPhase.MapSelected => "map_selected",
+            LobbyFlowPhase.Departing => "departing",
+            LobbyFlowPhase.InGame => "in_game",
+            _ => ""
+        };
+
+        private int RandomAllowedMap()
+        {
+            var available = new List<int>();
+            if (maps == null) return -1;
+            for (int index = 0; index < maps.Count; index++)
+                if (IsAllowedCatalogMap(index) && maps[index].ScenePath != MapCatalog.SpaceScene) available.Add(index);
+            return available.Count == 0 ? -1 : available[UnityEngine.Random.Range(0, available.Count)];
+        }
+
+        // ---- Round end and return ----
+
         private void PublishRandomEvent()
         {
             var kind = MatchDirector.NextEvent();
@@ -392,35 +742,38 @@ namespace NatureCalls.Network
         }
 
         // The round is over: everyone goes back to the DressingRoom and stays in the room for another round.
-        private void EndRound(string message) { MatchContext.EndReason = message; EndRoundNow(); }
+        private void EndRound(string message)
+        {
+            MatchContext.EndReason = message;
+            EndRoundNow();
+        }
+
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ReturnFromPrisonRpc(RpcParams rpc = default)
         {
             if (MapRules.Current.Prison && Match.Frozen && TryGetMember(rpc.Receive.SenderClientId, out _))
                 EndRound(Prison.Current.State.Result.ToString());
         }
-        public void ReturnFromPalace()=>ReturnFromPalaceRpc();
-        [Rpc(SendTo.Server,InvokePermission=RpcInvokePermission.Everyone)]
-        private void ReturnFromPalaceRpc(RpcParams rpc=default)
+
+        public void ReturnFromPalace() => ReturnFromPalaceRpc();
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void ReturnFromPalaceRpc(RpcParams rpc = default)
         {
-            if(MapRules.Current.Palace && NatureCalls.Map.Match.Frozen && TryGetMember(rpc.Receive.SenderClientId,out _))EndRound(PalaceRound.Current.ResultText);
+            if (MapRules.Current.Palace && NatureCalls.Map.Match.Frozen && TryGetMember(rpc.Receive.SenderClientId, out _)) EndRound(PalaceRound.Current.ResultText);
         }
 
         private void EndRoundNow()
         {
-            SelectedMap.Value = -1;
+            DespawnAvatars();
+            flow.ReturnToWaiting();
+            PublishFlow();
             RoundEndTime.Value = -1;
             settlementPending = false; SettlementDurationSeconds = MatchRules.SettlementSeconds; CleanupDurationSeconds = MatchRules.CleanupSeconds; settlementUntil = -1;
             VersusPhase.Value = MatchPhase.Ended;
-            Phase.Value = LobbyPhase.Waiting;
-            for (int index = 0; index < Members.Count; index++)
-            {
-                var member = Members[index];
-                member.Ready = false;
-                Members[index] = member;
-            }
-            foreach (var client in NetworkManager.ConnectedClientsList)
-                if (client.PlayerObject != null && client.PlayerObject.IsSpawned) client.PlayerObject.Despawn(true);
+            loaded.Clear();
+            serverLoaded = false;
+            spawnedPlayers = false;
             if (Facilities.Current != null && Facilities.Current.IsSpawned) Facilities.Current.NetworkObject.Despawn(true);
             ReturnToRoomRpc(MatchContext.EndReason);
         }

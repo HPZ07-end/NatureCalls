@@ -258,13 +258,24 @@ namespace NatureCalls.Network
             if (LobbyMode && room != null && room.Phase.Value != LobbyPhase.Waiting)
             {
                 response.Approved = false;
-                response.Reason = "The game has already started.";
+                response.Reason = "游戏已经开始，不能再加入。";
                 return;
             }
             int index = free[0];
             slots[request.ClientNetworkId] = index;
-            response.CreatePlayerObject = !LobbyMode;
-            if (LobbyMode) return;
+            // Both direct and lobby starts spawn the avatar on approval; the lobby walks in its
+            // own compartment, a direct start uses the map's spawn points.
+            response.CreatePlayerObject = true;
+            if (LobbyMode)
+            {
+                var spawn = LobbySpawnPoint.ForSlot(index);
+                if (spawn != null)
+                {
+                    response.Position = spawn.transform.position;
+                    response.Rotation = spawn.transform.rotation;
+                }
+                return;
+            }
             response.Position = World.Spawns[index].position;
             response.Rotation = World.Spawns[index].rotation;
         }

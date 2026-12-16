@@ -131,13 +131,16 @@ namespace NatureCalls.Network
             if (leader) yield return Await(() => Marked("follower-ready") && room.CanStart, "ready members");
             if (finished) yield break;
             if (leader) lobby.PressPrimary();
-            yield return Await(() => room.Phase.Value == LobbyPhase.SelectingMap, "leader start");
+            yield return Await(() => room.Phase.Value == LobbyPhase.Meeting, "leader start");
             if (finished) yield break;
-            Mark(report.role + "-selecting");
-            yield return Await(() => Marked("leader-selecting") && Marked("follower-selecting"), "selection seen");
+            Mark(report.role + "-meeting");
+            yield return Await(() => Marked("leader-meeting") && Marked("follower-meeting"), "meeting seen");
+            if (finished) yield break;
+            room.SetMeetingReady(true);
+            yield return Await(() => room.Phase.Value == LobbyPhase.MapDoorUnlocked, "map door unlocked");
             if (finished) yield break;
             if (leader) lobby.ChooseMap(MapIndex);
-            yield return Await(() => room.Phase.Value == LobbyPhase.ConfirmingMap, "map pending confirmation");
+            yield return Await(() => room.Phase.Value == LobbyPhase.MapSelected, "map pending confirmation");
             if (finished) yield break;
             if (leader) lobby.ConfirmMapSelection();
             yield return Await(() => Facilities.Current != null && FindObjectsByType<Avatar>(FindObjectsSortMode.None).Count(a => a.IsSpawned) == 2, "client map");
@@ -294,12 +297,14 @@ namespace NatureCalls.Network
                 if (finished) yield break;
                 Mark("remote-follower-ready");
             }
-            yield return Await(() => room.Phase.Value == LobbyPhase.SelectingMap, "map selection", 20);
+            yield return Await(() => room.Phase.Value == LobbyPhase.Meeting, "map selection", 20);
+            if (finished) yield break;
+            room.SetMeetingReady(true);
+            yield return Await(() => room.Phase.Value == LobbyPhase.MapDoorUnlocked, "map door unlocked", 20);
             if (finished) yield break;
             if (leader) lobby.ChooseMap(MapIndex);
-            // The approved dual-stall flow has a separate physical flush confirmation
-            // after choosing a map. Keep the probe on that state boundary as well.
-            yield return Await(() => room.Phase.Value == LobbyPhase.ConfirmingMap, "map pending confirmation", 20);
+            // The map door has a separate physical handle confirmation after choosing a map.
+            yield return Await(() => room.Phase.Value == LobbyPhase.MapSelected, "map pending confirmation", 20);
             if (finished) yield break;
             if (leader && HasArgument("-probe-confirm-map")) lobby.ConfirmMapSelection();
             yield return Await(() => RemoteMapLoaded(MapIndex), "map transition and load", 60);

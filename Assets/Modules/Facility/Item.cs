@@ -94,6 +94,8 @@ namespace NatureCalls.Facility
         public void ApplySharedPickup(Movement player)
         {
             if (player == null || PickedUpBy == player) return;
+            if (Map.MapRules.Current.Palace && this is PlaceableItem { FloorOnly:true } support)
+                support.ReleaseContents();
             PickedUpBy = player;
             IsFollowing = false;
             var body = GetComponent<Rigidbody>();

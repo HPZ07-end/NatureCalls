@@ -20,7 +20,7 @@
 
 B 舱 AED 手动验收（太空联机试验）。两人空手靠近红柜。关门时不能取走黄色 AED。客户端对准柜门按 E，双方都应看到门打开。两人同时对准 AED 按 E，只应有一人持有。持有人在空旷处按 R，确认物品停在视野前方，另一人可按 E 接手。再交换角色验证。此步不含复苏。双进程脚本直接调用交互请求，未模拟键鼠或同时争抢。
 
-使用同一版本启动各端。手动选择 `space` 并冲水确认。随机地图应跳过该项。单人离线保留练习玩法。左隔间创建局域网房间，同机第二个窗口在左隔间输入 `127.0.0.1:7777`（默认端口）。右隔间的三位房间号需要课程服务器也部署含此地图的版本，再新开房间。三秒超时只表示未收到选图确认。
+使用同一版本启动各端。全员完成会合准备后，由房主在地图门手选「太空」，长按门把手确认。随机地图应跳过该项。单人离线保留练习玩法。左隔间创建局域网房间，同机第二个窗口在左隔间输入 `127.0.0.1:7777`（默认端口）。右隔间的三位房间号需要课程服务器也部署含此地图的版本，再新开房间。
 
 ```sh
 python3 scripts/unity.py test-playmode --test-filter 'HostLoadsSpacePreviewAndReturns|SpaceEngineeringTests|SpaceWallRepairTests|SpaceMapV2CapsuleTests|HostClicksPalaceInRemoteWaterMenu'
@@ -28,7 +28,7 @@ python3 scripts/unity.py build-macos --no-deploy
 python3 scripts/multiplayer.py Builds/macOS/<build-id>/NatureCalls.app --space
 ```
 
-PlayMode 的房主测试在右隔间布局下使用局域网房主，射线命中 space 后派发点击，验证按 E 提示和实体冲水按钮。用临时成员满足准备条件，转场后只生成一个玩家，计时缩短至 6 秒。双进程测试以本机 LAN 连接两个开发版，房主测试进程将本局缩短至 78 秒，检查出生位置、输入归属、相机、双方垂直位移、空气下降、胶囊外只有失禁的客户端角色扣 10 点生命、主动排便、胶囊开关门、胶囊内排尿与抽吸动画和留房返回。实际按键、扶手发射、舱门传送的远端观感及跨设备连接另行验收。正常启动时为 600 秒。
+PlayMode 的房主测试在右隔间布局下使用局域网房主，验证会合准备、地图门解锁、点击「太空」及选图确认，长按门把手需手动复测。用临时成员满足准备条件，转场后只生成一个玩家，计时缩短至 6 秒。双进程测试以本机 LAN 连接两个开发版，房主测试进程将本局缩短至 78 秒，检查出生位置、输入归属、相机、双方垂直位移、空气下降、胶囊外只有失禁的客户端角色扣 10 点生命、主动排便、胶囊开关门、胶囊内排尿与抽吸动画和留房返回。实际按键、扶手发射、舱门传送的远端观感及跨设备连接另行验收。正常启动时为 600 秒。
 
 手动复测时，两端分别观察自己的便意和尿意。C 排便，V 排尿，E 开关胶囊门。胶囊内无需瞄准马桶。双进程测试直接发送玩家请求，使用测试初值与时间步加速失禁，另由房主 PlayMode 测试覆盖满值 9.9 秒及超过 10 秒、瞄准开门、胶囊内失禁不扣血。双进程客户端开柜、拾取装置，根据本端漂浮物瞄准并向服务器请求吸取。两端检查耗气加快、逐颗移除、回收量、清空后的耗气、制氧过程和剩余库存。另需手动验收长按 F、R 静置和 D 舱按钮两次 E 确认。
 
@@ -84,11 +84,11 @@ python3 scripts/unity.py build-server
 
 2026-12-10 步态修订：失衡改为有效起步间隔，撤销按住时长和单脚超时判定。规则检查等间隔但不等按住时长、长按不摔、绝对/比例容错、连续节奏失衡、停步重置与恢复。真实虚拟键鼠和 Host RPC 使用 0.30/0.70 秒起步间隔，详见 [步态失衡](design/palace-gait-balance.md)。
 
-2026-12-10 Palace 步态失衡：GaitTests 覆盖时差容错、偏移/反向抵消、停稳恢复、单脚警告与倒地/净空/保护；PlayMode 使用真实虚拟 A/D 输入完成七组长短步触发，并检查倒地停止、持纸保留、三体型与净空等待。Host 经真实 同步组件 RPC 验证服务器长按计时、倒地拒绝坐椅及恢复。完整 EditMode 85/85，Palace/Host 最终 PlayMode 25/25，Python 48/48；证据和未验收项见 [步态失衡](design/palace-gait-balance.md)。
+2026-12-10 Palace 步态失衡：GaitTests 覆盖时差容错、偏移/反向抵消、停稳恢复、单脚警告与倒地/净空/保护；PlayMode 通过虚拟 WASD 输入验证四方向移动、自动交替步伐保持平衡、失衡摔倒阻止移动与净空恢复（2026-12-16 起移动统一为 WASD），并保留倒地停止、持纸保留、三体型与净空等待覆盖。Host 经真实 同步组件 RPC 验证服务器长按计时、倒地拒绝坐椅及恢复。完整 EditMode 85/85，Palace/Host 最终 PlayMode 25/25，Python 48/48；证据和未验收项见 [步态失衡](design/palace-gait-balance.md)。
 
 2026-12-09 Palace 如厕闭环第一阶段：PalaceReliefRequiresPantsAndBodyAlignmentAndFinishesOnItsTimer 覆盖真实 C/V 输入、脱裤及身体对准、固定时长、需求分别清空、污染分支、逐次擦拭、碗内纸、提裤冲水和蹲姿起身；HostUsesPalacePropsThroughServerRequests 增查有裤开始、提前完成、重复擦拭和提裤擦拭的服务器拒绝与结果共享。AccuracyTests 增加后续缺水冲水比例边界。PlayMode 65 通过、Relay 1 忽略，EditMode 74/74、Validate、Python 48/48；详细证据与未验收项见 [如厕闭环第一阶段](design/palace-toileting-flow.md)。
 
-2026-12-09 Palace 输入回归：PalaceWalkingMeasuresStrideCadenceAndLanding 用固定 100 Hz 输入测量短、中、长步与后退，每次松键检查下一帧和落脚后的身体停止，检查全部松键清除预存、60 毫秒内衔接、过早输入失效、长按上限、墙体及脚骨落地。PalaceKeyboardAndMouseUseStepsAndSeparateDragFromGrab 检查门和卷纸在拖动结束后仍等待短点确认，并测量松手后的前进位移与重力降速。PalaceHeldToolsConfirmRepairWaterAndCleaningWithoutDropping 覆盖持物手开水、接水、倒回、选点倒水、维修及清洁中断/完成；HostUsesPalacePropsThroughServerRequests 增查真实 RPC 的投掷共享、选点倒水和越距拒绝。实际结果见 [角色操作试玩](design/character-controls.md)，虚拟输入与单进程 Host 不代替真人或双设备验收。
+2026-12-16 WASD 修订后：PalaceWasdKeyboardWalksInFourDirectionsAndFallRecovers 与 PalaceWasdStrideCadenceAndLanding 用固定 100 Hz 虚拟输入验证 W/A/S/D 前后左右、斜向、自动交替迈步与左右脚抬起、按住时逐帧连续前进无停顿、短按与按住的行走距离、后退约 75% 速度、松键下一帧停止、落脚、墙体碰撞与下蹲；旧 A/D 交替节奏回归已由该组替换。2026-12-16 手部自由操作：HandFreedomTests 验证双键同时点按左右两个目标、双键水平拖动不触发脱裤且竖向拉动仍脱裤/提裤、长按充水容忍 4 px 抖动并在 60 px 拖动时取消、未擦净的持纸手仍可开门且不丢纸。PalaceKeyboardAndMouseUseStepsAndSeparateDragFromGrab 检查门和卷纸在拖动结束后仍等待短点确认，并测量松手后的前进位移与重力降速。PalaceHeldToolsConfirmRepairWaterAndCleaningWithoutDropping 覆盖持物手开水、接水、倒回、选点倒水、维修及清洁中断/完成；HostUsesPalacePropsThroughServerRequests 增查真实 RPC 的投掷共享、选点倒水和越距拒绝。实际结果见 [角色操作试玩](design/character-controls.md)，虚拟输入与单进程 Host 不代替真人或双设备验收。
 
 2026-12-03 PalaceRoundTests 覆盖十分钟成功、初次随机故障、修后频率磨损、巨眼渐入、实际移动累积怀疑值、污物累积崩坏值、失败停止输入及客户端只读；Host Palace 回归检查实际共享计时/数值/眼睛状态和返回准备房。其他地图 Host 与原离线计时同时回归。实际结果见 [Palace 对局](PALACE_RUNTIME.md)。
 
@@ -201,7 +201,7 @@ Windows 使用 `py -3 scripts/multiplayer.py Builds/Windows/NatureCalls.exe`，�
 
 双进程探针还依次由 Host、Client 发起门开/关/锁/解锁，以及卷纸拾取、丢掷；两端各自检查实际场景的门状态、卷纸携带者、Renderer/Collider 显隐及落点（位置差小于 0.15m）。同一运行目录内的标记文件只协调测试步骤，不写入游戏设施状态；实际交互走 同步组件 请求/RPC。测试会临时设置自己角色的位置，不代表人工键鼠路径或大厅/Relay 验收。
 
-MPPM GUI、2–4 人、真实 LAN、Relay、Mac/Windows 互联分别人工记录。按 [PLAYGROUND](PLAYGROUND.md) 启动，逐端验证 W/S 选择方向、A/D 交替迈步、鼠标、C/V、E 和 Esc，观察远端移动和蹲下，确认 A 的镜头变化不影响 B；大厅中验证准备/开始按键、人数不足时不能开始、选图与随机地图、对局中双方外观一致；Client 点左上角「退出」后 Host 只剩自己的角色，Host 退出后 Client 回到准备房并看到原因。再测试重新加入、游戏开始后加入被拒、无效地址或 Join Code、房间满员与端口不可达。未执行项不能因脚本通过而勾选。
+MPPM GUI、2–4 人、真实 LAN、Relay、Mac/Windows 互联分别人工记录。按 [PLAYGROUND](PLAYGROUND.md) 启动，逐端验证 WASD 前后左右移动、鼠标、C/V、E 和 Esc，观察远端移动和蹲下，确认 A 的镜头变化不影响 B；大厅中验证准备/开始按键、人数不足时不能开始、选图与随机地图、对局中双方外观一致；Client 点左上角「退出」后 Host 只剩自己的角色，Host 退出后 Client 回到准备房并看到原因。再测试重新加入、游戏开始后加入被拒、无效地址或 Join Code、房间满员与端口不可达。未执行项不能因脚本通过而勾选。
 
 ## Semantic Diff
 

@@ -16,12 +16,17 @@ namespace NatureCalls.Network
         private readonly NetworkVariable<bool> pantsState = new(false,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private PlayerAppearance appearance;
-        private static readonly Color[] Colors = { new(.12f, .5f, .9f), new(.95f, .35f, .15f), new(.65f, .3f, .85f), new(.15f, .75f, .4f) };
 
         public override void OnNetworkSpawn()
         {
             appearance = GetComponent<PlayerAppearance>();
-            if (IsServer) ColorIndex.Value = Session.Instance.Slot(OwnerClientId);
+            if (IsServer)
+            {
+                // The lobby mirror owns the identity color; outside a room the connection slot does.
+                var room = LobbyRoom.Current;
+                ColorIndex.Value = room != null && room.TryGetMember(OwnerClientId, out var member)
+                    ? member.Color : Session.Instance.Slot(OwnerClientId);
+            }
             ColorIndex.OnValueChanged += AppearanceChanged;
             OutfitIndex.OnValueChanged += AppearanceChanged;
             BodyType.OnValueChanged += BodyTypeChanged;
@@ -53,7 +58,7 @@ namespace NatureCalls.Network
             if (OutfitIndex.Value >= 0 && appearance.Catalog != null && appearance.Catalog.Contains(OutfitIndex.Value))
                 appearance.ApplyOutfit(OutfitIndex.Value);
             else
-                appearance.ApplyIdentityColor(Colors[Mathf.Abs(ColorIndex.Value) % Colors.Length]);
+                appearance.ApplyIdentityColor(LobbyPalette.ColorOf(ColorIndex.Value));
         }
 
         public override void OnNetworkDespawn()

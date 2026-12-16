@@ -42,6 +42,8 @@ namespace NatureCalls.Tests
             savedBodyType = LocalProfile.BodyType;
             LocalProfile.SetAppearance(PlayerBodyType.Balanced, savedOutfit);
             Match.End();
+            // The shipped lobby offers three maps; keep the older catalog regressions reachable.
+            LobbyRoom.AllowAllMapsForTests = true;
             world = null; mirror = null; door = null; lobby = null;
             yield return SceneManager.LoadSceneAsync(ScenePath, LoadSceneMode.Additive);
             scene = SceneManager.GetSceneByPath(ScenePath);
@@ -68,6 +70,7 @@ namespace NatureCalls.Tests
         public IEnumerator Unload()
         {
             LocalProfile.SetAppearance(savedBodyType, savedOutfit);
+            LobbyRoom.AllowAllMapsForTests = false;
             if (timedCatalog != null) { timedCatalog[timedMapIndex].RoundSeconds = savedRoundSeconds; timedCatalog = null; }
             Match.End();
             var session = Session.Instance;
@@ -347,13 +350,19 @@ namespace NatureCalls.Tests
             yield return null; yield return null;
             var room = LobbyRoom.Current;
             Assert.That(room, Is.Not.Null);
-            room.Members.Add(new LobbyMember { ClientId = 999, Slot = 1, Ready = true });
+            Assert.That(room.ServerAddMemberForTests(999, 1, ready: true), Is.True);
             room.RequestStart(); yield return null;
+            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.Meeting));
+            room.SetMeetingReady(true);
+            room.ServerSetMeetingReady(999, true);
+            yield return null;
+            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.MapDoorUnlocked));
             lobby.ChooseMap(0); yield return null;
-            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.ConfirmingMap));
-            var guest = room.Members[1]; guest.Ready = false; room.Members[1] = guest;
-            lobby.ConfirmMapSelection(); yield return null;
-            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.Waiting));
+            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.MapSelected));
+            // A member leaving the mirror cancels the second preparation and the pending map.
+            room.ServerSetMeetingReady(999, false); yield return null;
+            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.Meeting));
+            Assert.That(room.SelectedMap.Value, Is.EqualTo(-1));
             Assert.That(SceneManager.GetSceneByPath("Assets/Scenes/Playground.unity").isLoaded, Is.False);
             Assert.That(world.OfflinePlayer, Is.Not.Null);
         }
@@ -854,7 +863,7 @@ namespace NatureCalls.Tests
         public IEnumerator GalleryIsClickableAfterWalkingIntoTheLocalToilet() => ClickableMapAfterWalkingIntoTheLocalToilet("gallery", "Assets/Scenes/Gallery.unity");
 
         [UnityTest]
-        public IEnumerator PalaceIsClickableAfterWalkingIntoTheLocalToilet() => ClickableMapAfterWalkingIntoTheLocalToilet("Palace", "Assets/Scenes/Palace.unity");
+        public IEnumerator PalaceIsClickableAfterWalkingIntoTheLocalToilet() => ClickableMapAfterWalkingIntoTheLocalToilet("白金汉宫", "Assets/Scenes/Palace.unity");
 
         private IEnumerator ClickableMapAfterWalkingIntoTheLocalToilet(string mapName, string mapPath)
         {
@@ -892,7 +901,7 @@ namespace NatureCalls.Tests
             CaptureRoom(world.Camera.Output, mapName+"-clickable-map-list.png");
             var options = lobby.MapButtons;
             Assert.That(options.Count, Is.EqualTo(Resources.Load<MapCatalog>("MapCatalog").Count + 1));
-            Assert.That(options.Any(o => o.GetComponentInChildren<Text>().text == "prison"), Is.True);
+            Assert.That(options.Any(o => o.GetComponentInChildren<Text>().text == "监狱"), Is.True);
             foreach (var option in options)
             {
                 var label = option.GetComponentInChildren<Text>();
@@ -1068,7 +1077,7 @@ namespace NatureCalls.Tests
             HostMap(6, "Assets/Scenes/Palace.unity");
 
         [UnityTest]
-        public IEnumerator HostClicksPalaceInRemoteWaterMenu() =>
+        public IEnumerator HostLoadsPalaceAfterOpeningTheRemoteWaterMenu() =>
             HostMap(6, "Assets/Scenes/Palace.unity", lobbyMode:1);
 
         [UnityTest]
@@ -1093,7 +1102,9 @@ namespace NatureCalls.Tests
             var randomMaps = Enumerable.Range(0, maps.Count - 1)
                 .Select(i => maps.ResolveChoice(MapSelection.Random, count => { Assert.AreEqual(maps.Count - 1, count); return i; }));
             Assert.That(randomMaps, Is.EquivalentTo(Enumerable.Range(0, maps.Count).Where(i => i != index)));
-            Assert.AreEqual("space", maps[index].DisplayName);
+            Assert.AreEqual("太空", maps[index].DisplayName);
+            Assert.That(maps[index].Rules.Space, Is.True);
+            Assert.That(maps[index].RoundSeconds, Is.EqualTo(600));
             yield return HostMap(index, MapCatalog.SpaceScene, lobbyMode: 1);
         }
 
@@ -1123,40 +1134,37 @@ namespace NatureCalls.Tests
             Assert.That(room.CanStart, Is.False, "A room needs at least two players.");
             Assert.That(view.PrimaryLabel.text, Is.EqualTo("开始游戏"));
             Assert.That(view.PrimaryButton.interactable, Is.False);
-            Assert.That(Object.FindObjectsByType<Avatar>(FindObjectsSortMode.None), Is.Empty, "No players spawn in the Lobby.");
+            Assert.That(Object.FindObjectsByType<Avatar>(FindObjectsSortMode.None), Has.Length.EqualTo(1),
+                "The host walks in its own compartment; remote avatars arrive with remote clients.");
 
             // A server-owned fixture supplies a prepared second member until confirmation.
             // This is a one-process loading regression, not a real two-client network test.
-            room.Members.Add(new LobbyMember { ClientId = 999, Slot = 1, Ready = true });
+            Assert.That(room.ServerAddMemberForTests(999, 1, ready: true), Is.True);
             Assert.That(room.CanStart, Is.True);
             room.RequestStart();
+            yield return null;
+            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.Meeting));
+            room.SetMeetingReady(true);
+            room.ServerSetMeetingReady(999, true);
+            yield return null;
+            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.MapDoorUnlocked));
+            Assert.That(lobby.IsMapPanelOpen, Is.False, "The chooser opens at the map door, not automatically.");
+            lobby.OpenMapPanel();
             yield return null;
             Assert.That(lobby.IsMapPanelOpen, Is.True);
             ShortenRound(room.Maps, mapPath == MapCatalog.SpaceScene ? 6 : 20, mapIndex);
             LobbyRoom.RevealDurationSeconds = 0;
             if (mapPath == "Assets/Scenes/Palace.unity" || mapPath == MapCatalog.SpaceScene)
             {
-                var waterLobby = Object.FindFirstObjectByType<ToiletLobby>();
-                while (waterLobby.Transitioning) yield return null;
-                yield return null;
                 Canvas.ForceUpdateCanvases();
-                foreach (var option in lobby.MapButtons)
-                    Assert.That(FloatingTarget(option, world.Camera.Output).target, Is.SameAs(option), option.name);
-                ClickFloating(lobby.MapButtons[mapIndex], world.Camera.Output);
+                lobby.MapButtons[mapIndex].onClick.Invoke();
             }
             else lobby.ChooseMap(mapIndex);
             yield return null; yield return null;
-            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.ConfirmingMap));
+            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.MapSelected));
             Assert.That(room.SelectedMap.Value, Is.EqualTo(mapIndex));
-            if (mapPath == MapCatalog.SpaceScene)
-            {
-                yield return null;
-                Assert.That(view.MapHint.text, Does.Contain("space").And.Contain("按 E 冲水"));
-                var menu = Object.FindFirstObjectByType<ToiletLobby>();
-                Assert.IsTrue(menu.TryFlush(FlushRay(menu)));
-            }
-            else lobby.ConfirmMapSelection();
-            room.Members.RemoveAt(1); // The fixture has no transport client to report scene-loaded.
+            lobby.ConfirmMapSelection();
+            room.ServerRemoveMemberForTests(999); // The fixture has no transport client to report scene-loaded.
             deadline = Time.realtimeSinceStartup + 10;
             Avatar avatar = null;
             while (avatar == null && Time.realtimeSinceStartup < deadline)

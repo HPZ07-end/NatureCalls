@@ -1,3 +1,13 @@
+## 2026-12-17 太空联机整合（[#72](https://github.com/HPZ07-end/NatureCalls/pull/72)）
+
+基线为 dev def0bf0、main e43122a、太空分支 e11e2e0。应弈劼已审阅并批准太空合作规则，冲突按 dev 大厅处理。沿用 Space 规则资源的 GUID 和「太空」中文名，注册入口统一为 SpaceLobbyIntegration.Register。全员会合准备后手动选图并长按门把手确认，随机池跳过太空。正式联机 600 秒，离线保留练习模式。
+
+EditMode 130/130、相关 PlayMode 55/55、脚本单测 48/48 通过。飞行测试改用 0.6 秒采样，避免只检查四帧。双端测试由房主等待地图门解锁，客户端直接等待进图。macOS 开发版同机双进程 LAN 通过，覆盖制氧、维修、灾难、AED、78 秒缩短局胜利和两人留房返回。未部署课程服务器，跨设备、四人和完整十分钟真人局待验收。
+
+Semantic-Diff: changed。新增 Space，更新 MapSelection、Facility、Incident、UI、Input、Network，详见 PR 审批记录。
+
+### 太空地图早期开发记录
+
 太空 AED 复苏监护。服务端确认后约 4.2 秒渐进扫描、分项读数、轻颤与本地心跳呼吸音，成功后手动退出。Mac 构建与同机双端 space 通过，覆盖稳定状态、按钮退出和结算返回。Esc、画面与听感待人工验收。HEAD 0ac08fd、dev 93a1aef、main e43122a。Semantic-Diff: none（表现）。
 
 太空 AED 第一阶段。新增动态模拟心电图、恢复读数、编号高亮和三种本地电极片音效。Mac 构建、同机双端 space 通过，覆盖错放、连接、等待确认与复活。未人工验收画面及听感。HEAD 0ac08fd、dev 93a1aef、main e43122a，Glossary 未变化。Semantic-Diff: none（表现）。
@@ -91,6 +101,66 @@
 2026-12-13 太空本地 UI 排版（起点 `068402d`；本次 fetch 超时）：集中本地状态、事件和互动提示，取消扶手与维修重复提示，放大文字并按分辨率缩放；仅太空本地场景启用。macOS Unity 6000.3.26f1 太空移动、胶囊、扶手及维修 PlayMode 13/13 和原对抗 HUD 1/1 通过；实际分辨率与画面观感待用户确认。Semantic-Diff: none（仅调整表现）。
 
 # 当前开发状态
+
+## 2026-12-16 WASD 按住平滑持续行走
+
+按住方向键不再“迈一步停一下”：`GaitControls.Step` 改为身体每帧以连续速度前进（起步 0.8 m/s，12 m/s² 加速约 92 ms 至 1.9 m/s；后退 75% 为 1.425 m/s；松键下一输入更新停止，改向立即生效），同时左右脚自动交替摆腿（0.24 s）、落脚（0.10 s）与重心转移（0.04 s），步态采样、脚步声、失衡节奏与既有碰撞约束保留；修正松键后落地过渡期内再按方向键时起步速度未初始化的问题。虚拟键盘 100 Hz 实测：短按 60 ms 前进 0.073 m，按住 260 ms 前进 0.449 m，后退 0.357 m，持续按住 1.2 s 前进 2.235 m，且按住期间每帧位移均大于 0（无停顿帧）。更新 GLOSSARY《WASD 方向移动修订》与技术文档。EditMode 130/130（`Artifacts/20261216T131900Z-6722ee-test-editmode`），PlayMode 全量 230/233 通过、0 失败、3 忽略（`Artifacts/20261216T131919Z-3f43d5-test-playmode`）。Semantic-Diff: changed（GLOSSARY 移动修订更新为平滑持续行走）。
+
+## 2026-12-16 左右手与物品交互自由化
+
+保留鼠标左右键控制对应手、WASD 移动与全部既有键位。修复并检查了多个情境：双键同时按下曾被脱裤手势整段吞掉（现在双手可同时移动/分别点按两个目标，仅双键竖向拉动超过阈值才脱裤/提裤，水平拖动与长按进行中不误触）；长按充水/冲水/拖把清洁/接触式长按改为以按下位置 3.5 cm 位移判定稳定，鼠标微抖不再打断，明显拖走才取消；轻点判定放宽至 9 px 与 0.32 秒，抓取/选中射线半径 0.085 m、伸展容错 +0.15 m，投掷前挥窗口 0.20 秒/9 px/1.2 m/s；未擦净时持纸手仍可指向并使用门、扶手和设施，空指向恢复自动擦拭且不会误丢纸；拾取后的短暂锁定 0.5 s→0.2 s。新增 HandFreedomTests（3 项）；文档 character-controls.md、TESTING.md 同步。EditMode 130/130（`Artifacts/20261216T110738Z-13d8ae-test-editmode`），PlayMode 全量 230/233 通过、0 失败、3 忽略（`Artifacts/20261216T110754Z-5b1b3b-test-playmode`）。未修改任何环境变量，仅改人物交互代码与相关测试/技术文档。Semantic-Diff: none（操作细节与容错调整，未增删领域概念）。
+
+## 2026-12-16 人物移动统一为 WASD 前后左右
+
+按用户指令，所有地图的人物移动统一改为 WASD 前后左右（W 前进、S 后退、A 左横移、D 右横移，斜向归一化），保留鼠标转向、低头俯视与全部手部操作（左右鼠标键伸手抓放/拖动/自动擦拭、E/F/R、空格/左 Shift 忍耐、C/V、Esc 等）。步态系统（`GaitControls`/`Gait`/`GaitState`）改为按住方向键自动左右交替迈步并落脚：步幅曲线与上限 0.70 m、后退 75%、松键下一输入更新停止推进、至少 280 ms 步周期、碰撞与失衡/摔倒/同步机制保留；键盘不再以 A/D 不均衡节奏触发失衡。`InputReader` 移除四方向键字段改用 WASD 向量；HUD/文档同步更新；GLOSSARY 新增 2026-12-16《WASD 方向移动修订》，Palace 步态、角色操作、PLAYGROUND/PRISON/README/REUSE_GUIDE/TESTING 等文档已更新。真实虚拟键盘 100 Hz 实测：短按 0.070 m、按住 0.700 m、后退 0.525 m、持续 1 秒 2.100 m。EditMode 130/130（`Artifacts/20261216T103245Z-b8a045-test-editmode`），PlayMode 全量 227/230 通过、0 失败、3 忽略（`Artifacts/20261216T103306Z-094d78-test-playmode`）。Semantic-Diff: changed（GLOSSARY PC-1 移动操作修订）。
+
+## 2026-12-16 大厅完整流程与 Palace 黏土统一（Proposed）
+
+单一 agent 按 `LOBBY-FLOW-CONTRACT@1.0.0`（[契约](contracts/lobby-flow-v1.md)，仍为 Proposed Change，未入 Glossary）完成大厅全流程：初始隔间（马桶 + 房间面板）→ 创建/加入房间 → 房间内准备 → 隔间门解锁 → 汇合区四面镜子（点按色块换色 + 镜前长按 1 s 准备）→ 地图门长按拧把手选图（白金汉宫/监狱/太空 + 随机）→ 长按开门进入地图。新增 7 阶段纯状态机 `Assets/Core/Lobby/LobbyFlow.cs` 与 `Assets/Modules/Lobby/Flow/` 交互组件（一文件一 MonoBehaviour）；`LobbyRoom` 为权威（两道准备、颜色交换、定向 Feedback、房主继任、20 s 地图加载超时兜底）；`Session.Approve` 按 `LobbySpawnPoint.ForSlot` 生成大厅 avatar。`DressingRoom.unity` 为附加式大厅（旧房间与水面试衣大厅 GUID 不动）；`MapCatalog` 三图显示名改中文并新增 Space Rules 资产，其余 6 图保留供回归。
+
+视觉统一为 Palace 哑光聚合物粘土：大厅材质族（`Assets/Materials/Lobby/`）采用 Palace 黏土配方（PressedClay 颗粒 + ClayImprint 法线、smoothness ≤ 0.14–0.32 非金属），`LobbyLighting` 挂 PalacePipeline（MSAA 4、附加光阴影）与全局 `PalaceVolume`，镜墙补暖光；每面镜子独立 `PlanarMirror` 真实反射（含玩家反射，游戏内截图验证）。世界空间牌子朝向与动态字体一致性修复（`HandwritingFont.ApplyAll` 重建 TextMesh）。
+
+验证：EditMode 全量 130/130；PlayMode 大厅回归 `DressingRoomTests` 37/37（创建/开始/两道准备/地图加载/Palace/修理/道具/返回）；最终全量见下方补充记录。视觉证据：编辑器审查 `Artifacts/LobbyReview/{before,clay,final3}`（8 机位亮度/裁剪/±3° 旋转闪烁）与游戏内采集 `Artifacts/LobbyCapture/host/`。验收报告与决策日志见 `Artifacts/LobbyAcceptance/`。限制：真实双客户端联机未在本机验证（单进程 fixture 覆盖）；新大厅与旧房间物理不连通，流程经隔间面板（按 E）或联网出生进入；报告与提交材料：应弈劼 2024012833。Semantic-Diff: none（实现按已冻结契约，无契约外语义；契约本身仍为 Proposed）。
+
+## 2026-12-15 十二套黏土角色接入
+
+Swift、Balanced、Tall 的视觉预制体已接入常服、宫廷服、囚服和航天服。MapOutfit 持有每种体型的四套网格，PlayerAppearance 和 Uniform 使用现有 SkinnedMeshRenderer、15 骨 Generic 骨架和动画控制器。服装切换沿用玩家对象与换装间颜色，Unity 使用 URP Lit 色板与透明面罩。Blender 程序化凹凸和独立眼球控制未移植。
+
+Windows Unity 6000.3.26f1，基线 ea85f5b。Artifacts/clay-import.log 记录 12 套网格的绑定校验。筛选 PlayMode 13/13 通过（20261215T072107Z-ddbf3d-test-playmode），EditMode 12/12 通过（20261215T072349Z-d2f1a6-test-editmode），含每套网格的 Jump、SquatHold、Crawl 采样与 BakeMesh。未做双设备联机和独立构建。Semantic-Diff: none
+
+## 2026-12-15 换装间镜前换色与地图服装
+
+准备房两面镜子可按住任一鼠标键向上拖动，伸手摸到领口或头后松开，预览下一种颜色。确认保存体型和颜色，取消恢复。宫廷服与太空服按当前肩宽和躯干长度定位，囚服保留体型网格、编号和接缝。沿用 LocalProfile、LobbyRoom 和 AvatarAppearance。详细验证见 [换装记录](mirror-outfits.md)。
+
+## 2026-12-15 Buckingham Palace 弧顶和黏土表面
+
+[高度和材质说明](Buckingham.md)。33 个区域新增带碰撞的弧顶，舞厅顶心 13.5 m。保留已有房间平面和吊灯维修点。Windows Unity 6000.3.26f1 生成和 Validate 通过，证据见 Artifacts/20261214T171146Z-1713cd-palace。首轮 Palace PlayMode 46/47，短按步幅断言失败。将该段虚拟输入测试改为项目已有的 100 Hz 模拟时钟，保留原断言和运行时步态。重新执行 Palace PlayMode 47/47、Palace|ProjectTests EditMode 22/22，结果见 Artifacts/20261214T172025Z-ff8440-test-playmode 和 Artifacts/20261214T172449Z-603e63-test-editmode。未验收独立构建、双设备及实际帧率。此次美术修订 Semantic-Diff: none。
+
+## 2026-12-15 Buckingham Palace
+
+[重构、操作与 Semantic Diff](Buckingham.md)。Unity 6000.3.26f1 已重建 Palace 场景，33 个区域、51 个门洞、双弧梯、四处取物展示架，选图显示 Buckingham Palace。原有供排水、检修夹层和十分钟对局保留。Windows 场景生成与 Validate 通过。PlayMode 过滤 Palace，47/47 通过，覆盖离线选图、单进程 Host、双弧梯与路线、手部扫掠、按钮回弹、花瓶衰减和移桌后茶杯下落。EditMode 过滤 Palace|ProjectTests，22/22 通过。证据目录为 Artifacts/20261214T161322Z-9ea269-palace、20261214T161358Z-1aba2a-test-playmode、20261214T161815Z-ea8a05-test-editmode。尚未进行真人、双设备、独立构建和性能验收。
+
+## 2026-12-14 三体型低面数角色模型
+
+Blender 4.5 美术源文件位于 `ArtSource/CharacterStudies`（未纳入本仓库），按 Swift、Balanced、Tall 分为三个可编辑集合，每套 3,144 个三角面。建模展示高度为 1.64、2.00 和 2.30 米。手与手臂、脚与腿分别使用连续的低面数网格，已查看肩、肘、膝和踝的正面、侧面及后侧预览。模型为静态分件，骨骼、蒙皮与 Unity 导入留待后续。生成脚本为 `scripts/blender/character_studies.py`，顺序传入源文件和预览输出目录。Semantic-Diff: none
+
+## 2026-12-14 E 三体型对照
+
+同机位、单位缩放渲染 Swift、Balanced、Tall 原预制体，新增 E-lineup 和三张单人图，保留 E-player。Windows Unity 6000.3.26f1 art-preview 通过，已检查正面合照，记录见 `Artifacts/20261214T115530Z-13e81d-art-preview`。仅静态样板。Semantic-Diff: none
+
+## 2026-12-14 原人物光影样板 E
+
+菜单 `NatureCalls/Preview Art ABCDE` 或 `python scripts/unity.py art-preview`。E 复用 Characters-Balanced 原预制体与贴图，展示三种试色、暖光和冷色阴影。已检查 `Artifacts/ArtStudy/E-player.png` 和 `E-room.png`。Windows Unity 6000.3.26f1 预览通过，记录在 `Artifacts/20261214T114717Z-d7ed92-art-preview`。独立静态预览，场景为简化模型，未验证运行时镜头、动作与实时反射。Semantic-Diff: none
+
+## 2026-12-14 圆润清洁员样板 D
+
+在 ABC 基础上加入独立的静态造型和俯视卫生间。菜单更新为 `NatureCalls/Preview Art ABCD`，原命令 `python scripts/unity.py art-preview` 输出八张图。Windows Unity 6000.3.26f1 渲染通过，已检查 `Artifacts/ArtStudy/D-player.png` 和 `D-room.png`，日志见 `Artifacts/20261214T113751Z-627a28-art-preview`。人物由预览几何体搭建，未绑定骨骼，未验证动作和可玩场景。Semantic-Diff: none
+
+## 2026-12-14 人物与卫生间美术样板
+
+基于 dev `93a1aef`。Unity 菜单 `NatureCalls/Preview Art ABC` 或关闭 GUI 后运行 `python scripts/unity.py art-preview`，在独立预览场景中渲染均衡型人物及卫生间。A 细线分色、B 保留贴图、C 粗线高饱和。六张 PNG 输出到 `Artifacts/ArtStudy/`。描边在截图阶段处理，投影使用平面投射，镜面为静态示意。未修改正式场景或玩家资源。
+
+Windows Unity 6000.3.26f1 预览成功，已查看六图对比。记录位于 `Artifacts/20261214T104649Z-ab30f7-art-preview`。Python 单测 48/48 通过。未执行 EditMode、PlayMode、构建或联机测试。Semantic-Diff: none
 
 ## 2026-12-14 同步 #68 与 dev
 

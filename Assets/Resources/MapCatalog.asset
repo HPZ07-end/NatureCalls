@@ -38,15 +38,15 @@ MonoBehaviour:
     ScenePath: Assets/Scenes/Gallery.unity
     RoundSeconds: 180
   - Rules: {fileID: 11400000, guid: 45cf483a2df3f4d6d900c15332b4978f, type: 2}
-    DisplayName: Palace
+    DisplayName: "\u767D\u91D1\u6C49\u5BAB"
     ScenePath: Assets/Scenes/Palace.unity
     RoundSeconds: 600
   - Rules: {fileID: 11400000, guid: b0c0d86b683e947df9e5bd427c130a37, type: 2}
-    DisplayName: prison
+    DisplayName: "\u76D1\u72F1"
     ScenePath: Assets/Scenes/Prison.unity
     RoundSeconds: 480
-  - Rules: {fileID: 11400000, guid: 3e3f80a9bc5924181b4bf55b51599c42, type: 2}
-    DisplayName: space
+  - Rules: {fileID: 11400000, guid: 0a780a6ef844f374d9011ec7cb7cdb9d, type: 2}
+    DisplayName: "\u592A\u7A7A"
     ScenePath: Assets/Scenes/SpaceMapV2Prototype.unity
     RoundSeconds: 600
   Default: {fileID: 11400000, guid: e1a860062b7054c759a40375bf7ef946, type: 2}

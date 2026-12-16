@@ -645,12 +645,19 @@ namespace NatureCalls.Network
             {
                 yield return new WaitUntil(() => room.CanStart);
                 room.RequestStart();
-                yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.SelectingMap);
+            }
+            yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.Meeting);
+            // Second preparation: every player readies at their own mirror, which unlocks the map door.
+            room.SetMeetingReady(true);
+            if (host)
+            {
+                // Clients may receive the selection in the same network tick as the unlock.
+                yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.MapDoorUnlocked);
                 int index = Enumerable.Range(0, room.Maps.Count).Single(i =>
                     space ? room.Maps[i].Rules.Space : room.Maps[i].Rules.Prison);
                 if (space) room.Maps[index].RoundSeconds = 78;
                 room.ChooseMap(index);
-                yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.ConfirmingMap);
+                yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.MapSelected);
                 room.ConfirmMap();
             }
             if (space)

@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using UnityEngine.Rendering.Universal;
 using Object = UnityEngine.Object;
 
 namespace NatureCalls.Editor
@@ -23,10 +24,23 @@ namespace NatureCalls.Editor
         {
             public readonly string Name, Color;
             public readonly Rect Bounds;
-            public readonly float Height;
+            public readonly float Suspension;
+            public bool Domed => Name is "Ballroom" or "Music room" or "Chapel" or "Central salon";
+            public float Height => Name switch
+            {
+                "Ballroom" => 13.5f,
+                "State dining" or "Throne room" => 9.6f,
+                "Central salon" or "Entrance hall" => 9f,
+                "Chapel" or "Music room" => 8.6f,
+                "Royal suite" or "Bedchamber" or "Winter garden" => 7.4f,
+                "Library" or "Dining room" => 7f,
+                _ => Bounds.width>=7 && Bounds.height>=7 ? 6.6f : 5.4f
+            };
+            public float Rise => Domed ? Height*.37f : Mathf.Min(Height*.26f,Mathf.Min(Bounds.width,Bounds.height)*.32f);
+            public float Spring => Height-Rise;
             public float Elevation => Name == "Entrance hall" ? 0 : UpperLevel;
             public Zone(string name,float x,float z,float w,float d,float h,string color)
-            { Name=name;Bounds=new Rect(x,z,w,d);Height=h;Color=color; }
+            { Name=name;Bounds=new Rect(x,z,w,d);Suspension=h;Color=color; }
         }
         private readonly struct Opening
         {
@@ -51,12 +65,39 @@ namespace NatureCalls.Editor
             new("Pantry",11,18,7,5,4.2f,"#B4AA98"),
             new("Kitchen",11,23,7,5,4.2f,"#A2ACAA"),
             new("North service corridor",-21,28,42,4,4.2f,"#989DA4"),
+            new("State dining",-21,32,13,11,5.2f,"#BD9655"),
+            new("Ballroom",-8,32,16,11,5.6f,"#EADBBE"),
+            new("Throne room",8,32,13,11,5.2f,"#873F48"),
+            new("Music room",-21,43,13,7,4.8f,"#805137"),
+            new("Winter garden",-8,43,16,7,5.4f,"#94AE82"),
+            new("Chapel",8,43,13,7,5.2f,"#EADBBE"),
+            new("Scullery",-29,0,7,6,4.2f,"#B49B80"),
+            new("Plate room",-22,0,5,6,4.2f,"#CBB490"),
+            new("Store room",-17,0,6,6,4.2f,"#B49B80"),
+            new("Staff room",11,0,6,6,4.2f,"#B49B80"),
+            new("Laundry",17,0,5,6,4.2f,"#CBD1C4"),
+            new("Utility room",22,0,7,6,4.2f,"#B49B80"),
+            new("Guest one",-29,6,8,8,4.2f,"#91ADBE"),
+            new("Guest two",-29,14,8,9,4.2f,"#91ADBE"),
+            new("Guest three",-29,23,8,9,4.2f,"#91ADBE"),
+            new("Guest four",21,6,8,8,4.2f,"#DEA5A5"),
+            new("Second bedroom",21,14,8,9,4.2f,"#DEA5A5"),
+            new("Royal suite",21,23,8,9,4.2f,"#DEA5A5"),
             new("West service corridor",-21,6,3,22,4.2f,"#989DA4"),
             new("East service corridor",18,6,3,22,4.2f,"#989DA4")
         };
         private static readonly Opening[] Openings = {
-            new("Foyer to salon",true,6,0,3.6f),
-            new("Foyer west",true,6,-9.5f,2.2f),new("Foyer east",true,6,9.5f,2.2f),
+            new("West staff",true,6,-19.5f,2.2f),new("East staff",true,6,19.5f,2.2f),
+            new("Dishes",false,-22,3,2.1f),new("Stores",false,-17,3,2.1f),
+            new("Linen",false,17,3,2.1f),new("Brooms",false,22,3,2.1f),
+            new("Gallery west",true,6,-3,2.7f),new("Gallery east",true,6,3,2.7f),
+            new("Formal dining",true,32,-14,3),new("Dance",true,32,0,4),new("Audience",true,32,14,3),
+            new("Music",true,43,-14,2.6f),new("Garden",true,43,0,4),new("Chapel",true,43,14,2.6f),
+            new("Reception west",false,-8,37,3),new("Reception east",false,8,37,3),
+            new("Glasshouse west",false,-8,46,2.4f),new("Glasshouse east",false,8,46,2.4f),
+            new("Guest I",false,-21,11,2.2f),new("Guest II",false,-21,18,2.2f),new("Guest III",false,-21,26,2.2f),
+            new("Guest IV",false,21,11,2.2f),new("Secondary",false,21,18,2.2f),new("Queen",false,21,26,2.2f),
+            new("West passage",false,-8,8,2.2f),new("East passage",false,8,8,2.2f),
             new("Salon west",false,-8,11,2.4f),new("Salon east",false,8,11,2.4f),
             new("Library platform",false,-11,8,2),new("Dining platform",false,11,8,2),
             new("Bedroom south",true,18,-13,2),new("Wardrobe south",true,18,-4),
@@ -90,8 +131,8 @@ namespace NatureCalls.Editor
                 for(float z=r.yMin+2;z<r.yMax;z+=5)
                 for(float x=r.xMin+2;x<r.xMax;x+=6)
                 {
-                    var light=Node(room,"Greybox fill",new Vector3(x,zone.Elevation+zone.Height-.5f,z)).gameObject.AddComponent<Light>();
-                    light.type=LightType.Point;light.range=9;light.intensity=zone.Name.Contains("corridor") ? .63f : .32f;light.color=new Color(1,.95f,.85f);
+                    var light=Node(room,"Ceiling bounce",new Vector3(x,zone.Elevation+zone.Spring-.65f,z)).gameObject.AddComponent<Light>();
+                    light.type=LightType.Spot;light.spotAngle=145;light.innerSpotAngle=95;light.transform.rotation=Quaternion.Euler(90,0,0);light.range=zone.Spring+4;light.intensity=zone.Name.Contains("corridor") ? 1.02f : zone.Spring*.47f;light.color=new Color(1,.95f,.85f);
                 }
             }
             // Union shared boundaries, then cut real apertures instead of overlapping wall boxes.
@@ -127,15 +168,38 @@ namespace NatureCalls.Editor
             world.Spawns=Enumerable.Range(0,4).Select(i=>Node(spawns,"Spawn "+(i+1),new Vector3(-2.25f+i*1.5f,.04f,.9f))).ToArray();
             world.StartOffline=true; // Direct play remains a layout practice; catalog entry uses the existing match flow.
             world.Camera=CopyCamera(scene);
-            RenderSettings.ambientMode=UnityEngine.Rendering.AmbientMode.Flat;RenderSettings.ambientLight=new Color(.44f,.43f,.42f);RenderSettings.fog=false;
+            RenderSettings.fog=false;
             LobbyFlowBuilder.AddMatchHud();
             PalacePropSetup.ConfigureScene(scene);
+            ConfigureClayProps(root);
+            const string pipelinePath="Assets/Settings/PalacePipeline.asset";
+            var pipeline=AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.RenderPipelineAsset>(pipelinePath);
+            if(pipeline==null)
+            {
+                pipeline=Object.Instantiate(UnityEngine.Rendering.GraphicsSettings.defaultRenderPipeline);
+                pipeline.name="PalacePipeline";
+                AssetDatabase.CreateAsset(pipeline,pipelinePath);
+            }
+            var settings=new SerializedObject(pipeline);
+            settings.FindProperty("m_AdditionalLightShadowsSupported").boolValue=true;
+            settings.FindProperty("m_SoftShadowsSupported").boolValue=true;
+            settings.FindProperty("m_AdditionalLightsPerObjectLimit").intValue=8;
+            settings.FindProperty("m_AdditionalLightsShadowmapResolution").intValue=4096;
+            settings.FindProperty("m_AdditionalLightsShadowResolutionTierMedium").intValue=512;
+            settings.FindProperty("m_AdditionalLightsShadowResolutionTierHigh").intValue=512;
+            settings.FindProperty("m_ShadowDistance").floatValue=20;
+            ConfigureRendering(root,world.Camera.Output,settings);
+            root.gameObject.AddComponent<Map.PalaceLighting>().Pipeline=pipeline;
+            using(new Map.PalaceLighting.Override(pipeline)) RoomReflections(root);
             Verify();
             RegisterMap();
             AssetDatabase.SaveAssets();
             if(!EditorSceneManager.SaveScene(scene,ScenePath))throw new IOException("Could not save Palace");
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
-                Capture(root,world.Camera.Output);
+            {
+                using(new Map.PalaceLighting.Override(pipeline)) Capture(root,world.Camera.Output);
+            }
+            PalacePlumbingSetup.Apply();
             Debug.Log($"PALACE_ART_SCENE_OK | {Zones.Length} zones | {Openings.Length} apertures | ceilings | no route markers | four practice spawns");
         }
         public static void Verify()
@@ -144,11 +208,12 @@ namespace NatureCalls.Editor
             foreach(var zone in Zones)
             {
                 var p=new Vector3(zone.Bounds.center.x,zone.Elevation+1,zone.Name=="Entrance hall"?1.2f:zone.Bounds.center.y);
-                if(!Physics.Raycast(p,Vector3.down,out var floor,1.2f)||floor.collider.name!="Floor")throw new Exception(zone.Name+" floor missing");
-                if(!Physics.Raycast(p,Vector3.up,out var roof,5)||roof.collider.name!="Ceiling")throw new Exception(zone.Name+" ceiling missing");
+                var room=GameObject.Find("Palace").transform.Find(zone.Name);
+                if(!room.Find("Floor").GetComponent<Collider>().Raycast(new Ray(p,Vector3.down),out _,1.2f))throw new Exception(zone.Name+" floor missing");
+                if(!room.Find("Ceiling").GetComponent<Collider>().Raycast(new Ray(p,Vector3.up),out _,zone.Height))throw new Exception(zone.Name+" ceiling missing");
             }
             foreach(var o in Openings)
-                if(Physics.CheckCapsule(o.Position+Vector3.up*.4f,o.Position+Vector3.up*1.95f,.32f))throw new Exception(o.Name+" aperture blocked");
+                if(Physics.CheckCapsule(o.Position+Vector3.up*.4f,o.Position+Vector3.up*1.95f,.32f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))throw new Exception(o.Name+" aperture blocked");
         }
         private static void RegisterMap()
         {
@@ -156,47 +221,42 @@ namespace NatureCalls.Editor
             var entries=Enumerable.Range(0,catalog.Count).Select(i=>catalog[i]).ToList();
             var entry=entries.SingleOrDefault(e=>e.ScenePath==ScenePath);
             if(entry==null){entry=new MapCatalog.Entry{ScenePath=ScenePath};entries.Add(entry);}
-            entry.DisplayName="Palace";
+            entry.DisplayName="Buckingham Palace";
             entry.RoundSeconds=Map.PalaceRound.Duration;
             catalog.SetMaps(entries.ToArray());EditorUtility.SetDirty(catalog);
-            EditorBuildSettings.scenes=EditorBuildSettings.scenes.Where(s=>s.path!=ScenePath)
-                .Append(new EditorBuildSettingsScene(ScenePath,true)).ToArray();
+            var scenes=EditorBuildSettings.scenes.ToList();
+            int index=scenes.FindIndex(s=>s.path==ScenePath);
+            if(index<0)scenes.Add(new EditorBuildSettingsScene(ScenePath,true));
+            else scenes[index].enabled=true;
+            EditorBuildSettings.scenes=scenes.ToArray();
         }
         private static void BuildEntranceStairs(Transform root)
         {
             var stairs=Node(root,"Entrance stairs",Vector3.zero);
             var material=Mat("Stair treads","#BEB7A8");var rails=Mat("Stair rails","#8F969D");
-            foreach(var x in new[]{0f,-9.5f,9.5f})
+            foreach(int side in new[]{-1,1})
             {
-                string name=x==0?"Central stair":x<0?"West stair":"East stair";
-                float width=x==0?3.6f:2.2f;
-                var flight=Node(stairs,name,Vector3.zero);
+                var flight=Node(stairs,side<0?"West stair":"East stair",Vector3.zero);
+                // A continuous curve through the tread centres, with overlapping inner edges.
+                Vector3 PathPoint(float t) => new(side*(3+1.32f*Mathf.Sin(Mathf.PI*t)),
+                    UpperLevel*t,Mathf.Lerp(StairStart,StairEnd,t));
                 for(int i=0;i<12;i++)
                 {
-                    float top=(i+1)*.15f;
-                    Box(flight,$"Step {i+1:00}",new Vector3(x,top/2,StairStart+(i+.5f)*.3f),new Vector3(width,top,.3f),material);
-                    Box(flight,"Tread edge",new Vector3(x,top+.005f,StairStart+i*.3f+.025f),new Vector3(width,.01f,.05f),rails);
-                    Object.DestroyImmediate(flight.GetChild(flight.childCount-1).GetComponent<Collider>());
-                }
-                Box(flight,"Upper landing",new Vector3(x,UpperLevel-.15f,5.86f),new Vector3(width,.3f,.52f),material);
-                for(int side=-1;side<=1;side+=2)
-                {
-                    var rail=GameObject.CreatePrimitive(PrimitiveType.Cube).transform;
-                    rail.name="Handrail";rail.SetParent(flight,false);
-                    rail.position=new Vector3(x+side*(width/2+.09f),UpperLevel/2+.95f,(StairStart+StairEnd)/2);
-                    rail.localScale=new Vector3(.12f,.12f,Mathf.Sqrt(UpperLevel*UpperLevel+3.6f*3.6f));
-                    rail.rotation=Quaternion.Euler(-Mathf.Atan2(UpperLevel,3.6f)*Mathf.Rad2Deg,0,0);
-                    rail.GetComponent<Renderer>().sharedMaterial=rails;
-                    for(int i=0;i<=4;i++)
+                    var start=PathPoint(i/12f);
+                    var end=PathPoint((i+1)/12f);
+                    var mid=(start+end)*.5f;
+                    Box(flight,$"Step {i+1:00}",new Vector3(mid.x,end.y/2,mid.z),
+                        new Vector3(2.28f,end.y,.30f),material);
+                    foreach(int edge in new[]{-1,1})
                     {
-                        float z=StairStart+i*.9f,baseY=UpperLevel*i/4;
-                        Box(flight,"Rail post",new Vector3(x+side*(width/2+.09f),baseY+.475f,z),new Vector3(.1f,.95f,.1f),rails);
+                        var offset=new Vector3(edge*1.12f,.96f,0);
+                        Box(flight,"Rail post",mid+offset-Vector3.up*.44f,new Vector3(.085f,.98f,.085f),rails);
+                        Box(flight,"Handrail",mid+offset,new Vector3(.12f,.12f,(end-start).magnitude+.045f),rails);
+                        flight.GetChild(flight.childCount-1).rotation=Quaternion.LookRotation(end-start);
                     }
                 }
+                Box(flight,"Upper landing",new Vector3(side*3,UpperLevel-.15f,5.86f),new Vector3(2.42f,.3f,.52f),material);
             }
-            // The first three metres of each upper gallery form the library/dining landing.
-            foreach(float x in new[]{-9.5f,9.5f})
-                Node(stairs,x<0?"West platform to library":"East platform to dining",new Vector3(x,UpperLevel,7.5f));
         }
         private static CameraController CopyCamera(Scene scene)
         {
@@ -229,8 +289,11 @@ namespace NatureCalls.Editor
         {
             Directory.CreateDirectory("Artifacts/PalacePreview");var temp=new GameObject("Preview camera");
             var camera=temp.AddComponent<UnityEngine.Camera>();camera.CopyFrom(source);camera.enabled=false;
+            camera.GetUniversalAdditionalCameraData().renderPostProcessing=true;
             camera.clearFlags=CameraClearFlags.SolidColor;camera.backgroundColor=new Color(.18f,.20f,.23f);
-            var roofs=root.GetComponentsInChildren<MeshRenderer>().Where(r=>r.name=="Ceiling").ToArray();
+            var roofs=root.GetComponentsInChildren<MeshRenderer>().Where(r=>r.name=="Ceiling")
+                .Concat(root.Find("Palace art").Cast<Transform>().Select(room=>room.Find("Vault"))
+                    .Where(v=>v!=null).SelectMany(v=>v.GetComponentsInChildren<MeshRenderer>())).ToArray();
             var lintels=root.Find("Palace art").Cast<Transform>().Where(t=>t.name=="Door lintel finish")
                 .SelectMany(t=>t.GetComponentsInChildren<MeshRenderer>()).ToArray();
             var labels=root.GetComponentsInChildren<TextMesh>(true);
@@ -239,10 +302,20 @@ namespace NatureCalls.Editor
                 foreach(var r in roofs)r.enabled=false;
                 foreach(var r in lintels)r.enabled=false;
                 foreach(var label in labels)label.gameObject.SetActive(true);
-                camera.transform.SetPositionAndRotation(new Vector3(0,55,16),Quaternion.Euler(90,0,0));camera.orthographic=true;camera.orthographicSize=24;Shot(camera,"layout");
+                camera.transform.SetPositionAndRotation(new Vector3(0,65,25),Quaternion.Euler(90,0,0));camera.orthographic=true;camera.orthographicSize=27;Shot(camera,"layout");
                 foreach(var label in labels)label.gameObject.SetActive(false);
                 foreach(var r in lintels)r.enabled=true;
                 foreach(var r in roofs)r.enabled=true;camera.orthographic=false;camera.fieldOfView=75;
+                camera.transform.SetPositionAndRotation(new Vector3(-6.7f,3.45f,35.1f),Quaternion.Euler(-30,67,0));Shot(camera,"ballroom");
+                camera.transform.SetPositionAndRotation(new Vector3(-11,3.45f,33.5f),Quaternion.Euler(-22,-42,0));Shot(camera,"state-dining");
+                camera.transform.SetPositionAndRotation(new Vector3(22.1f,3.45f,24.5f),Quaternion.Euler(-16,51,0));Shot(camera,"royal-suite");
+                camera.transform.SetPositionAndRotation(new Vector3(0,4,38),Quaternion.Euler(-88,0,0));Shot(camera,"dome");
+                camera.transform.SetPositionAndRotation(new Vector3(14,3.45f,37),Quaternion.Euler(-5,43,0));Shot(camera,"throne");
+                camera.transform.SetPositionAndRotation(new Vector3(-14,3.45f,33),Quaternion.Euler(3,-36,0));Shot(camera,"banquet");
+                camera.transform.SetPositionAndRotation(new Vector3(-6,3.45f,46),Quaternion.Euler(-14,80,0));Shot(camera,"garden");
+                camera.transform.SetPositionAndRotation(new Vector3(-13,3.45f,44),Quaternion.Euler(2,-52,0));Shot(camera,"music");
+                camera.transform.SetPositionAndRotation(new Vector3(4,3.45f,8),Quaternion.Euler(-6,128,0));Shot(camera,"shelf");
+                camera.transform.SetPositionAndRotation(new Vector3(0,2.8f,.42f),Quaternion.Euler(10,0,0));camera.fieldOfView=98;Shot(camera,"foyer");camera.fieldOfView=75;
                 camera.transform.SetPositionAndRotation(new Vector3(0,1.65f,1.2f),Quaternion.identity);Shot(camera,"entrance");
                 camera.transform.SetPositionAndRotation(new Vector3(0,3.8f,1),Quaternion.Euler(12,-45,0));Shot(camera,"west-stairs");
                 camera.transform.SetPositionAndRotation(new Vector3(0,3.8f,1),Quaternion.Euler(12,45,0));Shot(camera,"east-stairs");
@@ -261,7 +334,7 @@ namespace NatureCalls.Editor
         }
         private static void Shot(UnityEngine.Camera camera,string name)
         {
-            var rt=RenderTexture.GetTemporary(1400,1000,24);var old=RenderTexture.active;camera.targetTexture=rt;camera.Render();RenderTexture.active=rt;
+            var rt=RenderTexture.GetTemporary(1400,1000,24,RenderTextureFormat.ARGB32,RenderTextureReadWrite.sRGB,4);var old=RenderTexture.active;camera.targetTexture=rt;camera.Render();RenderTexture.active=rt;
             var texture=new Texture2D(1400,1000,TextureFormat.RGB24,false);texture.ReadPixels(new Rect(0,0,1400,1000),0,0);texture.Apply();
             File.WriteAllBytes("Artifacts/PalacePreview/"+name+".png",texture.EncodeToPNG());Object.DestroyImmediate(texture);
             camera.targetTexture=null;RenderTexture.active=old;RenderTexture.ReleaseTemporary(rt);

@@ -15,6 +15,7 @@ namespace NatureCalls.Input
             internal Vector3 Rest;
             internal float PressedAt;
             internal float Travel;
+            internal Vector3 PressOffset;
             internal bool Pressed;
             internal bool Dragged;
             internal bool Visible;
@@ -33,6 +34,8 @@ namespace NatureCalls.Input
             internal Vector3 GripPoint;
             internal Vector3 Point;
             internal Vector3 Velocity;
+            internal Vector3 SurfacePoint;
+            internal float ApproachSpeed;
             internal float LastSwing;
             internal float ContactSeconds;
             internal float FallSpeed;
@@ -42,6 +45,7 @@ namespace NatureCalls.Input
             internal void Cancel()
             {
                 Pressed = Visible = Initialized = false;
+                ApproachSpeed=0;
                 Target = Contact = null;
                 CleanTarget = null;
                 PourPoint = null;
@@ -53,13 +57,11 @@ namespace NatureCalls.Input
         internal readonly Hand Right = new(1);
         private readonly RaycastHit[] hits = new RaycastHit[32];
         private readonly List<IInteractable> targets = new();
-        private const double MinimumCycle = .280, LandingTime = .100, TransferTime = .040, BufferTime = .060;
+        private const double MinimumCycle = .280, LandingTime = .100, TransferTime = .040;
+        private const float SwingSeconds = .24f, WalkSpeed = 1.9f, WalkStartSpeed = .8f, WalkRamp = 12f;
         private int plantedFoot;
-        private int queuedFoot;
-        private double queuedPress;
         private double stepStart, landingStart;
-        private float travelled, stepSeconds, liftAtRelease, reachAtRelease;
-        private bool leftDown, rightDown, forwardDown, backwardDown;
+        private float travelled, stepSeconds, liftAtRelease, reachAtRelease, walkSpeed;
         internal bool Reversing { get; private set; }
         internal int Foot { get; private set; }
         internal int GaitSample => Foot == 0 ? 0 : Foot * (landingStart < 0 ? 1 : 2);
@@ -80,24 +82,49 @@ namespace NatureCalls.Input
             Left.Grip = Right.Grip = null;
         }
 
+        /// <summary>Drops the in-progress press/selection of both hands while keeping grips and offsets.</summary>
+        internal void AbortPress()
+        {
+            foreach (var hand in new[] { Left, Right })
+            {
+                hand.Pressed = false;
+                hand.Travel = 0;
+                hand.Dragged = false;
+                hand.Velocity = Vector3.zero;
+                hand.FallSpeed = 0;
+                hand.Target = null;
+                hand.Contact = null;
+                hand.CleanTarget = null;
+                hand.PourPoint = null;
+                hand.Rail = null;
+                hand.HoldTarget = null;
+                hand.WaterTarget = null;
+                hand.PlungeDown = false;
+                hand.PlungeTravel = 0;
+            }
+        }
+
+        /// <summary>True while the mouse has stayed close to where the press started (tolerates small jitter).</summary>
+        internal static bool Steady(Hand hand) => (hand.Offset - hand.PressOffset).magnitude <= .035f;
+
         internal bool PantsGesture(bool left, bool right, Vector2 delta, out int pantsDirection)
         {
             pantsDirection = 0;
-            if (!left && !right)
+            if (!left || !right)
             {
-                bool ended = chord;
+                // Releasing either button ends the chord. It only consumes the release when it actually
+                // pulled the pants; a plain two-hand press never swallows the hands' own taps.
+                bool wasPants = chord && pantsMoved;
                 chord = false;
-                return ended;
+                return wasPants;
             }
-            if (left && right && !chord)
+            if (!chord)
             {
                 chord = true;
                 chordTravel = Vector2.zero;
                 pantsMoved = false;
-                Left.Pressed = Right.Pressed = false;
             }
-            if (!chord) return false;
-            if (left && right && !pantsMoved)
+            if (!pantsMoved)
             {
                 chordTravel += delta;
                 if (Mathf.Abs(chordTravel.y) > 55f && Mathf.Abs(chordTravel.y) > Mathf.Abs(chordTravel.x))
@@ -106,12 +133,15 @@ namespace NatureCalls.Input
                     pantsMoved = true;
                 }
             }
-            return true;
+            // Before the vertical pull is deliberate both hands keep working normally.
+            return pantsMoved;
         }
 
         internal void CancelStep()
         {
-            queuedFoot = Foot = 0;
+            Foot = 0;
+            walkSpeed = 0;
+            landingStart = -1;
             travelled = FootReach = FootLift = 0;
             FootPlanted = false;
         }
@@ -129,74 +159,86 @@ namespace NatureCalls.Input
             }
         }
 
-        private static bool Pressed(Button key, ref bool wasDown)
-        {
-            bool down = key.Held;
-            bool pressed = down && !wasDown || (key.Pressed && key.Released);
-            wasDown = down;
-            return pressed;
-        }
-
-        private float Stride(float seconds)
-        {
-            // Integrate 0.8 -> 2 m/s over the first 100 ms; only held frames advance the body.
-            float accelerating = Mathf.Min(seconds, .100f);
-            float distance = .8f * accelerating + 6f * accelerating * accelerating + 2f * Mathf.Max(0, seconds - .100f);
-            return Mathf.Min(.70f, distance) * (stepReversing ? .75f : 1f);
-        }
+        private float strideScale = 1f;
         private bool stepReversing;
 
-        internal Vector3 Step(Intent intent, Vector3 forward, double now, bool canStart, float seconds)
+        private void BeginStep(double now, Vector3 direction, Vector3 flatForward)
         {
-            bool selectForward = Pressed(intent.Forward, ref forwardDown);
-            bool selectBackward = Pressed(intent.Back, ref backwardDown);
-            if (selectForward) Reversing = false;
-            else if (selectBackward) Reversing = true;
+            Foot = plantedFoot == -1 ? 1 : -1;
+            stepStart = now;
+            stepReversing = Vector3.Dot(direction, flatForward) < -.001f;
+            strideScale = stepReversing ? .75f : 1f;
+            StepDirection = direction;
+            stepSeconds = travelled = FootLift = FootReach = 0;
+            FootPlanted = false;
+            landingStart = -1;
+        }
 
-            bool leftPressed = Pressed(intent.LeftFoot, ref leftDown);
-            bool rightPressed = Pressed(intent.RightFoot, ref rightDown);
-            if (!canStart || (!leftDown && !rightDown) || (queuedFoot != 0 &&
-                (now - queuedPress > BufferTime + .000001 || !(queuedFoot < 0 ? leftDown : rightDown)))) queuedFoot = 0;
-
-            int previousFoot = Foot != 0 ? Foot : plantedFoot;
-            if (canStart && queuedFoot == 0)
+        // Finish the swing and let the lifted foot settle without moving the body (used on release).
+        private void Settle(double now)
+        {
+            if (Foot == 0) return;
+            if (landingStart < 0) Land(now);
+            float phase = Mathf.Clamp01((float)((now - landingStart) / LandingTime));
+            FootReach = Mathf.Lerp(reachAtRelease, 0, Mathf.SmoothStep(0, 1, phase));
+            FootLift = (1 - phase) * liftAtRelease + 4 * phase * (1 - phase) * Mathf.Max(0, .04f - liftAtRelease);
+            if (phase < 1) return;
+            FootPlanted = true;
+            double next = Math.Max(stepStart + MinimumCycle, landingStart + LandingTime + TransferTime);
+            if (now >= next)
             {
-                if (leftPressed && leftDown && previousFoot != -1) queuedFoot = -1;
-                else if (rightPressed && rightDown && previousFoot != 1) queuedFoot = 1;
-                if (queuedFoot != 0)
-                {
-                    queuedPress = now;
-                }
+                plantedFoot = Foot;
+                Foot = 0;
             }
+        }
 
+        // WASD walks continuously in four directions relative to the body: W/S forward/back, A/D strafe.
+        // The legs keep alternating through automatic swings and landings without pausing the body.
+        internal Vector3 Step(Vector2 move, Vector3 forward, Vector3 right, double now, bool canStart, float seconds)
+        {
+            var flatForward = Vector3.ProjectOnPlane(forward, Vector3.up);
+            if (flatForward.sqrMagnitude < .000001f) flatForward = Vector3.forward;
+            flatForward.Normalize();
+            var flatRight = Vector3.ProjectOnPlane(right, Vector3.up);
+            if (flatRight.sqrMagnitude < .000001f) flatRight = Vector3.Cross(Vector3.up, flatForward);
+            flatRight.Normalize();
+            move = Vector2.ClampMagnitude(move, 1f);
+            var desired = flatForward * move.y + flatRight * move.x;
+            bool moving = desired.sqrMagnitude > .0001f;
+            bool wantsMove = moving && canStart;
+            bool reversing = moving && Vector3.Dot(desired, flatForward) < -.001f;
+
+            if (!wantsMove)
+            {
+                walkSpeed = 0;
+                Reversing = false;
+                Settle(now);
+                return Vector3.zero;
+            }
+            Reversing = reversing;
+            if (walkSpeed <= 0) walkSpeed = WalkStartSpeed;
             if (Foot == 0)
             {
-                if (queuedFoot == 0) return Vector3.zero;
-                Foot = queuedFoot;
-                stepStart = now;
-                stepReversing = Reversing;
-                StepDirection = forward * (stepReversing ? -1 : 1);
-                stepSeconds = travelled = FootLift = FootReach = 0;
-                FootPlanted = false;
-                landingStart = -1;
-                queuedFoot = 0;
+                BeginStep(now, desired.normalized, flatForward);
             }
+            StepDirection = desired.normalized;
+            if (reversing != stepReversing) { stepReversing = reversing; strideScale = reversing ? .75f : 1f; }
 
-            bool held = Foot < 0 ? leftDown : rightDown;
-            if (landingStart < 0 && (!held || !canStart)) Land(now);
+            // Smooth body advance: ramp .8 -> 1.9 m/s at 12 m/s^2, then hold walking speed while keys stay down.
+            walkSpeed = Mathf.MoveTowards(walkSpeed, WalkSpeed * strideScale, WalkRamp * seconds);
+            var displacement = StepDirection * (walkSpeed * seconds);
+            travelled += displacement.magnitude;
+            stepSeconds += seconds;
 
-            float target;
             if (landingStart < 0)
             {
-                stepSeconds += seconds;
-                target = Stride(stepSeconds);
-                FootReach = target * .22f;
-                FootLift = Mathf.Lerp(.04f, .10f, Mathf.Clamp01(stepSeconds / .38f)) * Mathf.Clamp01(stepSeconds / .06f);
+                FootReach = Mathf.Min(.16f, travelled * .22f);
+                FootLift = Mathf.Lerp(.04f, .10f, Mathf.Clamp01(stepSeconds / SwingSeconds)) * Mathf.Clamp01(stepSeconds / .06f);
+                if (stepSeconds >= SwingSeconds) Land(now);
             }
             else
             {
                 float phase = Mathf.Clamp01((float)((now - landingStart) / LandingTime));
-                target = travelled;
                 FootReach = Mathf.Lerp(reachAtRelease, 0, Mathf.SmoothStep(0, 1, phase));
                 FootLift = (1 - phase) * liftAtRelease + 4 * phase * (1 - phase) * Mathf.Max(0, .04f - liftAtRelease);
                 if (phase >= 1)
@@ -207,11 +249,10 @@ namespace NatureCalls.Input
                     {
                         plantedFoot = Foot;
                         Foot = 0;
+                        BeginStep(now, desired.normalized, flatForward);
                     }
                 }
             }
-            var displacement = StepDirection * Mathf.Max(0, target - travelled);
-            travelled = target;
             return displacement;
         }
 
@@ -248,6 +289,7 @@ namespace NatureCalls.Input
                 hand.PressedAt = Time.unscaledTime;
                 hand.Travel = 0;
                 hand.Dragged = false;
+                hand.PressOffset = hand.Offset;
                 hand.Contact = null;
                 hand.HoldTarget = null;
                 hand.ContactSeconds = 0;
@@ -258,7 +300,7 @@ namespace NatureCalls.Input
             if (hand.Pressed)
             {
                 hand.Travel += delta.magnitude;
-                hand.Dragged |= hand.Travel >= 5f;
+                hand.Dragged |= hand.Travel >= 9f;
                 if (hand.Dragged && hand.Grip == null)
                 {
                     var metres = delta * (.003f * player.Sensitivity / .12f);
@@ -279,11 +321,21 @@ namespace NatureCalls.Input
                 hand.Offset.z = Mathf.MoveTowards(hand.Offset.z, hand.Rest.z, seconds * 1.6f);
             }
 
+            var previousTarget=hand.Target;
             UpdateReach(hand, context, held, canPickUp, shoulder, armLength);
-            if (held != null && hand.Pressed && delta.y >= 12f)
+            if(Map.MapRules.Current.Palace)
+            {
+                // A mouse has no pressure channel. Retain approach speed through the confirming tap.
+                float dt=Mathf.Max(Time.unscaledDeltaTime,.001f);
+                float speed=Mathf.Min(3.5f,(hand.Point-previous).magnitude/dt);
+                if(hand.Target!=null && previousTarget!=hand.Target && previousTarget!=null)hand.ApproachSpeed=0;
+                float fade=hand.Pressed && !hand.Dragged ? 1 : Mathf.Exp(-dt*9);
+                hand.ApproachSpeed=Mathf.Max(speed,hand.ApproachSpeed*fade);
+            }
+            if (held != null && hand.Pressed && delta.y >= 9f)
             {
                 var velocity = (hand.Point - previous) / Mathf.Max(Time.unscaledDeltaTime, .012f);
-                if (Vector3.Dot(velocity, player.transform.forward) > 1.35f)
+                if (Vector3.Dot(velocity, player.transform.forward) > 1.2f)
                 {
                     hand.Velocity = Vector3.ClampMagnitude(velocity, 6f);
                     hand.LastSwing = Time.unscaledTime;
@@ -292,8 +344,8 @@ namespace NatureCalls.Input
             else if (delta.y < -5f) hand.Velocity = Vector3.zero;
             if (!hand.Pressed || !button.Released) return false;
             hand.Pressed = false;
-            if (hand.Dragged && Time.unscaledTime - hand.LastSwing <= .13f) throwVelocity = hand.Velocity;
-            return !hand.Dragged && Time.unscaledTime - hand.PressedAt <= .25f;
+            if (hand.Dragged && Time.unscaledTime - hand.LastSwing <= .20f) throwVelocity = hand.Velocity;
+            return !hand.Dragged && Time.unscaledTime - hand.PressedAt <= .32f;
         }
 
         private static Vector3 LimitOffset(Hand hand, Vector3 point, float length)
@@ -313,7 +365,7 @@ namespace NatureCalls.Input
             var local = LimitOffset(hand, hand.Offset, armLength);
             var ray = new Ray(shoulder, rotation * local.normalized);
             float toolReach = held is Mop ? 1.15f : held is Bucket ? .9f : held is Wrench or Plunger or Screwdriver ? .35f : 0;
-            float reach = Mathf.Min(armLength, local.magnitude + .13f) + toolReach;
+            float reach = Mathf.Min(armLength, local.magnitude + .15f) + toolReach;
             hand.Point = shoulder + rotation * local;
             hand.CleanTarget = null;
             hand.PourPoint = null;
@@ -336,7 +388,7 @@ namespace NatureCalls.Input
                     if ((target is not Item || canPickUp) && !PlayerNeedsForbids(target, player) && target.CanInteract(context))
                         targets.Add(target);
             }
-            int count = Physics.SphereCastNonAlloc(ray, .06f, hits, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            int count = Physics.SphereCastNonAlloc(ray, .085f, hits, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
             IInteractable selected = null;
             Mess selectedMess = null;
             Vector3? pourPoint = null;
@@ -352,6 +404,7 @@ namespace NatureCalls.Input
                 var hitRail = held == null && hit.collider.name == "Handrail" ? hit.collider : null;
                 if (hit.collider.isTrigger && target == null && hitRail == null) continue;
                 distance = hit.distance;
+                hand.SurfacePoint=hit.point;
                 point = hit.point - ray.direction * .04f;
                 selected = target;
                 rail = hitRail;
@@ -389,6 +442,7 @@ namespace NatureCalls.Input
                     if (along < 0 || along > reach || along > distance + .08f ||
                         Vector3.Distance(near, ray.GetPoint(along)) > .09f) continue;
                     selected = previous;
+                    hand.SurfacePoint=near;
                     hand.Point = shoulder + rotation * LimitOffset(hand, Quaternion.Inverse(rotation) * (near - shoulder), armLength);
                     break;
                 }

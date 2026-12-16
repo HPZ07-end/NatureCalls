@@ -34,22 +34,19 @@ namespace NatureCalls.Map
             materials = skin.sharedMaterials;
             block = new MaterialPropertyBlock();
             skin.GetPropertyBlock(block,1);
-            int index = (int)appearance.BodyType;
-            skin.sharedMesh = prison.Meshes[index];
-            coat = new Material(prison.Uniforms[index]);
+            var wardrobe = appearance.ActiveAnimator.transform.parent.GetComponent<MapOutfit>();
+            skin.sharedMesh = wardrobe.Prison;
+            coat = new Material(wardrobe.Fabric);
             var copy = skin.sharedMaterials;
             copy[1] = coat;
             skin.sharedMaterials = copy;
-            skin.SetPropertyBlock(null,1);
+            // Preserve the same catalogue tint block as the lobby and the first-person sleeve mesh.
+            skin.SetPropertyBlock(block,1);
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
-            var previous = RenderTexture.active;
-            var rt = RenderTexture.GetTemporary(512,512);
-            Graphics.Blit(coat.mainTexture,rt);
-            RenderTexture.active = rt;
             numbered = new Texture2D(512,512,TextureFormat.RGBA32,true);
-            numbered.ReadPixels(new Rect(0,0,512,512),0,0);
-            RenderTexture.active = previous;
-            RenderTexture.ReleaseTemporary(rt);
+            var pixels = new Color32[512*512];
+            System.Array.Fill(pixels, new Color32(255,255,255,255));
+            numbered.SetPixels32(pixels);
             string[] glyphs = {"010110010010111","111001111100111","111001111001111","101101111001001","000000111000000"};
             int col = 147;
             foreach (int digit in new[]{slot,4,0})

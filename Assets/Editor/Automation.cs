@@ -63,8 +63,10 @@ namespace NatureCalls.Editor
         public static void PalaceRepairs() => PalaceRepairSetup.Apply();
         public static void SetupPalacePlumbing() => PalacePlumbingSetup.Apply();
         public static void PalaceProps() => PalacePropSetup.Apply();
+        public static void PalaceReview() { PalaceBuilder.Review(); Validate(); }
         public static void Palace() { PalaceBuilder.Build(); Validate(); }
         public static void Prison() { PrisonBuilder.Build(); }
+        public static void ArtPreview() { ArtStudy.Render(); }
         public static void Gallery() { GalleryBuilder.Apply(); Validate(); }
         public static void GalleryPalace() { GalleryBuilder.UpdatePalace(); Validate(); }
         public static void GalleryToilets() { GalleryBuilder.UpdateToilets(); Validate(); }
@@ -229,6 +231,18 @@ namespace NatureCalls.Editor
         public static void LobbyFlow()
         {
             LobbyFlowBuilder.Build();
+            Validate();
+        }
+
+        public static void LobbyHall()
+        {
+            LobbyHallBuilder.Build();
+            Validate();
+        }
+
+        public static void LobbyReview()
+        {
+            NatureCalls.Editor.LobbyReview.Review();
             Validate();
         }
 

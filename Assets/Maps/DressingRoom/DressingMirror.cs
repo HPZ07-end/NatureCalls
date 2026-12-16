@@ -21,7 +21,7 @@ namespace NatureCalls.Map
 
         public override float Distance => InteractionDistance;
         public override bool CanInteract(InteractionContext context) => CanInteract(context.Player);
-        public override string Prompt(InteractionContext context) => "E  看镜子";
+        public override string Prompt(InteractionContext context) => "E  换装  ·  按住左键或右键上拖，摸领口或头换色";
         public override bool Perform(InteractionContext context) => Interact(context.Player);
 
         public bool Interact(Movement player)

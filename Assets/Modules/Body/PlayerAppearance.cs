@@ -67,6 +67,7 @@ namespace NatureCalls.Player
         private float floorOffset;
         private float speed;
         private Color tint;
+        internal Color OutfitColor => hasTint ? tint : Color.white;
         private bool hasTint;
         private bool remoteAirborne;
         public bool PantsLowered { get; private set; }
@@ -89,6 +90,20 @@ namespace NatureCalls.Player
             previousPosition = transform.position;
             bodyOrigin = body.localPosition;
             SetBodyType(BodyType);
+        }
+
+        private void Start()
+        {
+            if (RuntimeMode.Dedicated || !HasRiggedBody || !OutfitRenderer) return;
+            bool space = GetComponent<Map.SpaceDriftPose>() != null;
+            if (!space && !Map.MapRules.Current.Palace) return;
+            foreach (var animator in rigs)
+            {
+                var wardrobe = animator.transform.parent.GetComponent<MapOutfit>();
+                var skin = animator.GetComponentInChildren<SkinnedMeshRenderer>(true);
+                wardrobe.Dress(skin, space, Map.MapRules.Current.Palace);
+            }
+            if (hasTint) ApplyColor(tint);
         }
 
         internal void ResetClothing()
@@ -361,6 +376,25 @@ namespace NatureCalls.Player
             clothing.Clear();
         }
 
+        internal bool TouchForOutfit(bool left, bool head, float amount)
+        {
+            var arm = left ? leftArm : rightArm;
+            if (!arm.Valid || !leftArm.Valid || !rightArm.Valid) return false;
+            var neck = (leftArm.Upper.position + rightArm.Upper.position) * .5f;
+            float span = Vector3.Distance(leftArm.Upper.position,rightArm.Upper.position);
+            var side = left ? -1 : 1;
+            var target = neck + transform.right * side * span * (head ? .44f : .16f)
+                + transform.forward * span * (head ? .12f : .38f);
+            if (head)
+            {
+                var skull = FindBone(ActiveAnimator,HumanBodyBones.Head);
+                if (!skull) return false;
+                target.y = skull.position.y + .12f*span;
+            }
+            PoseHand(arm,Vector3.Lerp(arm.End.position,target,amount),side);
+            return amount >= 1 && Vector3.Distance(arm.End.position,target) < .095f;
+        }
+
         private void PoseHand(Limb arm, Vector3 target, int side) =>
             PoseLimb(arm, target, transform.right * side - transform.up * .6f - transform.forward * .1f);
 
@@ -404,7 +438,7 @@ namespace NatureCalls.Player
         {
             tint = color;
             hasTint = true;
-            if (body == null || GetComponent<Map.Uniform>()) return;
+            if (body == null) return;
             tintBlock ??= new MaterialPropertyBlock();
             tintBlock.SetColor("_BaseColor", color);
             tintBlock.SetColor("_Color", color);

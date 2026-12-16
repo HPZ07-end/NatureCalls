@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1312514698264663575}
+  - component: {fileID: 3953293898340715501}
   m_Layer: 0
   m_Name: Characters-Balanced
   m_TagString: Untagged
@@ -32,6 +33,25 @@ Transform:
   - {fileID: 3724280116105025933}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3953293898340715501
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5696571946941777737}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d60d0a46376310946b9e40bc31b10e8b, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: NatureCalls.Runtime::NatureCalls.Player.MapOutfit
+  Daily: {fileID: 4300000, guid: c123d0dc19a13814c8fd45bfff85d4b5, type: 2}
+  Palace: {fileID: 4300000, guid: 2d218ffd3bb41e24f8926098ccef8302, type: 2}
+  Prison: {fileID: 4300000, guid: 0d761f577caac7e4e988cb8225275fa3, type: 2}
+  Space: {fileID: 4300000, guid: 48b7f103d003ab34b98cecfe121b59d0, type: 2}
+  Paint: {fileID: 2100000, guid: 65eafb7d4abccbd428ef831fa15025f3, type: 2}
+  Fabric: {fileID: 2100000, guid: 71df34059a7481b4991ae52321e2d7c8, type: 2}
+  Visor: {fileID: 2100000, guid: 5a8870fe73db8f642ab2d56396315314, type: 2}
 --- !u!1001 &3757678251397414502
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -43,15 +63,19 @@ PrefabInstance:
     - target: {fileID: -9189887361560378876, guid: 7453418888164df4a9454d672d53c573, type: 3}
       propertyPath: m_Mesh
       value: 
-      objectReference: {fileID: 4300000, guid: dcb780279794a5b448f6a4e323d2a790, type: 2}
+      objectReference: {fileID: 4300000, guid: c123d0dc19a13814c8fd45bfff85d4b5, type: 2}
     - target: {fileID: -9189887361560378876, guid: 7453418888164df4a9454d672d53c573, type: 3}
       propertyPath: m_Materials.Array.size
       value: 2
       objectReference: {fileID: 0}
     - target: {fileID: -9189887361560378876, guid: 7453418888164df4a9454d672d53c573, type: 3}
+      propertyPath: 'm_Materials.Array.data[0]'
+      value: 
+      objectReference: {fileID: 2100000, guid: 65eafb7d4abccbd428ef831fa15025f3, type: 2}
+    - target: {fileID: -9189887361560378876, guid: 7453418888164df4a9454d672d53c573, type: 3}
       propertyPath: 'm_Materials.Array.data[1]'
       value: 
-      objectReference: {fileID: 2100000, guid: c6c6761b87b9bc949b8a91dc39df5c2f, type: 2}
+      objectReference: {fileID: 2100000, guid: 71df34059a7481b4991ae52321e2d7c8, type: 2}
     - target: {fileID: -8679921383154817045, guid: 7453418888164df4a9454d672d53c573, type: 3}
       propertyPath: m_LocalPosition.x
       value: 0

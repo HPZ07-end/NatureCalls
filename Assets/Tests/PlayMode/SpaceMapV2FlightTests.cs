@@ -73,7 +73,9 @@ namespace NatureCalls.Tests
                 yield return new WaitForSeconds(.15f);
                 Assert.Greater(jet.volume, .01f);
                 float angle = 0;
-                for (int frame = 0; frame < 4; frame++)
+                // Sample across a zero crossing even when batchmode renders many frames per second.
+                var until = Time.time + .6f;
+                while (Time.time < until)
                 {
                     angle = Mathf.Max(angle, Quaternion.Angle(world.Camera.Eye.rotation, player.ViewRotation));
                     yield return null;

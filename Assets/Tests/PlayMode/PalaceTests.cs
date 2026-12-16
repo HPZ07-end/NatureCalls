@@ -73,7 +73,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator PalaceThreeStairsConnectLowerFoyerToSalonLibraryAndDining()
+        public IEnumerator PalaceTwinCurvedStairsConnectFoyerAndGallery()
         {
             Match.End();
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/Palace.unity",new LoadSceneParameters(LoadSceneMode.Single));
@@ -83,18 +83,21 @@ namespace NatureCalls.Tests
             player.GetComponent<PlayerInput>().enabled=false;
             var controller=player.GetComponent<CharacterController>();
             var stairs=GameObject.Find("Palace").transform.Find("Entrance stairs");
-            foreach(float x in new[]{0f,-9.5f,9.5f})
+            Assert.That(stairs.childCount,Is.EqualTo(2));
+            foreach(float x in new[]{-3f,3f})
             {
-                var flight=stairs.Find(x==0?"Central stair":x<0?"West stair":"East stair");
+                var flight=stairs.Find(x<0?"West stair":"East stair");
                 Assert.That(flight.Cast<Transform>().Count(t=>t.name.StartsWith("Step ")),Is.EqualTo(12));
                 controller.enabled=false;player.transform.SetPositionAndRotation(new Vector3(x,.04f,1.2f),Quaternion.identity);controller.enabled=true;
+                Walk(player,new Vector3(x+Mathf.Sign(x)*1.32f,1.05f,3.8f));
                 Walk(player,new Vector3(x,1.8f,5.9f));
                 Walk(player,new Vector3(x,1.8f,8));
-                float roomX=x==0?0:x<0?-13:14;
+                float roomX=x<0?-13:14;
                 Walk(player,new Vector3(roomX,1.8f,8));
-                Assert.That(Physics.Raycast(player.ViewOrigin,Vector3.up,5),Is.True,"Rooms above stairs keep their ceilings.");
+                Assert.That(Physics.Raycast(player.ViewOrigin,Vector3.up,14),Is.True,"Rooms above stairs keep their ceilings.");
                 Walk(player,new Vector3(x,1.8f,8));
                 Walk(player,new Vector3(x,1.8f,5.9f));
+                Walk(player,new Vector3(x+Mathf.Sign(x)*1.32f,1.05f,3.8f));
                 Walk(player,new Vector3(x,0,1.2f));
             }
             Match.End();
@@ -125,14 +128,21 @@ namespace NatureCalls.Tests
             Assert.That(world.Spawns.Length,Is.EqualTo(4));
             Assert.That(world.OfflinePlayer,Is.Not.Null);
             var roofs=root.GetComponentsInChildren<Transform>().Where(t=>t.name=="Ceiling").ToArray();
-            Assert.That(roofs.Length,Is.EqualTo(15));
+            Assert.That(roofs.Length,Is.EqualTo(33));
             foreach(var roof in roofs)
             {
                 Assert.That(roof.GetComponent<Renderer>().enabled,Is.True);
-                var p=new Vector3(roof.position.x,roof.position.y-roof.localScale.y/2-2,roof.parent.name=="Entrance hall"?1.2f:roof.position.z);
-                Assert.That(Physics.Raycast(p,Vector3.up,out var hit,6,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore),Is.True,roof.parent.name);
-                Assert.That(hit.collider.transform,Is.EqualTo(roof));
-                Assert.That(Physics.Raycast(p,Vector3.down,4),Is.True,roof.parent.name);
+                var floor=roof.parent.Find("Floor").GetComponent<Collider>().bounds;
+                var crown=roof.GetComponent<Collider>().bounds.min.y;
+                Assert.That(crown-floor.max.y,Is.GreaterThan(5.3f));
+                var vault=root.Find("Palace art/"+roof.parent.name+"/Vault").GetComponentInChildren<MeshCollider>();
+                var p=new Vector3(roof.position.x+.12f,floor.max.y+2,roof.position.z);
+                Assert.That(vault.Raycast(new Ray(p,Vector3.up),out var center,14),Is.True,roof.parent.name);
+                var side=p+Vector3.forward*(roof.GetComponent<Collider>().bounds.extents.z*.965f);
+                Assert.That(vault.Raycast(new Ray(side,Vector3.up),out var edge,14),Is.True,roof.parent.name);
+                Assert.That(center.point.y-edge.point.y,Is.GreaterThan(.2f),$"{roof.parent.name} center {center.point}, edge {edge.point}");
+                Assert.That(Physics.Raycast(p,Vector3.down,3),Is.True,roof.parent.name);
+                if(roof.parent.name=="Ballroom")Assert.That(center.point.y-floor.max.y,Is.EqualTo(13.5f).Within(.1f));
             }
             var player=world.OfflinePlayer;
             player.GetComponent<PlayerInput>().enabled=false;
@@ -148,7 +158,10 @@ namespace NatureCalls.Tests
             Assert.That(root.Find("Service route"),Is.Null);
             foreach(var (name, points) in new[]
             {
-                ("Audience", new[]{new Vector2(0,1.2f),new Vector2(0,1.8f),new Vector2(0,5.8f),new Vector2(0,11),new Vector2(9.5f,11),new Vector2(9.5f,8),new Vector2(14,8),new Vector2(14,10),new Vector2(19.5f,10),new Vector2(19.5f,30),new Vector2(-19.5f,30),new Vector2(-19.5f,10),new Vector2(-13,10),new Vector2(-13,8),new Vector2(-9.5f,8),new Vector2(-9.5f,5.8f),new Vector2(-9.5f,1.8f),new Vector2(-9.5f,1.2f),new Vector2(0,1.2f)}),
+                ("Audience", new[]{new Vector2(3,8),new Vector2(3,11),new Vector2(9.5f,11),new Vector2(9.5f,8),new Vector2(14,8),new Vector2(14,10),new Vector2(19.5f,10),new Vector2(19.5f,30),new Vector2(-19.5f,30),new Vector2(-19.5f,10),new Vector2(-13,10),new Vector2(-13,8),new Vector2(-9.5f,8),new Vector2(-3,8),new Vector2(3,8)}),
+                ("West service", new[]{new Vector2(-19.5f,8),new Vector2(-19.5f,3),new Vector2(-25,3),new Vector2(-14,3)}),
+                ("East service", new[]{new Vector2(19.5f,8),new Vector2(19.5f,3),new Vector2(25,3),new Vector2(15,3)}),
+                ("State", new[]{new Vector2(0,30),new Vector2(0,37),new Vector2(14,37),new Vector2(14,46),new Vector2(14,37),new Vector2(0,37),new Vector2(0,46),new Vector2(-14,46),new Vector2(-14,37),new Vector2(-14,30)}),
                 ("Service", new[]{new Vector2(-19.5f,24),new Vector2(-19.5f,30),new Vector2(19.5f,30),new Vector2(19.5f,25.5f),new Vector2(15,25.5f),new Vector2(15,20.5f),new Vector2(9.5f,20.5f),new Vector2(9.5f,30),new Vector2(6.5f,30),new Vector2(6.5f,20)})
             })
             {
@@ -170,7 +183,7 @@ namespace NatureCalls.Tests
                 }
             }
 
-            static Vector3 Waypoint(Vector2 p) => new Vector3(p.x,p.y>=5.6f ? 1.84f : .04f,p.y);
+            static Vector3 Waypoint(Vector2 p) => new Vector3(p.x,1.84f,p.y);
             // The outer wall must also stop the real controller.
             controller.enabled=false;player.transform.position=new Vector3(0,.04f,1);controller.enabled=true;
             for(int i=0;i<40;i++)controller.Move(new Vector3(0,-.01f,-.1f));

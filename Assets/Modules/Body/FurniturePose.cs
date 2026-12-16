@@ -21,7 +21,7 @@ namespace NatureCalls.Player
         private Quaternion returnRotation, startRotation, seatRotation;
         private Vector3 hipsPosition;
         private float began;
-        private bool lying;
+        private bool lying, supine;
         public Vector3 EyePosition => Vector3.Lerp(startEye, Leaving ? exitPosition + Vector3.up * Movement.StandingEyeHeight :
             hipsPosition + (lying ? seatRotation * Vector3.forward * .6f + Vector3.up * .18f : Vector3.up * .6f),
             Mathf.SmoothStep(0, 1, (Time.time - began) / (Leaving ? .65f : .75f)));
@@ -45,6 +45,7 @@ namespace NatureCalls.Player
             // Do not query ViewOrigin after assigning Seat: it would recurse into this pose.
             startEye=transform.position+Vector3.up*Movement.StandingEyeHeight;
             hipsPosition=hips;seatRotation=rotation;lying=lie;Leaving=false;began=Time.time;
+            supine=lie && Map.MapRules.Current.Palace;
             controller.enabled=false;
             posture.Set(lie ? PostureState.Lying : PostureState.Seated);
         }
@@ -108,7 +109,15 @@ namespace NatureCalls.Player
             }
             if(appearance==null || appearance.ActiveAnimator==null)return;
             var animator=appearance.ActiveAnimator;var body=appearance.Body;
-            body.localRotation=Quaternion.Slerp(Quaternion.identity,lying?Quaternion.Euler(90,0,0):Quaternion.identity,blend);
+            // The Palace anchor points toward the headboard. Turn to face the foot before reclining,
+            // so the head still lands at the eye anchor and the face stays clear of the pillows.
+            if(supine)
+            {
+                float turn=Leaving ? Mathf.SmoothStep(0,1,Mathf.Clamp01(blend*2)) :
+                    Mathf.SmoothStep(0,1,Mathf.Clamp01((Time.time-began)/.35f));
+                body.localRotation=Quaternion.Euler(-90*blend,180*turn,0);
+            }
+            else body.localRotation=Quaternion.Slerp(Quaternion.identity,lying?Quaternion.Euler(90,0,0):Quaternion.identity,blend);
             var hips=PlayerAppearance.FindBone(animator,HumanBodyBones.Hips);
             if(hips==null)return;
             var lean=Toilet!=null && appearance.PantsLowered ? seatRotation*Vector3.forward*.035f : Vector3.zero;
