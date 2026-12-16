@@ -10,7 +10,7 @@ namespace NatureCalls.UI
     public sealed class NeedsView : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void Register() => Hud.Register<NeedsView>(rules => !rules.Palace && Hud.World?.SpacePractice != true && Hud.ShowBars);
+        private static void Register() => Hud.Register<NeedsView>(rules => !rules.Space && !rules.Palace && Hud.World?.SpacePractice != true && Hud.ShowBars);
 
         /// <summary>Hides only the legacy urgency/disgust bars (the versus HUD replaces them).</summary>
         public void SetBarsHidden(bool hidden)

@@ -510,7 +510,7 @@ namespace NatureCalls.UI
 
         private int RandomCatalogMap()
         {
-            return maps == null || maps.Count == 0 ? -1 : Random.Range(0, maps.Count);
+            return maps == null || maps.Count == 0 ? -1 : maps.ResolveChoice(MapSelection.Random, count => Random.Range(0, count));
         }
 
         private void BuildServerRoomList()

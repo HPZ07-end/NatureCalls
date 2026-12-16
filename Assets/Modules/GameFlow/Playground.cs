@@ -27,15 +27,17 @@ namespace NatureCalls.Map
         private void Awake()
         {
             MapRules.Bind(gameObject.scene);
-            // The direct-play prototype is outside MapCatalog. Never modify the shared Default asset.
+            // Keep offline practice separate from the network preview.
             if (StartOffline && Match.Mode != MatchMode.Networked && !RuntimeMode.Dedicated &&
-                gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity")
+                gameObject.scene.path == MapCatalog.SpaceScene)
             {
                 practiceRules = ScriptableObject.CreateInstance<MapRules>();
                 practiceRules.Round = RoundMode.None;
                 practiceRules.Roles = practiceRules.RandomEvents = practiceRules.UrgeWaves = false;
                 MapRules.Current = practiceRules;
             }
+            // Must exist before Facilities indexes the scene, including on dedicated servers.
+            if (MapRules.Current.Space && Match.Mode == MatchMode.Networked) SpaceVacuum.CreateNearTools();
             FixtureSetup.Install(this);
             UI.Hud.Attach(this);
             MessSinkRegistry.Register(this);
@@ -65,6 +67,11 @@ namespace NatureCalls.Map
         private void Start()
         {
             if (RuntimeMode.Dedicated) return;
+            if (MapRules.Current.Space && Match.Mode == MatchMode.Networked)
+            {
+                gameObject.AddComponent<SpacePracticeHud>();
+                return;
+            }
             if (SpacePractice)
             {
                 // Local prototype: keep the shared player and interactions without starting a versus round.

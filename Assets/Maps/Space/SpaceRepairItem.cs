@@ -2,19 +2,23 @@ using UnityEngine;
 
 namespace NatureCalls.Facility
 {
-    /// <summary>Local prototype prop; repair behavior is intentionally not defined yet.</summary>
+    /// <summary>Space tools drift only during an active throw.</summary>
     public class SpaceRepairItem : Item
     {
         public override Vector3 AimPoint => GetComponent<Collider>() is Collider target ? target.bounds.center : base.AimPoint;
         protected override Vector3 PickupPosition => AimPoint;
         protected override void Awake() { PickupHeightOffset = 1f; base.Awake(); }
+        internal bool InFlight => stopAt > 0;
+        public override bool CanPickup(NatureCalls.Player.Movement player) => !InFlight && base.CanPickup(player);
         private Collider ignoredPlayer;
         private float stopAt;
         private float flightDistance, maxFlightDistance;
         private Vector3 lastFlightPosition;
-        public bool CanRestAt(Vector3 position, Quaternion rotation)
+        public bool CanRestAt(Vector3 position, Quaternion rotation) => CanRestAt(this, position, rotation);
+        internal static bool CanRestAt(Item item, Vector3 position, Quaternion rotation)
         {
-            var shape = GetComponent<Collider>();
+            var transform = item.transform;
+            var shape = item.GetComponent<Collider>();
             if (shape == null) return false;
             var center = shape is BoxCollider box ? box.center : shape is SphereCollider sphere ? sphere.center : Vector3.zero;
             var centerWorld = position + rotation * Vector3.Scale(center, transform.lossyScale);

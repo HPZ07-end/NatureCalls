@@ -1,3 +1,51 @@
+## 2026-12-17 太空联机整合（[#72](https://github.com/HPZ07-end/NatureCalls/pull/72)）
+
+基线为 dev def0bf0、main e43122a、太空分支 e11e2e0。应弈劼已审阅并批准太空合作规则，冲突按 dev 大厅处理。沿用 Space 规则资源的 GUID 和「太空」中文名，注册入口统一为 SpaceLobbyIntegration.Register。全员会合准备后手动选图并长按门把手确认，随机池跳过太空。正式联机 600 秒，离线保留练习模式。
+
+EditMode 130/130、相关 PlayMode 55/55、脚本单测 48/48 通过。飞行测试改用 0.6 秒采样，避免只检查四帧。双端测试由房主等待地图门解锁，客户端直接等待进图。macOS 开发版同机双进程 LAN 通过，覆盖制氧、维修、灾难、AED、78 秒缩短局胜利和两人留房返回。未部署课程服务器，跨设备、四人和完整十分钟真人局待验收。
+
+Semantic-Diff: changed。新增 Space，更新 MapSelection、Facility、Incident、UI、Input、Network，详见 PR 审批记录。
+
+### 太空地图早期开发记录
+
+太空 AED 复苏监护。服务端确认后约 4.2 秒渐进扫描、分项读数、轻颤与本地心跳呼吸音，成功后手动退出。Mac 构建与同机双端 space 通过，覆盖稳定状态、按钮退出和结算返回。Esc、画面与听感待人工验收。HEAD 0ac08fd、dev 93a1aef、main e43122a。Semantic-Diff: none（表现）。
+
+太空 AED 第一阶段。新增动态模拟心电图、恢复读数、编号高亮和三种本地电极片音效。Mac 构建、同机双端 space 通过，覆盖错放、连接、等待确认与复活。未人工验收画面及听感。HEAD 0ac08fd、dev 93a1aef、main e43122a，Glossary 未变化。Semantic-Diff: none（表现）。
+
+太空门和工具放下音效。胶囊与应急舱、工具柜与 AED 柜按开关状态在门边播放。切舱和成功放下只在操作者端播放。PlayMode 37/37，补测 SpaceShelterTests 7/7（含六向切舱），Mac 开发版与同机双端 space 通过。未人工试听或跨机测试。HEAD 0ac08fd、dev 93a1aef、main e43122a，Glossary 未变化。Semantic-Diff: none（声音反馈）。
+
+太空工具音画反馈。维修四角锤击与火花、吸取气流与液体音、制氧气泡与进度灯、抓握与拾取提示、扶手和工具蓄力声。PlayMode 37/37、Mac 开发版和同机双进程 space 通过。双端验证制氧动画启停及维修敲击触发，真人听感与画面待验。HEAD 0ac08fd、dev 93a1aef、main e43122a，Glossary 未变化。Semantic-Diff: none（音画表现）。
+
+太空灾难特效。四舱顶部警报灯、辐射边缘干扰、撞击震动和火花、破洞气流与屏蔽舱安全灯根据现有事件和本地保护状态呈现。PlayMode 29/29，Mac 开发版和同机双进程 space 通过，覆盖预警、开关门、保护差异、撞击、气流启停、救援、结算和返回。未人工验收画面与听感，未测跨机及课程服务器。HEAD 0ac08fd、dev 93a1aef、main e43122a，Glossary 未变化。Semantic-Diff: none（音画表现）。
+
+太空喷气反馈。仅本地实际推进时播放合成喷气声并轻微扰动第一人称镜头，未改移动和交互射线。PlayMode 13/13，覆盖上下推进音量、镜头目标与停止回稳。真人听感和双端体验待验。远程获取超时，HEAD 0ac08fd、缓存 dev 93a1aef、main e43122a。Semantic-Diff: none（音画表现）。
+
+太空音效第一批。保留 StationHum.mp3，七段合成音效由太空客户端根据现有状态播放。PlayMode 26/26，验证导入、阶段切换和漏气定位。未验证真人听感、双端声音或发布构建。远程同步超时，本地 HEAD 0ac08fd、dev 93a1aef、main e43122a。Semantic-Diff: none（仅音频表现）。
+
+2026-12-15 太空团队结算（Proposed Change）。空气耗尽、全员倒地立即失败，超时时仍有人倒地失败，否则全员获胜。任务报告显示 8 秒后返回准备房。PlayMode 33/33、Mac 开发版和双进程 space 通过。覆盖胜负边界、离线单人倒地、双端救援后胜利和留房返回。未实测完整十分钟、双端失败、跨机或课程服务器。HEAD 33e6aba，dev 93a1aef，main e43122a，Glossary 未变化。Semantic-Diff: changed（太空结算规则待团队确认）。
+
+2026-12-15 太空集体事件自动调度（Proposed Change）。离线及联机服务器共用时间表，暂定开局后 90、390、510 秒辐射，240 秒陨石，自动预警间隔至少 60 秒。保留手动测试。PlayMode 23/23、Mac 开发版和双进程 space 通过。离线加速验证四个时点，局域网模拟时间验证前两个时点和后续维修、救援及返回。未实测完整十分钟、跨机或课程服务器。HEAD 33e6aba，dev 93a1aef，main e43122a，Glossary 未变化。Semantic-Diff: changed（自动事件时间表待团队确认）。
+
+2026-12-15 太空 AED 救援（Proposed Change）。客户端完成两片拖放并点击「确认电击」，服务器检查对局、持有人、距离、遮挡和本次倒地状态，恢复 30% 生命。Mac 开发版与双进程 space 通过，覆盖拖错、单片、两片等待确认、确认后双方恢复状态、标记清除及返回。自动测试直接调用拖放逻辑，实际鼠标、取消、跨机和课程服务器待验。HEAD 33e6aba，dev 93a1aef，main e43122a，Glossary 未变化。Semantic-Diff: changed（太空救援规则待团队确认）。
+
+2026-12-15 太空 AED 目标提示（Proposed Change）。准星识别近处倒地队友，持 AED 按 E 本地确认，不复苏。初测站位隔墙被拦截，改为同舱后 Mac 构建和双进程 space 通过，覆盖房主确认目标和返回。真人按键和画面待验。远端获取超时，本地 HEAD 33e6aba、dev 93a1aef、main e43122a。Semantic-Diff: changed（救援交互待确认）。
+
+2026-12-15 太空局域网开发测试沿用离线 F6。Mac 开发版及双进程 space 通过，客户端请求自身倒地，两端确认该玩家生命归零、禁止移动且房主生命未变。未模拟实际按键。HEAD 33e6aba，dev 93a1aef，main e43122a，Glossary 无更新。Semantic-Diff: none（仅此测试键）。
+
+2026-12-15 太空 AED 联机交接（Proposed Change）。复用 B 舱柜门和物品同步，服务器校验拾取与静止放下。Unity 许可超时后重试，PlayMode 20/20，Mac 开发版及同机双进程 space 通过，验证关柜限制、客户端开柜取出、放下和房主接手。未测真人按键、同时争抢、跨机与课程服务器，未接复苏。HEAD 33e6aba，远端获取失败，本地记录 dev 93a1aef、main e43122a，集成前需重查。Semantic-Diff: changed（太空 AED 联机交接待团队确认）。
+
+2026-12-15 太空集体事件联机试验（Proposed Change）。局域网开发版房主 F9/F10 手动触发，服务器统一预警、按关门和位置判定保护、计算伤害、撞击结束后再破损漏气。Unity PlayMode 31/31（含宫殿选图），Mac 开发版构建和 space 双进程 LAN 通过。双进程直接触发事件，覆盖中途开关门、伤害、播报、漏气、合作维修和返回。真人按键、跨机和课程服务器未测。未接自动排程。Semantic-Diff: changed（太空专属联机事件待团队确认）。
+
+2026-12-15 太空联机合作维修试验（Proposed Change）。服务器处理钢板安装、锤子持续维修、破洞耗气和工具投掷。开发版局域网房主可按 F8 触发随机破洞。首次编译发现 HUD 声明顺序错误，修正后 Unity PlayMode 30/30，Mac 开发版构建、space 和 prison 双进程 LAN 通过。双人验证房主安装、客户端中断后重修、漏气停止及抽吸装置投掷。真人键鼠、其他工具投掷、跨机和课程服务器待验证。Semantic-Diff: changed（太空联机维修待团队确认）。
+
+2026-12-15 太空联机污染与制氧试验（Proposed Change）。服务器统一模拟漂浮、按颗耗气、清理和库存，局域网客户端可开工具柜、拿吸取装置、长按 F 清理、按 R 静置、在 D 舱确认制氧。复用离线制氧计算。基于 33e6aba，同步记录 dev 93a1aef，main e43122a。Unity PlayMode 28/28，Mac 开发版构建、space 和 prison 两进程 LAN 通过。自动测试直接请求开柜和制氧，未实测键鼠、R 放下、跨机与专服。Semantic-Diff: changed（太空专属规则待团队确认）。
+
+2026-12-15 太空联机如厕试验（Proposed Change）。服务器推进各玩家便意和尿意，校验主动排泄、胶囊内外和满值时间，复用共享 Door 与本地需求条。同步排泄事件和种类，漂浮轨迹仍在各端独立模拟，清理、污染耗气和收集未接入。Unity PlayMode 16/16（含宫殿、胶囊和房主），首次双进程连续排便排尿发现共用冷却拦截，去除后 macOS 构建及 space、prison 双进程 LAN 均通过。未测跨机、课程服务器和真人键鼠。Semantic-Diff: changed（太空联机规则待团队确认）。
+
+2026-12-15 太空联机测试更新（Proposed Change）。选图改为 space，三秒未确认提示改试局域网。服务器按原型基础速率发布空气，按角色同步生命值，事故扣血和救援还未接入。PlayMode 11/11，含右隔间布局下的局域网房主点击、冲水与宫殿回归。Mac 开发版构建及双进程 LAN 通过，双方均观察到空气下降和仅客户端角色损失 10 点测试生命值。未部署或验证课程服务器。重新 fetch 成功，dev 仍为 93a1aef。Semantic-Diff: changed（太空预览，待团队确认）。
+
+2026-12-15 太空大厅移动预览（Proposed Change）。基于 33e6aba，已知 origin/dev 为 93a1aef，origin/main 为 e43122a，后续 fetch 超时。新增手选「太空测试」，随机选图跳过该项。离线保留练习，联机复用房间出生和玩家位置同步，支持失重移动、扶手、换舱与服务器计时返回，不启动对抗、需求或本地事故。尚无共享空气、工具、故障、救援与生存结算。Unity 6000.3.26f1 PlayMode 11/11（含宫殿房主与离线太空），macOS 开发版构建通过。双进程测试首次在淡入时过早检查控制权，改为等待淡入结束后太空与监狱 localhost 测试均通过。太空验证双方垂直位移及留房返回，扶手和换舱仅测单进程。未测跨设备、专服、Relay 和真人观感。Semantic-Diff: changed（选图范围和计时预览待团队审阅）。
+
 2026-12-15 应急舱外观更新：三个舱门符号调为暗红；应急舱替换旧的内外文字图案，使用工业金属材质并在门上添加独立 EMERGENCY SHELTER 标识。macOS Unity 6000.3.26f1 太空工程、移动和胶囊 PlayMode 29/29；实际颜色、文字朝向及画面待用户验收。Semantic-Diff: none（美术表现调整）。
 
 2026-12-15 太空舱门修订：按照用户纠正，将 B 舱三个红色图形移至各自圆形舱门中央；门面使用独立暖灰金属材质，色调与墙协调但不复用墙面板纹理。macOS Unity 6000.3.26f1 太空工程和移动 PlayMode 21/21；实际贴合、色调和观感待人工验收。Semantic-Diff: none（场景表现调整）。

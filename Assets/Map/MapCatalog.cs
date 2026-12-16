@@ -18,6 +18,18 @@ namespace NatureCalls.Map
             [Min(1)] public float RoundSeconds = Core.RoundClock.DefaultSeconds;
         }
 
+        public const string SpaceScene = "Assets/Scenes/SpaceMapV2Prototype.unity";
+
+        // Keep the movement preview opt-in even when more maps are appended.
+        public int ResolveChoice(int choice, Func<int, int> nextRandom)
+        {
+            if (choice != Core.MapSelection.Random)
+                return Core.MapSelection.Resolve(choice, Count, nextRandom);
+            int preview = Array.FindIndex(maps, entry => entry.ScenePath == SpaceScene);
+            int index = Core.MapSelection.Resolve(choice, preview < 0 ? Count : Count - 1, nextRandom);
+            return preview >= 0 && index >= preview ? index + 1 : index;
+        }
+
         public const string RandomName = "随机地图";
 
         [SerializeField] private Entry[] maps = Array.Empty<Entry>();

@@ -62,6 +62,7 @@ namespace NatureCalls.Network
         public NetworkVariable<MatchWinner> VersusWinner = new(MatchWinner.None);
         public NetworkVariable<int> VersusReason = new(0);
         public NetworkVariable<MatchSettlementNet> Settlement = new();
+        public float SpaceAir => Facilities.Current ? Facilities.Current.SpaceAir : SpacePracticeRound.MaximumAir;
         private readonly LobbyFlow flow = new();
         private double nextRandomEvent = -1;
         private double settlementUntil = -1;
@@ -522,6 +523,12 @@ namespace NatureCalls.Network
                 player.GetComponent<NetworkObject>().SpawnAsPlayerObject(member.ClientId, true);
             }
             // The global round clock and everyone's needs start once everyone is on the map.
+            if (MapRules.Current.Space)
+            {
+                Roles.Clear();
+                RoundEndTime.Value = NetworkManager.ServerTime.Time + Match.RoundSeconds;
+                return;
+            }
             RoundEndTime.Value = Match.BeginRound(NetworkManager.ServerTime.Time, RevealDurationSeconds, CleanupDurationSeconds);
             if (RoundEndTime.Value < 0) return;
             if (MapRules.Current.Palace || MapRules.Current.Prison)
@@ -563,6 +570,22 @@ namespace NatureCalls.Network
         private void UpdateRound()
         {
             if (MapRules.Current.Round == RoundMode.None) return;
+            if (MapRules.Current.Space)
+            {
+                if (!IsServer || !spawnedPlayers || RoundEndTime.Value < 0) return;
+                var space = Facilities.Current;
+                if (!space) return;
+                if (space.Result.Ended)
+                {
+                    if (space.ReturnIn <= 0) EndRound(space.Result.Message);
+                    return;
+                }
+                double serverNow = NetworkManager.ServerTime.Time;
+                space.AdvanceSpace(Math.Min(serverNow, RoundEndTime.Value));
+                space.CheckSpaceResult(serverNow, RoundRemaining);
+                if (space.Result.Ended) RoundEndTime.Value = serverNow;
+                return;
+            }
             if (MapRules.Current.Prison)
             {
                 if (IsServer && Prison.Current != null)
@@ -690,7 +713,7 @@ namespace NatureCalls.Network
             var available = new List<int>();
             if (maps == null) return -1;
             for (int index = 0; index < maps.Count; index++)
-                if (IsAllowedCatalogMap(index)) available.Add(index);
+                if (IsAllowedCatalogMap(index) && maps[index].ScenePath != MapCatalog.SpaceScene) available.Add(index);
             return available.Count == 0 ? -1 : available[UnityEngine.Random.Range(0, available.Count)];
         }
 

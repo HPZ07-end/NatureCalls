@@ -1,11 +1,12 @@
 using NatureCalls.Facility;
 using NatureCalls.UI;
+using NatureCalls.Network;
 using UnityEngine;
 using PlayerInput = NatureCalls.Input.PlayerInput;
 
 namespace NatureCalls.Map
 {
-    /// <summary>Shared layout for local space-prototype status and interaction prompts.</summary>
+    /// <summary>Space status for practice and network play. Practice-only controls stay local.</summary>
     public sealed class SpacePracticeHud : MonoBehaviour
     {
         private Playground world;
@@ -16,6 +17,7 @@ namespace NatureCalls.Map
         private void Awake()
         {
             world = GetComponent<Playground>();
+            if (!Core.RuntimeMode.Dedicated) gameObject.AddComponent<SpaceAudio>();
             round = GetComponent<SpacePracticeRound>();
             var marker = GameObject.Find("C high wall preview");
             wall = marker != null ? marker.GetComponent<SpaceWallDamagePreview>() : null;
@@ -23,11 +25,22 @@ namespace NatureCalls.Map
 
         private void OnGUI()
         {
-            if (world == null || round == null || world.OfflinePlayer == null) return;
-            var player = world.OfflinePlayer;
+            if (world == null) return;
+            bool online = Match.Mode == MatchMode.Networked;
+            if (online ? !LobbyRoom.Current || !world.Camera : !round) return;
+            var player = online ? world.Camera.Target : world.OfflinePlayer;
+            if (!player) return;
             var input = player.GetComponent<PlayerInput>();
             var needs = player.GetComponent<SpacePracticeNeeds>();
             if (input == null) return;
+            var sync = online ? player.GetComponent<NeedsSync>() : null;
+            if (online && (!sync || !sync.IsOwner)) return;
+            float health = online ? sync.SpaceHealth : needs != null ? needs.Health : 0;
+            float air = online ? LobbyRoom.Current.SpaceAir : round.Air;
+            var shared = online ? Facilities.Current : null;
+            if (online && !shared) return;
+            bool leaking = online ? shared.LeakingWall != null : round.LeakCount > 0;
+            bool polluted = online ? shared.SpacePollution > 0 : round.WastePieceCount > 0;
             if (label == null)
             {
                 label = new GUIStyle(GUI.skin.label) { fontSize = 27, alignment = TextAnchor.MiddleLeft, wordWrap = true };
@@ -41,23 +54,71 @@ namespace NatureCalls.Map
             if (scale <= 0) return;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             float width = Screen.width / scale, height = Screen.height / scale;
+            var result = online ? shared.Result : round.Result;
+            if (result.Ended)
+            {
+                DrawResult(result, width, height, online ? shared.ReturnIn : result.ReturnAt - Time.unscaledTimeAsDouble);
+                GUI.matrix = previousMatrix;
+                return;
+            }
+            if (online && input.Rescue != null)
+            {
+                input.Rescue.Draw(width, height, centered);
+                GUI.matrix = previousMatrix;
+                return;
+            }
             float right = width - 415;
             GUI.Box(new Rect(right, 24, 390, 170), "");
-            GUI.Label(new Rect(right + 18, 32, 350, 36), $"空气  {round.Air:0.0} / 100", label);
+            GUI.Label(new Rect(right + 18, 32, 350, 36), $"空气  {air:0.0} / 100", label);
             GUI.Box(new Rect(right + 18, 75, 238, 20), "");
             var previousColor = GUI.color;
-            GUI.color = round.LeakCount > 0 || round.WastePieceCount > 0 ? new Color(1f, .45f, .22f) : new Color(.38f, .8f, .95f);
-            GUI.Box(new Rect(right + 18, 75, 238 * Mathf.Clamp01(round.Air / SpacePracticeRound.MaximumAir), 20), "");
+            GUI.color = leaking || polluted ? new Color(1f, .45f, .22f) : new Color(.38f, .8f, .95f);
+            GUI.Box(new Rect(right + 18, 75, 238 * Mathf.Clamp01(air / SpacePracticeRound.MaximumAir), 20), "");
             GUI.color = previousColor;
-            string airStatus = round.LeakCount > 0 && round.WastePieceCount > 0 ? "漏气/污染" : round.LeakCount > 0 ? "漏气中" : round.WastePieceCount > 0 ? "受污染" : "正常";
+            string airStatus = leaking && polluted ? "漏气/污染" : leaking ? "漏气中" : polluted ? "受污染" : "正常";
             GUI.Label(new Rect(right + 265, 65, 110, 40), airStatus, label);
-            GUI.Label(new Rect(right + 18, 101, 350, 36), needs != null ? $"生命值  {needs.Health:0} / {SpacePracticeNeeds.MaximumHealth:0}" : "生命值  --", label);
+            GUI.Label(new Rect(right + 18, 101, 350, 36), online || needs != null ? $"生命值  {health:0} / {SpacePracticeNeeds.MaximumHealth:0}" : "生命值  --", label);
             GUI.Box(new Rect(right + 18, 144, 238, 20), "");
-            if (needs != null)
+            if (online || needs != null)
             {
                 GUI.color = new Color(.94f, .36f, .38f);
-                GUI.Box(new Rect(right + 18, 144, 238 * Mathf.Clamp01(needs.Health / SpacePracticeNeeds.MaximumHealth), 20), "");
+                GUI.Box(new Rect(right + 18, 144, 238 * Mathf.Clamp01(health / SpacePracticeNeeds.MaximumHealth), 20), "");
                 GUI.color = previousColor;
+            }
+            if (online)
+            {
+                if (needs != null && needs.Incapacitated)
+                    Box(new Rect(width * .5f - 330, height * .5f - 135, 660, 65), "呼吸心跳停止，等待队友救援");
+                else if (needs != null && needs.NoticeVisible)
+                    Box(new Rect(width * .5f - 340, 170, 680, 54), needs.Notice);
+                GUI.Box(new Rect(right, 202, 390, 92), "");
+                GUI.Label(new Rect(right + 18, 207, 362, 36), $"已收集尿量  {shared.SpaceUrine:0.0}", label);
+                float rate = SpacePracticeRound.BaseAirPerSecond + (leaking ? SpacePracticeRound.LeakAirPerSecond : 0) + shared.SpacePollution * SpacePracticeRound.WasteAirPerSecond;
+                GUI.Label(new Rect(right + 18, 248, 362, 36), $"污染物 {shared.SpacePollution}  ·  耗气 {rate:0.0} / 秒", label);
+                if (shared.SpaceProcessing > 0)
+                    Box(new Rect(width * .5f - 260, 112, 520, 54), $"过滤并制氧中… {Mathf.CeilToInt(shared.SpaceProcessing)} 秒");
+                else if (input.Focus is SpaceOxygenStation device && device.Confirming)
+                    Box(new Rect(width * .5f - 300, 112, 600, 54), $"可制取空气  {shared.SpaceUrine * SpacePracticeRound.AirPerUrine:0.0}");
+                var warning = shared.EventText(player);
+                if (!string.IsNullOrEmpty(warning)) Box(new Rect(width * .5f - 470, 236, 940, 60), warning);
+                if (shared.LeakingWall is SpaceWallRepair breach)
+                {
+                    var task = breach.PlateAligned ? $"钢板已安装　维修 {breach.Progress:P0}" : "需要钢板";
+                    Box(new Rect(right, 302, 390, 56), $"{breach.name[0]} 舱漏气 · {task}");
+                }
+                if (input.RescueTarget && !needs.Incapacitated)
+                    Box(new Rect(width * .5f - 340, height * .5f + 54, 680, 56), input.RescueHint);
+                if (input.HeldItem is SpaceAED)
+                    Box(new Rect(width * .5f - 350, height - 155, 700, 54), "携带 AED   ·   按 R 放下");
+                else if (input.HeldItem is SpaceRepairItem tool)
+                {
+                    string hint = tool is SpaceVacuum ? "长按 F 吸取   ·   " : "";
+                    Box(new Rect(width * .5f - 350, height - 155, 700, 54),
+                        input.SpaceThrowCharging ? "松开 R 投掷" : hint + "按 R 放下   ·   长按 R 蓄力投掷");
+                    if (input.SpaceThrowCharging) Bar(new Rect(width * .5f - 200, height - 92, 400, 20), input.SpaceThrowCharge);
+                }
+                GUI.matrix = previousMatrix;
+                return;
             }
             GUI.Box(new Rect(right, 202, 390, 48), "");
             GUI.Label(new Rect(right + 18, 207, 355, 36), $"已收集尿量  {round.CollectedUrine:0.0}", label);
@@ -119,6 +180,35 @@ namespace NatureCalls.Map
             else if (input.HeldItem != null)
                 Box(new Rect(width * .5f - 260, height - 100, 520, 55), "手持：" + input.HeldItem.name);
             GUI.matrix = previousMatrix;
+        }
+
+        private void DrawResult(SpaceResult result, float width, float height, double seconds)
+        {
+            bool won = result.Outcome == SpaceOutcome.Survived;
+            var accent = won ? new Color(.28f, .92f, .8f) : new Color(1f, .48f, .34f);
+            float x = width / 2 - 460, y = height / 2 - 245;
+            void Fill(Rect rect, Color color) =>
+                GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, color, 0, 16);
+            Fill(new Rect(-20, -20, width + 40, height + 40), new Color(.01f, .03f, .06f, .78f));
+            Fill(new Rect(x, y, 920, 490), new Color(.045f, .095f, .14f));
+            GUI.Label(new Rect(x, y + 25, 920, 40), "SPACE   /   任务报告", centered);
+            var color = clock.normal.textColor;
+            clock.normal.textColor = accent;
+            GUI.Label(new Rect(x, y + 80, 920, 65), won ? "团队胜利" : "团队失败", clock);
+            clock.normal.textColor = color;
+            GUI.Label(new Rect(x, y + 150, 920, 56), result.Reason, centered);
+            void Stat(int index, string title, string value)
+            {
+                float left = x + 40 + index * 285;
+                Fill(new Rect(left, y + 238, 270, 130), new Color(.09f, .17f, .23f));
+                GUI.Label(new Rect(left, y + 250, 270, 42), title, centered);
+                GUI.Label(new Rect(left, y + 290, 270, 65), value, clock);
+            }
+            Stat(0, "坚持时间", Core.RoundClock.Format(Mathf.FloorToInt(result.Elapsed)));
+            Stat(1, "剩余空气", $"{result.Air:0.0}%");
+            Stat(2, "可行动人数", $"{result.Active} / {result.Total}");
+            GUI.Label(new Rect(x, y + 395, 920, 56),
+                $"{System.Math.Max(0, System.Math.Ceiling(seconds))} 秒后返回准备房", centered);
         }
 
         private void Box(Rect rect, string text) { GUI.Box(rect, ""); GUI.Label(rect, text, centered); }

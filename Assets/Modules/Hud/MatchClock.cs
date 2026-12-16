@@ -13,7 +13,7 @@ namespace NatureCalls.UI
     public sealed class MatchClock : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void Register() => Hud.Register<MatchClock>(rules => rules.Versus);
+        private static void Register() => Hud.Register<MatchClock>(rules => rules.Versus || rules.Space);
 
         [SerializeField] private Text label;
 

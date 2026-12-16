@@ -25,7 +25,6 @@ namespace NatureCalls.Editor
         private const string Materials = "Assets/Materials/Lobby";
         private const string MirrorTexturePath = Materials + "/LobbyMirror.renderTexture";
         private const string MirrorMeshPath = Materials + "/LobbyMirrorSurface.asset";
-        private const string SpaceRulesPath = "Assets/Map/Rules/Space.asset";
         private const string SpaceScenePath = "Assets/Scenes/SpaceMapV2Prototype.unity";
 
         // Hall interior: x [-5.5, 5.5], z [13, 23]; compartments occupy z >= 20.4.
@@ -473,25 +472,7 @@ namespace NatureCalls.Editor
         {
             var catalog = AssetDatabase.LoadAssetAtPath<MapCatalog>("Assets/Resources/MapCatalog.asset");
             if (catalog == null) throw new FileNotFoundException("MapCatalog is missing.", "Assets/Resources/MapCatalog.asset");
-            var rules = AssetDatabase.LoadAssetAtPath<MapRules>(SpaceRulesPath);
-            if (rules == null)
-            {
-                rules = ScriptableObject.CreateInstance<MapRules>();
-                rules.name = "Space";
-                rules.BodyControl = BodyControl.Classic;
-                rules.GaitDifficulty = 1;
-                rules.OverviewCamera = false;
-                rules.Toileting = ToiletingMode.Simple;
-                rules.Plumbing = PlumbingMode.Legacy;
-                rules.Round = RoundMode.None;
-                rules.Roles = false;
-                rules.UrgeWaves = false;
-                rules.RandomEvents = false;
-                rules.InteractionChoices = false;
-                rules.InteractionAudio = false;
-                rules.NeedsRateScale = 1;
-                AssetDatabase.CreateAsset(rules, SpaceRulesPath);
-            }
+            SpaceLobbyIntegration.Register();
             var entries = new List<MapCatalog.Entry>();
             for (int index = 0; index < catalog.Count; index++)
             {
@@ -502,11 +483,6 @@ namespace NatureCalls.Editor
                     ScenePath = source.ScenePath, RoundSeconds = source.RoundSeconds
                 });
             }
-            if (entries.All(entry => entry.ScenePath != SpaceScenePath))
-                entries.Add(new MapCatalog.Entry
-                {
-                    Rules = rules, DisplayName = "太空", ScenePath = SpaceScenePath, RoundSeconds = 180
-                });
             catalog.SetMaps(entries.ToArray());
             EditorUtility.SetDirty(catalog);
         }

@@ -15,19 +15,26 @@ namespace NatureCalls.Map
         private readonly Dictionary<Transform, float> urineShares = new();
         private SpacePracticeRound round;
 
-        public bool SuctionPiece(Transform piece, Movement player)
+        internal float Share(Transform piece) => urineShares.TryGetValue(piece, out float amount) ? amount : 0;
+
+        public bool SuctionPiece(Transform piece, Movement player, bool replica = false)
         {
             if (piece == null || piece.parent != transform || player == null) return false;
             var body = piece.GetComponent<Rigidbody>();
-            if (body == null || body.isKinematic) return false;
-            body.linearVelocity = Vector3.zero;
-            body.isKinematic = true;
+            if (body == null || body.isKinematic && !replica) return false;
+            if (!body.isKinematic)
+            {
+                body.linearVelocity = Vector3.zero;
+                body.collisionDetectionMode = CollisionDetectionMode.Discrete;
+                body.isKinematic = true;
+            }
             if (IsUrine && urineShares.TryGetValue(piece, out var amount))
             {
                 urineShares.Remove(piece);
                 if (round != null) round.AddCollectedUrine(amount);
             }
             foreach (var collider in piece.GetComponentsInChildren<Collider>()) collider.enabled = false;
+            if (player.Controlled && player.TryGetComponent<SpacePracticeNeeds>(out var needs)) needs.SuctionCount++;
             StartCoroutine(SuctionPieceAnimation(piece, player));
             return true;
         }
@@ -194,7 +201,12 @@ namespace NatureCalls.Map
         public bool TrySuction(Movement player)
         {
             if (player == null || PickedUpBy != player || Time.time < nextSuction) return false;
-            var ray = player.ViewRay;
+            return TrySuction(player, player.ViewRay, null);
+        }
+
+        internal bool TrySuction(Movement player, Ray ray, Network.Facilities network)
+        {
+            if (player == null || PickedUpBy != player || Time.time < nextSuction) return false;
             // SphereCast makes the small floating droplets easier to aim at; solid walls still block the suction.
             var hits = Physics.SphereCastAll(ray, .12f, 3f, ~0, QueryTriggerInteraction.Ignore);
             System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
@@ -203,7 +215,11 @@ namespace NatureCalls.Map
                 if (hit.collider.GetComponentInParent<Movement>() == player) continue;
                 var waste = hit.collider.GetComponentInParent<SpaceWaste>();
                 if (waste == null) return false;
-                if (!waste.SuctionPiece(hit.collider.transform, player)) continue;
+                if (network != null)
+                {
+                    if (!network.CleanSpacePiece(hit.collider.transform, player)) continue;
+                }
+                else if (!waste.SuctionPiece(hit.collider.transform, player)) continue;
                 nextSuction = Time.time + .18f;
                 return true;
             }

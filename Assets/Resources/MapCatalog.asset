@@ -48,6 +48,6 @@ MonoBehaviour:
   - Rules: {fileID: 11400000, guid: 0a780a6ef844f374d9011ec7cb7cdb9d, type: 2}
     DisplayName: "\u592A\u7A7A"
     ScenePath: Assets/Scenes/SpaceMapV2Prototype.unity
-    RoundSeconds: 180
+    RoundSeconds: 600
   Default: {fileID: 11400000, guid: e1a860062b7054c759a40375bf7ef946, type: 2}
   DressingRoom: {fileID: 11400000, guid: 5ff0d822ca8904f7c8b36f065844b9eb, type: 2}

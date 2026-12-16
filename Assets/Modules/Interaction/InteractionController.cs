@@ -52,7 +52,9 @@ namespace NatureCalls.Input
             if (spaceThrowItem != item) return;
             if (intent.HoldThrow) spaceThrowHeld += Time.deltaTime;
             if (!intent.ReleaseThrow) return;
-            if (spaceThrowHeld < .25f) TryThrowCarriedItem();
+            if (Online && MapRules.Current.Space)
+                GetComponent<ItemSync>().ReleaseSpaceTool(item, spaceThrowHeld);
+            else if (spaceThrowHeld < .25f) TryThrowCarriedItem();
             else
             {
                 var forward = movement.ViewRotation * Vector3.forward;

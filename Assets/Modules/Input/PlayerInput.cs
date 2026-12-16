@@ -88,7 +88,10 @@ namespace NatureCalls.Input
         private Vector3 initialLanding;
         private float requested = -1, cleanElapsed, nextCleanReport;
         private IHoldInteractable heldInteract;
-        public float SpaceRepairProgress => heldInteract is SpaceWallRepair wall && wall.HoldSeconds > 0 ? Mathf.Clamp01(heldInteractSeconds / wall.HoldSeconds) : 0f;
+        public float SpaceRepairProgress => MapRules.Current.Space && Focus is SpaceWallRepair target
+            ? target.Progress : heldInteract is SpaceWallRepair wall && wall.HoldSeconds > 0 ? Mathf.Clamp01(heldInteractSeconds / wall.HoldSeconds) : 0f;
+        internal int SpacePlacements { get; set; }
+        internal int SpaceTransits { get; set; }
         public bool SpaceThrowCharging => spaceThrowItem != null && spaceThrowHeld >= .25f;
         public float SpaceThrowCharge => Mathf.Clamp01((spaceThrowHeld - .25f) / 1.25f);
         private float heldInteractSeconds;
@@ -120,6 +123,8 @@ namespace NatureCalls.Input
         private void OnEnable() => reader?.Enable();
         private void OnDisable()
         {
+            Rescue?.Close();
+            Rescue = null;
             reader?.Disable();
             CancelInput();
             CancelCleaning();
@@ -137,6 +142,21 @@ namespace NatureCalls.Input
         private void Update()
         {
             var intent = reader.Read();
+            if (Rescue != null)
+            {
+                if (Rescue.Tick(intent.Release))
+                {
+                    Rescue.Close();
+                    Rescue = null;
+                    RescueTarget = null;
+                    if (Application.isFocused && CaptureMouse && movement.Controlled)
+                    {
+                        Cursor.lockState = CursorLockMode.Locked;
+                        Cursor.visible = false;
+                    }
+                }
+                return;
+            }
             if (NatureCalls.Map.Match.Frozen) { CancelInput(); return; }
             if (requested >= 0 && Time.time > requested + 2) requested = -1;
             RefreshAimPhase();
@@ -164,7 +184,7 @@ namespace NatureCalls.Input
                 !IsPointerOverUi())
             { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
             bool accept = !CaptureMouse || (Application.isFocused && Captured);
-            if (SpacePractice != null)
+            if (SpacePractice != null || MapRules.Current.Space)
             {
                 bodyController.TickFlight(intent, accept, wasCaptured);
                 return;
@@ -337,8 +357,13 @@ namespace NatureCalls.Input
         private static bool IsPointerOverUi() => EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
 
         /// <summary>Re-resolves the crosshair (or proximity) focus now; Update does this every frame.</summary>
+        internal SpaceRescuePanel Rescue { get; private set; }
+        internal SpacePracticeNeeds RescueTarget { get; private set; }
+        internal string RescueHint => HeldItem is SpaceAED ? "E  使用 AED 救援" : "队友需要救援  ·  请去 B 舱拿 AED";
+
         public void RefreshFocus()
         {
+            RescueTarget = null;
             if (movement == null || movement.IsTraversing) { Focus = null; FocusPrompt = ""; return; }
             var context = Context();
             var rest=movement.GetComponent<FurniturePose>();
@@ -346,6 +371,16 @@ namespace NatureCalls.Input
             // First person: the crosshair (view ray). Seated, squatting, crawling or aiming: nearest by proximity.
             Ray? view = (posture.State == PostureState.Standing || IsToileting) && !movement.IsCrawling
                 ? movement.ViewRay : null;
+            if (MapRules.Current.Space && Online && view.HasValue)
+            {
+                RescueTarget = SpacePracticeNeeds.RescueTarget(movement);
+                if (RescueTarget)
+                {
+                    Focus = null;
+                    FocusPrompt = "";
+                    return;
+                }
+            }
             Focus = InteractionRegistry.Resolve(context, view);
             if (Focus == null && posture.IsSquatting && movement.Seat != null)
                 Focus = InteractionRegistry.All.Where(item => item is not ToiletFlushButton && item.CanInteract(context))
@@ -355,6 +390,12 @@ namespace NatureCalls.Input
                     .Where(toolbox => toolbox.CanInteract(context) && toolbox.IsTargetedBy(movement))
                     .OrderBy(toolbox => Vector3.Distance(toolbox.AimPoint, view.Value.origin))
                     .FirstOrDefault();
+            if (MapRules.Current.Space && Focus is not SpaceHandrail && Focus is not CabinDoorTransit &&
+                Focus is not SpaceAED && Focus is not SpaceRepairItem && Focus is not SpaceWallRepair && Focus is not SpaceOxygenStation &&
+                !(Focus is HingedContainer cabinet && Facilities.Current &&
+                    (cabinet == Facilities.Current.Vacuum?.PickupContainer || cabinet == Facilities.Current.AED?.PickupContainer)) &&
+                !(Focus is Door door && (SpacePracticeNeeds.IsCapsuleDoor(door) || Facilities.Current && door == Facilities.Current.ShelterDoor)))
+                Focus = null;
             FocusPrompt = Focus == null || (MapRules.Current.Palace && Focus is Item) ? "" : Focus.Prompt(context);
         }
 
@@ -403,6 +444,18 @@ namespace NatureCalls.Input
             var resting=movement.GetComponent<FurniturePose>();
             if(resting!=null && resting.Seat!=null)return resting.Seat.Perform(Context());
             RefreshFocus();
+            if (RescueTarget)
+            {
+                if (HeldItem is not SpaceAED)
+                {
+                    GetComponent<SpacePracticeNeeds>().Notify(RescueHint);
+                    return false;
+                }
+                if (!RescueTarget.InRescueRange(movement)) return false;
+                Rescue = new SpaceRescuePanel(movement, RescueTarget);
+                Unlock();
+                return true;
+            }
             if (Focus == null) return false;
             if (needs != null && needs.Vomiting && Focus is not StallDoor && Focus is not Door && Focus is not Toilet) return false;
             if (!Focus.Perform(Context())) return false;
@@ -468,6 +521,11 @@ namespace NatureCalls.Input
         {
             if (needs != null && needs.Vomiting) return false;
             var carried = Item.FindCarriedBy(movement);
+            if (Online && MapRules.Current.Space && carried is SpaceAED)
+            {
+                GetComponent<ItemSync>().ReleaseSpaceTool(carried, 0);
+                return true;
+            }
             if ((carried is SpaceRepairItem || carried is SpaceAED) && SpacePractice != null && !Online)
             {
                 var heldVisual = carried.GetComponent<HeldItemVisual>();
@@ -479,7 +537,11 @@ namespace NatureCalls.Input
                 var released = carried.Drop(movement, position);
                 // Kinematic rest prevents overlap with the player or a wall from ejecting an item
                 // when it is released in zero gravity. Later throws can explicitly re-enable physics.
-                if (released) carried.ApplySharedRest(carried.transform.position, carried.transform.rotation);
+                if (released)
+                {
+                    carried.ApplySharedRest(carried.transform.position, carried.transform.rotation);
+                    SpacePlacements++;
+                }
                 return released;
             }
             if (carried is IPlaceableItem placeable) return Online ? facilities.GetComponent<ItemSync>().RequestPlaceItem(carried) : placeable.Place(movement);

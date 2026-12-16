@@ -1093,6 +1093,21 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator HostUsesPalacePropsThroughServerRequests() => HostMap(6,"Assets/Scenes/Palace.unity",false,true);
 
+        [UnityTest]
+        public IEnumerator HostLoadsSpacePreviewAndReturns()
+        {
+            var maps = Resources.Load<MapCatalog>("MapCatalog");
+            int index = Enumerable.Range(0, maps.Count).Single(i => maps[i].ScenePath == MapCatalog.SpaceScene);
+            Assert.That(maps.ResolveChoice(index, _ => -1), Is.EqualTo(index));
+            var randomMaps = Enumerable.Range(0, maps.Count - 1)
+                .Select(i => maps.ResolveChoice(MapSelection.Random, count => { Assert.AreEqual(maps.Count - 1, count); return i; }));
+            Assert.That(randomMaps, Is.EquivalentTo(Enumerable.Range(0, maps.Count).Where(i => i != index)));
+            Assert.AreEqual("太空", maps[index].DisplayName);
+            Assert.That(maps[index].Rules.Space, Is.True);
+            Assert.That(maps[index].RoundSeconds, Is.EqualTo(600));
+            yield return HostMap(index, MapCatalog.SpaceScene, lobbyMode: 1);
+        }
+
         private IEnumerator HostMap(int mapIndex, string mapPath, bool repairFaucet = false, bool propActions = false, int lobbyMode=0)
         {
             var outfit = (LocalProfile.OutfitIndex + 3) % world.OfflinePlayer.GetComponent<PlayerAppearance>().Catalog.Count;
@@ -1137,9 +1152,9 @@ namespace NatureCalls.Tests
             lobby.OpenMapPanel();
             yield return null;
             Assert.That(lobby.IsMapPanelOpen, Is.True);
-            ShortenRound(room.Maps, 20, mapIndex);
+            ShortenRound(room.Maps, mapPath == MapCatalog.SpaceScene ? 6 : 20, mapIndex);
             LobbyRoom.RevealDurationSeconds = 0;
-            if (mapPath == "Assets/Scenes/Palace.unity")
+            if (mapPath == "Assets/Scenes/Palace.unity" || mapPath == MapCatalog.SpaceScene)
             {
                 Canvas.ForceUpdateCanvases();
                 lobby.MapButtons[mapIndex].onClick.Invoke();
@@ -1170,6 +1185,69 @@ namespace NatureCalls.Tests
             Assert.That(avatar.GetComponent<AvatarAppearance>().BodyType.Value, Is.EqualTo(PlayerBodyType.Tall));
             var appearance = avatar.GetComponent<PlayerAppearance>();
             Assert.That(appearance.BodyType, Is.EqualTo(PlayerBodyType.Tall));
+            if (mapPath == MapCatalog.SpaceScene)
+            {
+                Assert.IsTrue(MapRules.Current.Space);
+                Assert.AreEqual(0, room.Roles.Count);
+                Assert.IsNull(Object.FindFirstObjectByType<SpacePracticeRound>());
+                Assert.AreEqual(4, map.Spawns.Select(s => s.position).Distinct().Count());
+                Assert.That(room.RoundRemaining, Is.InRange(0d, 6d));
+                var pilot = avatar.GetComponent<Movement>();
+                var spaceNeeds = pilot.GetComponent<SpacePracticeNeeds>();
+                var bodyNeeds = pilot.GetComponent<PlayerNeeds>();
+                Assert.NotNull(Object.FindFirstObjectByType<VersusHud>());
+                Assert.Greater(bodyNeeds.Bladder, 0);
+                Assert.Greater(bodyNeeds.Bowel, 0);
+                bodyNeeds.SetVersusState(100, 40);
+                spaceNeeds.Advance(9.9f);
+                Assert.AreEqual(100, spaceNeeds.Health);
+                spaceNeeds.Advance(.11f);
+                Assert.AreEqual(90, spaceNeeds.Health);
+                Assert.AreEqual(0, bodyNeeds.Bladder);
+                var start = pilot.transform.position;
+                pilot.MoveZeroGravity(Vector2.zero, 1, .1f);
+                Assert.Greater(pilot.transform.position.y, start.y);
+                var context = new InteractionContext(pilot, avatar.OwnerClientId, true, null);
+                var rail = Object.FindFirstObjectByType<SpaceHandrail>();
+                yield return Teleport(pilot, rail.AimPoint - (pilot.ViewOrigin - pilot.transform.position));
+                Assert.IsTrue(rail.Perform(context));
+                var flight = pilot.GetComponent<SpaceHandrailFlight>();
+                flight.ChargeFor(1);
+                flight.Launch();
+                Assert.IsTrue(flight.Flying);
+                flight.Stop();
+                var door = Object.FindFirstObjectByType<CabinDoorTransit>();
+                yield return Teleport(pilot, door.AimPoint - (pilot.ViewOrigin - pilot.transform.position));
+                Assert.IsTrue(door.Perform(context));
+                Assert.That(Vector3.Distance(pilot.transform.position, door.Inside.position) < .01f ||
+                    Vector3.Distance(pilot.transform.position, door.Outside.position) < .01f);
+                var capsule = GameObject.Find("Toilet capsules").GetComponentInChildren<Door>();
+                var shell = capsule.GetComponentsInChildren<MeshCollider>().First(c => c.name.StartsWith("Capsule_HollowShell"));
+                var approach = Vector3.ProjectOnPlane(capsule.AimPoint - shell.bounds.center, Vector3.up).normalized;
+                var point = capsule.AimPoint + approach * .85f;
+                point.y = capsule.transform.position.y + .4f;
+                yield return Teleport(pilot, point);
+                TestAim.AimAt(pilot, capsule);
+                Assert.IsTrue(pilot.GetComponent<NatureCalls.Input.PlayerInput>().TryInteract());
+                yield return null;
+                Assert.IsTrue(capsule.IsOpen);
+                yield return Teleport(pilot, shell.bounds.center - (pilot.ViewOrigin - pilot.transform.position));
+                Assert.IsTrue(spaceNeeds.InsideCapsule());
+                bodyNeeds.SetVersusState(20, 100);
+                spaceNeeds.Advance(10.1f);
+                Assert.AreEqual(0, bodyNeeds.Bowel);
+                Assert.AreEqual(90, spaceNeeds.Health);
+                deadline = Time.realtimeSinceStartup + 10;
+                while (!Facilities.Current.Result.Ended && Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.AreEqual(SpaceOutcome.Survived, Facilities.Current.Result.Outcome);
+                Assert.IsTrue(pilot.Immobile);
+                deadline = Time.realtimeSinceStartup + 12;
+                while (SceneManager.GetActiveScene().path != ScenePath && Time.realtimeSinceStartup < deadline)
+                    yield return null;
+                Assert.AreEqual(ScenePath, SceneManager.GetActiveScene().path);
+                Assert.AreEqual(LobbyPhase.Waiting, room.Phase.Value);
+                yield break;
+            }
             Assert.That(room.Roles, Has.Count.EqualTo(1), "Host publishes a role entry.");
             Assert.That(RoleRegistry.Of(avatar.GetComponent<Movement>()), Is.EqualTo(room.Roles[0].Role), "Host applies the published role locally.");
             Assert.That(RendererColor(appearance), Is.EqualTo(appearance.Catalog[outfit].Color));

@@ -28,6 +28,71 @@ namespace NatureCalls.Network
         public NetworkVariable<bool> SharedUnwiped = new(false);
         public NetworkVariable<bool> SharedHandsDirty = new(false);
         public NetworkVariable<int> SharedPaperRequired = new(0);
+        private Map.SpacePracticeNeeds space;
+        public float SpaceHealth { get; private set; } = Map.SpacePracticeNeeds.MaximumHealth;
+
+        internal void ApplySpaceDamage(float damage)
+        {
+            if (!IsSpawned || !IsServer || !Map.MapRules.Current.Space || !(damage > 0)) return;
+            SetSpaceHealth(Mathf.Max(0, SpaceHealth - damage));
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        internal void FinishSpaceRescueRpc(ulong targetId, uint emergency)
+        {
+            if (!Map.MapRules.Current.Space || !space || SpaceHealth <= 0 || !LobbyRoom.Current ||
+                LobbyRoom.Current.RoundRemaining <= 0 || !Facilities.Current || !Facilities.Current.AED ||
+                !NetworkManager.ConnectedClients.TryGetValue(targetId, out var client) || !client.PlayerObject) return;
+            var player = GetComponent<Movement>();
+            var target = client.PlayerObject.GetComponent<NeedsSync>();
+            if (!target || target == this || !target.space || target.space.Emergency != emergency ||
+                Facilities.Current.AED.PickedUpBy != player || !target.space.InRescueRange(player)) return;
+            target.SetSpaceHealth(Map.SpacePracticeNeeds.MaximumHealth * .3f);
+        }
+
+        private void SetSpaceHealth(float health)
+        {
+            SpaceHealth = health;
+            space.SetHealth(SpaceHealth);
+            SpaceHealthRpc(SpaceHealth);
+        }
+
+        [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
+        private void SpaceHealthRpc(float health)
+        {
+            SpaceHealth = health;
+            space.SetHealth(health);
+        }
+
+        internal bool RequestSpaceRelief(bool urine)
+        {
+            if (!IsSpawned || !IsOwner || space == null || space.Incapacitated) return false;
+            SpaceReliefRpc(urine);
+            return true;
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void SpaceReliefRpc(bool urine)
+        {
+            if (space == null || !Map.MapRules.Current.Space ||
+                !LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0 || !space.Relieve(urine)) return;
+            PublishNeeds();
+        }
+
+        internal void PublishSpaceRelief(bool urine, bool safe, bool accident, StoolKind kind, float amount)
+        {
+            if (!IsServer || !Facilities.Current) return;
+            if (safe && urine) Facilities.Current.CollectSpaceUrine(amount);
+            if (!safe) Facilities.Current.SpawnWaste(OwnerClientId, urine, kind, amount);
+            ShowSpaceReliefRpc(urine, safe, accident, kind, amount);
+        }
+
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+        private void ShowSpaceReliefRpc(bool urine, bool safe, bool accident, StoolKind kind, float amount)
+        {
+            if (space != null) space.PresentRelief(urine, safe, accident, kind, amount);
+        }
+
         private PlayerNeeds needs;
         private float nextNeedsUpdate;
 
@@ -35,6 +100,12 @@ namespace NatureCalls.Network
         {
             needs = GetComponent<PlayerNeeds>();
             needs.NeedsAuthority = IsServer;
+            if (Map.MapRules.Current.Space)
+            {
+                SpaceHealth = Map.SpacePracticeNeeds.MaximumHealth;
+                space = gameObject.AddComponent<Map.SpacePracticeNeeds>();
+                space.Bind(this);
+            }
         }
 
         public override void OnNetworkDespawn() { if (needs != null) needs.NeedsAuthority = true; }
@@ -65,9 +136,25 @@ namespace NatureCalls.Network
             if (Mathf.Abs(SharedDisgust.Value - needs.Disgust) > .05f) SharedDisgust.Value = needs.Disgust;
         }
 
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        internal void TestSpaceIncapacitationRpc()
+        {
+            if (!IsHost || !space || SpaceHealth <= 0 || !LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0) return;
+            ApplySpaceDamage(Map.SpacePracticeNeeds.MaximumHealth);
+        }
+#endif
+
         private void Update()
         {
             if (!IsSpawned || needs == null) return;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            if (space && IsOwner && SpaceHealth > 0 && Application.isFocused &&
+                UnityEngine.InputSystem.Keyboard.current?.f6Key.wasPressedThisFrame == true)
+                TestSpaceIncapacitationRpc();
+#endif
+            if (space != null && IsServer && LobbyRoom.Current && LobbyRoom.Current.RoundRemaining > 0)
+                space.Advance(Time.deltaTime);
             if (IsServer && (Map.MapRules.Current.Palace || Map.MapRules.Current.Prison)) needs.Holding = holdingMask.Value;
             if (!IsServer) { needs.ApplyShared(SharedUrgency.Value, SharedDisgust.Value, SharedUnwiped.Value, SharedHandsDirty.Value, SharedPaperRequired.Value); needs.ApplyVersusShared(SharedBladder.Value, SharedBowel.Value, SharedComposure.Value, SharedEndurance.Value, SharedVomiting.Value, SharedVomitProgress.Value, SharedComfortBoost.Value, SharedComfort.Value, SharedOutOfControl.Value); }
             else if (Time.time >= nextNeedsUpdate) { nextNeedsUpdate = Time.time + .2f; PublishNeeds(); }

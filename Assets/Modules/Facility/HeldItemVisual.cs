@@ -89,8 +89,9 @@ namespace NatureCalls.Facility
             if (item.name == "Hammer" && input != null && input.Focus is NatureCalls.Map.SpaceWallRepair && input.SpaceRepairProgress > 0f)
             {
                 int corner = Mathf.Min(3, Mathf.FloorToInt(input.SpaceRepairProgress * 4));
-                offset += new Vector3(corner % 2 == 0 ? -.15f : .08f, corner < 2 ? .12f : -.06f, .12f + Mathf.Sin(Time.time * 20f) * .055f);
-                rotation *= Quaternion.Euler(Mathf.Sin(Time.time * 20f) * 22f, 0, 0);
+                float stroke = -Mathf.Cos(input.SpaceRepairProgress * Mathf.PI * 16f);
+                offset += new Vector3(corner % 2 == 0 ? -.15f : .08f, corner < 2 ? .12f : -.06f, .12f + stroke * .055f);
+                rotation *= Quaternion.Euler(stroke * 22f, 0, 0);
             }
             visual.transform.SetPositionAndRotation(player.ViewOrigin + player.ViewRotation * offset, rotation);
             var renderers = visual.GetComponentsInChildren<Renderer>();

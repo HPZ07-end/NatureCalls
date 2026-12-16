@@ -50,9 +50,10 @@ namespace NatureCalls.Network
         private IEnumerator Start()
         {
             yield return null;
-            if (Environment.GetCommandLineArgs().Contains("-prison-probe"))
+            bool space = Environment.GetCommandLineArgs().Contains("-space-probe");
+            if (space || Environment.GetCommandLineArgs().Contains("-prison-probe"))
             {
-                yield return PrisonProbe();
+                yield return LobbyProbe(space);
                 yield break;
             }
             // The build opens on the DressingRoom; the probe exercises direct play on the Playground map.
@@ -277,7 +278,353 @@ namespace NatureCalls.Network
             }
         }
 
-        private IEnumerator PrisonProbe()
+        private IEnumerator SpaceProbe(LobbyRoom room, bool host)
+        {
+            yield return new WaitUntil(() => room.RoundRemaining > 0 && Map.MapRules.Current.Space && !FindFirstObjectByType<UI.DepartureFade>() &&
+                FindObjectsByType<Avatar>(FindObjectsSortMode.None).Count(a => a.IsSpawned) == 2);
+            report.twoPlayers = true;
+            var avatars = FindObjectsByType<Avatar>(FindObjectsSortMode.None).Where(a => a.IsSpawned);
+            var own = avatars.Single(a => a.IsOwner);
+            var peer = avatars.Single(a => !a.IsOwner);
+            var pilot = own.GetComponent<Movement>();
+            report.ownership = pilot.Controlled && !peer.GetComponent<Movement>().Controlled &&
+                own.GetComponent<Input.PlayerInput>().enabled && !peer.GetComponent<Input.PlayerInput>().enabled;
+            report.singleCamera = ScreenCameras() == 1 && FindFirstObjectByType<Map.Playground>().Camera.Target == pilot;
+            report.localSpawn = own.transform.position;
+            report.remoteSpawn = peer.transform.position;
+            report.distinctSpawns = Vector3.Distance(report.localSpawn, report.remoteSpawn) > 1;
+            yield return FacilityStep("space-ready", false, null, () =>
+                report.ownership && report.singleCamera && report.distinctSpawns);
+            if (finished) yield break;
+            pilot.MoveZeroGravity(Vector2.zero, 1, .15f);
+            report.localDistance = own.transform.position.y - report.localSpawn.y;
+            yield return FacilityStep("space-motion", false, null, () =>
+                report.localDistance > .1f && peer.transform.position.y > report.remoteSpawn.y + .1f);
+            if (finished) yield break;
+            report.remoteDistance = peer.transform.position.y - report.remoteSpawn.y;
+            report.remoteMoved = true;
+            var localVitals = own.GetComponent<NeedsSync>();
+            var remoteVitals = peer.GetComponent<NeedsSync>();
+            var guest = host ? peer : own;
+            var guestVitals = guest.GetComponent<NeedsSync>();
+            var leaderVitals = host ? localVitals : remoteVitals;
+            if (host)
+            {
+                guest.GetComponent<PlayerNeeds>().SetVersusState(100, 60);
+                guest.GetComponent<Map.SpacePracticeNeeds>().Advance(10.1f);
+            }
+            yield return FacilityStep("space-vitals", false, null, () =>
+                room.SpaceAir < 100 && room.SpaceAir > 97 && guestVitals.SharedBowel.Value > 60 &&
+                localVitals.SpaceHealth == (host ? 100 : 90) && remoteVitals.SpaceHealth == (host ? 90 : 100));
+            if (finished) yield break;
+            yield return FacilityStep("space-bowel", !host, () => localVitals.RequestSpaceRelief(false),
+                () => guestVitals.SharedBowel.Value < 5 && leaderVitals.SharedBowel.Value > 0 &&
+                    FindObjectsByType<Map.SpaceWaste>(FindObjectsSortMode.None).Any(w => !w.IsUrine));
+            if (finished) yield break;
+            var door = GameObject.Find("Toilet capsules").GetComponentInChildren<Door>();
+            var shell = door.GetComponentsInChildren<MeshCollider>().First(c => c.name.StartsWith("Capsule_HollowShell"));
+            var guestPilot = guest.GetComponent<Movement>();
+            var direction = Vector3.ProjectOnPlane(door.AimPoint - shell.bounds.center, Vector3.up).normalized;
+            void PlaceGuest(Vector3 eye)
+            {
+                var target = guest.transform.position + eye - guestPilot.ViewOrigin;
+                guest.GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(target,
+                    Quaternion.LookRotation(-direction), guest.transform.localScale);
+                Physics.SyncTransforms();
+            }
+            if (!host) PlaceGuest(door.AimPoint + direction * .85f);
+            yield return FacilityStep("space-approach", false, null, () => Vector3.Distance(door.AimPoint, guestPilot.ViewOrigin) < 1.1f);
+            if (finished) yield break;
+            yield return FacilityStep("space-open", !host, () => own.GetComponent<DoorSync>().RequestInteract(door), () => door.IsOpen);
+            if (finished) yield break;
+            if (!host) PlaceGuest(shell.bounds.center);
+            yield return FacilityStep("space-inside", false, null, () => guest.GetComponent<Map.SpacePracticeNeeds>().InsideCapsule());
+            if (finished) yield break;
+            if (host) guest.GetComponent<PlayerNeeds>().SetVersusState(40, 15);
+            yield return FacilityStep("space-fill", false, null, () => guestVitals.SharedBladder.Value >= 40);
+            if (finished) yield break;
+            yield return FacilityStep("space-urine", !host, () => localVitals.RequestSpaceRelief(true),
+                () => guestVitals.SharedBladder.Value < 5 && guestVitals.SharedBowel.Value >= 15 &&
+                    guestVitals.SpaceHealth == 90 && GameObject.Find("Space capsule suction effect") != null);
+            if (finished) yield break;
+            if (!host) PlaceGuest(door.AimPoint + direction * .6f);
+            yield return FacilityStep("space-close-range", false, null, () => Vector3.Distance(door.AimPoint, guestPilot.ViewOrigin) < 1);
+            if (finished) yield break;
+            yield return FacilityStep("space-close", !host, () => own.GetComponent<DoorSync>().RequestInteract(door), () => !door.IsOpen);
+            if (finished) yield break;
+            yield return SpaceCleaningProbe(host, guest, guestPilot);
+            if (finished) yield break;
+            yield return SpaceRepairProbe(host, guest, host ? own : peer);
+            if (finished) yield break;
+            yield return new WaitUntil(() => room.RoundRemaining <= 0 || Facilities.Current.Result.Ended);
+            yield return FacilityStep("space-settlement", false, null, () =>
+                Facilities.Current.Result.Outcome == Map.SpaceOutcome.Survived &&
+                Facilities.Current.Result.Active == 2 && Facilities.Current.Result.Total == 2 &&
+                Facilities.Current.Result.Air > 0 && pilot.Immobile);
+            if (finished) yield break;
+            yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.Waiting && Map.Match.Mode == Map.MatchMode.None);
+            yield return FacilityStep("space-return", false, null, () => !Facilities.Current &&
+                SceneManager.GetActiveScene().path == "Assets/Scenes/DressingRoom.unity" && room.Members.Count == 2);
+            if (finished) yield break;
+            report.cleanup = true;
+            if (host) yield return new WaitForSeconds(.5f);
+            Finish(null);
+        }
+
+        private IEnumerator SpaceCleaningProbe(bool host, Avatar guest, Movement pilot)
+        {
+            var shared = Facilities.Current;
+            var vacuum = shared.Vacuum;
+            var cabinet = vacuum.PickupContainer;
+            var items = guest.GetComponent<ItemSync>();
+            void Position(Vector3 eye, Vector3 direction)
+            {
+                if (host) return;
+                pilot.LookAt(pilot.ViewOrigin + direction);
+                guest.GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(
+                    guest.transform.position + eye - pilot.ViewOrigin, guest.transform.rotation, guest.transform.localScale);
+                Physics.SyncTransforms();
+            }
+            yield return FacilityStep("pollution", false, null, () => shared.SpacePollution >= 4 && shared.SpaceUrine >= 40);
+            if (finished) yield break;
+            float before = shared.SpaceAir;
+            yield return new WaitForSeconds(.75f);
+            if (before - shared.SpaceAir < .25f) { Finish("Pollution did not accelerate air loss"); yield break; }
+            var pickup = vacuum.AimPoint + Vector3.up * .5f;
+            Position(pickup, Vector3.forward);
+            yield return FacilityStep("vacuum-range", false, null, () => Vector3.Distance(pilot.ViewOrigin, pickup) < .2f);
+            if (finished) yield break;
+            yield return FacilityStep("cabinet", !host, () => guest.GetComponent<DoorSync>().RequestInteract(cabinet), () => cabinet.IsOpen);
+            if (finished) yield break;
+            yield return FacilityStep("vacuum", !host, () => items.RequestPickup(vacuum), () => vacuum.PickedUpBy == pilot);
+            if (finished) yield break;
+            float stock = shared.SpaceUrine;
+            int initial = shared.SpacePollution;
+            for (int i = 0; i < initial; i++)
+            {
+                var piece = FindObjectsByType<Map.SpaceWaste>(FindObjectsSortMode.None)
+                    .SelectMany(w => w.GetComponentsInChildren<Rigidbody>())
+                    .Where(b => b.GetComponent<Collider>().enabled).OrderBy(b => b.position.x).First();
+                Position(piece.position - Vector3.forward * .95f, Vector3.forward);
+                yield return new WaitForSeconds(.32f);
+                yield return FacilityStep("suction-" + i, !host, () => { items.UseSpaceVacuum(); return true; },
+                    () => shared.SpacePollution == initial - i - 1);
+                if (finished) yield break;
+            }
+            if (Mathf.Abs(shared.SpaceUrine - stock - 100) > .1f) { Finish("Incorrect recycled amount"); yield break; }
+            float cleanAir = shared.SpaceAir;
+            yield return new WaitForSeconds(.8f);
+            if (cleanAir - shared.SpaceAir > .16f) { Finish("Pollution continued after cleanup"); yield break; }
+            var stationEffects = FindFirstObjectByType<Map.SpaceEventEffects>();
+            var panel = shared.Station.AimPoint;
+            Position(panel, Vector3.forward);
+            yield return FacilityStep("oxygen-range", false, null, () => Vector3.Distance(pilot.ViewOrigin, panel) < 1);
+            if (finished) yield break;
+            yield return FacilityStep("oxygen-start", !host, () => { items.RequestSpaceOxygen(); return true; },
+                () => shared.SpaceProcessing > 0 && stationEffects.Producing);
+            if (finished) yield break;
+            yield return FacilityStep("oxygen-done", false, null, () => shared.SpaceProcessing == 0 && !stationEffects.Producing &&
+                shared.SpaceAir > 99.8f && shared.SpaceUrine > 0 && shared.SpaceUrine < stock + 100);
+        }
+
+        private IEnumerator SpaceRepairProbe(bool host, Avatar guest, Avatar leader)
+        {
+            var shared = Facilities.Current;
+            var guestTools = guest.GetComponent<ItemSync>();
+            var hostTools = leader.GetComponent<ItemSync>();
+            var pilot = guest.GetComponent<Movement>();
+            void MoveEye(Avatar actor, Vector3 eye, Vector3 forward)
+            {
+                if (!actor.IsOwner) return;
+                var mover = actor.GetComponent<Movement>();
+                mover.LookAt(mover.ViewOrigin + forward);
+                actor.GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(
+                    actor.transform.position + eye - mover.ViewOrigin, actor.transform.rotation, actor.transform.localScale);
+                Physics.SyncTransforms();
+            }
+            var start = FindFirstObjectByType<Map.Playground>().Spawns[1].position + Vector3.up * 2;
+            MoveEye(guest, start, Vector3.forward);
+            yield return FacilityStep("throw-ready", false, null, () => Vector3.Distance(start, pilot.ViewOrigin) < .2f);
+            if (finished) yield break;
+            if (!host) guestTools.ReleaseSpaceTool(shared.Vacuum, .5f);
+            yield return FacilityStep("throw-finished", false, null, () => !shared.Vacuum.IsPickedUp &&
+                !shared.Vacuum.InFlight && Vector3.Distance(start, shared.Vacuum.transform.position) > 1.1f &&
+                Vector3.Distance(start, shared.Vacuum.transform.position) < 3.5f);
+            if (finished) yield break;
+            var aed = shared.AED;
+            if (!aed || !aed.PickupContainer) { Finish("AED cabinet missing"); yield break; }
+            var cabinet = aed.PickupContainer;
+            var eye = aed.AimPoint + Vector3.up * .5f;
+            MoveEye(guest, eye, Vector3.forward);
+            yield return FacilityStep("aed-range", false, null, () => Vector3.Distance(pilot.ViewOrigin, eye) < .2f);
+            if (finished) yield break;
+            if (cabinet.IsOpen || aed.CanPickup(pilot)) { Finish("AED accessible through closed door"); yield break; }
+            yield return FacilityStep("aed-open", !host, () => guest.GetComponent<DoorSync>().RequestInteract(cabinet), () => cabinet.IsOpen);
+            if (finished) yield break;
+            yield return FacilityStep("aed-take", !host, () => guestTools.RequestPickup(aed), () => aed.PickedUpBy == pilot);
+            if (finished) yield break;
+            MoveEye(guest, start, Vector3.forward);
+            yield return FacilityStep("aed-ready", false, null, () => Vector3.Distance(start, pilot.ViewOrigin) < .2f);
+            if (finished) yield break;
+            var placementAudio = FindFirstObjectByType<Map.SpaceAudio>();
+            int placements = placementAudio.PlacementCount;
+            yield return FacilityStep("aed-drop", !host, () => { guestTools.ReleaseSpaceTool(aed, 0); return true; }, () =>
+                !aed.IsPickedUp && placementAudio.PlacementCount == placements + (host ? 0 : 1) && Vector3.Distance(start, aed.transform.position) < 1.5f);
+            if (finished) yield break;
+            var shelter = shared.ShelterDoor;
+            MoveEye(guest, shelter.transform.TransformPoint(new Vector3(0, 1.65f, -.35f)), Vector3.back);
+            yield return FacilityStep("protected", false, null, () => Map.SpacePracticeRound.IsSheltered(pilot, shelter));
+            if (finished) yield break;
+            var audio = FindFirstObjectByType<Map.SpaceAudio>();
+            var effects = FindFirstObjectByType<Map.SpaceEventEffects>();
+            var inside = guest.GetComponent<NeedsSync>();
+            var outside = leader.GetComponent<NeedsSync>();
+            // Move the simulated start time without changing the test deadline or firing events directly.
+            if (host) Map.Match.RoundSecondsOverrideForTests = (float)LobbyRoom.Current.RoundRemaining + 89.5f;
+            yield return FacilityStep("storm-warning", false, null, () => shared.Warning && audio.Current == Map.SpaceAudio.Phase.Warning);
+            if (finished) yield break;
+            yield return new WaitWhile(() => shared.Warning && audio.Current == Map.SpaceAudio.Phase.Warning);
+            yield return FacilityStep("storm-damage", false, null, () => outside.SpaceHealth < 98 && inside.SpaceHealth == 90 &&
+                effects.Protected == !host && effects.Interference == (host ? 1f : .12f));
+            if (finished) yield break;
+            int doorSounds = audio.DoorCount;
+            yield return FacilityStep("shelter-open", !host, () => guest.GetComponent<DoorSync>().RequestInteract(shelter),
+                () => shelter.IsOpen && audio.DoorCount > doorSounds && inside.SpaceHealth < 89 && !effects.Protected);
+            if (finished) yield break;
+            yield return FacilityStep("shelter-close", !host, () => guest.GetComponent<DoorSync>().RequestInteract(shelter),
+                () => !shelter.IsOpen);
+            if (finished) yield break;
+            yield return new WaitWhile(() => shared.CurrentHazard != Facilities.Hazard.None);
+            yield return FacilityStep("storm-end", false, null, () => Mathf.Abs(outside.SpaceHealth - 80) < .1f);
+            if (finished) yield break;
+            float protectedHealth = inside.SpaceHealth;
+            if (host) Map.Match.RoundSecondsOverrideForTests = (float)LobbyRoom.Current.RoundRemaining + 239.5f;
+            yield return FacilityStep("meteor-warning", false, null, () => shared.Warning && audio.Current == Map.SpaceAudio.Phase.Warning);
+            if (finished) yield break;
+            float airBefore = shared.SpaceAir;
+            yield return new WaitWhile(() => shared.Warning && audio.Current == Map.SpaceAudio.Phase.Warning);
+            yield return FacilityStep("impact", false, null, () => outside.SpaceHealth < 78 && !shared.LeakingWall && effects.Shake > 0 && !effects.Leaking &&
+                inside.SpaceHealth == protectedHealth && airBefore - shared.SpaceAir < 2);
+            if (finished) yield break;
+            yield return FacilityStep("leak", false, null, () => shared.CurrentHazard == Facilities.Hazard.None &&
+                effects.Leaking && shared.LeakingWall != null && Mathf.Abs(outside.SpaceHealth - 65) < .1f &&
+                inside.SpaceHealth == protectedHealth && shared.EventText(pilot).Contains(shared.LeakingWall.name.Substring(0, 1)));
+            if (finished) yield break;
+            var wall = shared.LeakingWall;
+            var plate = wall.Plate;
+            var hammer = wall.Hammer;
+            var leaderPilot = leader.GetComponent<Movement>();
+            var firstAir = shared.SpaceAir;
+            MoveEye(leader, plate.AimPoint + Vector3.up * .5f, Vector3.forward);
+            MoveEye(guest, hammer.AimPoint + Vector3.up * .5f, Vector3.forward);
+            yield return FacilityStep("tools-range", false, null, () => plate.CanPickup(leaderPilot) && hammer.CanPickup(pilot));
+            if (finished) yield break;
+            yield return FacilityStep("plate", host, () => hostTools.RequestPickup(plate), () => plate.PickedUpBy == leaderPilot);
+            if (finished) yield break;
+            yield return FacilityStep("hammer", !host, () => guestTools.RequestPickup(hammer), () => hammer.PickedUpBy == pilot);
+            if (finished) yield break;
+            var target = wall.AimPoint;
+            MoveEye(leader, target + Vector3.right, Vector3.left);
+            yield return FacilityStep("align-range", false, null, () => Vector3.Distance(target, leaderPilot.ViewOrigin) < 1.5f);
+            if (finished) yield break;
+            if (host) hostTools.RequestSpaceRepair(wall, true, true);
+            yield return FacilityStep("aligned", false, null, () => wall.PlateAligned && wall.InstalledPatch.activeSelf && plate.Stored);
+            if (finished) yield break;
+            MoveEye(leader, start, Vector3.forward);
+            MoveEye(guest, target + Vector3.right, Vector3.left);
+            yield return FacilityStep("repair-range", false, null, () => Vector3.Distance(target, pilot.ViewOrigin) < 1.5f);
+            if (finished) yield break;
+            float until = Time.time + 1;
+            while (Time.time < until)
+            {
+                if (!host) guestTools.RequestSpaceRepair(wall, false, true);
+                yield return null;
+            }
+            if (!host) guestTools.RequestSpaceRepair(null, false, false);
+            yield return FacilityStep("interrupted", false, null, () => wall.Leaking && wall.Progress == 0 && audio.StrikeCount > 0 &&
+                firstAir - shared.SpaceAir > .45f);
+            if (finished) yield break;
+            until = Time.time + 5;
+            while (wall.Leaking && Time.time < until)
+            {
+                if (!host) guestTools.RequestSpaceRepair(wall, false, true);
+                yield return null;
+            }
+            yield return FacilityStep("repaired", false, null, () => !shared.LeakingWall && !effects.Leaking && wall.InstalledPatch.activeSelf &&
+                plate.Stored && hammer.PickedUpBy == pilot);
+            if (finished) yield break;
+            yield return new WaitForSeconds(.25f);
+            float air = shared.SpaceAir;
+            yield return new WaitForSeconds(.8f);
+            if (air - shared.SpaceAir > .16f) { Finish("Breach still consuming air after repair"); yield break; }
+            MoveEye(leader, aed.AimPoint + Vector3.up * .5f, Vector3.forward);
+            yield return FacilityStep("aed-transfer-range", false, null, () => aed.CanPickup(leaderPilot));
+            if (finished) yield break;
+            yield return FacilityStep("aed-transfer", host, () => hostTools.RequestPickup(aed),
+                () => aed.PickedUpBy == leaderPilot && !aed.CanPickup(pilot));
+            if (finished) yield break;
+            float hostHealth = outside.SpaceHealth;
+            yield return FacilityStep("space-f6", !host, () => { inside.TestSpaceIncapacitationRpc(); return true; },
+                () => inside.SpaceHealth == 0 && pilot.Immobile && outside.SpaceHealth == hostHealth);
+            if (finished) yield break;
+            MoveEye(guest, start, Vector3.forward);
+            MoveEye(leader, start - Vector3.right * 1.4f, Vector3.right);
+            yield return FacilityStep("rescue-range", false, null, () => Vector3.Distance(start, pilot.ViewOrigin) < .2f &&
+                Vector3.Distance(start - Vector3.right * 1.4f, leaderPilot.ViewOrigin) < .2f);
+            if (finished) yield break;
+            var input = leader.GetComponent<NatureCalls.Input.PlayerInput>();
+
+            yield return FacilityStep("rescue-focus", host, () =>
+            {
+                leaderPilot.LookAt(pilot.transform.position + Vector3.up);
+                Physics.SyncTransforms();
+                bool acted = input.TryInteract();
+                return acted && input.RescueTarget == pilot.GetComponent<Map.SpacePracticeNeeds>() &&
+                    input.Rescue != null;
+            }, () => inside.SpaceHealth == 0);
+            if (finished) yield break;
+            void Place(int pad, int slot)
+            {
+                input.Rescue.Drag(Map.SpaceRescuePanel.Pad(pad).center, true, false);
+                input.Rescue.Drag(Map.SpaceRescuePanel.Socket(slot).center, false, true);
+            }
+            bool cues = true;
+            if (host)
+            {
+                Place(0, 1);
+                cues = audio.LastPadCue && audio.LastPadCue.name == "PadMiss";
+                Place(1, 1);
+                cues &= audio.LastPadCue && audio.LastPadCue.name == "PadConnect";
+            }
+            yield return new WaitForSeconds(.25f);
+            yield return FacilityStep("rescue-partial", false, null, () => inside.SpaceHealth == 0 && pilot.Immobile);
+            if (finished) yield break;
+            if (host) Place(0, 0);
+            yield return new WaitForSeconds(.4f);
+            yield return FacilityStep("rescue-await-confirm", false, null, () => inside.SpaceHealth == 0 && pilot.Immobile &&
+                (!host || cues && audio.LastPadCue && audio.LastPadCue.name == "PadReady" && input.Rescue is { Ready: true }));
+            if (finished) yield break;
+            yield return FacilityStep("rescue-complete", host, () =>
+            {
+                var button = Map.SpaceRescuePanel.Confirm.center;
+                input.Rescue.Drag(button, true, false);
+                input.Rescue.Drag(button, false, true);
+                return true;
+            },
+                () => Mathf.Abs(inside.SpaceHealth - 30) < .01f && !pilot.Immobile &&
+                    !pilot.transform.Find("Space emergency marker") && outside.SpaceHealth == hostHealth &&
+                    (!host || input.Rescue is { Stable: true }));
+            if (finished) yield break;
+            yield return FacilityStep("monitor-exit", host, () =>
+            {
+                var button = Map.SpaceRescuePanel.Confirm.center;
+                input.Rescue.Drag(button, true, false);
+                input.Rescue.Drag(button, false, true);
+                return true;
+            }, () => !host || input.Rescue == null);
+        }
+
+        private IEnumerator LobbyProbe(bool space)
         {
             bool host = report.role == "host";
             var lobby = FindFirstObjectByType<UI.LobbyController>();
@@ -302,13 +649,21 @@ namespace NatureCalls.Network
             yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.Meeting);
             // Second preparation: every player readies at their own mirror, which unlocks the map door.
             room.SetMeetingReady(true);
-            yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.MapDoorUnlocked);
             if (host)
             {
-                var prisonMap = Enumerable.Range(0, room.Maps.Count).Single(i => room.Maps[i].Rules.Prison);
-                room.ChooseMap(prisonMap);
+                // Clients may receive the selection in the same network tick as the unlock.
+                yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.MapDoorUnlocked);
+                int index = Enumerable.Range(0, room.Maps.Count).Single(i =>
+                    space ? room.Maps[i].Rules.Space : room.Maps[i].Rules.Prison);
+                if (space) room.Maps[index].RoundSeconds = 78;
+                room.ChooseMap(index);
                 yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.MapSelected);
                 room.ConfirmMap();
+            }
+            if (space)
+            {
+                yield return SpaceProbe(room, host);
+                yield break;
             }
             yield return new WaitUntil(() => Map.Prison.Current && Map.Prison.Current.Total == 2 &&
                 Map.Prison.Current.State.Result == Core.Escape.Playing);

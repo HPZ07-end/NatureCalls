@@ -11,6 +11,11 @@ namespace NatureCalls.Input
 {
     public sealed partial class PlayerInput
     {
+        private int vacuumFrame = -1;
+        internal bool UsingVacuum => vacuumFrame == Time.frameCount;
+        private int thrustFrame = -1;
+        internal bool Thrusting => thrustFrame == Time.frameCount;
+
         private sealed class BodyController
         {
             private readonly PlayerInput owner;
@@ -18,10 +23,11 @@ namespace NatureCalls.Input
 
             internal void TickFlight(Intent intent, bool accept, bool wasCaptured)
             {
+                owner.RescueTarget = null;
                 var flight = owner.GetComponent<SpaceHandrailFlight>();
                 var delta = owner.CaptureMouse && !wasCaptured ? Vector2.zero : intent.Look;
                 if (!accept) owner.CancelInput();
-                if (owner.SpacePractice.Incapacitated)
+                if (owner.GetComponent<SpacePracticeNeeds>()?.Incapacitated == true)
                 {
                     owner.Focus = null; owner.FocusPrompt = "";
                     owner.TickHeldInteraction(null, false, 0f);
@@ -30,6 +36,8 @@ namespace NatureCalls.Input
                 }
                 if (flight != null && (flight.Holding || flight.Flying))
                 {
+                    if (MapRules.Current.Space)
+                        owner.FocusPrompt = flight.Holding ? "按住空格蓄力，松开发射 · E 松手" : "";
                     if (accept && flight.Holding)
                     {
                         owner.movement.Look(delta);
@@ -44,14 +52,38 @@ namespace NatureCalls.Input
                 {
                     owner.movement.Look(delta);
                     owner.RefreshFocus();
-                    if (intent.Toilet) owner.SpacePractice.Relieve(false);
-                    if (intent.Urinate) owner.SpacePractice.Relieve(true);
-                    owner.interactionController.Tick(intent);
+                    if (intent.HoldUse && owner.HeldItem is SpaceVacuum) owner.vacuumFrame = Time.frameCount;
+                    if (owner.SpacePractice != null)
+                    {
+                        if (intent.Toilet) owner.SpacePractice.Relieve(false);
+                        if (intent.Urinate) owner.SpacePractice.Relieve(true);
+                        owner.interactionController.Tick(intent);
+                    }
+                    else
+                    {
+                        if (intent.Toilet || intent.Urinate)
+                        {
+                            var sync = owner.GetComponent<NeedsSync>();
+                            if (intent.Toilet) sync.RequestSpaceRelief(false);
+                            if (intent.Urinate) sync.RequestSpaceRelief(true);
+                        }
+                        var tools = owner.GetComponent<ItemSync>();
+                        var wall = owner.Focus as SpaceWallRepair;
+                        tools.RequestSpaceRepair(wall, intent.Interact, intent.HoldInteraction);
+                        if (intent.Interact && !wall) owner.TryInteract();
+                        if (owner.Rescue != null) return;
+                        if (intent.HoldUse && owner.HeldItem is SpaceVacuum) tools.UseSpaceVacuum();
+                        if (intent.Throw || owner.spaceThrowItem != null) owner.TickSpaceThrow(intent);
+                    }
                     if (intent.Interact && owner.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
                 }
                 if (owner.Phase == Stage.Cleaning) owner.ContinueCleaning(accept && intent.HoldUse, Time.deltaTime);
                 float vertical = (intent.Ascend ? 1f : 0f) - (intent.Descend ? 1f : 0f);
+                var before = owner.movement.transform.position;
                 owner.movement.MoveZeroGravity(accept ? intent.Move : Vector2.zero, accept ? vertical : 0f, Time.deltaTime);
+                if (accept && (intent.Move.sqrMagnitude > .001f || vertical != 0) &&
+                    (owner.movement.transform.position - before).sqrMagnitude > .00000001f)
+                    owner.thrustFrame = Time.frameCount;
             }
 
             internal bool Tick(Intent intent, Vector2 delta)

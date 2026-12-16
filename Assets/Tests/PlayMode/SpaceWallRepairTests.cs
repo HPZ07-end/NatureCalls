@@ -56,6 +56,9 @@ namespace NatureCalls.Tests
             var tick = typeof(PlayerInput).GetMethod("TickHeldInteraction", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             tick.Invoke(input, new object[] { repair, true, 1f });
             Assert.That(repair.Preview.Broken.activeInHierarchy, Is.True, "partial hold does not complete");
+            yield return null;
+            Assert.IsTrue(round.GetComponent<SpaceEventEffects>().HammerSparks);
+            Assert.AreEqual(1, round.GetComponent<SpaceAudio>().StrikeCount);
             tick.Invoke(input, new object[] { repair, false, 0f });
             tick.Invoke(input, new object[] { repair, true, 2.1f });
             Assert.That(repair.Preview.Broken.activeInHierarchy, Is.True, "releasing resets progress");
