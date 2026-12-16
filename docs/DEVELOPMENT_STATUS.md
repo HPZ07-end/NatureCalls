@@ -94,7 +94,7 @@ Windows Unity 6000.3.26f1，基线 ea85f5b。Artifacts/clay-import.log 记录 12
 
 ## 2026-12-14 三体型低面数角色模型
 
-Blender 4.5 美术源文件位于 [ArtSource/CharacterStudies](../ArtSource/CharacterStudies)，按 Swift、Balanced、Tall 分为三个可编辑集合，每套 3,144 个三角面。建模展示高度为 1.64、2.00 和 2.30 米。手与手臂、脚与腿分别使用连续的低面数网格，已查看肩、肘、膝和踝的正面、侧面及后侧预览。模型为静态分件，骨骼、蒙皮与 Unity 导入留待后续。生成脚本为 `scripts/blender/character_studies.py`，顺序传入源文件和预览输出目录。Semantic-Diff: none
+Blender 4.5 美术源文件位于 `ArtSource/CharacterStudies`（未纳入本仓库），按 Swift、Balanced、Tall 分为三个可编辑集合，每套 3,144 个三角面。建模展示高度为 1.64、2.00 和 2.30 米。手与手臂、脚与腿分别使用连续的低面数网格，已查看肩、肘、膝和踝的正面、侧面及后侧预览。模型为静态分件，骨骼、蒙皮与 Unity 导入留待后续。生成脚本为 `scripts/blender/character_studies.py`，顺序传入源文件和预览输出目录。Semantic-Diff: none
 
 ## 2026-12-14 E 三体型对照
 
