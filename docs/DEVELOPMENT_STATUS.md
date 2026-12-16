@@ -1,3 +1,17 @@
+## 2026-12-17 Palace 观展人清理与五项随机任务 HUD（分支 feat/palace-tasks）
+
+删除 Palace 观展人：移除 `Assets/Modules/Watch/Observer.cs`、`ObserverEye` 材质/着色器、`PalaceRound` 观察者调度/怀疑值/巨眼透明度/访问计数、`PalaceRoundView` 巨眼与左上角旧状态条、`InteractionAudio` 观展人/低语音效。`PalaceRound` 共享条目缩减为 4 项（Phase、Elapsed、Collapse、FailureReason），保留十分钟计时、维修磨损与崩坏失败。移除 `PalaceTaskBoard` 及场景旧任务板。
+
+任务系统改为每位玩家每局随机五项（不放回、可注入种子），`PalaceTaskAssignment` 以 `PlayerId` 归属；`PalaceTaskManager` 同时追踪五项并按原 `Conditions` 自动验收，完成事件每项一次；`PalaceTaskView` 改为左上角五项任务栏（手写字体、空心复选框、打勾与从左到右划线动画，Runtime 持久化且动画只播放一次）。未接入多人联机同步。
+
+验证：`palace-tasks` 生成通过；`PalaceTask` 过滤 PlayMode 44/44、`Palace` 过滤 90/90、EditMode 130/130 通过。PlayMode 全量 296/299 通过、0 失败、3 忽略（`Artifacts/20261216T171825Z-52f91f-test-playmode`）。说明见 `PALACE_TASK_IMPLEMENTATION_REPORT.md` 顶部改造章节。Semantic-Diff: changed（移除 Palace Observer/Suspicion 相关实现并改为每玩家五项任务；未改 Glossary，历史文档待同步）。
+
+## 2026-12-17 白金汉宫 37 项侍从任务（分支 feat/palace-tasks）
+
+从远程最新 `origin/dev` `58df93f` 创建分支 `feat/palace-tasks`。在 Palace 场景新增可复用任务配置、状态对象、物品工具、可搬运物体、任务板与任务 HUD，按用户提供的《白金汉宫侍从任务系统设计与实现规格.md》实现 BA-01～BA-10、KI-01～KI-07、DI-01～DI-07、BE-01～BE-06、HA-01～HA-07 共 37 项，按最终物品状态组合验收，不含奖励、Bonus、积分或结算。
+
+PalaceTaskTests 39/39（37 项各覆盖正常完成、未完成、错误操作、重置、重复触发，另含定义绑定与 BA-01 现有输入链路）、Palace 回归过滤 87/87、EditMode 130/130 通过。PlayMode 全量 293/296 通过、0 失败、3 忽略（`Artifacts/20261216T163722Z-aa22bb-test-playmode`）。详细记录见 `PALACE_TASK_IMPLEMENTATION_REPORT.md`。未接入多人任务状态同步，未做真人 37 项完整手部操作与正式美术验收。Semantic-Diff: changed（新增任务语义与 Palace 场景任务站点；未改 Glossary）。
+
 ## 2026-12-17 太空联机整合（[#72](https://github.com/HPZ07-end/NatureCalls/pull/72)）
 
 基线为 dev def0bf0、main e43122a、太空分支 e11e2e0。应弈劼已审阅并批准太空合作规则，冲突按 dev 大厅处理。沿用 Space 规则资源的 GUID 和「太空」中文名，注册入口统一为 SpaceLobbyIntegration.Register。全员会合准备后手动选图并长按门把手确认，随机池跳过太空。正式联机 600 秒，离线保留练习模式。

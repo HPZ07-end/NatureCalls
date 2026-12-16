@@ -1146,15 +1146,6 @@ namespace NatureCalls.Tests
         {
             Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));Assert.That(round.Remaining,Is.InRange(598,600));
             Assert.That(Match.Mode,Is.EqualTo(MatchMode.Offline));Assert.That(Match.OfflineRemaining,Is.InRange(598,600));
-            Assert.That(round.PlannedVisits,Is.GreaterThan(10));
-            float lastEnd=0;
-            for(int i=0;i<round.PlannedVisits;i++)
-            {
-                Assert.That(round.ObserverStarts[i]-lastEnd,Is.InRange(25,40));
-                Assert.That(round.ObserverDurations[i],Is.InRange(6,10));
-                lastEnd=round.ObserverStarts[i]+round.ObserverDurations[i];
-            }
-            Assert.That(round.ObserverStarts.Distinct().Count(),Is.EqualTo(round.PlannedVisits));
             Assert.That(MatchContext.Versus, Is.False);
             var bodyHud = Object.FindFirstObjectByType<VersusHud>();
             Assert.That(bodyHud, Is.Not.Null);
@@ -1169,7 +1160,7 @@ namespace NatureCalls.Tests
             Assert.That(Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).All(p=>p.State==RepairState.Normal),Is.True);
             round.Advance(570);yield return null;
             Assert.That(Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).All(p=>p.State==RepairState.Broken),Is.True);
-            Assert.That(round.VisitsStarted,Is.EqualTo(round.ObserverStarts.Count(t=>t<=round.Elapsed)));Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));
+            Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));
             Assert.That(MatchDirector.EventSerial,Is.Zero,"Old random events are not part of Palace.");
             Assert.That(round.Collapse,Is.Zero,"A maintenance fault is not a player-created mess.");
             var view=Object.FindFirstObjectByType<PalaceRoundView>();Assert.That(view.PlayerMarkers,Is.EqualTo(1));Assert.That(view.FaultMarkers,Is.GreaterThan(0));Capture("map-faults");
@@ -1179,9 +1170,6 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator RepairedFixturesFailFromCountAndFrequencyInsteadOfAnotherTimer()
         {
-            // This test jumps the clock after teleporting to a repair point. Keep observer
-            // movement out of the wear test; it has its own dedicated regression below.
-            round.SuspicionPerMeter = 0;
             var point=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(p=>p.AffectedSink!=null);
             if(point.Plumbing!=null)point.Plumbing.ValveOpen=false;
             Assert.That(point.Break(),Is.True);var wrench=Object.FindFirstObjectByType<Wrench>();wrench.Take(player);
@@ -1194,27 +1182,14 @@ namespace NatureCalls.Tests
             Assert.That(point.State,Is.EqualTo(RepairState.Broken));Assert.That(count,Is.LessThanOrEqualTo(round.WearLimit));yield return null;
         }
         [UnityTest]
-        public IEnumerator GiantEyeFadesInMovementRaisesSuspicionAndFailureStopsActions()
-        {
-            round.Advance(round.ObserverStarts[0]+1-round.Elapsed);Assert.That(round.EyeAlpha,Is.InRange(.1f,.9f));
-            round.Advance(1);Assert.That(round.EyeAlpha,Is.EqualTo(1));Assert.That(round.Suspicion,Is.Zero);
-            player.Look(new Vector2(80,0));round.Advance(.1f);Assert.That(round.Suspicion,Is.Zero,"Looking without travelling does not raise suspicion.");
-            var eye=round.transform.Cast<Transform>().First(t=>t.name=="Observer eye");
-            Place(new Vector3(eye.position.x,.04f,eye.position.z-2),eye.position);yield return null;yield return null;Capture("observer-eye");
-            float before=round.Suspicion;player.Move(Vector2.up,.05f);round.Advance(.05f);Assert.That(round.Suspicion,Is.GreaterThan(before),"Actual XZ movement is observed by the authoritative round.");
-            round.RecordTravel(.5f);Assert.That(round.Suspicion,Is.GreaterThan(0));round.RecordTravel(1000);yield return null;
-            Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Failed));Assert.That(round.FailureReason,Is.EqualTo(1));
-            Assert.That(Object.FindFirstObjectByType<PalaceRoundView>().ResultVisible,Is.True);Assert.That(player.GetComponent<PlayerInput>().TryInteract(),Is.False);Capture("suspicion-failure");
-        }
-        [UnityTest]
         public IEnumerator PlayerMessRaisesCollapseAndClientsCannotSimulateTheRound()
         {
             world.AddMess(Core.MessKind.Puddle,player.transform.position,-1,player);Assert.That(round.Collapse,Is.GreaterThan(0));
-            float clock=round.Elapsed,collapse=round.Collapse;round.SetAuthority(false);round.RecordMess();round.RecordTravel(1000);round.Advance(1000);
+            float clock=round.Elapsed,collapse=round.Collapse;round.SetAuthority(false);round.RecordMess();round.Advance(1000);
             Assert.That(round.Elapsed,Is.EqualTo(clock));Assert.That(round.Collapse,Is.EqualTo(collapse));
-            round.ApplyShared(2,new SharedFacilityValue(1234));Assert.That(round.Suspicion,Is.EqualTo(12.34f).Within(.001f));
+            round.ApplyShared(2,new SharedFacilityValue(1234));Assert.That(round.Collapse,Is.EqualTo(12.34f).Within(.001f));
             round.SetAuthority(true);for(int i=0;i<30;i++)round.RecordMess();yield return null;
-            Assert.That(round.Collapse,Is.EqualTo(100));Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Failed));Assert.That(round.FailureReason,Is.EqualTo(2));Capture("collapse-failure");
+            Assert.That(round.Collapse,Is.EqualTo(100));Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Failed));Assert.That(round.FailureReason,Is.EqualTo(1));Capture("collapse-failure");
         }
         private void Capture(string name)
         {
