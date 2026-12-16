@@ -24,7 +24,7 @@ namespace NatureCalls.UI
             var stool = DressingRoomStool.CarriedBy(player);
             var prompt = stool == null ? focus : "F  放下凳子";
             Label.text = string.IsNullOrEmpty(prompt)
-                ? toilets != null && toilets.Inside ? "近距离看向马桶，选择联机方式 · 返回门按 E" : "WASD 移动 · 鼠标观察 · 对准物体按 E\n镜前换装 · E 搬起凳子 / F 放下 · Space 跳上凳子"
+                ? toilets != null && toilets.Inside ? "近距离看向马桶，选择联机方式 · 返回门按 E" : "W / S 选方向 · A / D 交替迈步 · 鼠标观察\n对准镜子按 E 换装 · 按住鼠标上拖摸领口或头换色"
                 : prompt;
         }
     }

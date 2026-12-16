@@ -54,6 +54,10 @@
 
 # 当前开发状态
 
+## 2026-12-15 换装间镜前换色与地图服装
+
+准备房两面镜子可按住任一鼠标键向上拖动，伸手摸到领口或头后松开，预览下一种颜色。确认保存体型和颜色，取消恢复。宫廷服与太空服按当前肩宽和躯干长度定位，囚服保留体型网格、编号和接缝。沿用 LocalProfile、LobbyRoom 和 AvatarAppearance。详细验证见 [换装记录](mirror-outfits.md)。
+
 ## 2026-12-14 同步 #68 与 dev
 
 `feat/prison-gameplay` 从 `ce43fe4` 同步已包含 #67 的 `origin/dev`（`250e9a2`），`origin/main` 为 `e43122a`。监狱沿用 PrisonHud 管理警戒、越狱进度和结算，VersusHud 只显示身体面板与边缘提示。太空离线练习和 Palace 保留各自的身体面板。同步本身未改动 Glossary，#68 整体仅更新 Prison 实现状态，数值仍待试玩。

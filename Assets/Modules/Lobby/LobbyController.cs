@@ -68,6 +68,27 @@ namespace NatureCalls.UI
             if (RuntimeMode.Dedicated) { EnsureSession(); gameObject.SetActive(false); return; }
             view = GetComponent<LobbyView>();
             outfitText = view.OutfitPanel.GetComponent<FloatingOutfitMenu>();
+            var heading = view.OutfitPanel.transform.Find("ColorHeading")?.GetComponent<Text>();
+            if (heading != null)
+            {
+                heading.text = "衣服颜色  ·  摸领口或头切换";
+                heading.resizeTextForBestFit = true;
+                heading.resizeTextMinSize = 18;
+                heading.resizeTextMaxSize = 24;
+            }
+            var hint = Instantiate(view.OutfitCurrent, view.OutfitPanel.transform);
+            hint.name = "Mirror gesture hint";
+            hint.rectTransform.anchoredPosition += Vector2.up * 31;
+            hint.text = "镜中上拖后松开 · 确认带入地图";
+            hint.fontSize = 19;
+            hint.color = new Color(1,.87f,.62f);
+            hint.raycastTarget = false;
+            foreach (var label in view.OutfitPanel.GetComponentsInChildren<Text>(true))
+            {
+                var outline = label.GetComponent<Outline>() ?? label.gameObject.AddComponent<Outline>();
+                outline.effectColor = new Color(.085f,.135f,.15f,.93f);
+                outline.effectDistance = new Vector2(1.4f,-1.4f);
+            }
             toiletLobby = FindFirstObjectByType<ToiletLobby>();
             view.OutfitOptionTemplate.gameObject.SetActive(false);
             view.MapOptionTemplate.gameObject.SetActive(false);
@@ -156,7 +177,8 @@ namespace NatureCalls.UI
             view.OutfitSwift.GetComponent<OutfitChoice>().SetSelected(outfits.PreviewBodyType == PlayerBodyType.Swift);
             for (int index = 0; index < outfitButtons.Count; index++)
                 outfitButtons[index].GetComponent<OutfitChoice>().SetSelected(index == outfits.PreviewIndex);
-            view.OutfitCurrent.text = $"{BodyTypeName(outfits.PreviewBodyType)} · {outfits.PreviewName}";
+            view.OutfitCurrent.text = $"预览  {BodyTypeName(outfits.PreviewBodyType)} · {outfits.PreviewName}";
+            view.OutfitCurrent.color = Color.Lerp(outfits.Catalog[outfits.PreviewIndex].Color,Color.white,.52f);
         }
 
         private void OnDestroy()
