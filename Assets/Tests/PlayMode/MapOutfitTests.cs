@@ -46,8 +46,8 @@ namespace NatureCalls.Tests
             yield return SceneManager.UnloadSceneAsync(scene);
         }
 
-        [UnityTest] public IEnumerator PalaceColors() => Check("Palace","Court coat");
-        [UnityTest] public IEnumerator SpaceColors() => Check("SpaceMapV2Prototype","Flight suit");
+        [UnityTest] public IEnumerator PalaceColors() => Check("Palace","Palace");
+        [UnityTest] public IEnumerator SpaceColors() => Check("SpaceMapV2Prototype","Space");
         [UnityTest] public IEnumerator PrisonColors() => Check("Prison",null);
 
         private static void AssertTint(Renderer renderer,Color expected)
@@ -82,11 +82,10 @@ namespace NatureCalls.Tests
                     }
                     else
                     {
-                        var coat=player.transform.Find(theme);
-                        Assert.That(coat && coat.gameObject.activeInHierarchy,Is.True,scene);
-                        Assert.That(coat.localScale.x,Is.GreaterThan(.1f));
-                        Assert.That(coat.GetComponentInChildren<Renderer>().gameObject.layer,
-                            Is.EqualTo(appearance.OutfitRenderer.gameObject.layer));
+                        var skin=(SkinnedMeshRenderer)appearance.OutfitRenderer;
+                        Assert.That(skin.sharedMesh.name,Does.StartWith(type+"-"+theme));
+                        Assert.That(skin.sharedMesh.bindposes.Length,Is.EqualTo(skin.bones.Length));
+                        Assert.That(skin.gameObject.activeInHierarchy,Is.True,scene);
                     }
                     if(i==1) Capture(appearance,scene+"-"+type);
                 }

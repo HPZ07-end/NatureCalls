@@ -55,6 +55,10 @@ namespace NatureCalls.Input
         public Item HeldItem => Item.FindCarriedBy(movement);
         public int PaperRemainingUses => HeldItem is PaperRoll roll ? roll.RemainingUses : 0;
         public IInteractable Focus { get; private set; }
+        /// <summary>The long-press target currently being held, or null; the lobby draws its progress bar from this.</summary>
+        public IHoldInteractable HoldTarget => heldInteract;
+        public float HoldProgress => heldInteract == null ? 0 : Mathf.Clamp01(heldInteractSeconds / Mathf.Max(.0001f, heldInteract.HoldSeconds));
+        public bool HoldCompleted => heldInteract != null && heldInteractDone;
         public string FocusPrompt { get; private set; } = "";
         public string FPrompt => MapRules.Current.Palace || MapRules.Current.Full && Unwiped && HeldItem is PaperRoll ? "" : DressingRoomStool.CarriedBy(movement) != null || HeldItem is StepStool ? "F  放下凳子" :
             Unwiped ? (HeldItem is PaperRoll ? "F  擦拭" : "F  用手擦拭") :
@@ -291,7 +295,7 @@ namespace NatureCalls.Input
         public string HandPrompt(bool left)
         {
             var hand = left ? controls.Left : controls.Right;
-            if(hand==carryingHand && HeldItem is PaperRoll heldPaper && (Unwiped || autoWipeLatched))
+            if(hand==carryingHand && HeldItem is PaperRoll heldPaper && (Unwiped || autoWipeLatched) && (hand.Target == null || hand.Target is PaperRoll))
             {
                 if(!Unwiped)return "已擦净 · 松开后恢复放下/投掷";
                 if(IsToileting)return "等待排便结束后按住擦拭";
@@ -309,7 +313,7 @@ namespace NatureCalls.Input
             if (hand.PourPoint.HasValue && trialItem is Bucket bucket) return bucket.WaterLitres >= 1 ? $"短点倒水 · {bucket.WaterLitres:0.0}/3 L" : $"水量不足 · {bucket.WaterLitres:0.0}/3 L · 短点放置";
             if (hand.Rail != null) return "短点扶住";
             if (hand.Target == null) return hand == carryingHand && trialItem != null && trialItem.PickedUpBy == movement
-                ? trialItem is PlaceableItem { FloorOnly: true } ? "短点放置" : "短点放下 · 挥手松开投掷" : posture.IsResting ? GetComponent<FurniturePose>()?.ExitPrompt ?? "短点起身" : "";
+                ? trialItem is PlaceableItem { FloorOnly: true } or StepStool ? "短点放置" : "短点放下 · 挥手松开投掷" : posture.IsResting ? GetComponent<FurniturePose>()?.ExitPrompt ?? "短点起身" : "";
             string prompt = hand.Target.Prompt(Context()).Trim();
             if (prompt.StartsWith("E ")) prompt = prompt.Substring(1).TrimStart();
             if (hand.Target is FurnitureSeat seat && seat.Occupant==movement)return prompt;

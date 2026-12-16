@@ -30,6 +30,9 @@ namespace NatureCalls.Input
         private bool HandlePaper(GaitControls.Hand hand,Button button,PaperRoll paper)
         {
             if(!Unwiped && !autoWipeLatched)return false;
+            // A hand still holding paper can reach for, open and use other things; wiping resumes when it
+            // points at no other target.
+            if(hand.Target!=null && hand.Target is not PaperRoll){CancelWipe();return false;}
             if(!button.Held){CancelWipe();return true;}
             if(!Unwiped || !CanAutoWipe(movement))
             {StopWipeRequest();autoWipeElapsed=0;return true;}

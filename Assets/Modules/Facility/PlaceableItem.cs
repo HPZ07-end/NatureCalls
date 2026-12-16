@@ -13,6 +13,32 @@ namespace NatureCalls.Facility
     {
         public bool FloorOnly;
 
+        public override bool Owns(Transform hit) => base.Owns(hit) ||
+            (TryGetComponent<PalaceShelf>(out var shelf) && shelf.OnShelf && hit == shelf.Pull);
+
+        public override bool CanPickup(Movement player) => base.CanPickup(player) &&
+            (!TryGetComponent<PalaceShelf>(out var shelf) || shelf.Allows(player));
+
+        // A carried table loses its collider. Release the pieces resting on it on the authority only.
+        internal void ReleaseContents()
+        {
+            var shared = Network.Facilities.Current;
+            if (shared != null && !shared.IsServer) return;
+            var table = GetComponent<BoxCollider>().bounds;
+            var top = table.center + Vector3.up * table.extents.y;
+            var area = new Vector3(table.extents.x,.12f,table.extents.z);
+            foreach (var hit in Physics.OverlapBox(top, area, Quaternion.identity,
+                         Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (!hit.TryGetComponent<PlaceableItem>(out var item) || item.FloorOnly ||
+                    item.IsPickedUp || item.Stored || Mathf.Abs(hit.bounds.min.y-table.max.y)>.09f ||
+                    !table.Contains(new Vector3(hit.bounds.center.x,table.center.y,hit.bounds.center.z))) continue;
+                if (hit.attachedRigidbody != null && !hit.attachedRigidbody.isKinematic) continue;
+                item.ApplySharedThrow(item.transform.position,item.transform.rotation,Vector3.zero,true);
+                if (shared != null) shared.TrackFallingItem(item);
+            }
+        }
+
         public bool Place(Movement player)
         {
             if (player == null || PickedUpBy != player) return false;

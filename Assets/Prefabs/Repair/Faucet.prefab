@@ -102,6 +102,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: NatureCalls.Runtime::NatureCalls.Facility.RepairPoint
   Config: {fileID: 11400000, guid: 0233f2cda4cdcb54bb0fe1c89b7e1ff1, type: 2}
+  Plumbing: {fileID: 0}
   HitArea: {fileID: 4987063095509721289}
   InitiallyBroken: 0
   FaultVisual: {fileID: 9071751600986067530}

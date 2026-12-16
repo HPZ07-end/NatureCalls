@@ -34,30 +34,18 @@ namespace NatureCalls.Map
             materials = skin.sharedMaterials;
             block = new MaterialPropertyBlock();
             skin.GetPropertyBlock(block,1);
-            int index = (int)appearance.BodyType;
-            skin.sharedMesh = prison.Meshes[index];
-            coat = new Material(prison.Uniforms[index]);
+            var wardrobe = appearance.ActiveAnimator.transform.parent.GetComponent<MapOutfit>();
+            skin.sharedMesh = wardrobe.Prison;
+            coat = new Material(wardrobe.Fabric);
             var copy = skin.sharedMaterials;
             copy[1] = coat;
             skin.sharedMaterials = copy;
             // Preserve the same catalogue tint block as the lobby and the first-person sleeve mesh.
             skin.SetPropertyBlock(block,1);
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
-            var previous = RenderTexture.active;
-            var rt = RenderTexture.GetTemporary(512,512);
-            Graphics.Blit(coat.mainTexture,rt);
-            RenderTexture.active = rt;
             numbered = new Texture2D(512,512,TextureFormat.RGBA32,true);
-            numbered.ReadPixels(new Rect(0,0,512,512),0,0);
-            RenderTexture.active = previous;
-            RenderTexture.ReleaseTemporary(rt);
-            // Remove the baked orange hue while retaining fabric shading and dark seam values.
-            var pixels = numbered.GetPixels32();
-            for (int i=0;i<pixels.Length;i++)
-            {
-                byte value = (byte)Mathf.Min(255, pixels[i].r * 1.32f);
-                pixels[i] = new Color32(value,value,value,pixels[i].a);
-            }
+            var pixels = new Color32[512*512];
+            System.Array.Fill(pixels, new Color32(255,255,255,255));
             numbered.SetPixels32(pixels);
             string[] glyphs = {"010110010010111","111001111100111","111001111001111","101101111001001","000000111000000"};
             int col = 147;

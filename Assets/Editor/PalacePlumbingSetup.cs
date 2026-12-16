@@ -84,7 +84,8 @@ namespace NatureCalls.Editor
             b.Tap=tapObject.AddComponent<FixtureSwitch>();b.Tap.Shape=tapObject.GetComponent<Collider>();b.Tap.Label="浴缸水龙头";
             b.InletRepair=Fault(b,"Inlet",5,RepairToolKind.Wrench);FixturePorts(b,bath.position+new Vector3(.5f,.45f,.5f));
             Passage(system);
-            PalaceMaintenanceGeometry.Prune(root);AssetDatabase.SaveAssets();EditorSceneManager.SaveScene(scene);Preview(system);SurfacePreview("corridor-floor",new Vector3(9.65f,3.25f,22.3f),new Vector3(9,1.9f,26.4f));SurfacePreview("toilet-panel",new Vector3(6.7f,2.9f,26.2f),new Vector3(7.95f,2.15f,26.2f));Automation.Validate();Debug.Log("PALACE_PLUMBING_OK");
+            // Preserve existing mesh GUIDs, including assets referenced by other scene revisions.
+            AssetDatabase.SaveAssets();EditorSceneManager.SaveScene(scene);Preview(system);SurfacePreview("corridor-floor",new Vector3(9.65f,3.25f,22.3f),new Vector3(9,1.9f,26.4f));SurfacePreview("toilet-panel",new Vector3(6.7f,2.9f,26.2f),new Vector3(7.95f,2.15f,26.2f));Automation.Validate();Debug.Log("PALACE_PLUMBING_OK");
         }
         private static PipeNode Node(Transform root,string name,PipeNode parent,int level,Vector3 pos,float capacity,float rate)
         {

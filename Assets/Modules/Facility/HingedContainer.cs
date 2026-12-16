@@ -45,8 +45,22 @@ namespace NatureCalls.Facility
             if(c.Online)return c.Requests!=null && c.Requests.RequestInteract(this);
             IsOpen=!IsOpen;Map.PalaceRound.Current?.RecordUse(this);return true;
         }
+        private PalaceSpring left, right;
         private void Update()
         {
+            if(Map.MapRules.Current.Palace)
+            {
+                float goal=IsOpen?1:0;
+                if(left.Position==goal && right.Position==goal && left.Velocity==0 && right.Velocity==0) return;
+                for(int i=0;i<Hinges.Length;i++)
+                {
+                    float sign=i==0?-1:1;
+                    float speed=6+LastTouch.Force*4+LastTouch.Side*sign*2;
+                    float amount=i==0?left.Advance(goal,Time.deltaTime,10,speed):right.Advance(goal,Time.deltaTime,10,speed);
+                    Hinges[i].localRotation=Quaternion.Euler(0,OpenAngle*sign*(ReverseOpenDirection?-1:1)*Mathf.Clamp(amount,0,1.02f),0);
+                }
+                return;
+            }
             for(int i=0;i<Hinges.Length;i++)Hinges[i].localRotation=Quaternion.RotateTowards(Hinges[i].localRotation,
                 Quaternion.Euler(0,IsOpen ? (i==0 ? -OpenAngle : OpenAngle) * (ReverseOpenDirection ? -1 : 1) : 0,0),260*Time.deltaTime);
         }

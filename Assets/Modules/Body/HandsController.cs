@@ -18,11 +18,15 @@ namespace NatureCalls.Input
 
             internal void Tick(Intent intent, Vector2 delta)
             {
-                if (Map.MapRules.Current.Clothing && owner.controls.PantsGesture(intent.Left.Held, intent.Right.Held, delta, out int pantsDirection))
+                bool handsBusy = owner.autoWipeLatched || owner.Phase == Stage.Cleaning ||
+                    owner.controls.Left.WaterTarget != null || owner.controls.Right.WaterTarget != null;
+                if (Map.MapRules.Current.Clothing && !handsBusy &&
+                    owner.controls.PantsGesture(intent.Left.Held, intent.Right.Held, delta, out int pantsDirection))
                 {
                     owner.CancelCleaning();
                     owner.waterController.Cancel();
                     owner.CancelWipe();
+                    owner.controls.AbortPress();
                     if (pantsDirection != 0 && !owner.IsToileting)
                     {
                         bool lowered = pantsDirection > 0;
@@ -62,7 +66,7 @@ namespace NatureCalls.Input
                     if (!active) { owner.CancelCleaning(); return; }
                     if (heldHere is Mop)
                     {
-                        bool cleanHeld = hand.Pressed && !hand.Dragged && hand.CleanTarget != null && hand.CleanTarget.CanClean(owner.movement);
+                        bool cleanHeld = hand.Pressed && GaitControls.Steady(hand) && hand.CleanTarget != null && hand.CleanTarget.CanClean(owner.movement);
                         if (owner.Phase == Stage.Cleaning && (owner.cleaning != hand.CleanTarget || !cleanHeld)) owner.CancelCleaning();
                         if (cleanHeld && owner.Phase != Stage.Cleaning) { owner.BeginCleaning(hand.CleanTarget); owner.PlayFacilityReach(); }
                         owner.ContinueCleaning(cleanHeld, Time.deltaTime);
@@ -80,7 +84,8 @@ namespace NatureCalls.Input
                         return;
                     }
                     if (hand.Contact == heldHere || (!tap && throwVelocity == Vector3.zero)) return;
-                    if (heldHere is IPlaceableItem placeable && (throwVelocity == Vector3.zero || heldHere is PlaceableItem { FloorOnly: true }))
+                    bool loose = Map.MapRules.Current.Palace && heldHere is PlaceableItem { FloorOnly: false };
+                    if (!loose && heldHere is IPlaceableItem placeable && (throwVelocity == Vector3.zero || heldHere is PlaceableItem { FloorOnly: true } || heldHere is StepStool))
                     {
                         if (owner.Online) owner.facilities.GetComponent<ItemSync>().RequestPlaceItem(heldHere);
                         else placeable.Place(owner.movement);
@@ -116,7 +121,7 @@ namespace NatureCalls.Input
             {
                 var target = hand.Target;
                 if (target == null || hand.Contact != null) { hand.ContactSeconds = 0; return; }
-                bool touching = hand.Pressed && !hand.Dragged;
+                bool touching = hand.Pressed && GaitControls.Steady(hand);
                 bool activate = tap;
                 if (target is IHoldInteractable hold && !(Map.MapRules.Current.Gait && target is Toilet && owner.HeldItem is Bucket))
                 {
@@ -125,14 +130,18 @@ namespace NatureCalls.Input
                     activate = hand.ContactSeconds >= hold.HoldSeconds;
                 }
                 var heldBefore = owner.HeldItem;
-                if (!activate || !target.Perform(context)) return;
+                if (!activate) return;
+                var touch=MapRules.Current.Palace ? PalaceTouch.Measure(target,hand.SurfacePoint,hand.ApproachSpeed,
+                    Time.unscaledTime-hand.PressedAt) : default;
+                if (!target.Perform(context)) return;
+                if (target is InteractableComponent component) component.LastTouch=touch;
                 hand.Contact = target;
                 owner.PlayFacilityReach();
                 var item = target as Item ?? (heldBefore == null ? owner.HeldItem : null);
                 if (item == null) return;
                 owner.carryingHand = hand;
                 owner.trialItem = item;
-                owner.pickupPendingUntil = Time.unscaledTime + .5f;
+                owner.pickupPendingUntil = Time.unscaledTime + .2f;
                 hand.Target = null;
             }
         }

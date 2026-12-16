@@ -43,6 +43,7 @@ namespace NatureCalls.Editor
                 classification.Label = prop.name;
                 classification.Interactive = new[]{"Door","Bath","Sink","Toilet","Cistern","Sofa","Armchair","Chair","Bench","CoffeeTable","DiningTable","Desk","Worktable","Bed","Cabinet","Wardrobe","Bookcase","StorageRack","Fireplace","Barrel","Crate","Flowers","Mirror","Chandelier","Sconce","Candelabrum"}.Contains(prop.name) || prop.GetComponent<Door>() != null;
                 classification.Damageable = prop.name=="Pilaster" || classification.Interactive && prop.name != "Crate" && !(prop.name=="Flowers" && prop.parent.name=="Bathroom");
+                classification.Interactive |= prop.name is "Teacup" or "Throne" or "Footstool" or "Service" or "Journal" or "Cookware" or "Luggage";
             }
             var faucetPrefab = FaucetPrefab(tap);
             foreach (var prop in props)

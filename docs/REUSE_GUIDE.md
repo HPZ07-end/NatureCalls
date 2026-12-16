@@ -8,7 +8,7 @@
 
 | 选择 | 效果 |
 | --- | --- |
-| BodyControl、GaitDifficulty、OverviewCamera | Gait 交替迈步，难度 1 采用原步态参数。低头俯视可单独控制 |
+| BodyControl、GaitDifficulty、OverviewCamera | Gait 自动交替迈步，难度 1 采用原步态参数。低头俯视可单独控制 |
 | Clothing、Toileting | Full 使用坐姿与自动擦拭，启用衣物后检查脱裤。Simple 使用蹲姿和瞄准 |
 | Plumbing | Network 使用供排水和桶，Legacy 使用原场景 Pipe 的整数规则 |
 | InteractionChoices、InteractionAudio | 多目标选择与动作音效 |
@@ -16,7 +16,7 @@
 | PlayerPush | 默认关闭，监狱开启，难度和体型倍率见 [Prison](PRISON.md) |
 | NeedsRateScale | 生理需求增长倍率，1 为原速 |
 
-W / S 选前进或后退，A / D 交替迈步，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。空格憋尿，左 Shift 憋便。Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳后第二次 C 排便，持纸按住对应鼠标键自动擦拭。其余地图用简易流程，C 蹲下、再按 C 排便，V 瞄准、再按 V 开始小便。对抗地图保留 E 交互、F 使用和 R 投掷。
+WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。空格憋尿，左 Shift 憋便。Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳后第二次 C 排便，持纸按住对应鼠标键自动擦拭。其余地图用简易流程，C 蹲下、再按 C 排便，V 瞄准、再按 V 开始小便。对抗地图保留 E 交互、F 使用和 R 投掷。
 
 ## 场景接线
 

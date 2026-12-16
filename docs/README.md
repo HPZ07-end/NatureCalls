@@ -19,6 +19,7 @@
 | [IMPLEMENTATION](IMPLEMENTATION.md) | 代码与 Unity 资源的实现约束 |
 | [TESTING](TESTING.md) | 本地命令、测试覆盖范围、双客户端与平台验收 |
 | [RELEASES](RELEASES.md) | 版本号、Tag 与发布步骤 |
+| [Lobby 物理流程契约 v1](contracts/lobby-flow-v1.md) | `LOBBY-FLOW-CONTRACT@1.0.0`；大厅流程/状态机、交互与数据契约、文件所有权、占位与测试计划；附[机器可读快照](contracts/lobby-flow-v1.json)和[差距与实现计划](contracts/lobby-flow-v1-gap-plan.md) |
 
 ## 架构与进度
 

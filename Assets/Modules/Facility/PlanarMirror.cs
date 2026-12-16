@@ -27,6 +27,13 @@ namespace NatureCalls.Facility
                 enabled = false;
                 return;
             }
+            EnsureSetup();
+        }
+
+        // Shared by Awake and the editor review, which renders mirrors before Awake ever ran.
+        private void EnsureSetup()
+        {
+            if (runtimeTexture != null) return;
             if (ReflectionCamera == null)
                 ReflectionCamera = GetComponentInChildren<UnityEngine.Camera>(true);
             if (ReflectionCamera == null || ReflectionCamera.targetTexture == null) return;
@@ -112,6 +119,17 @@ namespace NatureCalls.Facility
             if (!RenderPipeline.SupportsRenderRequest(ReflectionCamera, request)) return false;
             RenderPipeline.SubmitRenderRequest(ReflectionCamera, request);
             return true;
+        }
+
+        /// <summary>Renders the reflection for an arbitrary viewer; also usable before Awake ran (editor review).</summary>
+        public bool RenderInView(UnityEngine.Camera viewer)
+        {
+            if (viewer == null) return false;
+            EnsureSetup();
+            var previousViewer = ViewerCamera;
+            ViewerCamera = viewer;
+            try { return RenderReflection(); }
+            finally { ViewerCamera = previousViewer; }
         }
 
         private void OnDestroy()
