@@ -60,6 +60,28 @@ namespace NatureCalls.Tests
 
         private static string[] Ids(PalaceTaskAssignment assignment) => assignment.Tasks.Select(task => task.Definition.TaskId).ToArray();
 
+        [UnityTest]
+        public IEnumerator ClientStartsTasksOnceWhenSharedRoundBegins()
+        {
+            var round = PalaceRound.Current;
+            round.SetAuthority(false);
+            round.ApplyShared(0, new SharedFacilityValue((ushort)PalaceRoundPhase.Waiting));
+            var previous = manager.LocalAssignment;
+            var playing = new SharedFacilityValue((ushort)PalaceRoundPhase.Playing);
+            round.ApplyShared(0, playing);
+            yield return null;
+            var current = manager.LocalAssignment;
+            Assert.That(current, Is.Not.Null.And.Not.SameAs(previous));
+            Assert.That(current.Owner, Is.SameAs(player));
+            Assert.That(Ids(current).Distinct().Count(), Is.EqualTo(5));
+            round.ApplyShared(0, playing);
+            round.ApplyShared(1, new SharedFacilityValue(100));
+            yield return null;
+            Assert.That(manager.LocalAssignment, Is.SameAs(current));
+            var view = UnityEngine.Object.FindFirstObjectByType<PalaceTaskView>();
+            CollectionAssert.AreEqual(Ids(current), view.Rows.Select(row => row.TaskId));
+        }
+
         private void PlaceNear(Component target)
         {
             var station = target.GetComponentInParent<PalaceTaskStation>();

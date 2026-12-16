@@ -20,7 +20,7 @@
 
 1. Playground.Awake 绑定场景。未登记路径使用 Default，准备房由目录单独引用。测试可临时替换 MapRules.Current 并在结束时还原。FixtureSetup 在共享索引生成前安装缺失的通用能力，优先使用地图已布置的网络。
 2. PlayerInput 只在本地拥有者启用。InputReader 读取设备产生 Intent，BodyController 与 HandsController 处理脚和手，InteractionController、WaterController、ToiletingController 处理动作。CameraController 在简易如厕时保留近景瞄准。Gait 的步幅与平衡使用同一组左右脚事件。
-3. Match 选择 IRoundRules。VersusRules 负责揭晓、干净值与到时胜负。PalaceRules 驱动场景中的 PalaceRound，后者保存磨损、怀疑、崩坏和结果，Observer 计算观察窗口。PrisonRules 通过 PrisonState 结算点名与逃出结果，PrisonSync 传递玩家请求，ProgressPoint 保存可接力的敲击次数。Round 设为 None 时不启动计时。LobbyRoom 负责联网出生、服务器时钟、发布结果和回房。Hud.Register 接受动态创建的元素和已绑定到 Prefab 的显示条件，场景退出时清理绑定。
+3. Match 选择 IRoundRules。VersusRules 负责揭晓、干净值与到时胜负。PalaceRules 驱动场景中的 PalaceRound，后者保存磨损、崩坏和结果。PalaceTaskManager 在各端按本局开始信号分配五项本地任务。PrisonRules 通过 PrisonState 结算点名与逃出结果，PrisonSync 传递玩家请求，ProgressPoint 保存可接力的敲击次数。Round 设为 None 时不启动计时。LobbyRoom 负责联网出生、服务器时钟、发布结果和回房。Hud.Register 接受动态创建的元素和已绑定到 Prefab 的显示条件，场景退出时清理绑定。
 4. PlumbingNetwork 是管段计算入口。PipeNode 将网络接到场景，旧 Pipe 用单段适配旧地图的整数堵塞与倒灌。RepairPoint 接受计时维修或有序工位，Map2Repair 只接提示与动画。兼容边界和删除阶段见[名称对照](design/module-architecture.md#名称对照)。
 
 ## 模块的共享状态与请求

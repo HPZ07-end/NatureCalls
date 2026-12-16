@@ -23,7 +23,7 @@
 | 客房、次卧 | 6.6 m |
 | 走廊、卫浴、后勤 | 5.4 m |
 
-舞厅、音乐室、小礼拜堂和中央会客厅使用 FanDome，其他区域用 CovedVault 从墙面弧形过渡至顶心。Ceiling 为顶部封板，Vault 下的拱面网格承担曲面碰撞。PalaceTests 从地面分别向顶心和边缘发射射线，检查 33 个区域的实际高差。观展人眼睛相对起拱处定位。灯具延长吊杆，维修点沿用原始安装高度。
+舞厅、音乐室、小礼拜堂和中央会客厅使用 FanDome，其他区域用 CovedVault 从墙面弧形过渡至顶心。Ceiling 为顶部封板，Vault 下的拱面网格承担曲面碰撞。PalaceTests 从地面分别向顶心和边缘发射射线，检查 33 个区域的实际高差。灯具延长吊杆，维修点沿用原始安装高度。
 
 Blender 的 palace_vault.py 生成两种拱顶、人物和风景浮雕、王冠门饰、窗幔及吊灯垂饰。PalaceClay.cs 生成可平铺的软陶底色、微表面法线、木地板、石材和花毯图案。墙面分区用酒红、象牙色、蓝灰与灰绿。截图位于 Artifacts/PalacePreview，建议先看 ballroom、state-dining、royal-suite 和 dome。
 

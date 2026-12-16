@@ -144,7 +144,14 @@ namespace NatureCalls.Map
         {
             switch (index)
             {
-                case 0: Phase = (PalaceRoundPhase)value.State; break;
+                case 0:
+                    var previous = Phase;
+                    Phase = (PalaceRoundPhase)value.State;
+                    // Clients receive the start here, not through the authority's BeginRound.
+                    // Facilities replays the whole snapshot whenever any facility changes.
+                    if (!IsAuthority && previous == PalaceRoundPhase.Waiting && Phase == PalaceRoundPhase.Playing)
+                        PalaceTaskManager.Current?.BeginNewRound();
+                    break;
                 case 1: Elapsed = value.State / 10f; break;
                 case 2: Collapse = value.State / 100f; break;
                 case 3: FailureReason = value.State; break;

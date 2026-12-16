@@ -4,7 +4,7 @@
 
 ## 实施状态
 
-A1 已由 MapCatalog 加载 MapRules。A3 按物品、设施、如厕、用水、步态、清洁拆分请求。A5 每帧读取 Intent。A7 归 Body/Camera，A10 通过 Hud 注册，A12 在 Diagnostics。B1–B12 已按职责归档，B13 只提取观察者的时间安排和开眼强度。地图保留检查、怀疑值和结算。具体接入见[架构](../ARCHITECTURE.md)与[复用指南](../REUSE_GUIDE.md)。
+A1 已由 MapCatalog 加载 MapRules。A3 按物品、设施、如厕、用水、步态、清洁拆分请求。A5 每帧读取 Intent。A7 归 Body/Camera，A10 通过 Hud 注册，A12 在 Diagnostics。B1–B12 已按职责归档，原 B13 观察者已由 #73 移除。Palace 保留崩坏值和结算，任务由 PalaceTaskManager 负责。具体接入见[架构](../ARCHITECTURE.md)与[复用指南](../REUSE_GUIDE.md)。
 
 已批准 PC-1 和 PC-6 的范围见 Glossary。所有地图启用 Gait 与 OverviewCamera。Map3、Palace、Prison 启用 Clothing、Full，Palace 与 Prison 使用 Network。Palace 对局、多选和音效仍为 Palace 专属。PC-4 已按用户授权实现，见 [监狱](../PRISON.md)。
 

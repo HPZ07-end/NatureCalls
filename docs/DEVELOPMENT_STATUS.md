@@ -1,10 +1,16 @@
+## 2026-12-17 Palace 普通客户端任务初始化（#73）
+
+基线 dev 58df93f、main e43122a、PR 10ae6d6。普通客户端收到首个开局阶段切换时调用 PalaceTaskManager.BeginNewRound。重复设施状态不会重抽，各端只记录自己的任务。保留新版四项 PalaceRound 布局，要求同版客户端与服务器。
+
+macOS Palace PlayMode 91/91、脚本单测 48/48、仓库检查通过。双进程 LAN 在两端核对玩家归属、五项任务和重复同步后的 UI 行内容，见 Artifacts/20261216T181203Z-0d6273-multiplayer。未部署或验证课程专服。Semantic-Diff: changed（沿用 #73 已批准的 PalaceTask 与 PalaceRound 规则）。
+
 ## 2026-12-17 Palace 观展人清理与五项随机任务 HUD（分支 feat/palace-tasks）
 
 删除 Palace 观展人：移除 `Assets/Modules/Watch/Observer.cs`、`ObserverEye` 材质/着色器、`PalaceRound` 观察者调度/怀疑值/巨眼透明度/访问计数、`PalaceRoundView` 巨眼与左上角旧状态条、`InteractionAudio` 观展人/低语音效。`PalaceRound` 共享条目缩减为 4 项（Phase、Elapsed、Collapse、FailureReason），保留十分钟计时、维修磨损与崩坏失败。移除 `PalaceTaskBoard` 及场景旧任务板。
 
 任务系统改为每位玩家每局随机五项（不放回、可注入种子），`PalaceTaskAssignment` 以 `PlayerId` 归属；`PalaceTaskManager` 同时追踪五项并按原 `Conditions` 自动验收，完成事件每项一次；`PalaceTaskView` 改为左上角五项任务栏（手写字体、空心复选框、打勾与从左到右划线动画，Runtime 持久化且动画只播放一次）。未接入多人联机同步。
 
-验证：`palace-tasks` 生成通过；`PalaceTask` 过滤 PlayMode 44/44、`Palace` 过滤 90/90、EditMode 130/130 通过。PlayMode 全量 296/299 通过、0 失败、3 忽略（`Artifacts/20261216T171825Z-52f91f-test-playmode`）。说明见 `PALACE_TASK_IMPLEMENTATION_REPORT.md` 顶部改造章节。Semantic-Diff: changed（移除 Palace Observer/Suspicion 相关实现并改为每玩家五项任务；未改 Glossary，历史文档待同步）。
+验证：`palace-tasks` 生成通过；`PalaceTask` 过滤 PlayMode 44/44、`Palace` 过滤 90/90、EditMode 130/130 通过。PlayMode 全量 296/299 通过、0 失败、3 忽略（`Artifacts/20261216T171825Z-52f91f-test-playmode`）。说明见 `PALACE_TASK_IMPLEMENTATION_REPORT.md` 顶部改造章节。Semantic-Diff: changed（移除 Palace Observer/Suspicion 相关实现并改为每玩家五项任务，集成时已同步 Glossary 及运行文档）。
 
 ## 2026-12-17 白金汉宫 37 项侍从任务（分支 feat/palace-tasks）
 

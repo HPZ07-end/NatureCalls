@@ -27,6 +27,7 @@ namespace NatureCalls.Network
                 remoteRotated, remoteSquatted, remoteStoodAgain, remoteVisible, distinctSpawns, cleanup;
             public bool hostFacilities, clientFacilities;
             public int alert, wall, rubble;
+            public string[] palaceTasks;
         }
         private string reportPath;
         private Report report;
@@ -50,10 +51,11 @@ namespace NatureCalls.Network
         private IEnumerator Start()
         {
             yield return null;
-            bool space = Environment.GetCommandLineArgs().Contains("-space-probe");
-            if (space || Environment.GetCommandLineArgs().Contains("-prison-probe"))
+            var args = Environment.GetCommandLineArgs();
+            if (args.Contains("-space-probe") || args.Contains("-prison-probe") || args.Contains("-palace-probe"))
             {
-                yield return LobbyProbe(space);
+                yield return LobbyProbe(args.Contains("-space-probe") ? Map.RoundMode.Space :
+                    args.Contains("-palace-probe") ? Map.RoundMode.Palace : Map.RoundMode.Prison);
                 yield break;
             }
             // The build opens on the DressingRoom; the probe exercises direct play on the Playground map.
@@ -624,7 +626,32 @@ namespace NatureCalls.Network
             }, () => !host || input.Rescue == null);
         }
 
-        private IEnumerator LobbyProbe(bool space)
+        private IEnumerator PalaceProbe(bool host)
+        {
+            yield return new WaitUntil(() => Map.PalaceRound.Current &&
+                Map.PalaceRound.Current.Phase == Map.PalaceRoundPhase.Playing &&
+                FindObjectsByType<Avatar>(FindObjectsSortMode.None).Count(a => a.IsSpawned) == 2);
+            report.twoPlayers = true;
+            var round = Map.PalaceRound.Current;
+            var view = FindFirstObjectByType<Tasks.PalaceTaskView>();
+            yield return FacilityStep("palace-tasks", false, null, () =>
+                view && view.HasAssignment && view.RowCount == Tasks.PalaceTaskManager.TasksPerPlayer);
+            if (finished) yield break;
+            var assignment = view.Manager.LocalAssignment;
+            report.palaceTasks = view.Rows.Select(row => row.TaskId).ToArray();
+            report.ownership = assignment.Owner && assignment.Owner.Controlled && round.IsAuthority == host;
+            var elapsed = round.Elapsed;
+            yield return FacilityStep("palace-stable", false, null, () =>
+                report.ownership && round.Elapsed > elapsed + 1 && view.Manager.LocalAssignment == assignment &&
+                report.palaceTasks.Distinct().Count() == Tasks.PalaceTaskManager.TasksPerPlayer &&
+                report.palaceTasks.SequenceEqual(assignment.Tasks.Select(task => task.Definition.TaskId)) &&
+                report.palaceTasks.SequenceEqual(view.Rows.Select(row => row.TaskId)));
+            if (finished) yield break;
+            if (host) yield return new WaitForSeconds(.5f);
+            Finish(null);
+        }
+
+        private IEnumerator LobbyProbe(Map.RoundMode mode)
         {
             bool host = report.role == "host";
             var lobby = FindFirstObjectByType<UI.LobbyController>();
@@ -654,13 +681,18 @@ namespace NatureCalls.Network
                 // Clients may receive the selection in the same network tick as the unlock.
                 yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.MapDoorUnlocked);
                 int index = Enumerable.Range(0, room.Maps.Count).Single(i =>
-                    space ? room.Maps[i].Rules.Space : room.Maps[i].Rules.Prison);
-                if (space) room.Maps[index].RoundSeconds = 78;
+                    room.Maps[i].Rules.Round == mode);
+                if (mode == Map.RoundMode.Space) room.Maps[index].RoundSeconds = 78;
                 room.ChooseMap(index);
                 yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.MapSelected);
                 room.ConfirmMap();
             }
-            if (space)
+            if (mode == Map.RoundMode.Palace)
+            {
+                yield return PalaceProbe(host);
+                yield break;
+            }
+            if (mode == Map.RoundMode.Space)
             {
                 yield return SpaceProbe(room, host);
                 yield break;
