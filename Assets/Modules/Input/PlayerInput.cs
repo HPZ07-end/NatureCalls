@@ -88,6 +88,9 @@ namespace NatureCalls.Input
         private Vector3 initialLanding;
         private float requested = -1, cleanElapsed, nextCleanReport;
         private IHoldInteractable heldInteract;
+        public float SpaceRepairProgress => heldInteract is SpaceWallRepair wall && wall.HoldSeconds > 0 ? Mathf.Clamp01(heldInteractSeconds / wall.HoldSeconds) : 0f;
+        public bool SpaceThrowCharging => spaceThrowItem != null && spaceThrowHeld >= .25f;
+        public float SpaceThrowCharge => Mathf.Clamp01((spaceThrowHeld - .25f) / 1.25f);
         private float heldInteractSeconds;
         private bool heldInteractDone;
         private bool urineMode, seatedUrine;
@@ -394,6 +397,7 @@ namespace NatureCalls.Input
         /// <summary>E performs the facility selected by the crosshair (first person) or by proximity (seated, squatting, crawling, aiming).</summary>
         public bool TryInteract()
         {
+            if (SpacePractice != null && SpacePractice.Incapacitated) return false;
             if(NatureCalls.Map.Match.Frozen)return false;
             if (movement.IsTraversing) return false;
             var resting=movement.GetComponent<FurniturePose>();
@@ -464,9 +468,15 @@ namespace NatureCalls.Input
         {
             if (needs != null && needs.Vomiting) return false;
             var carried = Item.FindCarriedBy(movement);
-            if (carried is SpaceRepairItem && SpacePractice != null && !Online)
+            if ((carried is SpaceRepairItem || carried is SpaceAED) && SpacePractice != null && !Online)
             {
-                var released = carried.Drop(movement, movement.ViewOrigin + movement.ViewRotation * Vector3.forward * .65f);
+                var heldVisual = carried.GetComponent<HeldItemVisual>();
+                var position = movement.ViewOrigin + movement.ViewRotation * new Vector3(.3f, -.3f, .65f);
+                var rotation = carried.transform.rotation;
+                if (heldVisual != null && heldVisual.TryGetSpaceDropPose(out var visualPosition, out var visualRotation)) { position = visualPosition; rotation = visualRotation; }
+                if (carried is SpaceRepairItem spaceTool && !spaceTool.CanRestAt(position, rotation)) { SpacePractice.Notify("这里放不下工具，请调整位置"); return false; }
+                carried.transform.rotation = rotation;
+                var released = carried.Drop(movement, position);
                 // Kinematic rest prevents overlap with the player or a wall from ejecting an item
                 // when it is released in zero gravity. Later throws can explicitly re-enable physics.
                 if (released) carried.ApplySharedRest(carried.transform.position, carried.transform.rotation);

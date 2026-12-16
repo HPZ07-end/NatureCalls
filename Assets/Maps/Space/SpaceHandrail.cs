@@ -19,15 +19,6 @@ namespace NatureCalls.Map
             if (state == null) state = context.Player.gameObject.AddComponent<SpaceHandrailFlight>();
             return state.Grab(this);
         }
-        private void OnGUI()
-        {
-            var world = Object.FindFirstObjectByType<Playground>();
-            var player = world != null ? world.OfflinePlayer : null;
-            if (player == null || player.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
-            var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
-            if (input != null && input.Focus == this)
-                GUI.Box(new Rect(Screen.width * .5f - 85, Screen.height * .5f + 35, 170, 28), "按 E 抓握扶手");
-        }
     }
 
     public sealed class SpaceHandrailFlight : MonoBehaviour
@@ -49,6 +40,7 @@ namespace NatureCalls.Map
             return true;
         }
         public void Cancel() { Holding = false; Charge = 0f; }
+        public void Stop() { Holding = false; Flying = false; Charge = 0f; remaining = 0f; }
         public void ChargeFor(float seconds) { if (Holding) Charge = Mathf.Clamp01(Charge + seconds / 1.5f); }
         public void Launch()
         {
@@ -65,14 +57,6 @@ namespace NatureCalls.Map
             var flags = controller.Move(direction * step);
             remaining -= step;
             if (flags != CollisionFlags.None || Vector3.Distance(before, transform.position) < step * .25f || remaining <= .001f) Flying = false;
-        }
-        private void OnGUI()
-        {
-            if (!Holding) return;
-            var rect = new Rect(Screen.width * .5f - 100, Screen.height - 100, 200, 22);
-            GUI.Box(rect, "E 松手   按住空格蓄力");
-            GUI.Box(new Rect(rect.x, rect.y + 25, 200, 12), "");
-            GUI.Box(new Rect(rect.x, rect.y + 25, 200 * Charge, 12), "");
         }
     }
 }
