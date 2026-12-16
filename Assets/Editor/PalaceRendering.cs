@@ -123,6 +123,7 @@ namespace NatureCalls.Editor
             bool render=SystemInfo.graphicsDeviceType!=GraphicsDeviceType.Null;
             try
             {
+                foreach(var p in root.GetComponentsInChildren<ReflectionProbe>(true)) p.enabled=false;
                 foreach(var zone in Zones)
                 {
                     var rect=zone.Bounds;
@@ -143,7 +144,10 @@ namespace NatureCalls.Editor
                         cube.filterMode=FilterMode.Trilinear;
                         EditorUtility.SetDirty(cube);
                     }
-                    var probe=Node(root.Find(zone.Name),"Interior reflection",pos).gameObject.AddComponent<ReflectionProbe>();
+                    var room=root.Find(zone.Name);
+                    var existing=room.Find("Interior reflection");
+                    var probe=existing ? existing.GetComponent<ReflectionProbe>() :
+                        Node(room,"Interior reflection",pos).gameObject.AddComponent<ReflectionProbe>();
                     probe.mode=ReflectionProbeMode.Custom;
                     probe.customBakedTexture=cube;
                     probe.boxProjection=true;

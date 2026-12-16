@@ -234,6 +234,18 @@ namespace NatureCalls.Editor
             Validate();
         }
 
+        public static void LobbyHall()
+        {
+            LobbyHallBuilder.Build();
+            Validate();
+        }
+
+        public static void LobbyReview()
+        {
+            NatureCalls.Editor.LobbyReview.Review();
+            Validate();
+        }
+
         public static void Camera()
         {
             NatureCalls.Editor.Playground.CenterCamera();

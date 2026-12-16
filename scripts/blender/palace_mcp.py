@@ -27,7 +27,7 @@ def export_palace() -> str:
 
 async def build():
     params = StdioServerParameters(command=sys.executable, args=[__file__, "serve"],
-                                   env={"BLENDER": os.environ["BLENDER"]})
+                                   env={"BLENDER": os.environ["BLENDER"], "PALACE_MODULE": os.getenv("PALACE_MODULE", "")})
     async with stdio_client(params) as streams, ClientSession(*streams) as session:
         await session.initialize()
         response = await session.call_tool("export_palace", {})

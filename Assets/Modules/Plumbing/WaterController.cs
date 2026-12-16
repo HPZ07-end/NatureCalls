@@ -22,7 +22,7 @@ namespace NatureCalls.Input
                 if (hand.WaterTarget != null)
                 {
                     var heldTarget = hand.WaterTarget;
-                    if (target != heldTarget || hand.Dragged || !WaterAction.CanHold(heldTarget, context))
+                    if (target != heldTarget || !GaitControls.Steady(hand) || !WaterAction.CanHold(heldTarget, context))
                     { if (owner.Online) owner.facilities.GetComponent<WaterSync>().RequestWater(heldTarget, 2); hand.WaterTarget = null; return true; }
                     if (!hand.Pressed)
                     {
@@ -36,7 +36,7 @@ namespace NatureCalls.Input
                     else WaterAction.Advance(heldTarget, context, Time.deltaTime);
                     return true;
                 }
-                if (hand.Pressed && !hand.Dragged && WaterAction.CanHold(target, context))
+                if (hand.Pressed && GaitControls.Steady(hand) && WaterAction.CanHold(target, context))
                 {
                     hand.WaterTarget = target; hand.WaterSince = Time.time; hand.WaterNext = Time.time + .1f;
                     if (owner.Online) owner.facilities.GetComponent<WaterSync>().RequestWater(target, 1);

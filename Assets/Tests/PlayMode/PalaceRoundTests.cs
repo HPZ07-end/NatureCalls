@@ -153,7 +153,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator PalaceUnequalKeyboardStepsFallAndRecover()
+        public IEnumerator PalaceWasdKeyboardWalksInFourDirectionsAndFallRecovers()
         {
             var input=player.GetComponent<PlayerInput>();var keyboard=InputSystem.AddDevice<Keyboard>();
             var settings=InputSystem.settings;var mode=settings.updateMode;var background=settings.backgroundBehavior;var editor=settings.editorInputBehaviorInPlayMode;var capture=Time.captureDeltaTime;
@@ -161,22 +161,38 @@ namespace NatureCalls.Tests
             var floor=GameObject.CreatePrimitive(PrimitiveType.Cube);floor.transform.position=new Vector3(0,30,0);floor.transform.localScale=new Vector3(50,.2f,50);
             void Keys(params Key[] keys){InputSystem.Update();InputState.Change(keyboard,new KeyboardState(keys));keyboard.MakeCurrent();}
             IEnumerator Frames(int count){for(int i=0;i<count;i++)yield return null;}
-            IEnumerator Step(Key key,int interval){Keys(key);yield return Frames(6);Keys();yield return Frames(interval-6);}
+            IEnumerator Hold(Key key,int hold,int settle){Keys(key);yield return Frames(hold);Keys();yield return Frames(settle);}
             try
             {
                 Place(new Vector3(0,30.1f,0),new Vector3(0,31,10));input.CaptureMouse=false;input.enabled=true;Keys();yield return Frames(6);
                 var gait=player.GetComponent<Gait>();
-                yield return Step(Key.A,30);yield return Step(Key.D,70);yield return Step(Key.A,30);yield return Step(Key.D,70);yield return Step(Key.A,30);
-                Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.InRange(60,70));
-                yield return Step(Key.D,70);yield return Step(Key.A,30);Assert.That(gait.Falling,Is.True);
-                var at=player.transform.position;Keys(Key.A,Key.D);yield return Frames(30);Assert.That(Vector3.ProjectOnPlane(player.transform.position-at,Vector3.up).magnitude,Is.LessThan(.002f));
+                // W forward (+z), D right (+x), A left (-x), S backward (-z); all relative to facing.
+                var start=player.transform.position;
+                yield return Hold(Key.W,80,40);
+                var zAfterW=player.transform.position.z-start.z;
+                Assert.That(zAfterW,Is.GreaterThan(1.2f),"W walks forward.");Assert.That(Mathf.Abs(player.transform.position.x-start.x),Is.LessThan(.05f),"W keeps the lane.");
+                Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.LessThan(1f),"Automatic alternating steps keep balance.");
+                start=player.transform.position;
+                yield return Hold(Key.D,80,40);
+                Assert.That(player.transform.position.x-start.x,Is.GreaterThan(1.2f),"D strafes right.");Assert.That(Mathf.Abs(player.transform.position.z-start.z),Is.LessThan(.05f),"D keeps the lane.");
+                start=player.transform.position;
+                yield return Hold(Key.A,80,40);
+                Assert.That(player.transform.position.x-start.x,Is.LessThan(-1.2f),"A strafes left.");Assert.That(Mathf.Abs(player.transform.position.z-start.z),Is.LessThan(.05f),"A keeps the lane.");
+                start=player.transform.position;
+                yield return Hold(Key.S,80,40);
+                float back=start.z-player.transform.position.z;
+                Assert.That(back,Is.GreaterThan(.8f),"S walks backward.");Assert.That(back,Is.LessThan(zAfterW),"Backward strides stay shorter than forward.");
+                // Falling blocks WASD; recovery waits for standing clearance.
+                gait.State.Impact(100);yield return Frames(3);
+                Assert.That(gait.Falling,Is.True);
+                var at=player.transform.position;Keys(Key.W);yield return Frames(30);Assert.That(Vector3.ProjectOnPlane(player.transform.position-at,Vector3.up).magnitude,Is.LessThan(.002f),"A fall blocks movement.");
                 Keys();yield return Frames(200);Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.Zero);
             }
             finally { input.enabled=false;Time.captureDeltaTime=capture;settings.updateMode=mode;settings.backgroundBehavior=background;settings.editorInputBehaviorInPlayMode=editor;InputSystem.RemoveDevice(keyboard);Object.Destroy(floor); }
         }
 
         [UnityTest]
-        public IEnumerator PalaceWalkingMeasuresStrideCadenceAndLanding()
+        public IEnumerator PalaceWasdStrideCadenceAndLanding()
         {
             var input = player.GetComponent<PlayerInput>();
             var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -206,38 +222,35 @@ namespace NatureCalls.Tests
             {
                 for (int i = 0; i < count; i++) yield return null;
             }
-            IEnumerator Stroke(Key foot, int hold, int rest)
+            IEnumerator Hold(Key key, int hold, int rest)
             {
-                Keys(foot);
+                Keys(key);
                 yield return Frames(hold);
                 var releasedAt = player.transform.position;
                 Keys();
                 yield return null;
                 Assert.That(Vector3.Distance(player.transform.position, releasedAt), Is.LessThan(.002f), "Release stops capsule movement on the next input update.");
                 yield return Frames(rest - 1);
-                Assert.That(Vector3.Distance(player.transform.position, releasedAt), Is.LessThan(.002f), "Foot landing does not finish a body stride or replay queued input.");
+                Assert.That(Vector3.Distance(player.transform.position, releasedAt), Is.LessThan(.002f), "The landing foot does not advance the body or replay input.");
             }
 
             try
             {
                 Place(new Vector3(0, 30.1f, 0), new Vector3(0, 31, 10));
                 yield return Frames(6);
-                float origin = player.transform.position.z;
-                Keys(Key.W);
-                yield return Frames(3);
-                Assert.That(player.transform.position.z, Is.EqualTo(origin).Within(.02f));
-
                 var appearance = player.GetComponent<PlayerAppearance>();
                 var legs = new[] { HumanBodyBones.LeftFoot, HumanBodyBones.RightFoot }
                     .Select(foot => PlayerAppearance.FindBone(appearance.ActiveAnimator, foot))
                     .OrderBy(foot => foot.position.x).ToArray();
                 var ankle = legs[0].position.y;
                 var support = legs[1].position;
-                Keys(Key.A);
-                yield return Frames(6);
-                Assert.That(keyboard.aKey.isPressed, Is.True, "The virtual A key reached the game.");
-                Assert.That(player.transform.position.z, Is.GreaterThan(origin + .02f), $"A advances the body. Airborne={player.Airborne}");
-                Assert.That(legs[0].position.y, Is.GreaterThan(ankle + .022f), "A lifts the left foot.");
+                float origin = player.transform.position.z;
+                Keys(Key.W);
+                yield return Frames(3);
+                Assert.That(player.transform.position.z, Is.GreaterThan(origin), "Held W starts walking immediately.");
+                yield return Frames(3);
+                Assert.That(player.transform.position.z, Is.GreaterThan(origin + .02f), $"Held W advances the body. Airborne={player.Airborne}");
+                Assert.That(legs[0].position.y, Is.GreaterThan(ankle + .022f), "The left foot lifts first.");
                 Assert.That(Vector3.Distance(legs[1].position, support), Is.LessThan(.045f), "The other foot supports the step.");
                 var firstRelease = player.transform.position;
                 Keys();
@@ -246,85 +259,84 @@ namespace NatureCalls.Tests
                 yield return Frames(14);
                 Assert.That(legs[0].position.y, Is.EqualTo(ankle).Within(.025f), "The swing foot returns to the floor.");
                 yield return Frames(10);
-                for (int i = 1; i < 10; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 6, 24);
-                float shortDistance = player.transform.position.z - origin;
-                Assert.That(shortDistance, Is.EqualTo(.696f).Within(.03f));
 
+                // Holding W keeps alternating feet automatically and walks smoothly without pausing between steps.
                 origin = player.transform.position.z;
-                for (int i = 0; i < 10; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 26, 18);
-                float longDistance = player.transform.position.z - origin;
-                Assert.That(longDistance, Is.EqualTo(4.6f).Within(.06f));
-
-                origin = player.transform.position.z;
-                for (int i = 0; i < 4; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 16, 18);
-                float mediumDistance = player.transform.position.z - origin;
-                Assert.That(mediumDistance, Is.EqualTo(1.04f).Within(.04f));
-
-                origin = player.transform.position.z;
-                Keys(Key.A);
-                yield return Frames(3);
-                Keys(Key.A, Key.S);
-                yield return Frames(3);
-                Keys();
-                yield return Frames(24);
-                Assert.That(player.transform.position.z - origin, Is.EqualTo(.0696f).Within(.01f), "Mid-step S applies to the next foot.");
-                origin = player.transform.position.z;
-                for (int i = 0; i < 4; i++) yield return Stroke(i % 2 == 0 ? Key.D : Key.A, 6, 24);
-                float backwardDistance = origin - player.transform.position.z;
-                Assert.That(backwardDistance, Is.EqualTo(.2088f).Within(.02f));
-
+                float leftLift = 0, rightLift = 0, minStep = float.MaxValue, previousZ = player.transform.position.z;
                 Keys(Key.W);
-                yield return Frames(2);
-                origin = player.transform.position.z;
-                yield return Stroke(Key.D, 100, 18);
-                Assert.That(player.transform.position.z - origin, Is.EqualTo(.70f).Within(.035f));
-
-                origin = player.transform.position.z;
-                yield return Stroke(Key.A, 6, 13);
-                yield return Stroke(Key.D, 3, 29);
-                Assert.That(player.transform.position.z - origin, Is.EqualTo(.0696f).Within(.01f), "Releasing all keys discards the pending next foot.");
-
-                origin = player.transform.position.z;
-                yield return Stroke(Key.D, 6, 18);
-                Keys(Key.A);
-                yield return Frames(16);
-                Assert.That(player.transform.position.z - origin, Is.GreaterThan(.17f), "The held next foot starts when pressed within the 60 ms buffer.");
-                var bufferedRelease = player.transform.position;
+                for (int i = 0; i < 120; i++)
+                {
+                    yield return null;
+                    float nowZ = player.transform.position.z;
+                    minStep = Mathf.Min(minStep, nowZ - previousZ);
+                    previousZ = nowZ;
+                    leftLift = Mathf.Max(leftLift, legs[0].position.y - ankle);
+                    rightLift = Mathf.Max(rightLift, legs[1].position.y - ankle);
+                }
                 Keys();
-                yield return Frames(30);
-                Assert.That(Vector3.Distance(player.transform.position, bufferedRelease), Is.LessThan(.002f));
-
-                Keys(Key.D);
-                yield return Frames(6);
-                var earlyRelease = player.transform.position;
-                Keys(Key.A);
                 yield return Frames(40);
-                Assert.That(Vector3.Distance(player.transform.position, earlyRelease), Is.LessThan(.002f), "An input more than 60 ms early expires even when held.");
-                Keys();
-                yield return Frames(30);
+                Assert.That(leftLift, Is.GreaterThan(.022f), "The left foot lifts while holding W.");
+                Assert.That(rightLift, Is.GreaterThan(.022f), "The right foot takes its turn while holding W.");
+                Assert.That(minStep, Is.GreaterThan(.004f), "Held W advances every frame without pausing at foot changes.");
+                float oneSecond = player.transform.position.z - origin;
+                Assert.That(oneSecond, Is.InRange(1.6f, 2.3f), "Held W settles into a steady walking pace.");
+                Assert.That(player.GetComponent<Gait>().Balance, Is.LessThan(1f), "Steady steps keep balance.");
 
+                // A short tap covers a short distance; a longer hold walks farther without a per-step stop.
                 origin = player.transform.position.z;
-                for (int i = 0; i < 40; i++) yield return Stroke(i % 2 == 0 ? Key.A : Key.D, 6, i % 2 == 0 ? 6 : 7);
-                float rapidDistance = player.transform.position.z - origin;
-                Assert.That(rapidDistance, Is.InRange(.05f, 1.5f), "Eight taps per second respect the landing cadence.");
-                yield return Frames(35);
+                yield return Hold(Key.W, 6, 24);
+                float tap = player.transform.position.z - origin;
+                origin = player.transform.position.z;
+                yield return Hold(Key.W, 26, 20);
+                float full = player.transform.position.z - origin;
+                Assert.That(tap, Is.EqualTo(.070f).Within(.03f), "A 60 ms tap takes a short stride.");
+                Assert.That(full, Is.EqualTo(.444f).Within(.07f), "A held key keeps walking smoothly.");
+                Assert.That(full, Is.GreaterThan(tap + .1f));
 
+                // S walks backward at the reduced backward speed.
+                origin = player.transform.position.z;
+                yield return Hold(Key.S, 26, 20);
+                float backward = origin - player.transform.position.z;
+                Assert.That(backward, Is.EqualTo(.354f).Within(.06f), "Backward walking is about 75% of forward speed.");
+
+                // Direction changes apply immediately, mid-step.
+                origin = player.transform.position.z;
+                Keys(Key.W);
+                yield return Frames(8);
+                Keys(Key.S);
+                yield return Frames(40);
+                Keys();
+                yield return Frames(20);
+                Assert.That(player.transform.position.z, Is.LessThan(origin - .02f), "Holding S mid-step turns the walk around immediately.");
+
+                // D strafes sideways; W keeps walking forward after a strafe.
+                origin = player.transform.position.x;
+                yield return Hold(Key.D, 26, 20);
+                Assert.That(player.transform.position.x - origin, Is.EqualTo(.444f).Within(.07f), "D strafes right smoothly.");
+                origin = player.transform.position.z;
+                yield return Hold(Key.W, 26, 20);
+                Assert.That(player.transform.position.z - origin, Is.EqualTo(.444f).Within(.07f), "W keeps walking forward after a strafe.");
+
+                // Planned strides cannot bypass a wall collider.
                 var feet = player.transform.position;
                 wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 wall.transform.position = feet + Vector3.up + Vector3.forward * .55f;
                 wall.transform.localScale = new Vector3(3, 2, .10f);
                 Physics.SyncTransforms();
-                yield return Stroke(Key.A, 26, 20);
-                yield return Stroke(Key.D, 26, 20);
-                Assert.That(player.transform.position.z - feet.z, Is.LessThan(.5f), "Planned strides cannot bypass the wall collider.");
+                Keys(Key.W);
+                yield return Frames(80);
+                Keys();
+                yield return Frames(40);
+                Assert.That(player.transform.position.z - feet.z, Is.LessThan(.5f), "Walking cannot bypass the wall collider.");
+
                 Keys(Key.LeftCtrl);
-                yield return Frames(4);
+                yield return Frames(6);
                 Assert.That(player.GetComponent<Posture>().IsSquatting, Is.True, "Left Ctrl crouches after the last landing.");
                 Keys();
                 yield return Frames(4);
                 Assert.That(player.GetComponent<Posture>().State, Is.EqualTo(PostureState.Standing));
                 Debug.Log(System.FormattableString.Invariant(
-                    $"PALACE_WALK_MEASURED|short10={shortDistance:F3}|medium4={mediumDistance:F3}|long10={longDistance:F3}|back4={backwardDistance:F3}|rapid5s={rapidDistance:F3}"));
+                    $"PALACE_WASD_MEASURED|tap={tap:F3}|full={full:F3}|backward={backward:F3}|oneSecond={oneSecond:F3}"));
             }
             finally
             {
@@ -380,7 +392,7 @@ namespace NatureCalls.Tests
                 var needs = player.GetComponent<PlayerNeeds>();
                 var bladder = needs.Bladder;
                 var bowel = needs.Bowel;
-                SendKeys(Key.W, Key.Space, Key.LeftShift);
+                SendKeys(Key.Space, Key.LeftShift);
                 yield return null;
                 yield return null;
                 Assert.That(keyboard.spaceKey.isPressed && keyboard.leftShiftKey.isPressed, Is.True, "Virtual device received the keys.");
@@ -391,24 +403,27 @@ namespace NatureCalls.Tests
                 Assert.That(needs.Bladder, Is.EqualTo(bladder).Within(.05f));
                 Assert.That(needs.Bowel, Is.EqualTo(bowel).Within(.05f));
 
-                SendKeys(Key.A, Key.Space, Key.LeftShift);
+                SendKeys(Key.W, Key.Space, Key.LeftShift);
                 yield return new WaitForSeconds(.06f);
                 SendKeys();
                 yield return new WaitForSeconds(.30f);
                 var afterLeft = player.transform.position;
                 Assert.That(Vector3.Dot(afterLeft - origin, player.transform.forward), Is.GreaterThan(.04f));
-                SendKeys(Key.A);
+                SendKeys(Key.W);
                 yield return new WaitForSeconds(.09f);
+                var pressedAt = player.transform.position;
                 SendKeys();
                 yield return null;
-                Assert.That((player.transform.position - afterLeft).sqrMagnitude, Is.LessThan(.005f));
-                SendKeys(Key.D);
-                yield return new WaitForSeconds(.26f);
-                CaptureWalkingPose("right-foot-lift");
+                Assert.That(Vector3.Distance(player.transform.position, pressedAt), Is.LessThan(.005f), "Release stops movement on the next update.");
+                Assert.That(Vector3.Dot(pressedAt - afterLeft, player.transform.forward), Is.GreaterThan(.04f), "The second press walks before releasing.");
+                SendKeys(Key.W);
+                yield return new WaitForSeconds(.16f);
+                CaptureWalkingPose("walking-foot-lift");
+                yield return new WaitForSeconds(.10f);
                 SendKeys();
-                yield return new WaitForSeconds(.14f);
-                CaptureWalkingPose("right-foot-landing");
-                yield return new WaitForSeconds(.07f);
+                yield return new WaitForSeconds(.06f);
+                CaptureWalkingPose("walking-foot-landing");
+                yield return new WaitForSeconds(.08f);
                 float shortStep = Vector3.Dot(afterLeft - origin, player.transform.forward);
                 float longStep = Vector3.Dot(player.transform.position - afterLeft, player.transform.forward);
                 Time.captureDeltaTime = originalStep;

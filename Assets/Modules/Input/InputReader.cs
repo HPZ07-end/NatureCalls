@@ -23,7 +23,7 @@ namespace NatureCalls.Input
     internal struct Intent
     {
         internal Vector2 Move, Look;
-        internal Button Forward, Back, LeftFoot, RightFoot, Left, Right;
+        internal Button Left, Right;
         internal bool Crouch, HoldUrine, HoldBowel, Jump, Toilet, Urinate, Interact, HoldInteraction;
         internal bool Use, HoldUse, Throw, Release, Exit, Pointer;
         internal bool Ascend, Descend, ReleaseThrust, HoldThrow, ReleaseThrow;
@@ -61,7 +61,6 @@ namespace NatureCalls.Input
             return new Intent
             {
                 Move = move.ReadValue<Vector2>(), Look = look.ReadValue<Vector2>(),
-                Forward = new(keys?.wKey), Back = new(keys?.sKey), LeftFoot = new(keys?.aKey), RightFoot = new(keys?.dKey),
                 Left = new(mouse?.leftButton), Right = new(mouse?.rightButton), Pointer = mouse != null,
                 Scroll = mouse?.scroll.ReadValue().y ?? 0, Crouch = keys?.leftCtrlKey.isPressed == true,
                 HoldUrine = jump.IsPressed(), HoldBowel = keys?.leftShiftKey.isPressed == true,

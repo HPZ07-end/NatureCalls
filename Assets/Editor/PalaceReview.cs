@@ -38,7 +38,7 @@ namespace NatureCalls.Editor
             Directory.CreateDirectory(folder);
             EditorSceneManager.OpenScene(ScenePath);
             var pipeline = (UniversalRenderPipelineAsset)GameObject.Find("Palace").GetComponent<Map.PalaceLighting>().Pipeline;
-            var previous = QualitySettings.renderPipeline;
+            using var lighting = new Map.PalaceLighting.Override(pipeline);
             var old = RenderTexture.active;
             const int w=1280, h=800, sw=416, sh=260;
             var cam = new GameObject("Review").AddComponent<UnityEngine.Camera>();
@@ -56,7 +56,6 @@ namespace NatureCalls.Editor
             var sheet=new Texture2D(sw*3,sh*4,TextureFormat.RGB24,false);
             try
             {
-                QualitySettings.renderPipeline=pipeline;
                 cam.targetTexture=rt;
                 using var csv=new StreamWriter(Path.Combine(folder,"review.csv"));
                 csv.WriteLine("index,room,edgeMean,returnMean,changedOver8,rotatingOutliersPerMillion");
@@ -136,7 +135,6 @@ namespace NatureCalls.Editor
                 Object.DestroyImmediate(cam.gameObject);
                 Object.DestroyImmediate(shot);
                 Object.DestroyImmediate(sheet);
-                QualitySettings.renderPipeline=previous;
             }
             Debug.Log($"PALACE_REVIEW_OK | {Zones.Length} views | {folder}");
         }

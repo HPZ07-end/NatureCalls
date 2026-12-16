@@ -5,6 +5,7 @@ blender -b --python scripts/blender/palace_art.py -- <project-root>
 from math import cos, sin, pi
 from pathlib import Path
 import sys
+import os
 
 import bpy
 
@@ -159,9 +160,11 @@ def export(name):
     for obj in meshes:
         obj.select_set(True)
     bpy.context.view_layer.objects.active = meshes[0]
-    bpy.ops.export_scene.fbx(filepath=str(out / (name+".fbx")),use_selection=True,
-                             object_types={"MESH"}, axis_forward="-Z",axis_up="Y",
-                             apply_unit_scale=True,bake_anim=False,path_mode="STRIP")
+    # Keep the whole editable collection, but avoid touching unrelated FBXs during a single-module pass.
+    if not wing or not os.environ.get("PALACE_MODULE") or name == os.environ["PALACE_MODULE"]:
+        bpy.ops.export_scene.fbx(filepath=str(out / (name+".fbx")),use_selection=True,
+                                 object_types={"MESH"}, axis_forward="-Z",axis_up="Y",
+                                 apply_unit_scale=True,bake_anim=False,path_mode="STRIP")
     parts.clear()
     assets.append(collection)
 
@@ -474,6 +477,9 @@ else:
     for z in (.055,.18,.30,.42):
         box("Crate plank",0,0,z,.72,.51,.093,"Cloth",.006)
     export("Crate")
+
+if wing and os.environ.get("PALACE_MODULE") and not any(c.name == os.environ["PALACE_MODULE"] for c in assets):
+    raise ValueError("Unknown PALACE_MODULE")
 
 # Lay the editable collections out side by side only in the source file.
 for index, collection in enumerate(assets):

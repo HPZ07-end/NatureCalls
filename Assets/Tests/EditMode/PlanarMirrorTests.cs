@@ -54,7 +54,7 @@ namespace NatureCalls.Tests
             try
             {
                 var mirrors = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<PlanarMirror>()).ToArray();
-                Assert.That(mirrors, Has.Length.EqualTo(2));
+                Assert.That(mirrors, Has.Length.EqualTo(6), "Wash room plus the four lobby mirrors beside the compartments.");
                 foreach (var mirror in mirrors)
                 {
                     Assert.That(mirror.ViewerCamera, Is.Not.Null);

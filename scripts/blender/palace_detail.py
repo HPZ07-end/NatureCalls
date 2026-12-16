@@ -93,21 +93,21 @@ def build(box, sphere, cone, line, ring, scroll, shell, export):
     export("SilkCrown")
 
     # Upholstery with piping, deep buttoning and a turned edge.
-    box("Eiderdown",0,-.88,.852,2.21,.79,.13,blue,.063)
+    box("Eiderdown",0,-.88,.836,2.21,.79,.076,blue,.063)
     for x in (-1.055,1.055):
         box("Turned end",x,-.88,.663,.11,.795,.435,blue,.054)
         box("Hem",x,-.88,.464,.122,.798,.048,gold,.021)
     for i in range(-3,4):
         for j in (-1,1):
             x=i*.291
-            bead("Quilt",x,-.88+j*.17,.9,.169,.195,.055,blue,i+j)
-        sphere("Button",x,-.88,.926,.029,.029,.014,gold)
+            bead("Quilt",x,-.88+j*.17,.865,.169,.195,.036,blue,i+j)
+        sphere("Button",x,-.88,.887,.029,.029,.014,gold)
     for z in (-1.21,-.54):
-        line("Piping",[(-1.065,z,.883),(0,z,.898),(1.065,z,.883)],.019,gold)
+        line("Piping",[(-1.065,z,.863),(0,z,.878),(1.065,z,.863)],.019,gold)
     for s in (-1,1):
-        pillow=bead("Cushion",s*.497,.718,1.039,.505,.184,.295,"Linen",s)
+        pillow=bead("Cushion",s*.723,.875,1.057,.289,.153,.193,"Linen",s)
         pillow.rotation_euler.x=-.34
-        sphere("Tuft",s*.497,.56,1.026,.052,.029,.049,blue)
+        sphere("Tuft",s*.723,.737,1.028,.039,.025,.037,blue)
     export("Quilt")
 
     # Small place setting. The existing usable teacup sits just above the charger.

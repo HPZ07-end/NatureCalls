@@ -298,9 +298,16 @@ namespace NatureCalls.Network
             {
                 yield return new WaitUntil(() => room.CanStart);
                 room.RequestStart();
-                yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.SelectingMap);
-                room.ChooseMap(Enumerable.Range(0,room.Maps.Count).Single(i => room.Maps[i].Rules.Prison));
-                yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.ConfirmingMap);
+            }
+            yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.Meeting);
+            // Second preparation: every player readies at their own mirror, which unlocks the map door.
+            room.SetMeetingReady(true);
+            yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.MapDoorUnlocked);
+            if (host)
+            {
+                var prisonMap = Enumerable.Range(0, room.Maps.Count).Single(i => room.Maps[i].Rules.Prison);
+                room.ChooseMap(prisonMap);
+                yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.MapSelected);
                 room.ConfirmMap();
             }
             yield return new WaitUntil(() => Map.Prison.Current && Map.Prison.Current.Total == 2 &&

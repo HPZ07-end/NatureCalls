@@ -69,7 +69,7 @@ namespace NatureCalls.Input
                 }
                 if (intent.Toilet && !(MapRules.Current.Prison && Prison.Current.Driving(owner.movement))) owner.TryToilet();
                 if (intent.Urinate && !(MapRules.Current.Prison && Prison.Current.Driving(owner.movement))) owner.TryUrinate();
-                var displacement = owner.controls.Step(intent, owner.movement.transform.forward, Time.timeAsDouble, canStayStepping, Time.deltaTime);
+                var displacement = owner.controls.Step(intent.Move, owner.movement.transform.forward, owner.movement.transform.right, Time.timeAsDouble, canStayStepping, Time.deltaTime);
                 if (owner.IsToileting)
                 {
                     if (!owner.posture.IsResting)
@@ -80,7 +80,7 @@ namespace NatureCalls.Input
                 }
                 else owner.movement.MoveStep(displacement, Time.deltaTime);
                 owner.gait.PlayStepSound(owner.controls.GaitSample);
-                bool releasedFeet = !intent.LeftFoot.Held && !intent.RightFoot.Held;
+                bool releasedFeet = intent.Move.sqrMagnitude < .0001f;
                 if (owner.Online) owner.facilities.GetComponent<GaitSync>().ReportGait(owner.controls.GaitSample, owner.gait.Eligible, releasedFeet);
                 else owner.gait.Tick(owner.controls.GaitSample, owner.gait.Eligible, releasedFeet, Time.deltaTime);
                 if (owner.gait.Falling) { owner.CancelInput(); return false; }

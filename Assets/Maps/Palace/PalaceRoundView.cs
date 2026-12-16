@@ -133,7 +133,7 @@ namespace NatureCalls.UI
             var gait = target.GetComponent<Gait>();
             controls.text = gait != null && gait.Prompt.Length > 0 ? gait.Prompt : input.ToiletPrompt.Length > 0 ? input.ToiletPrompt : input.HoldingUrine || input.HoldingBowel
                 ? (input.HoldingUrine ? "正在憋尿  " : "") + (input.HoldingBowel ? "正在憋便" : "")
-                : (input.Reversing ? "后退" : "前进") + " · W/S 方向   A/D 迈步   左 Ctrl 下蹲   双键下拉脱裤/上拉提裤   空格/左 Shift 忍耐";
+                : (input.Reversing ? "后退" : "前进") + " · WASD 前后左右移动   左 Ctrl 下蹲   双键下拉脱裤/上拉提裤   空格/左 Shift 忍耐";
         }
 
         private void Update()

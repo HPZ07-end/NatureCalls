@@ -278,6 +278,8 @@ EDITOR_METHODS = {
     "gallery-palace": "GalleryPalace",
     "gallery-toilets": "GalleryToilets",
     "lobby-flow": "LobbyFlow",
+    "lobby-hall": "LobbyHall",
+    "lobby-review": "LobbyReview",
     "map-integration": "MapIntegration",
     "map2-integration": "Map2Integration",
     "map2-occupancy-signs": "Map2OccupancySigns",
@@ -321,7 +323,7 @@ def run(action, timeout, test_filter=None):
             target = {"build-macos": "osxuniversal", "build-windows": "Win64"}.get(action, player_target())
             command += ["-buildTarget", target, "-standaloneBuildSubtarget", "Player"]
         if action in EDITOR_METHODS:
-            if action not in ("prison", "art-preview") and use_nographics():
+            if action not in ("prison", "art-preview", "lobby-review") and use_nographics():
                 command += ["-nographics"]
             command += ["-quit", "-executeMethod", "NatureCalls.Editor.Automation." +
                         EDITOR_METHODS[action]]

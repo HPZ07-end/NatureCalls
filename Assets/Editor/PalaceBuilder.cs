@@ -190,18 +190,14 @@ namespace NatureCalls.Editor
             settings.FindProperty("m_ShadowDistance").floatValue=20;
             ConfigureRendering(root,world.Camera.Output,settings);
             root.gameObject.AddComponent<Map.PalaceLighting>().Pipeline=pipeline;
-            var savedPipeline=QualitySettings.renderPipeline;
-            try { QualitySettings.renderPipeline=pipeline; RoomReflections(root); }
-            finally { QualitySettings.renderPipeline=savedPipeline; }
+            using(new Map.PalaceLighting.Override(pipeline)) RoomReflections(root);
             Verify();
             RegisterMap();
             AssetDatabase.SaveAssets();
             if(!EditorSceneManager.SaveScene(scene,ScenePath))throw new IOException("Could not save Palace");
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
             {
-                var previous=QualitySettings.renderPipeline;
-                try { QualitySettings.renderPipeline=pipeline; Capture(root,world.Camera.Output); }
-                finally { QualitySettings.renderPipeline=previous; }
+                using(new Map.PalaceLighting.Override(pipeline)) Capture(root,world.Camera.Output);
             }
             PalacePlumbingSetup.Apply();
             Debug.Log($"PALACE_ART_SCENE_OK | {Zones.Length} zones | {Openings.Length} apertures | ceilings | no route markers | four practice spawns");

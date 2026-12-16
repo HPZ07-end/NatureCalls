@@ -48,9 +48,19 @@ namespace NatureCalls.Tests
             var cups=Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None)
                 .Where(t=>t.name=="Teacup" && Vector3.Distance(t.transform.position,table.transform.position)<1.6f).ToArray();
             Assert.That(cups.Length,Is.EqualTo(6));
+            var settings=Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None)
+                .Where(t=>t.name=="Service" && Vector3.Distance(t.transform.position,table.transform.position)<1.8f).ToArray();
+            Assert.That(settings.Length,Is.EqualTo(6),"Every chair at this table has one loose setting.");
+            foreach(var setting in settings)
+                Assert.That(setting.GetComponent<BoxCollider>().sharedMaterial.bounciness,Is.InRange(.08f,.25f));
             Place(table.transform.position+Vector3.right*1.04f,table.AimPoint);
             Assert.That(table.Pickup(player),Is.True);
             yield return new WaitForSeconds(.6f);
+            foreach(var piece in settings)
+            {
+                Assert.That(piece.GetComponent<Rigidbody>().useGravity,Is.True);
+                Assert.That(piece.transform.position.y,Is.LessThan(PalaceBuilderFloor+.65f));
+            }
             foreach(var cup in cups)
             {
                 Assert.That(cup.GetComponent<Rigidbody>().useGravity,Is.True);
@@ -173,7 +183,14 @@ namespace NatureCalls.Tests
                         var upper=PlayerAppearance.FindBone(animator,HumanBodyBones.RightUpperLeg);var lower=PlayerAppearance.FindBone(animator,HumanBodyBones.RightLowerLeg);
                         Assert.That(Vector3.Dot((lower.position-upper.position).normalized,player.transform.forward),Is.GreaterThan(.9f),"Thigh is seated, not an idle standing pose.");
                     }
-                    else Assert.That(Mathf.Abs(Vector3.Dot((PlayerAppearance.FindBone(animator,HumanBodyBones.Head).position-hips.position).normalized,Vector3.up)),Is.LessThan(.35f),"Body lies horizontally.");
+                    else
+                    {
+                        var head=PlayerAppearance.FindBone(animator,HumanBodyBones.Head);
+                        var torso=(head.position-hips.position).normalized;
+                        Assert.That(Mathf.Abs(Vector3.Dot(torso,Vector3.up)),Is.LessThan(.35f),"Body lies horizontally.");
+                        Assert.That(Vector3.Dot(torso,seat.Anchor.forward),Is.GreaterThan(.85f),"Head is next to the headboard.");
+                        Assert.That(Vector3.Dot(appearance.Body.forward,Vector3.up),Is.GreaterThan(.9f),"Face is above the mattress.");
+                    }
                     CapturePose(seat,$"{body}-{name}");
                     Assert.That(input.TryInteract(),Is.True,"E stands up without needing to look back at the seat.");
                     yield return new WaitForSeconds(.75f);
@@ -339,8 +356,15 @@ namespace NatureCalls.Tests
             }
             var curtain=Object.FindFirstObjectByType<Curtain>();Assert.That(curtain,Is.Not.Null);
             var p=curtain.transform.position+curtain.transform.forward*.7f;p.y=curtain.transform.position.y-.66f+.04f;Place(p,curtain.AimPoint);
+            var left=curtain.transform.Find("Left curtain");
+            var right=curtain.transform.Find("Right curtain");
+            Assert.That(left.localScale.x,Is.LessThan(.5f),"Open silk bunches at the jamb.");
             Assert.That(curtain.Perform(Context),Is.True);yield return new WaitForSeconds(1);Assert.That(curtain.Drawn,Is.True);
+            Assert.That(left.localScale.x,Is.EqualTo(1).Within(.01f));
+            Assert.That(right.localPosition.x,Is.EqualTo(0).Within(.01f));
             Assert.That(curtain.Perform(Context),Is.True);yield return new WaitForSeconds(1);Assert.That(curtain.Drawn,Is.False);
+            Assert.That(left.localScale.x,Is.EqualTo(.4f).Within(.01f));
+            Assert.That(right.localPosition.x,Is.EqualTo(.6f).Within(.01f));
             var light=Object.FindObjectsByType<FixtureSwitch>(FindObjectsSortMode.None).First(s=>s.Label=="灯");
             p=light.transform.position+Vector3.right*.5f;p.y=light.transform.position.y-1.2f+.04f;Place(p,light.AimPoint);
             Assert.That(light.Perform(Context),Is.True);yield return null;Assert.That(light.Effect.activeSelf,Is.False);

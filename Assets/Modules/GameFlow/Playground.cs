@@ -75,7 +75,7 @@ namespace NatureCalls.Map
                 gameObject.AddComponent<SpacePracticeRound>();
                 return;
             }
-            if (StartOffline && Match.Mode != MatchMode.Networked)
+            if (StartOffline && Match.Mode != MatchMode.Networked && LobbyRoom.Current == null)
             {
                 if (startOfflineRoundOnDirectPlay) Match.BeginOfflineInCurrentScene();
                 Practice();
