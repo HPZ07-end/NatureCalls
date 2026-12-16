@@ -1196,14 +1196,14 @@ namespace NatureCalls.Tests
                 var spaceNeeds = pilot.GetComponent<SpacePracticeNeeds>();
                 var bodyNeeds = pilot.GetComponent<PlayerNeeds>();
                 Assert.NotNull(Object.FindFirstObjectByType<VersusHud>());
-                Assert.Greater(bodyNeeds.Bladder, 0);
-                Assert.Greater(bodyNeeds.Bowel, 0);
-                bodyNeeds.SetVersusState(100, 40);
+                Assert.Greater(spaceNeeds.Bladder, 0);
+                Assert.IsTrue(bodyNeeds.Ticking);
+                spaceNeeds.Advance((100 - spaceNeeds.Bladder) * SpacePracticeNeeds.BladderFullSeconds / 100);
                 spaceNeeds.Advance(9.9f);
                 Assert.AreEqual(100, spaceNeeds.Health);
                 spaceNeeds.Advance(.11f);
                 Assert.AreEqual(90, spaceNeeds.Health);
-                Assert.AreEqual(0, bodyNeeds.Bladder);
+                Assert.AreEqual(0, spaceNeeds.Bladder);
                 var start = pilot.transform.position;
                 pilot.MoveZeroGravity(Vector2.zero, 1, .1f);
                 Assert.Greater(pilot.transform.position.y, start.y);
@@ -1233,8 +1233,8 @@ namespace NatureCalls.Tests
                 Assert.IsTrue(capsule.IsOpen);
                 yield return Teleport(pilot, shell.bounds.center - (pilot.ViewOrigin - pilot.transform.position));
                 Assert.IsTrue(spaceNeeds.InsideCapsule());
-                bodyNeeds.SetVersusState(20, 100);
-                spaceNeeds.Advance(10.1f);
+                Transit.Full(pilot);
+                bodyNeeds.Advance(5.1f);
                 Assert.AreEqual(0, bodyNeeds.Bowel);
                 Assert.AreEqual(90, spaceNeeds.Health);
                 deadline = Time.realtimeSinceStartup + 10;
@@ -1401,6 +1401,7 @@ namespace NatureCalls.Tests
                 Assert.That(Facilities.Current.TryGetShared(toilet,9,out var seatState),Is.True);Assert.That(seatState.State,Is.EqualTo(1));
                 appearance.SetPants(true);yield return new WaitForSeconds(.7f);
                 reliefInput.CaptureMouse=false;reliefInput.enabled=true;
+                Transit.Ready(movement);
                 Assert.That(sync.GetComponent<ToiletingSync>().RequestSeat(toilet),Is.True);yield return null;yield return null;
                 Assert.That(toilet.Occupant,Is.SameAs(movement));
                 Assert.That(reliefInput.IsToileting,Is.True);
@@ -1464,16 +1465,7 @@ namespace NatureCalls.Tests
             else Assert.That(Object.FindFirstObjectByType<PalaceRoundView>(),Is.Not.Null);
             var needs = avatar.GetComponent<PlayerNeeds>();
             Assert.That(needs.Ticking, Is.True, "The host runs every player's needs.");
-            float elapsedNeeds = MapRules.Current.Palace ? PalaceRound.Current.Elapsed : Mathf.Max(0, 20 - (float)room.RoundRemaining);
-            float growthRate = MapRules.Current.Palace ? Mathf.Max(NeedsRules.BladderPerSecond, NeedsRules.BowelPerSecond) * avatar.GetComponent<Movement>().Profile.UrgencyRateScale : NeedsRules.UrgencyPerSecond;
-            float urgencyBound = Mathf.Min(NeedsRules.UrgencyMax, NeedsRules.InitialUrgencyMax + elapsedNeeds * growthRate + .1f);
-            if(MatchContext.Versus)
-            {
-                // Urge waves and the bladder replace the legacy single fixed-rate timer.
-                urgencyBound=NeedsRules.UrgencyMax;
-                Assert.That(needs.Urgency,Is.EqualTo(Mathf.Max(needs.Bladder,needs.Bowel)).Within(.001f));
-            }
-            Assert.That(needs.Urgency, Is.InRange(0, urgencyBound), "Needs may grow while the map interaction checks run.");
+            Assert.That(needs.Urgency, Is.EqualTo(Mathf.Min(100, needs.Transit.Urge)));
 
             // Reaching a need threshold no longer ends an versus match.
             needs.ApplyShared(NatureCalls.Core.NeedsRules.UrgencyMax, 0);
@@ -1499,7 +1491,7 @@ namespace NatureCalls.Tests
             }
             // Force the shortened match end, then observe Ended before the 8-second settlement hold.
             LobbyRoom.SettlementDurationSeconds = 0;
-            room.EndForTests(MatchWinner.Keepers);
+            room.EndForTests(MatchWinner.Individual);
             deadline = Time.realtimeSinceStartup + 3;
             while (room.VersusPhase.Value != MatchPhase.Ended && Time.realtimeSinceStartup < deadline) yield return null;
             Assert.That(room.VersusPhase.Value, Is.EqualTo(MatchPhase.Ended));

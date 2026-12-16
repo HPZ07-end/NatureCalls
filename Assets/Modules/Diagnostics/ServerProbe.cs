@@ -201,6 +201,8 @@ namespace NatureCalls.Network
             // Enable real timed C handling; input has no physical keys in this explicit probe.
             input.CaptureMouse = false;
             input.enabled = true;
+            yield return Await(() => movement.GetComponent<Player.PlayerNeeds>().CanRelease, "urge threshold", 35);
+            if (finished) yield break;
             yield return Step("seat", leader, () => input.TryToilet(), () => toilet.IsOccupied);
             if (finished) yield break;
             if (leader)

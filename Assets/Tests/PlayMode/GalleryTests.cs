@@ -337,6 +337,7 @@ namespace NatureCalls.Tests
                 }
                 else Place(player, fixture.transform.position + front * .64f + Vector3.up * .045f, -front);
 
+                Transit.Ready(player);
                 Assert.That(input.TryToilet(), Is.True);
                 Assert.That(fixture.Occupant, Is.SameAs(player), fixture.transform.parent.name);
                 Assert.That(input.CancelAim(), Is.True);
@@ -395,7 +396,7 @@ namespace NatureCalls.Tests
             world.AddMess(MessKind.Puddle,puddlePoint+palace.forward*.30f);
             yield return null;
             yield return null;
-            var trails = Object.FindFirstObjectByType<UrineTrails>();
+            var trails = Object.FindFirstObjectByType<PuddleTrails>();
             var wetTrail = trails.GetComponentsInChildren<LineRenderer>().Single(line => line.enabled);
             Assert.That(wetTrail.sharedMaterial,Is.SameAs(palette.PuddlePigment));
 

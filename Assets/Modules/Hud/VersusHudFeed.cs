@@ -14,14 +14,11 @@ namespace NatureCalls.UI
         public static Func<double> TimeRemaining = () => MatchContext.Schedule.Length > 0 ? Math.Max(0, MatchContext.Schedule.Length - MatchContext.Elapsed) : -1;
         /// <summary>Latest random-event text and a serial that changes with every new event.</summary>
         public static Func<(string text, int serial)> LatestEvent = () => (null, 0);
-        /// <summary>Round result once ended: whether keepers won, the reason, and a multi-line stats block.</summary>
-        public static Func<(bool keepersWon, string reason, string stats)> Outcome = () => (MatchContext.Tidiness > 0, MatchContext.Tidiness > 0 ? "撑过了最后一波高峰" : "厕所被搞得一塌糊涂", "");
         /// <summary>Display name of a player (for the reveal and markers).</summary>
         public static Func<Movement, string> NameOf = player => player != null ? player.name.Replace("(Clone)", "").Trim() : "";
 
         // Local body state (the local player's own HUD only; nobody sees other players' urges).
-        public static Func<Movement, float> Bladder = player => 0f;
-        public static Func<Movement, float> Bowel = player => player != null && player.TryGetComponent<PlayerNeeds>(out var needs) ? needs.Urgency / 100f : 0f;
+        public static Func<Movement, Core.BowelState> Transit = player => default;
         public static Func<Movement, float> Composure = player => 1f;
         /// <summary>The stool kind the bowel is currently building toward (shown as the intestine fill style).</summary>
         public static Func<Movement, NatureCalls.Core.StoolKind> NextStool = player => NatureCalls.Core.StoolKind.Soft;

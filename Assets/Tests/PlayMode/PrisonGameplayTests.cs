@@ -143,12 +143,13 @@ namespace NatureCalls.Tests
             Assert.IsTrue(toilet.Sit(player));
             player.GetComponent<PlayerAppearance>().LowerPants();
             yield return new WaitForSeconds(.9f);
-            Assert.IsTrue(Input.PlayerInput.CanBeginToileting(player,toilet,false));
+            Transit.Reserve(player);
+            Assert.IsTrue(Input.PlayerInput.CanBeginToileting(player,toilet));
             var needs = player.GetComponent<PlayerNeeds>();
-            needs.SetVersusState(50,80);
-            Input.PlayerInput.ApplyResult(player,toilet,false,1,toilet.TargetCenter,false);
+            Input.PlayerInput.ApplyResult(player,toilet,1,toilet.TargetCenter,false);
             Assert.AreEqual(0,needs.Bowel);
-            Assert.AreEqual(25,toilet.Plumbing.Local.Load);
+            Assert.AreEqual(1,toilet.BowlStools);
+            Assert.AreEqual(0,toilet.Plumbing.Local.Load);
             Assert.IsTrue(needs.Unwiped);
             Assert.AreEqual(7,Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).Length);
         }
@@ -166,6 +167,33 @@ namespace NatureCalls.Tests
             Assert.IsTrue(cell.Toilet.IsBackflow);
             Assert.AreEqual(1,Count(MessKind.Backflow));
         }
+        [Test] public void CartCleansAnotherPlayersLooseDepositButLeavesDryWaste()
+        {
+            Place(-2.5f,2.42f,Vector3.left);
+            E();
+            Assert.IsTrue(map.Driving(player));
+            var cleaner = StoolOutput.AuthorOf(player);
+            var other = new Author(cleaner.Id + 1);
+            var portion = new Portion(other, StoolKind.Loose, 9);
+            int Add() => world.AddPortion(MessKind.LooseStool, new Vector3(-3,0,2.42f), -1, player, portion);
+            int events = 0;
+            world.Cleaned += e =>
+            {
+                Assert.AreEqual(other, e.Portion.Author);
+                Assert.AreEqual(cleaner, e.Cleaner);
+                events++;
+            };
+            int dry = Add();
+            world.Messes[dry].SetPortion(portion, Mess.Now - Portion.DrySeconds);
+            int fresh = Add();
+            Hold(1.3f);
+            Assert.IsNull(world.Messes[fresh]);
+            Hold(10);
+            Assert.IsTrue(world.Messes[dry].Dry);
+            Assert.AreEqual(1, map.State.Dirt);
+            Assert.AreEqual(1, events);
+        }
+
         [Test] public void BrushAndDrain()
         {
             Place(0,5.2f,Vector3.forward);

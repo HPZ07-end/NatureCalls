@@ -12,7 +12,7 @@ using PlayerInput = NatureCalls.Input.PlayerInput;
 
 namespace NatureCalls.Tests
 {
-    /// <summary>GLOSSARY Squatting/统一如厕过程: timed look-down, the falling stool and splash, the urine arc and rebound.</summary>
+    /// <summary>GLOSSARY Squatting/统一如厕过程: timed look-down, the falling stool and splash.</summary>
     public sealed class ToiletingViewTests
     {
         private Map.Playground world;
@@ -43,6 +43,7 @@ namespace NatureCalls.Tests
         {
             var toilet = Object.FindFirstObjectByType<Toilet>();
             Place(toilet.Anchor.position - toilet.Anchor.forward * .15f, toilet.Anchor.forward);
+            Transit.Ready(player);
             Assert.That(input.TryToilet(), Is.True);
             player.SetPitch(55); input.RefreshAimPhase(); // looking down is the aim; a second C would poop
             Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Aiming));
@@ -58,7 +59,7 @@ namespace NatureCalls.Tests
 
         [UnityTest] public IEnumerator LookingDownIsTimedShowsTheLandingAndEarnsComfort()
         {
-            MatchContext.Phase = MatchPhase.Playing; needs.SetVersusState(0, 80);
+            MatchContext.Phase = MatchPhase.Playing;
             Sit();
             var gaze = player.GetComponent<ToiletGaze>();
             player.SetPitch(0); // head up first (the view now stays wherever the mouse puts it)
@@ -97,67 +98,16 @@ namespace NatureCalls.Tests
             Assert.That(SplashOverlay.Current != null && SplashOverlay.Current.gameObject.activeSelf, Is.True, "The splash is obvious on screen.");
         }
 
-        [Test] public void ReboundFollowsTheAngleOfIncidence()
+        [UnityTest] public IEnumerator SecondPressStartsEscOnlyLeavesAnUnstartedAim()
         {
-            var wall = Vector3.back;
-            Assert.That(ToiletingFx.Incidence(Vector3.forward, wall), Is.EqualTo(1).Within(1e-4), "Head-on.");
-            Assert.That(ToiletingFx.Rebound(Vector3.forward * 2, wall), Is.EqualTo(Vector3.back * 2 * ToiletingFx.Restitution));
-            var grazing = new Vector3(1, 0, .2f);
-            Assert.That(ToiletingFx.Incidence(grazing, wall), Is.LessThan(ToiletingFx.SelfSplashCosine));
-            Assert.That(Vector3.Dot(ToiletingFx.Rebound(grazing, wall), Vector3.right), Is.GreaterThan(0), "A glancing hit carries on sideways.");
-            var origin = new Vector3(0, 1, 0); var target = new Vector3(0, .8f, 1);
-            var v = ToiletingFx.Launch(origin, target, out float time);
-            Assert.That(origin + v * time + .5f * Physics.gravity * time * time, Is.EqualTo(target).Using(Vector3EqualityComparerWithin(.001f)));
-        }
-
-        [UnityTest] public IEnumerator UrinatingFacesTheUrinalDrawsAnArcAndSelfSplashCostsComposure()
-        {
-            var urinal = Object.FindFirstObjectByType<Urinal>();
-            Place(urinal.FrontPosition, Vector3.right); needs.BeginRound(1);
-            Assert.That(input.TryUrinate(), Is.True); Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Urinating));
-            yield return null;
-            player.LookAt(urinal.TargetCenter); input.TickAim(.02f, Vector2.zero);
-            Assert.That(Vector3.Distance(input.CurrentLanding, urinal.TargetCenter), Is.LessThan(.35f), "The stream aims where the player looks.");
-            Assert.That(input.TryUrinate(), Is.True); input.TickAim(NatureCalls.Core.NeedsRules.UrinatingSeconds * .5f, Vector2.zero);
-            Assert.That(input.CurrentAccuracy, Is.GreaterThan(.9f), "Hitting the urinal itself counts as in the target.");
-            yield return null; yield return null;
-            Capture("toileting-urinal-aim.png");
-            Assert.That(input.UrineFlowing, Is.True, "The second V started the stream.");
-            yield return null;
-            var toUrinal = Vector3.ProjectOnPlane(urinal.TargetCenter - player.transform.position, Vector3.up).normalized;
-            Assert.That(Vector3.Dot(player.transform.forward, toUrinal), Is.GreaterThan(.95f), "The view turns to face the urinal.");
-            var fx = player.GetComponent<ToiletingFx>();
-            fx.TickStream(.02f);
-            Assert.That(fx.Stream.enabled, Is.True);
-            var end = fx.Stream.GetPosition(fx.Stream.positionCount - 1);
-            Assert.That(Vector3.Distance(end, input.CurrentLanding), Is.LessThan(.02f), "The arc lands on the aim point.");
-            var mid = fx.Stream.GetPosition(fx.Stream.positionCount / 2);
-            var straight = Vector3.Lerp(fx.Stream.GetPosition(0), end, .5f);
-            Assert.That(mid.y, Is.GreaterThan(straight.y - .005f), "A parabola bows above the chord.");
-            float before = needs.Disgust;
-            bool splashed = false; fx.SelfSplashed += () => splashed = true;
-            fx.SplashSelf();
-            Assert.That(splashed, Is.True);
-            Assert.That(needs.Disgust - before, Is.EqualTo(15), "BodyEvents.Splash(OwnRebound) costs 15 Composure.");
-        }
-
-        [UnityTest] public IEnumerator SecondPressStartsEscOnlyLeavesAnUnstartedAimAndSeatedPeeKeepsTheSquat()
-        {
-            MatchContext.Phase = MatchPhase.Playing; needs.BeginRound(1); needs.SetVersusState(60, 100);
-            for (int i = 0; i < 3 && !needs.InEndurance; i++) yield return null;
+            MatchContext.Phase = MatchPhase.Playing;
+            Transit.Full(player);
             Assert.That(needs.InEndurance, Is.True, "A full bowel turns on the red endurance state.");
             Sit(); player.SetPitch(0); input.RefreshAimPhase();
             Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Squatting));
             Assert.That(input.CancelAim(), Is.True, "Esc stands up from an unstarted squat.");
             Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.None));
             Sit(); yield return null;
-            Assert.That(input.TryUrinate(), Is.True, "V while squatting (here looking down) pees at once.");
-            Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Urinating)); Assert.That(input.UrineFlowing, Is.True);
-            Assert.That(input.TryToilet(), Is.False, "No pooping while peeing.");
-            Assert.That(input.CancelAim(), Is.False, "Esc does nothing once the stream has started.");
-            input.TickAim(NatureCalls.Core.NeedsRules.UrinatingSeconds + .1f, Vector2.zero); yield return null;
-            Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Squatting).Or.EqualTo(PlayerInput.Stage.Aiming), "After peeing the squat continues.");
-            Assert.That(needs.Bladder, Is.LessThan(60), "The pee was settled.");
             player.SetPitch(0);
             int drops = input.DropSerial;
             PlayerInput.ReleaseScale = 1f; // real timing for this check
@@ -184,27 +134,10 @@ namespace NatureCalls.Tests
             Assert.That(needs.InEndurance, Is.False, "Relief ends the red endurance state.");
         }
 
-        [UnityTest] public IEnumerator CrosshairOnTheBowlPeesIntoTheToilet()
-        {
-            // Regression: the toilet's box collider tops out above the water, so aiming at the bowl counted as a miss.
-            var toilet = Object.FindFirstObjectByType<Toilet>(); needs.BeginRound(1);
-            var front = toilet.Anchor.position + Vector3.ProjectOnPlane(toilet.Anchor.forward, Vector3.up).normalized * .5f;
-            Place(front, -toilet.Anchor.forward);
-            Assert.That(input.TryUrinate(), Is.True); Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Urinating));
-            yield return null;
-            player.LookAt(toilet.TargetCenter);
-            Assert.That(input.TryUrinate(), Is.True, "Second V starts the stream.");
-            input.TickAim(NatureCalls.Core.NeedsRules.UrinatingSeconds * .5f, Vector2.zero);
-            Assert.That(input.CurrentAccuracy, Is.GreaterThan(.9f), "The crosshair on the bowl counts as in.");
-            Assert.That(world.Messes.Count(m => m != null && m.gameObject.activeSelf && m.Kind == NatureCalls.Core.MessKind.Puddle), Is.Zero, "Aimed at the bowl: nothing outside the toilet.");
-            player.LookAt(toilet.TargetCenter + player.transform.right * 1.2f);
-            input.TickAim(NatureCalls.Core.NeedsRules.UrinatingSeconds * .5f, Vector2.zero);
-            Assert.That(input.CurrentAccuracy, Is.LessThan(.6f), "Looking well beside the toilet misses.");
-        }
-
         [UnityTest] public IEnumerator SquattingOnTheFloorLooksBetweenTheLegsLikeOnTheToilet()
         {
             Place(player.transform.position, player.transform.forward);
+            Transit.Ready(player);
             Assert.That(input.TryToilet(), Is.True); Assert.That(player.Seat, Is.Null, "Outside a stall: floor squat.");
             var eyeBefore = world.Camera.Eye.position;
             player.SetPitch(70); yield return null; yield return null;
@@ -212,13 +145,14 @@ namespace NatureCalls.Tests
             Assert.That(Vector3.Dot(world.Camera.Eye.position - eyeBefore, player.transform.forward), Is.GreaterThan(.05f), "Leans forward over the knees.");
         }
 
-        [UnityTest] public IEnumerator AimedPoopAndPeeEndUpInTheBowlAndAFlushEmptiesIt()
+        [UnityTest] public IEnumerator AimedPoopEndsUpInTheBowlAndAFlushEmptiesIt()
         {
-            MatchContext.Phase = MatchPhase.Playing; needs.BeginRound(1); needs.SetVersusState(60, 60);
+            MatchContext.Phase = MatchPhase.Playing; needs.BeginRound(1);
             var toilet = Object.FindFirstObjectByType<Toilet>();
             var facing = Vector3.ProjectOnPlane(toilet.Anchor.forward, Vector3.up).normalized;
             var over = toilet.TargetCenter + facing * NatureCalls.Core.NeedsRules.ButtOffset; over.y = toilet.Anchor.position.y;
             Place(over, facing); // buttocks right over the opening
+            Transit.Ready(player);
             Assert.That(input.TryToilet(), Is.True, "First C squats here.");
             Assert.That(input.TryToilet(), Is.True, "Second C poops."); yield return null;
             Assert.That(toilet.BowlStools, Is.EqualTo(1), "The stool is in the bowl.");
@@ -233,6 +167,7 @@ namespace NatureCalls.Tests
 
             // Regression: squatting, WASD shifts the body back over the toilet and it stays there (it used to be
             // pushed out of the toilet's collider every frame, which felt like WASD being stuck).
+            Transit.Ready(player);
             Assert.That(input.TryToilet(), Is.True);
             var start = player.transform.position;
             for (int i = 0; i < 12; i++) input.Shuffle(new Vector2(0, -1), .05f);
@@ -240,17 +175,6 @@ namespace NatureCalls.Tests
             Assert.That(Vector3.Distance(shifted, start), Is.GreaterThan(.2f), "WASD moves the squat.");
             input.enabled = true; for (int i = 0; i < 6; i++) yield return null; input.enabled = false;
             Assert.That(Vector3.Distance(player.transform.position, shifted), Is.LessThan(.02f), "It stays where WASD put it.");
-        }
-
-        [UnityTest] public IEnumerator AFarAimLandsWithinTheStreamReach()
-        {
-            needs.BeginRound(1);
-            Assert.That(input.TryUrinate(), Is.True); yield return null;
-            player.LookAt(player.transform.position + player.transform.forward * 8f + Vector3.up * 1.4f); // far, almost level
-            input.TickAim(.02f, Vector2.zero);
-            float flat = Vector3.Distance(Vector3.ProjectOnPlane(input.CurrentLanding, Vector3.up), Vector3.ProjectOnPlane(player.transform.position, Vector3.up));
-            Assert.That(flat, Is.LessThanOrEqualTo(PlayerInput.StreamReach + .25f), "A stream does not carry beyond its reach.");
-            Assert.That(Mathf.Abs(input.CurrentLanding.y - player.transform.position.y), Is.LessThan(.3f), "It lands on the floor at that distance.");
         }
 
         [UnityTest] public IEnumerator ComfortBoostSparkles()
@@ -262,19 +186,12 @@ namespace NatureCalls.Tests
             Assert.That(sparkle.Bursts, Is.EqualTo(1));
         }
 
-        [UnityTest] public IEnumerator LossOfControlAutoToiletConfirmsImmediately()
+        [Test] public void UnstartedSquatCannotSuppressForcedRelief()
         {
-            var toilet = Object.FindFirstObjectByType<Toilet>();
-            player.GetComponent<CharacterController>().enabled = false;
-            player.transform.position = toilet.TargetCenter - toilet.transform.forward * .4f;
-            player.GetComponent<CharacterController>().enabled = true;
-            var begin = typeof(PlayerNeeds).GetMethod("BeginLossOfControl", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            Assert.That(begin, Is.Not.Null);
-            begin.Invoke(needs, null);
-            needs.SendMessage("TickLossOfControl", 1f, SendMessageOptions.DontRequireReceiver);
-            yield return null;
-            Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.None));
-            Assert.That(toilet.IsOccupied, Is.False);
+            Sit();
+            for (int i = 0; i < 4000 && needs.ReleasedAmount == 0; i++) needs.Advance(.05f);
+            Assert.That(needs.ReleasedAmount, Is.EqualTo(NatureCalls.Core.Bowel.Capacity));
+            Assert.That(input.IsToileting, Is.False);
         }
 
         private static System.Collections.Generic.IEqualityComparer<Vector3> Vector3EqualityComparerWithin(float tolerance) => new Vector3Within(tolerance);

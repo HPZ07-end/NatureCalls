@@ -26,14 +26,12 @@ namespace NatureCalls.Input
         private GaitControls.Hand carryingHand;
         private Item trialItem;
         private float pickupPendingUntil;
-        public bool HoldingUrine { get; private set; }
         public bool HoldingBowel { get; private set; }
         private Movement movement;
         private Posture posture;
         private DoorSync facilities;
-        private NeedsSync needsSync;
         private PlayerNeeds needs;
-        public enum Stage { None, Squatting, Aiming, Urinating, Cleaning }
+        public enum Stage { None, Squatting, Aiming, Cleaning }
         public Stage Phase { get; private set; }
         /// <summary>Squat ↔ aim follows the head: bowed past <see cref="ToiletGaze.AimPitch"/> aims, looking back up leaves it.</summary>
         public void RefreshAimPhase()
@@ -42,15 +40,13 @@ namespace NatureCalls.Input
             if (Phase == Stage.Squatting && movement.Pitch >= ToiletGaze.AimPitch) { Phase = Stage.Aiming; if (needs != null) needs.Aiming = true; }
             else if (Phase == Stage.Aiming && movement.Pitch < ToiletGaze.AimPitch - 15f) { Phase = Stage.Squatting; if (needs != null) needs.Aiming = false; }
         }
-        /// <summary>WASD moves the player except while aiming (squat look-down or urination); squatting still shuffles.</summary>
-        public bool AcceptsWalking => Phase != Stage.Aiming && Phase != Stage.Urinating;
-        /// <summary>V aims first; the stream starts only after C confirms.</summary>
-        public bool UrineFlowing { get; private set; }
+        /// <summary>WASD moves the player except while aiming (squat look-down); squatting still shuffles.</summary>
+        public bool AcceptsWalking => Phase != Stage.Aiming;
         /// <summary>Whether a stool leaving the buttocks right now drops into the bowl.</summary>
         public bool ButtOverBowl => toilet != null && Vector3.Distance(Vector3.ProjectOnPlane(ButtLanding() + new Vector3(correction.x, 0, correction.y), Vector3.up), Vector3.ProjectOnPlane(TargetCenter, Vector3.up)) <= TargetRadius;
         /// <summary>The toilet being used (seat, or the bowl aimed at while peeing), or null.</summary>
         public Toilet CurrentToilet => toilet;
-        public bool IsToileting => Phase == Stage.Squatting || Phase == Stage.Aiming || Phase == Stage.Urinating;
+        public bool IsToileting => Phase == Stage.Squatting || Phase == Stage.Aiming;
         public bool Unwiped => needs != null && needs.Unwiped;
         public Item HeldItem => Item.FindCarriedBy(movement);
         public int PaperRemainingUses => HeldItem is PaperRoll roll ? roll.RemainingUses : 0;
@@ -63,25 +59,15 @@ namespace NatureCalls.Input
         public string FPrompt => MapRules.Current.Palace || MapRules.Current.Full && Unwiped && HeldItem is PaperRoll ? "" : DressingRoomStool.CarriedBy(movement) != null || HeldItem is StepStool ? "F  放下凳子" :
             Unwiped ? (HeldItem is PaperRoll ? "F  擦拭" : "F  用手擦拭") :
             HeldItem is Mop ? "F  长按清理" : "";
-        public Vector3 TargetCenter => toilet != null ? toilet.TargetCenter : urinal != null ? urinal.TargetCenter : CurrentLanding;
+        public Vector3 TargetCenter => toilet != null ? toilet.TargetCenter : CurrentLanding;
         public float TargetRadius => NeedsRules.TargetRadius;
-        /// <summary>The two axes the target circle lies in: the floor for a toilet, the wall for a urinal.</summary>
-        public (Vector3 x, Vector3 y) TargetAxes
-        {
-            get
-            {
-                if (urinal == null) return (Vector3.right, Vector3.forward);
-                var facing = Vector3.ProjectOnPlane(urinal.TargetCenter - urinal.FrontPosition, Vector3.up).normalized;
-                return (Vector3.Cross(Vector3.up, facing), Vector3.up);
-            }
-        }
+        public (Vector3 x, Vector3 y) TargetAxes => (Vector3.right, Vector3.forward);
         public Vector3 CurrentLanding { get; private set; }
-        public float Elapsed => Phase == Stage.Cleaning ? cleanElapsed : accuracy?.Elapsed ?? 0;
-        public float Duration => Phase == Stage.Cleaning ? cleaning?.CleaningSeconds ?? NeedsRules.CleaningSeconds : accuracy?.Duration ?? 0;
+        public float Elapsed => Phase == Stage.Cleaning ? cleanElapsed : Releasing ? ReleaseDuration - releaseRemaining : accuracy?.Elapsed ?? 0;
+        public float Duration => Phase == Stage.Cleaning ? cleaning?.CleaningSeconds ?? NeedsRules.CleaningSeconds : Releasing ? ReleaseDuration : accuracy?.Duration ?? 0;
         public float CurrentAccuracy => accuracy?.Value ?? 0;
         public float CleaningProgress => Phase == Stage.Cleaning ? Mathf.Clamp01(cleanElapsed / (cleaning?.CleaningSeconds ?? NeedsRules.CleaningSeconds)) : 0;
         private Toilet toilet;
-        private Urinal urinal;
         private Accuracy accuracy;
         private Vector2 correction;
         private Vector2 noiseSeed;
@@ -96,7 +82,6 @@ namespace NatureCalls.Input
         public float SpaceThrowCharge => Mathf.Clamp01((spaceThrowHeld - .25f) / 1.25f);
         private float heldInteractSeconds;
         private bool heldInteractDone;
-        private bool urineMode, seatedUrine;
         private float heldToolSeconds;
         private Mess cleaning;
         private bool Online => facilities != null && facilities.IsSpawned;
@@ -108,10 +93,8 @@ namespace NatureCalls.Input
             gait = Gait.Ensure(gameObject);
             posture = GetComponent<Posture>();
             facilities = GetComponent<DoorSync>();
-            needsSync = GetComponent<NeedsSync>();
             needs = GetComponent<PlayerNeeds>();
-            if (needs != null) needs.AutoToiletRequested += AutoToilet;
-            ToiletingView.Attach(gameObject); // look-down, falling stool, urine arc, comfort sparkles
+            ToiletingView.Attach(gameObject); // look-down, falling stool, comfort sparkles
 
             handsController = new HandsController(this);
             interactionController = new InteractionController(this);
@@ -130,12 +113,11 @@ namespace NatureCalls.Input
             CancelCleaning();
             Unlock();
         }
-        private void OnDestroy() { if (needs != null) needs.AutoToiletRequested -= AutoToilet; reader?.Dispose(); }
-        private void AutoToilet(Toilet target)
+        private void OnDestroy() => reader?.Dispose();
+        internal void AbortSquat()
         {
-            if (target == null || Phase != Stage.None || !BeginGranted(target, null)) return;
-            // Loss-of-control uses the same authority path but confirms immediately.
-            Phase = Stage.Aiming; if (needs != null) needs.Aiming = true; FinishToileting();
+            if (!IsToileting || Releasing) return;
+            ResetSquat();
         }
         public static void Unlock() { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         private void OnApplicationFocus(bool focused) { if (!focused) { CancelInput(); Unlock(); } }
@@ -224,13 +206,12 @@ namespace NatureCalls.Input
                 else
                 {
                     // Toileting: the mouse always moves the first-person view (squatting or seated bodies ignore
-                    // Movement.Look). Looking down far enough is the squat aim; the urine stream goes where you look.
+                    // Movement.Look). Looking down far enough is the squat aim.
                     movement.transform.Rotate(Vector3.up, delta.x * movement.Sensitivity, Space.World);
                     movement.SetPitch(movement.Pitch - delta.y * movement.Sensitivity);
                 }
                 if (intent.Jump && !IsToileting) movement.Jump();
                 if (intent.Toilet) TryToilet();
-                if (intent.Urinate) TryUrinate();
                 interactionController.Tick(intent);
             }
             else
@@ -240,8 +221,7 @@ namespace NatureCalls.Input
             }
             if (IsToileting)
             {
-                // WASD shifts the body a little (posture): the squat landing follows the buttocks, and the
-                // stream is aimed from the new spot along the view.
+                // The landing follows the body during the release.
                 if (accept) Shuffle(keys, Time.deltaTime);
                 TickAim(Time.deltaTime, Vector2.zero);
             }
@@ -259,20 +239,13 @@ namespace NatureCalls.Input
             waterController.Cancel();
             CancelWipe();
             RestoreToiletCollision();
-            if (Map.MapRules.Current.Full && urinal == null && IsToileting) CancelFullToileting();
+            if (Map.MapRules.Current.Full && IsToileting) CancelFullToileting();
             if (Map.MapRules.Current.Gait) CancelCleaning();
-            if (HoldingUrine || HoldingBowel) SetHolding(0);
-            HoldingUrine = HoldingBowel = false;
+            HoldingBowel = false;
             controls.Cancel();
             if (gait != null && !gait.Falling) gait.State.Suspend();
             if (Online && Map.MapRules.Current.Gait) facilities.GetComponent<GaitSync>().ReportGait(0, false, true);
             if (Map.MapRules.Current.Gait && movement.Controlled) controls.RelaxHands(movement);
-        }
-
-        private void SetHolding(byte holding)
-        {
-            if (needs != null) needs.Holding = holding;
-            if (needsSync != null) needsSync.SetHolding(holding);
         }
 
         public bool TryGetHand(bool left, out Vector3 point, out bool ready, out bool gripping)
@@ -328,8 +301,7 @@ namespace NatureCalls.Input
                 return (tier==0?"轻冲":tier==1?"正常冲":"强冲")+$" · {held:0.00} 秒";
             }
             if (hand.Grip != null) return "松开扶手";
-            if (hand.CleanTarget is { Kind: MessKind.Backflow, Rinsed: false }) return "先用水桶冲洗，再用拖把清理";
-            if (hand.CleanTarget != null) return Phase == Stage.Cleaning ? $"清洁 {CleaningProgress:P0}" : "按住清洁";
+            if (hand.CleanTarget != null) return Phase == Stage.Cleaning ? $"清洁 {CleaningProgress:P0}" : hand.CleanTarget.CleaningPrompt(movement);
             if (hand.PourPoint.HasValue && trialItem is Bucket bucket) return bucket.WaterLitres >= 1 ? $"短点倒水 · {bucket.WaterLitres:0.0}/3 L" : $"水量不足 · {bucket.WaterLitres:0.0}/3 L · 短点放置";
             if (hand.Rail != null) return "短点扶住";
             if (hand.Target == null) return hand == carryingHand && trialItem != null && trialItem.PickedUpBy == movement
@@ -400,7 +372,6 @@ namespace NatureCalls.Input
         }
 
         public bool TryToilet() => toiletingController.TryToilet();
-        public bool TryUrinate() => toiletingController.TryUrinate();
 
         public bool BeginCleaning(Mess mess)
         {
@@ -422,7 +393,7 @@ namespace NatureCalls.Input
             }
             if (cleanElapsed + .001f < cleaning.CleaningSeconds) return;
             var map = FindFirstObjectByType<Playground>();
-            if (map != null) foreach (var index in map.PuddleTrail(cleaning.Index)) map.RemoveMess(index); // a urine trail goes in one wipe
+            if (!map || !map.Clean(cleaning.Index, movement)) { CancelCleaning(); return; }
             needs?.AddDisgust(NeedsRules.CleaningDisgust);
             CancelCleaning();
         }

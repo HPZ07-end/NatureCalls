@@ -16,7 +16,9 @@
 | PlayerPush | 默认关闭，监狱开启，难度和体型倍率见 [Prison](PRISON.md) |
 | NeedsRateScale | 生理需求增长倍率，1 为原速 |
 
-WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。空格憋尿，左 Shift 憋便。Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳后第二次 C 排便，持纸按住对应鼠标键自动擦拭。其余地图用简易流程，C 蹲下、再按 C 排便，V 瞄准、再按 V 开始小便。对抗地图保留 E 交互、F 使用和 R 投掷。
+地面地图共用 InputReader、GaitControls 和 HandsController。太空沿用独立失重控制，只有太空响应 V，尿量不写入共用 PlayerNeeds。
+
+WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳且右侧出现「可排便」后第二次 C 排便，持纸按住对应鼠标键自动擦拭。简易流程在便意达标后按 C 蹲下、再按 C 排便。对抗地图保留 E 交互、F 使用和 R 投掷。
 
 ## 场景接线
 

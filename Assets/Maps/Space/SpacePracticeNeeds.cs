@@ -101,10 +101,17 @@ namespace NatureCalls.Map
             Bar("Vertical", new Vector3(.09f, .4f, .06f));
             Bar("Horizontal", new Vector3(.4f, .09f, .06f));
         }
-        private void OnDestroy() { if (markerMaterial != null) Destroy(markerMaterial); }
+        private void OnDestroy()
+        {
+            if (markerMaterial != null) Destroy(markerMaterial);
+            if (needs) needs.AccidentOutput = null;
+        }
         private PlayerNeeds needs;
         private MeshCollider[] capsules;
-        private float bladderFullSeconds, bowelFullSeconds, noticeUntil;
+        private float bladderFullSeconds, noticeUntil;
+        public const float BladderFullSeconds = 70f;
+        private float bladder;
+        public float Bladder => sync != null && !sync.IsServer ? sync.SpaceBladder.Value : bladder;
         public string Notice { get; private set; } = "";
         public bool NoticeVisible => !string.IsNullOrEmpty(Notice) && Time.unscaledTime < noticeUntil;
         internal int SuctionCount { get; set; }
@@ -116,7 +123,8 @@ namespace NatureCalls.Map
             var holder = GameObject.Find("Toilet capsules");
             capsules = holder == null ? Array.Empty<MeshCollider>() : holder.GetComponentsInChildren<MeshCollider>()
                 .Where(c => c.name.StartsWith("Capsule_HollowShell", StringComparison.Ordinal)).ToArray();
-            needs.SetVersusState(0, 0);
+            needs.BeginRound(0);
+            needs.AccidentOutput = ForcedRelief;
         }
 
         internal void FinishRound()
@@ -133,18 +141,15 @@ namespace NatureCalls.Map
             if (sync == null) Advance(Time.deltaTime);
         }
 
-        public void Advance(float seconds)
+        internal void Advance(float seconds)
         {
             if (sync != null && (!sync.IsServer || Incapacitated)) return;
-            seconds = Mathf.Max(0, seconds);
-            float bladderBefore = needs.Bladder, bowelBefore = needs.Bowel;
-            float bladder = NeedsRules.TickBladder(bladderBefore, seconds);
-            float bowel = NeedsRules.TickBowel(bowelBefore, seconds);
-            bladderFullSeconds = bladder >= NeedsRules.UrgencyMax ? bladderFullSeconds + Mathf.Max(0, seconds - (NeedsRules.UrgencyMax - bladderBefore) / NeedsRules.BladderPerSecond) : 0;
-            bowelFullSeconds = bowel >= NeedsRules.UrgencyMax ? bowelFullSeconds + Mathf.Max(0, seconds - (NeedsRules.UrgencyMax - bowelBefore) / NeedsRules.BowelPerSecond) : 0;
-            if (bladderFullSeconds >= AccidentDelay) { bladder = 0; bladderFullSeconds = 0; Accident(true); }
-            if (bowelFullSeconds >= AccidentDelay) { bowel = 0; bowelFullSeconds = 0; Accident(false); }
-            needs.SetVersusState(bladder, bowel);
+            if (!float.IsFinite(seconds) || seconds <= 0) return;
+            const float rate = NeedsRules.UrgencyMax / BladderFullSeconds;
+            float untilFull = (NeedsRules.UrgencyMax - Bladder) / rate;
+            bladder = Mathf.Min(NeedsRules.UrgencyMax, Bladder + seconds * rate);
+            bladderFullSeconds += Mathf.Max(0f, seconds - untilFull);
+            if (bladderFullSeconds >= AccidentDelay) Urinate(true);
         }
 
         public bool InsideCapsule()
@@ -154,28 +159,47 @@ namespace NatureCalls.Map
                 c.sharedMesh.bounds.Contains(c.transform.InverseTransformPoint(point)));
         }
 
-        public bool Relieve(bool urine)
+        public bool Urinate() => Urinate(false);
+
+        private bool Urinate(bool accident)
         {
-            if (sync != null && (!sync.IsServer || Incapacitated || (urine ? needs.Bladder : needs.Bowel) <= .001f)) return false;
+            if (Bladder <= .001f) { Show("尿量不足"); return false; }
             bool safe = InsideCapsule();
-            float amount = urine ? needs.Bladder : 0f;
-            if (urine && amount <= .001f) { Show("尿量不足"); return false; }
-            EmitWaste(urine, safe, false, amount);
-            needs.SetVersusState(urine ? 0 : needs.Bladder, urine ? needs.Bowel : 0);
-            if (urine) bladderFullSeconds = 0; else bowelFullSeconds = 0;
+            EmitWaste(true, safe, default, Bladder, accident);
+            bladder = bladderFullSeconds = 0;
+            if (accident) Accident(safe);
             return true;
         }
 
-        private void Accident(bool urine)
+        public bool Relieve()
+        {
+            if (!needs.Reserve()) { Show("便意不足"); return false; }
+            bool safe = InsideCapsule();
+            var kind = needs.NextStoolKind;
+            if (!needs.Settle(!safe)) return false;
+            needs.CompleteRelief();
+            needs.MarkUnwiped(null);
+            needs.SetPaperRequired(2);
+            EmitWaste(false, safe, kind);
+            return true;
+        }
+
+        private bool ForcedRelief(StoolKind kind)
+        {
+            bool safe = InsideCapsule();
+            EmitWaste(false, safe, kind, accident: true);
+            Accident(safe);
+            return !safe;
+        }
+
+        private void Accident(bool safe)
         {
             Accidents++;
-            bool safe = InsideCapsule();
-            EmitWaste(urine, safe, true, urine ? NeedsRules.UrgencyMax : 0f);
             if (!safe) ApplyDamage(AccidentDamage);
         }
-        private void EmitWaste(bool urine, bool safe, bool accident, float amount)
+
+        private void EmitWaste(bool urine, bool safe, StoolKind kind, float amount = 0, bool accident = false)
         {
-            var kind = StoolRules.Roll(false, needs.Bowel / NeedsRules.UrgencyMax, accident, 0f, UnityEngine.Random.value);
             if (sync != null) sync.PublishSpaceRelief(urine, safe, accident, kind, amount);
             else PresentRelief(urine, safe, accident, kind, amount);
         }

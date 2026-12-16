@@ -49,6 +49,7 @@ namespace NatureCalls.Network
 
         [SerializeField] private MapCatalog maps;
         public NetworkList<LobbyMember> Members;
+        public NetworkList<Standing> Results;
         public NetworkVariable<LobbyPhase> Phase = new(LobbyPhase.Waiting);
         public NetworkVariable<int> SelectedMap = new(-1);
         // Server time at which the current round ends; -1 while no round is running.
@@ -86,7 +87,7 @@ namespace NatureCalls.Network
         public ulong LeaderId => Members.Count > 0 ? Members[0].ClientId : ulong.MaxValue;
         public ulong LocalClientId => NetworkManager.LocalClientId;
 
-        private void Awake() { Members = new NetworkList<LobbyMember>(); Roles = new NetworkList<MatchRoleEntry>(); }
+        private void Awake() { Results = new NetworkList<Standing>(); Members = new NetworkList<LobbyMember>(); Roles = new NetworkList<MatchRoleEntry>(); }
 
         public override void OnNetworkSpawn()
         {
@@ -226,7 +227,7 @@ namespace NatureCalls.Network
         public void CancelMapSelection() => CancelMapSelectionRpc();
         public void ChooseMap(int choice) => ChooseMapRpc(choice);
         public void ConfirmMap() => OpenMapDoorRpc();
-        public void EndForTests(MatchWinner winner = MatchWinner.Keepers) { if (IsServer) BeginSettlement(winner, ReasonFor(winner)); }
+        public void EndForTests(MatchWinner winner = MatchWinner.Individual) { if (IsServer) BeginSettlement(winner, ReasonFor(winner)); }
 
         /// <summary>Server-only fixture: adds a member without a transport client (regression tests, probes).</summary>
         public bool ServerAddMemberForTests(ulong clientId, int slot, bool ready = false, bool meetingReady = false)
@@ -523,6 +524,10 @@ namespace NatureCalls.Network
                 player.GetComponent<NetworkObject>().SpawnAsPlayerObject(member.ClientId, true);
             }
             // The global round clock and everyone's needs start once everyone is on the map.
+            Results.Clear();
+            VersusWinner.Value = MatchWinner.None;
+            VersusReason.Value = 0;
+
             if (MapRules.Current.Space)
             {
                 Roles.Clear();
@@ -594,6 +599,7 @@ namespace NatureCalls.Network
                     VersusElapsed.Value = Prison.Current.State.Elapsed;
                     Match.Evaluate(VersusElapsed.Value, 100, false, ref published);
                     VersusPhase.Value = published;
+                    if (Match.Frozen) PublishResults();
                 }
                 return;
             }
@@ -605,6 +611,7 @@ namespace NatureCalls.Network
                     var published = VersusPhase.Value;
                     Match.Evaluate(VersusElapsed.Value, 100, false, ref published);
                     VersusPhase.Value = published;
+                    if (Match.Frozen) PublishResults();
                 }
                 return;
             }
@@ -621,8 +628,17 @@ namespace NatureCalls.Network
             var phase = VersusPhase.Value;
             var winner = Match.Evaluate(elapsed - RevealDurationSeconds, VersusTidiness.Value, RoundClock.IsOver(RoundEndTime.Value, now), ref phase);
             VersusPhase.Value = phase;
-            if (winner == MatchWinner.Saboteur) { BeginSettlement(MatchWinner.Saboteur, "干净值归零，捣蛋者获胜。"); return; }
-            if (winner == MatchWinner.Keepers) BeginSettlement(MatchWinner.Keepers, "收尾完成，保洁队获胜。");
+            if (winner != MatchWinner.None) BeginSettlement(winner, ReasonFor(winner));
+        }
+
+        private void PublishResults()
+        {
+            if (!IsServer || Results.Count != 0 || NatureCalls.Facility.MessSinkRegistry.Current is not Playground world) return;
+            var participants = new List<Standing>();
+            foreach (var member in Members)
+                participants.Add(new Standing { Author = new Author(member.ClientId), Slot = member.Slot });
+            foreach (var row in Standings.Calculate(world.Messes, participants)) Results.Add(row);
+            VersusWinner.Value = MatchWinner.Individual;
         }
 
         // ---- Lobby avatars (shared DressingRoom scene) ----
@@ -727,10 +743,11 @@ namespace NatureCalls.Network
             EventKind.Value = (int)kind; EventSerial.Value++;
         }
 
-        private static string ReasonFor(MatchWinner winner) => winner == MatchWinner.Saboteur ? "干净值归零，捣蛋者获胜。" : winner == MatchWinner.Keepers ? "收尾完成，保洁队获胜。" : "";
+        private string ReasonFor(MatchWinner winner) => winner == MatchWinner.None ? "" :
+            VersusTidiness.Value <= 0 ? "干净值归零，按个人面积结算。" : Match.RoundOverMessage;
         private void BeginSettlement(MatchWinner winner, string reason)
         {
-            VersusPhase.Value = MatchPhase.Ended; VersusWinner.Value = winner; VersusReason.Value = winner == MatchWinner.Saboteur ? 1 : 2; settlementPending = true; settlementUntil = NetworkManager.ServerTime.Time + SettlementDurationSeconds;
+            VersusPhase.Value = MatchPhase.Ended; VersusWinner.Value = winner; VersusReason.Value = VersusTidiness.Value <= 0 ? 1 : 2; PublishResults(); settlementPending = true; settlementUntil = NetworkManager.ServerTime.Time + SettlementDurationSeconds;
             MatchContext.Winner = winner; MatchContext.EndReason = reason; MatchContext.Settlement = MatchStats.Snapshot(winner, reason); var stats = MatchContext.Settlement; Settlement.Value = new MatchSettlementNet { Winner = winner, Produced = stats.Produced, Cleaned = stats.Cleaned, Accidents = stats.Accidents, Vomits = stats.Vomits, ToiletingSuccesses = stats.ToiletingSuccesses, Backflows = stats.Backflows };
         }
         private void ApplyPublishedMatch()
@@ -752,7 +769,7 @@ namespace NatureCalls.Network
         public void ReturnFromPrisonRpc(RpcParams rpc = default)
         {
             if (MapRules.Current.Prison && Match.Frozen && TryGetMember(rpc.Receive.SenderClientId, out _))
-                EndRound(Prison.Current.State.Result.ToString());
+                EndRound(Standings.Summary());
         }
 
         public void ReturnFromPalace() => ReturnFromPalaceRpc();
@@ -760,7 +777,7 @@ namespace NatureCalls.Network
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         private void ReturnFromPalaceRpc(RpcParams rpc = default)
         {
-            if (MapRules.Current.Palace && NatureCalls.Map.Match.Frozen && TryGetMember(rpc.Receive.SenderClientId, out _)) EndRound(PalaceRound.Current.ResultText);
+            if(MapRules.Current.Palace && NatureCalls.Map.Match.Frozen && TryGetMember(rpc.Receive.SenderClientId,out _))EndRound(Standings.Summary());
         }
 
         private void EndRoundNow()

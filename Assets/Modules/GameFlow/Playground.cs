@@ -109,19 +109,35 @@ namespace NatureCalls.Map
         private readonly List<Mess> messes = new();
         private Toilet[] stableToilets = System.Array.Empty<Toilet>();
         public IReadOnlyList<Mess> Messes => messes;
+        private string localResult;
+        public string LocalResult
+        {
+            get
+            {
+                if (localResult != null) return localResult;
+                if (!OfflinePlayer) return "";
+                var row = new Standing { Author = StoolOutput.AuthorOf(OfflinePlayer) };
+                var result = Standings.Calculate(messes, new List<Standing> { row });
+                return localResult = $"你的剩余面积  {result[0].Tiles * Footprint.TileArea:0.0000} m²";
+            }
+        }
         /// <summary>Online: the server-owned mess list (set by Network/Facilities while spawned). Offline: null, messes are local.</summary>
-        public static System.Func<MessKind, Vector3, int, Movement, int> MessAuthority;
+        public static System.Func<MessKind, Vector3, int, Movement, Portion, int> MessAuthority;
         public void Drop(Vector3 position) => AddMess(MessKind.Dropping, position);
         public int AddMess(MessKind kind, Vector3 position, int toiletIndex = -1) => AddMess(kind, position, toiletIndex, OfflinePlayer);
-        public int AddMess(MessKind kind, Vector3 position, int toiletIndex, Movement source)
+        public int AddMess(MessKind kind, Vector3 position, int toiletIndex, Movement source) =>
+            AddPortion(kind, position, toiletIndex, source, default);
+
+        public int AddPortion(MessKind kind, Vector3 position, int toiletIndex, Movement source, Portion portion)
         {
             if (kind == MessKind.None) return -1;
             if (kind == MessKind.DirtyToilet && messes.Any(m => m != null && m.Kind == kind && m.ToiletIndex == toiletIndex)) return -1;
-            if (MessAuthority != null) return MessAuthority(kind, position, toiletIndex, source);
+            if (MessAuthority != null) return MessAuthority(kind, position, toiletIndex, source, portion);
             int index = messes.Count;
             var mess = droppingPool.Get().GetComponent<Mess>();
             mess.Configure(index, kind, position, toiletIndex, RoleRegistry.IsSaboteur(source));
             mess.SetSource(source);
+            mess.SetPortion(portion, Mess.Now);
             if (kind == MessKind.Backflow && toiletIndex >= 0 && toiletIndex < stableToilets.Length) stableToilets[toiletIndex].SetBackflowShared(true);
             messes.Add(mess);
             PalaceRound.Current?.RecordMess();
@@ -134,16 +150,17 @@ namespace NatureCalls.Map
         public bool IsDirty(int toiletIndex) => messes.Any(m => m != null && m.Kind == MessKind.DirtyToilet && m.ToiletIndex == toiletIndex);
         public bool IsBackflow(int toiletIndex) => messes.Any(m => m != null && m.Kind == MessKind.Backflow && m.ToiletIndex == toiletIndex);
         /// <summary>Shows the shared mess at <paramref name="index"/> (MessKind.None removes it). Called by Network/Facilities for every list entry.</summary>
-        public void ShowMess(int index, MessKind kind, Vector3 position, int toiletIndex, bool saboteurSource = false)
+        public void ShowMess(int index, MessKind kind, Vector3 position, int toiletIndex, bool saboteurSource = false, Portion portion = default, double droppedAt = 0)
         {
             while (messes.Count <= index) messes.Add(null);
             if (kind == MessKind.None) { RemoveMess(index); return; }
             if (messes[index] == null) messes[index] = droppingPool.Get().GetComponent<Mess>();
             messes[index].Configure(index, kind, position, toiletIndex, saboteurSource);
+            messes[index].SetPortion(portion, droppedAt);
             if (kind == MessKind.Backflow && toiletIndex >= 0 && toiletIndex < stableToilets.Length) stableToilets[toiletIndex].SetBackflowShared(true);
         }
         public void RemoveDropping(int index) => RemoveMess(index);
-        /// <summary>The mess itself, or for a urine puddle every puddle joined to it (closer than UrineTrails.Link).</summary>
+        /// <summary>The mess itself, or for a water puddle every puddle joined to it (closer than PuddleTrails.Link).</summary>
         public System.Collections.Generic.List<int> PuddleTrail(int index)
         {
             var found = new System.Collections.Generic.List<int>();
@@ -158,17 +175,59 @@ namespace NatureCalls.Map
                     var other = messes[j];
                     if (other == null || other.Kind != MessKind.Puddle || found.Contains(j)) continue;
                     var p = other.transform.position;
-                    if (new Vector2(p.x - at.x, p.z - at.z).magnitude < Facility.UrineTrails.Link) found.Add(j);
+                    if (new Vector2(p.x - at.x, p.z - at.z).magnitude < Facility.PuddleTrails.Link) found.Add(j);
                 }
             }
             return found;
         }
+        public readonly struct Cleaning
+        {
+            public readonly int Index;
+            public readonly Author Cleaner;
+            public readonly Portion Portion;
+            public Cleaning(int index, Author cleaner, Portion portion)
+            {
+                Index = index;
+                Cleaner = cleaner;
+                Portion = portion;
+            }
+        }
+
+        /// <summary>Authority only, once per removed deposit. Item/task rewards subscribe per round.</summary>
+        public event System.Action<Cleaning> Cleaned;
+
+        public bool Clean(int index, Movement player)
+        {
+            if (Match.Frozen || index < 0 || index >= messes.Count || !messes[index] || !messes[index].CanClean(player)) return false;
+            return FinishCleaning(messes[index], player);
+        }
+
+        // The prison brush and cart validate their own reach and work time before completion.
+        internal bool FinishCleaning(Mess mess, Movement player)
+        {
+            if (Match.Frozen || !mess || mess.Dry || !player) return false;
+            int index = mess.Index;
+            if (index < 0 || index >= messes.Count || messes[index] != mess) return false;
+            var server = Facilities.Current;
+            if (server && server.IsSpawned && !server.IsServer) return false;
+            var removed = new Cleaning(index, StoolOutput.AuthorOf(player), mess.Portion);
+            foreach (var id in PuddleTrail(index))
+            {
+                if (server && server.IsSpawned) server.RemoveMess(id);
+                else RemoveMess(id);
+            }
+            if (messes[index] != null) return false;
+            if (removed.Portion.Present) Cleaned?.Invoke(removed);
+            return true;
+        }
+
         public void RemoveMess(int index)
         {
             if (index < 0 || index >= messes.Count || messes[index] == null) return;
             if (messes[index].Kind == MessKind.Backflow && messes[index].ToiletIndex >= 0)
             {
-                if (messes[index].ToiletIndex < stableToilets.Length) stableToilets[messes[index].ToiletIndex].SetBackflowShared(false);
+                if (messes[index].ToiletIndex < stableToilets.Length) stableToilets[messes[index].ToiletIndex].SetBackflowShared(
+                    messes.Any(other => other && other.Index != index && other.Kind == MessKind.Backflow && other.ToiletIndex == messes[index].ToiletIndex));
             }
             droppingPool.Release(messes[index].gameObject);
             messes[index] = null;

@@ -232,24 +232,23 @@ namespace NatureCalls.Network
                 yield return FacilityStep(actor + "-landed", false, null, () => File.Exists(landing) &&
                     Vector3.Distance(roll.transform.position, JsonUtility.FromJson<Vector3>(File.ReadAllText(landing))) < .15f);
                 if (finished) yield break;
-                var urinal = FindObjectsByType<Urinal>(FindObjectsSortMode.None).OrderBy(u => u.name).First();
                 var input = own.GetComponent<Input.PlayerInput>();
                 int messIndex = Facilities.Current.SharedMesses.Count;
                 input.CaptureMouse = false;
-                if (acting) { movement.transform.position = urinal.FrontPosition; input.enabled = true; }
-                yield return new WaitForSecondsRealtime(.5f);
-                yield return FacilityStep(actor + "-urinal", acting, () => input.TryUrinate(), () => urinal.Occupant == carrier.GetComponent<Movement>());
-                if (finished) yield break;
                 if (acting)
                 {
-                    float grantDeadline = Time.realtimeSinceStartup + 2;
-                    while (input.Phase != Input.PlayerInput.Stage.Urinating && Time.realtimeSinceStartup < grantDeadline) yield return null;
-                    if (input.Phase != Input.PlayerInput.Stage.Urinating) { Finish("Urinal grant missing."); yield break; }
-                    movement.LookAt(movement.transform.position + movement.transform.right * .8f);
-                    if (!input.TryUrinate()) { Finish("Stream rejected."); yield break; }
+                    movement.transform.position = session.World.Spawns[0].position;
+                    input.enabled = true;
+                    float until = Time.realtimeSinceStartup + 35;
+                    while (!movement.GetComponent<Player.PlayerNeeds>().CanRelease && Time.realtimeSinceStartup < until) yield return null;
+                    if (!input.TryToilet()) { Finish("Squat rejected."); yield break; }
+                    until = Time.realtimeSinceStartup + 3;
+                    while (!input.IsToileting && Time.realtimeSinceStartup < until) yield return null;
+                    if (!input.TryToilet()) { Finish("Release rejected."); yield break; }
                 }
-                yield return FacilityStep(actor + "-puddle", false, null, () => urinal.Occupant == null && Facilities.Current.SharedMesses.Count > messIndex &&
-                    Facilities.Current.SharedMesses[messIndex].Kind == Core.MessKind.Puddle && session.World.Messes[messIndex] != null);
+                yield return FacilityStep(actor + "-portion", false, null, () => Facilities.Current.SharedMesses.Count > messIndex &&
+                    Facilities.Current.SharedMesses[messIndex].Portion.Present &&
+                    Facilities.Current.SharedMesses[messIndex].Portion.Author.Id == carrier.OwnerClientId && session.World.Messes[messIndex] != null);
                 if (finished) yield break;
                 input.enabled = false;
                 var box = FindFirstObjectByType<Toolbox>();
@@ -259,9 +258,9 @@ namespace NatureCalls.Network
                 if (finished) yield break;
                 if (acting)
                 {
-                    var puddle = session.World.Messes[messIndex].transform.position;
-                    puddle.y = movement.transform.position.y;
-                    movement.transform.SetPositionAndRotation(puddle, Quaternion.identity);
+                    var deposit = session.World.Messes[messIndex].transform.position;
+                    deposit.y = movement.transform.position.y;
+                    movement.transform.SetPositionAndRotation(deposit, Quaternion.identity);
                     yield return new WaitForSecondsRealtime(.5f);
                     float cleanUntil = Time.realtimeSinceStartup + 3.4f;
                     while (Time.realtimeSinceStartup < cleanUntil)
@@ -309,18 +308,19 @@ namespace NatureCalls.Network
             var remoteVitals = peer.GetComponent<NeedsSync>();
             var guest = host ? peer : own;
             var guestVitals = guest.GetComponent<NeedsSync>();
-            var leaderVitals = host ? localVitals : remoteVitals;
             if (host)
             {
-                guest.GetComponent<PlayerNeeds>().SetVersusState(100, 60);
-                guest.GetComponent<Map.SpacePracticeNeeds>().Advance(10.1f);
+                var needs = guest.GetComponent<PlayerNeeds>();
+                for (int step = 0; step < 4000 && !needs.CanRelease; step++) needs.Advance(.05f);
+                var capsuleNeeds = guest.GetComponent<Map.SpacePracticeNeeds>();
+                capsuleNeeds.Advance((100 - capsuleNeeds.Bladder) * Map.SpacePracticeNeeds.BladderFullSeconds / 100 + 10.1f);
             }
             yield return FacilityStep("space-vitals", false, null, () =>
-                room.SpaceAir < 100 && room.SpaceAir > 97 && guestVitals.SharedBowel.Value > 60 &&
+                room.SpaceAir < 100 && room.SpaceAir > 97 && guestVitals.SharedUrgency.Value > 0 &&
                 localVitals.SpaceHealth == (host ? 100 : 90) && remoteVitals.SpaceHealth == (host ? 90 : 100));
             if (finished) yield break;
             yield return FacilityStep("space-bowel", !host, () => localVitals.RequestSpaceRelief(false),
-                () => guestVitals.SharedBowel.Value < 5 && leaderVitals.SharedBowel.Value > 0 &&
+                () => guestVitals.SharedUrgency.Value < 5 &&
                     FindObjectsByType<Map.SpaceWaste>(FindObjectsSortMode.None).Any(w => !w.IsUrine));
             if (finished) yield break;
             var door = GameObject.Find("Toilet capsules").GetComponentInChildren<Door>();
@@ -342,11 +342,11 @@ namespace NatureCalls.Network
             if (!host) PlaceGuest(shell.bounds.center);
             yield return FacilityStep("space-inside", false, null, () => guest.GetComponent<Map.SpacePracticeNeeds>().InsideCapsule());
             if (finished) yield break;
-            if (host) guest.GetComponent<PlayerNeeds>().SetVersusState(40, 15);
-            yield return FacilityStep("space-fill", false, null, () => guestVitals.SharedBladder.Value >= 40);
+            if (host) guest.GetComponent<Map.SpacePracticeNeeds>().Advance(.4f * Map.SpacePracticeNeeds.BladderFullSeconds);
+            yield return FacilityStep("space-fill", false, null, () => guestVitals.SpaceBladder.Value >= 40);
             if (finished) yield break;
             yield return FacilityStep("space-urine", !host, () => localVitals.RequestSpaceRelief(true),
-                () => guestVitals.SharedBladder.Value < 5 && guestVitals.SharedBowel.Value >= 15 &&
+                () => guestVitals.SpaceBladder.Value < 5 &&
                     guestVitals.SpaceHealth == 90 && GameObject.Find("Space capsule suction effect") != null);
             if (finished) yield break;
             if (!host) PlaceGuest(door.AimPoint + direction * .6f);
@@ -356,6 +356,14 @@ namespace NatureCalls.Network
             if (finished) yield break;
             yield return SpaceCleaningProbe(host, guest, guestPilot);
             if (finished) yield break;
+            if (finished) yield break;
+            // The hazard checks below assume a fixed pollution baseline. The guest's bowel
+            // clock was advanced to the outlet threshold before the manual relief check.
+            if (host)
+            {
+                own.GetComponent<PlayerNeeds>().StopRound();
+                peer.GetComponent<PlayerNeeds>().StopRound();
+            }
             yield return SpaceRepairProbe(host, guest, host ? own : peer);
             if (finished) yield break;
             yield return new WaitUntil(() => room.RoundRemaining <= 0 || Facilities.Current.Result.Ended);
@@ -772,7 +780,7 @@ namespace NatureCalls.Network
                 if (!request()) { Finish("Facility request rejected locally: " + label); yield break; }
                 File.WriteAllText(Marker(label + "-issued"), "issued");
             }
-            float deadline = Time.realtimeSinceStartup + 8;
+            float deadline = Time.realtimeSinceStartup + (label.EndsWith("-portion") ? 45 : 8);
             while (Time.realtimeSinceStartup < deadline &&
                 ((request != null && !File.Exists(Marker(label + "-issued"))) || !observed())) yield return null;
             if (!observed() || (request != null && !File.Exists(Marker(label + "-issued"))))

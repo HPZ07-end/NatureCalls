@@ -17,17 +17,17 @@ namespace NatureCalls.Tests
     public sealed class VersusHudTests
     {
         private Map.Playground world;
-        private Func<Movement, float> endurance, vomit, comfort, bowel, bladder, composure;
+        private Func<Movement, float> endurance, vomit, comfort, composure;
+        private Func<Movement, BowelState> transit;
         private Func<(string, int)> latest;
         private Func<Movement, StoolKind> nextStool;
         private Func<Movement, float> speed;
-        private Func<(bool, string, string)> outcome;
 
         [UnitySetUp] public IEnumerator Load()
         {
             endurance = VersusHudFeed.Endurance; vomit = VersusHudFeed.Vomit; comfort = VersusHudFeed.Comfort;
-            bowel = VersusHudFeed.Bowel; bladder = VersusHudFeed.Bladder; composure = VersusHudFeed.Composure;
-            latest = VersusHudFeed.LatestEvent; outcome = VersusHudFeed.Outcome;
+            transit = VersusHudFeed.Transit; composure = VersusHudFeed.Composure;
+            latest = VersusHudFeed.LatestEvent;
             nextStool = VersusHudFeed.NextStool; speed = VersusHudFeed.Speed;
             yield return SceneManager.LoadSceneAsync("Assets/Scenes/Playground.unity", LoadSceneMode.Additive);
             yield return null;
@@ -37,8 +37,8 @@ namespace NatureCalls.Tests
         [UnityTearDown] public IEnumerator Unload()
         {
             VersusHudFeed.Endurance = endurance; VersusHudFeed.Vomit = vomit; VersusHudFeed.Comfort = comfort;
-            VersusHudFeed.Bowel = bowel; VersusHudFeed.Bladder = bladder; VersusHudFeed.Composure = composure;
-            VersusHudFeed.LatestEvent = latest; VersusHudFeed.Outcome = outcome;
+            VersusHudFeed.Transit = transit; VersusHudFeed.Composure = composure;
+            VersusHudFeed.LatestEvent = latest;
             VersusHudFeed.NextStool = nextStool; VersusHudFeed.Speed = speed;
             MatchContext.Reset(); RoleRegistry.Clear();
             world.StopPractice();
@@ -65,7 +65,7 @@ namespace NatureCalls.Tests
             yield return Capture("hud-reveal.png");
 
             MatchContext.Phase = MatchPhase.Playing; MatchContext.Elapsed = 250; MatchContext.Tidiness = 34;
-            VersusHudFeed.Bowel = _ => .95f; VersusHudFeed.Bladder = _ => .5f; VersusHudFeed.Composure = _ => .3f;
+            VersusHudFeed.Transit = _ => new BowelState(0xffff00000000ffffUL, 95, 6, false); VersusHudFeed.Composure = _ => .3f;
             VersusHudFeed.Endurance = _ => .7f; VersusHudFeed.LatestEvent = () => ("停电了！灯光暗下来 10 秒", 1);
             for (int i = 0; i < 20; i++) yield return null;
             Assert.That(Find(hud, "Tidiness").GetComponentInChildren<Text>().text, Does.Contain("34"));
@@ -77,13 +77,13 @@ namespace NatureCalls.Tests
             Assert.That(Find(hud, "Toast").GetComponent<CanvasGroup>().alpha, Is.GreaterThan(.5f));
             yield return Capture("hud-playing.png");
             var gut = Find(hud, "Intestine").GetComponent<IntestineGauge>();
-            Assert.That(gut.Fill, Is.EqualTo(.95f).Within(.01f), "The intestine fills with the bowel urge.");
+            Assert.That(gut.Fill, Is.EqualTo(.5f), "Fill is actual occupied length, independent of urge.");
             Assert.That(Find(hud, "Waves").GetComponent<Text>().text, Is.Empty, "No wave text: urge is shown by the organs.");
             VersusHudFeed.Endurance = _ => 0f;
             foreach (var kind in new[] { StoolKind.Soft, StoolKind.Hard, StoolKind.Loose })
             {
                 VersusHudFeed.NextStool = _ => kind; VersusHudFeed.Speed = _ => kind == StoolKind.Loose ? 1f : 0f;
-                VersusHudFeed.Bowel = _ => .6f;
+                VersusHudFeed.Transit = _ => new BowelState(0xffffff0000ffffffUL, 60, 0, false);
                 for (int i = 0; i < 6; i++) yield return null;
                 Assert.That(gut.Kind, Is.EqualTo(kind));
                 yield return Capture("hud-gauge-" + kind.ToString().ToLowerInvariant() + ".png");
@@ -96,11 +96,10 @@ namespace NatureCalls.Tests
             yield return Capture("hud-nausea-comfort.png");
 
             VersusHudFeed.Vomit = _ => 0f; VersusHudFeed.Comfort = _ => 0f;
-            VersusHudFeed.Outcome = () => (true, "撑过了最后一波高峰，干净值还剩 34", "产生污物 12 · 清理 9\n失禁 1 · 呕吐 2 · 倒灌 1");
             MatchContext.Phase = MatchPhase.Ended;
             yield return null; yield return null;
             Assert.That(Find(hud, "End").activeSelf, Is.True);
-            Assert.That(Find(hud, "End").GetComponentInChildren<Text>().text, Is.EqualTo("保洁队胜利"));
+            Assert.That(Find(hud, "End").GetComponentInChildren<Text>().text, Is.EqualTo("个人剩余面积排名"));
             yield return Capture("hud-end.png");
         }
 

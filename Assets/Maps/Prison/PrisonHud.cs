@@ -10,7 +10,7 @@ namespace NatureCalls.UI
     public readonly struct PrisonModel
     {
         public readonly int Alert, Limit, Wall, WallGoal, Main, MainGoal, Stones, Capacity, Escaped, Players, Dirt, Dirty, Slot;
-        public readonly float Remaining, Countdown, Bladder, Bowel, Composure;
+        public readonly float Remaining, Countdown, Bowel, Composure;
         public readonly bool Calling, Spoon, Cart, Out;
         public readonly Escape Result;
         public PrisonModel(Prison map, Prison.Cell cell)
@@ -28,13 +28,13 @@ namespace NatureCalls.UI
             Remaining = Mathf.Max(0,cfg.Duration-s.Elapsed);
             Calling = s.Calling;
             Countdown = s.Next + (Calling ? cfg.Grace : 0) - s.Elapsed;
-            Bladder = needs.Bladder; Bowel = needs.Bowel; Composure = needs.Composure;
+            Bowel = needs.Bowel; Composure = needs.Composure;
             Spoon = cell.Spoon; Cart = map.Driving(cell.Player); Out = cell.Escaped;
             Result = s.Result;
         }
     }
 
-    // Prison owns the top of the screen and the result card; the shared VersusHud keeps the gut, bladder,
+    // Prison owns the top of the screen and the result card; the shared VersusHud keeps the gut,
     // composure gauges and edge signals bottom-left. Layout follows VersusHud's 1920x1080 reference.
     public sealed class PrisonHud : MonoBehaviour
     {
@@ -250,18 +250,12 @@ namespace NatureCalls.UI
 
             card.SetActive(m.Out || m.Result != Escape.Playing);
             if (!card.activeSelf) return;
-            var (title, color) = m.Result switch
-            {
-                Escape.Won => ("全员越狱", new Color(.45f,.85f,.5f)),
-                Escape.Partial => ("部分越狱", Warn),
-                Escape.Failed => (a >= 1 ? "全面封锁" : "越狱失败", Danger),
-                _ => ("你爬出来了", Jumpsuit),
-            };
-            cardTitle.text = title;
-            cardTitle.color = color;
-            cardBack.color = Color.Lerp(Ink,color*.35f,.35f);
-            cardBody.text = $"已逃出 {m.Escaped} / {m.Players}    警戒 {m.Alert}\n" +
-                (m.Result == Escape.Playing ? "在出口等队友……别让他们在点名时缺席太多次" : "Enter 返回准备房");
+            bool ended = m.Result != Escape.Playing;
+            cardTitle.text = ended ? "个人剩余面积排名" : "你爬出来了";
+            cardTitle.color = Jumpsuit;
+            cardBack.color = Color.Lerp(Ink, Jumpsuit * .35f, .35f);
+            cardBody.text = ended ? Map.Standings.Summary() + "\nEnter 返回准备房" :
+                $"已逃出 {m.Escaped} / {m.Players}    警戒 {m.Alert}\n在出口等队友……";
         }
     }
 }

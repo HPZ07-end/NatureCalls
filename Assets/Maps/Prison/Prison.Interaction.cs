@@ -21,7 +21,7 @@ namespace NatureCalls.Map
             var d = Vector3.ProjectOnPlane(target.transform.position - t.position, Vector3.up);
             return d.magnitude <= Config.Reach && (d.magnitude < .35f || Vector3.Dot(t.forward,d.normalized) > .5f);
         }
-        Mess Nearest(Cell c, bool rubble) => world.Messes.Where(m => m && (m.Kind == MessKind.Rubble) == rubble && Facing(c,m))
+        Mess Nearest(Cell c, bool rubble) => world.Messes.Where(m => m && !m.Dry && (m.Kind == MessKind.Rubble) == rubble && Facing(c,m))
             .OrderBy(m => Range(c,m)).FirstOrDefault();
 
         public void Request(Movement player, bool interact, bool hold, bool? ground = null)
@@ -88,6 +88,8 @@ namespace NatureCalls.Map
             if (!target) return;
             c.Work += seconds;
             float duration = point ? Config.Hit / c.Body.Dig : mop ? Config.Mop : Config.Brush;
+            if (target is Mess deposit && deposit.Portion.Present)
+                duration = deposit.CleaningSeconds * (mop ? 1f : Config.Brush / Config.Mop);
             if (c.Work + .00001f < duration) return;
             c.Work = Mathf.Max(0,c.Work-duration);
             if (point)
@@ -102,7 +104,7 @@ namespace NatureCalls.Map
                     if (point == Main) world.AddMess(MessKind.Backflow,pos);
                 }
             }
-            else if (State.Clean(mop)) Remove((Mess)target);
+            else if (State.Clean(mop)) world.FinishCleaning((Mess)target, player);
             else world.AddMess(MessKind.LooseStool,target.transform.position - Vector3.up*.11f);
         }
         void Remove(Mess m)
@@ -116,7 +118,7 @@ namespace NatureCalls.Map
             for (int i=world.Messes.Count-1;i>=0;i--)
             {
                 var m = world.Messes[i];
-                if (!m || m.Kind is not (MessKind.Rubble or MessKind.Dropping or MessKind.Accident or MessKind.LooseStool)) continue;
+                if (!m || m.Dry || m.Kind is not (MessKind.Rubble or MessKind.Dropping or MessKind.Accident or MessKind.LooseStool)) continue;
                 var d = Vector3.ProjectOnPlane(m.transform.position-pos,Vector3.up);
                 if (d.magnitude > .4f || Vector3.Dot(d,delta) <= 0) continue;
                 var direction = d.normalized;
@@ -135,7 +137,7 @@ namespace NatureCalls.Map
                     state.Position = next;
                     list[m.Index] = state;
                 }
-                else world.ShowMess(m.Index,m.Kind,next,-1);
+                else world.ShowMess(m.Index,m.Kind,next,m.ToiletIndex,m.SaboteurSource,m.Portion,m.DroppedAt);
             }
         }
     }

@@ -2,16 +2,12 @@ using System;
 
 namespace NatureCalls.Core
 {
-    /// <summary>
-    /// Urgency and Disgust for one player, and the team-loss condition they feed.
-    /// Urgency rises at a constant rate (full once a minute from zero) except while toileting, and is cleared
-    /// after defecation, or halved after urination. Outside defecation leaves a dropping and adds Disgust.
-    /// </summary>
+    /// <summary>Shared composure, interaction and accuracy rules. Bowel owns urge timing.</summary>
     public static class NeedsRules
     {
         public const float UrgencyMax = 100f;
-        public const float BladderFullSeconds = 70f, BowelFullSeconds = 90f;
-        public const float BladderPerSecond = UrgencyMax / BladderFullSeconds, BowelPerSecond = UrgencyMax / BowelFullSeconds;
+        public const float BowelFullSeconds = 90f;
+        public const float BowelPerSecond = UrgencyMax / BowelFullSeconds;
         public const float ComposureMax = 100f, ViewRadius = 8f, GroundMessRadius = 1f;
         public const float EnduranceMinimumSeconds = 15f, EnduranceMaximumSeconds = 25f;
         public const float ComfortBowelDelay = .3f, ComfortWindowSeconds = 60f;
@@ -25,21 +21,18 @@ namespace NatureCalls.Core
         public const float OutsideStallDisgust = 10f;
         /// <summary>A press of C toilets for this long, then the player stands up by themselves.</summary>
         public const float ToiletingSeconds = 5f;
-        public const float UrinatingSeconds = 3f;
-        public const float PerfectAccuracy = .8f, FloorAccuracy = .4f, UrinalAccuracy = .7f;
+        public const float PerfectAccuracy = .8f, FloorAccuracy = .4f;
         public const int PaperRollUnits = 6;
         [Obsolete("Use PaperRollUnits and PaperRequired instead.")] public const int PaperUses = PaperRollUnits;
         public const float UnwipedDisgust = 15f, DirtyToiletDisgust = 10f, CleaningDisgust = 5f;
         public const float PuddleRadius = 1f, PuddleDisgustPerSecond = 2f, CleaningSeconds = 3f;
-        public const float TargetRadius = .25f, InteractionDistance = 1.5f, UrinalDistance = .8f, ButtOffset = .25f; // buttocks behind the body centre when squatting (was .4, which put a straddling squat behind the tank)
+        public const float TargetRadius = .25f, InteractionDistance = 1.5f, ButtOffset = .25f; // buttocks behind the body centre when squatting (was .4, which put a straddling squat behind the tank)
         /// <summary>Temporary tuning value: urgency rises faster while the player is aiming.</summary>
         public const float AimingUrgencyRate = 1.5f;
         public const float CleaningFacingCosine = .5f;
         public const float DriftMinimum = .04f, DriftMaximum = .35f, CorrectionSpeed = .3f, MouseAimScale = .003f;
         public static float DriftAmplitude(float urgency) => DriftMinimum + (DriftMaximum - DriftMinimum) * Math.Clamp(urgency / UrgencyMax, 0, 1);
-        public static float UrgencyAfterUrination(float urgency) => Math.Max(0, urgency) * .5f;
         public static MessKind Defecation(float accuracy) => accuracy >= PerfectAccuracy ? MessKind.None : accuracy >= FloorAccuracy ? MessKind.DirtyToilet : MessKind.Dropping;
-        public static MessKind Urination(float accuracy) => accuracy >= UrinalAccuracy ? MessKind.None : MessKind.Puddle;
         public static int UsePaper(int remaining) => Math.Max(0, remaining - 1);
         public static int PaperRequired(MessKind result) => result switch
         {
@@ -52,7 +45,6 @@ namespace NatureCalls.Core
         public static float PuddleDisgust(float distance, float seconds) => distance <= PuddleRadius ? PuddleDisgustPerSecond * Math.Max(0, seconds) : 0;
 
         public static float InitialUrgency(float random01) => Math.Clamp(random01, 0f, 1f) * InitialUrgencyMax;
-        public static float TickBladder(float value, float seconds, float profileScale = 1f, bool paused = false) => paused ? value : Math.Clamp(value + BladderPerSecond * Math.Max(0, seconds) * Math.Max(0, profileScale), 0, UrgencyMax);
         public static float TickBowel(float value, float seconds, float matchScale = 1f, float profileScale = 1f, float comfort = 0, bool saboteur = false, bool paused = false, float earlyScale = 1f) => paused ? value : Math.Clamp(value + BowelPerSecond * Math.Max(0, seconds) * Math.Max(0, matchScale) * Math.Max(0, profileScale) * (1f - ComfortBowelDelay * Math.Clamp(comfort, 0, 1)) * (saboteur ? .5f : 1f) * Math.Max(0, earlyScale), 0, UrgencyMax);
         public static float Highest(float bladder, float bowel) => Math.Max(bladder, bowel);
         public static bool BlocksJump(float urgency) => urgency >= 40f;

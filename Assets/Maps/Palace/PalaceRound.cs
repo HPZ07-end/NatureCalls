@@ -25,7 +25,6 @@ namespace NatureCalls.Map
         public bool Ended => Phase == PalaceRoundPhase.Failed || Phase == PalaceRoundPhase.Succeeded;
         public bool IsAuthority { get; private set; }
         public int SharedEntryCount => 4;
-        public string ResultText => Phase == PalaceRoundPhase.Succeeded ? "十分钟已结束，展馆守护成功。" : "崩坏值达到 100%。";
 
         private sealed class WearEntry
         {

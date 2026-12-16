@@ -42,7 +42,7 @@ namespace NatureCalls.Input
                     if (owner.Online) owner.facilities.GetComponent<WaterSync>().RequestWater(target, 1);
                     return true;
                 }
-                if (target is Toilet toilet && owner.HeldItem is Plunger && toilet.Water.Blocked)
+                if (target is Toilet toilet && owner.HeldItem is Plunger && toilet.Blocked)
                 {
                     if (hand.Pressed && Mathf.Abs(delta.y) > .01f)
                     {

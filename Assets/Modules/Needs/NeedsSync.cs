@@ -12,11 +12,16 @@ namespace NatureCalls.Network
     [RequireComponent(typeof(NetworkObject), typeof(PlayerNeeds))]
     public sealed class NeedsSync : NetworkBehaviour
     {
-        private readonly NetworkVariable<byte> holdingMask = new(0,
-            NetworkVariableReadPermission.Owner, NetworkVariableWritePermission.Owner);
+        private struct TransitSnapshot : INetworkSerializeByMemcpy
+        {
+            public BowelState State;
+            public StoolKind Kind;
+        }
+
+        private readonly NetworkVariable<TransitSnapshot> transit = new(default,
+            NetworkVariableReadPermission.Owner, NetworkVariableWritePermission.Server);
+
         public NetworkVariable<float> SharedUrgency = new(0);
-        public NetworkVariable<float> SharedBladder = new(0);
-        public NetworkVariable<float> SharedBowel = new(0);
         public NetworkVariable<float> SharedComposure = new(100);
         public NetworkVariable<bool> SharedEndurance = new(false);
         public NetworkVariable<bool> SharedVomiting = new(false);
@@ -29,6 +34,7 @@ namespace NatureCalls.Network
         public NetworkVariable<bool> SharedHandsDirty = new(false);
         public NetworkVariable<int> SharedPaperRequired = new(0);
         private Map.SpacePracticeNeeds space;
+        internal readonly NetworkVariable<float> SpaceBladder = new(0);
         public float SpaceHealth { get; private set; } = Map.SpacePracticeNeeds.MaximumHealth;
 
         internal void ApplySpaceDamage(float damage)
@@ -75,7 +81,7 @@ namespace NatureCalls.Network
         private void SpaceReliefRpc(bool urine)
         {
             if (space == null || !Map.MapRules.Current.Space ||
-                !LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0 || !space.Relieve(urine)) return;
+                !LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0 || space.Incapacitated || !(urine ? space.Urinate() : space.Relieve())) return;
             PublishNeeds();
         }
 
@@ -110,11 +116,6 @@ namespace NatureCalls.Network
 
         public override void OnNetworkDespawn() { if (needs != null) needs.NeedsAuthority = true; }
 
-        internal void SetHolding(byte holding)
-        {
-            if (IsSpawned && IsOwner && holdingMask.Value != holding) holdingMask.Value = holding;
-        }
-
         /// <summary>The host starts this player's needs for a round.</summary>
         public void BeginNeeds()
         {
@@ -127,10 +128,12 @@ namespace NatureCalls.Network
         private void PublishNeeds()
         {
             if (!IsServer || needs == null) return;
+            if (space != null) SpaceBladder.Value = space.Bladder;
+            transit.Value = new TransitSnapshot { State = needs.Transit, Kind = needs.NextStoolKind };
             SharedUnwiped.Value = needs.Unwiped;
             SharedHandsDirty.Value = needs.HandsDirty;
             SharedPaperRequired.Value = needs.PaperRequired;
-            SharedBladder.Value = needs.Bladder; SharedBowel.Value = needs.Bowel; SharedComposure.Value = needs.Composure;
+            SharedComposure.Value = needs.Composure;
             SharedEndurance.Value = needs.InEndurance; SharedVomiting.Value = needs.Vomiting; SharedVomitProgress.Value = needs.VomitProgress; SharedComfortBoost.Value = needs.ComfortBoostRemaining; SharedComfort.Value = needs.Comfort; SharedOutOfControl.Value = needs.IsOutOfControl;
             if (Mathf.Abs(SharedUrgency.Value - needs.Urgency) > .05f) SharedUrgency.Value = needs.Urgency;
             if (Mathf.Abs(SharedDisgust.Value - needs.Disgust) > .05f) SharedDisgust.Value = needs.Disgust;
@@ -155,9 +158,18 @@ namespace NatureCalls.Network
 #endif
             if (space != null && IsServer && LobbyRoom.Current && LobbyRoom.Current.RoundRemaining > 0)
                 space.Advance(Time.deltaTime);
-            if (IsServer && (Map.MapRules.Current.Palace || Map.MapRules.Current.Prison)) needs.Holding = holdingMask.Value;
-            if (!IsServer) { needs.ApplyShared(SharedUrgency.Value, SharedDisgust.Value, SharedUnwiped.Value, SharedHandsDirty.Value, SharedPaperRequired.Value); needs.ApplyVersusShared(SharedBladder.Value, SharedBowel.Value, SharedComposure.Value, SharedEndurance.Value, SharedVomiting.Value, SharedVomitProgress.Value, SharedComfortBoost.Value, SharedComfort.Value, SharedOutOfControl.Value); }
-            else if (Time.time >= nextNeedsUpdate) { nextNeedsUpdate = Time.time + .2f; PublishNeeds(); }
+            if (IsServer)
+            {
+                if (Time.time < nextNeedsUpdate) return;
+                nextNeedsUpdate = Time.time + .1f;
+                PublishNeeds();
+                return;
+            }
+            if (IsOwner) needs.Receive(transit.Value.State, transit.Value.Kind);
+            needs.ApplyShared(SharedUrgency.Value, SharedDisgust.Value, SharedUnwiped.Value,
+                SharedHandsDirty.Value, SharedPaperRequired.Value);
+            needs.ApplyVersusShared(SharedComposure.Value, SharedEndurance.Value, SharedVomiting.Value,
+                SharedVomitProgress.Value, SharedComfortBoost.Value, SharedComfort.Value, SharedOutOfControl.Value);
         }
     }
 }

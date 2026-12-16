@@ -101,28 +101,13 @@ namespace NatureCalls.Camera
             SetPosture(posture.State);
             UpdateTargets();
             // Hide only from the local first-person output. Mirror cameras still render this layer.
-            // Show the local body only while squatting with the head up (knees in view). Looking down to aim, or
-            // standing to urinate, hides it so the bowl / urinal below is visible instead of the torso.
+            // Keep the bowl visible when looking down.
 
             if (overview > .55f) bodyVisible = true;
             else if (overview < .35f) bodyVisible = false;
             bool hidden = UseOverview ? !bodyVisible : !posture.IsSquatting || Gaze > .3f;
             Output.cullingMask = hidden ? outputCullingMask & ~(1 << LocalBodyLayer) : outputCullingMask;
-            // Aiming the stream: hide the whole local model (hair, hands, accessories) so nothing covers the crosshair.
-            bool urineAim = Target.Aiming && !posture.IsSquatting;
-            foreach (var renderer in body) if (renderer != null) renderer.forceRenderingOff = urineAim;
-            if (urineAim)
-            {
-                var held = NatureCalls.Facility.Item.FindCarriedBy(Target);
-                if (held != null)
-                    foreach (var part in held.GetComponentsInChildren<Renderer>())
-                        if (!part.forceRenderingOff) { part.forceRenderingOff = true; extraHidden.Add(part); }
-                foreach (var part in Target.GetComponentsInChildren<Renderer>())
-                    if (part is not LineRenderer && part.GetType().Name != "ParticleSystemRenderer" && !part.forceRenderingOff) { part.forceRenderingOff = true; extraHidden.Add(part); }
-            }
-            else if (extraHidden.Count > 0) { foreach (var part in extraHidden) if (part != null) part.forceRenderingOff = false; extraHidden.Clear(); }
         }
-        private readonly System.Collections.Generic.List<Renderer> extraHidden = new();
         // Simple aiming owns the close-up view until the player stands up.
         private bool UseOverview => localInput != null && Map.MapRules.Current.OverviewCamera &&
             (Map.MapRules.Current.Full || !localInput.IsToileting && (!posture.IsSquatting || Target.IsCrouching));

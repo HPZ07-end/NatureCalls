@@ -9,7 +9,35 @@ namespace NatureCalls.Facility
         public static System.Action<int,bool> RinseAuthority;
         public void Rinse(bool value = true) { if (RinseAuthority != null) RinseAuthority(Index,value); else Rinsed=value; }
         public void ApplyRinse(bool value) => Rinsed=value;
-        public float CleaningSeconds => !Map.MapRules.Current.Network ? NeedsRules.CleaningSeconds : Kind == MessKind.Puddle ? 1.5f : Kind == MessKind.Backflow ? 4f : 3f;
+        public static double Now => Unity.Netcode.NetworkManager.Singleton is { IsListening: true } manager
+            ? manager.ServerTime.Time : Time.timeAsDouble;
+        public Portion Portion { get; private set; }
+        public double DroppedAt { get; private set; }
+        public float Dryness => Portion.Present ? Mathf.Clamp01((float)(Now - DroppedAt) / Core.Portion.DrySeconds) : 0;
+        public float Radius => Mathf.Sqrt(Portion.Area / Mathf.PI);
+        public bool Dry => Dryness >= 1;
+
+        public void SetPortion(Portion portion, double time)
+        {
+            Portion = portion;
+            DroppedAt = time;
+            if (!portion.Present || !TryGetComponent<MessLook>(out var look) || !look.Look) return;
+            var model = look.Look;
+            if (!model.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) return;
+            var size = filter.sharedMesh.bounds.size;
+            float diameter = Mathf.Max(size.x, size.z);
+            if (diameter > .001f)
+                model.transform.localScale = new Vector3(2 * Radius / diameter, model.transform.localScale.y, 2 * Radius / diameter);
+        }
+
+        public bool Excludes(Author author, Vector3 position)
+        {
+            if (!Portion.Present || Portion.Author.Equals(author)) return false;
+            var delta = position - transform.position;
+            return Mathf.Abs(delta.y) < 1 && new Vector2(delta.x, delta.z).magnitude < Radius + .46f;
+        }
+
+        public float CleaningSeconds => Portion.Present ? Portion.CleaningTime((float)(Now - DroppedAt)) : !Map.MapRules.Current.Network ? NeedsRules.CleaningSeconds : Kind == MessKind.Puddle ? 1.5f : Kind == MessKind.Backflow ? 4f : 3f;
         public int Index { get; private set; }
         public MessKind Kind { get; private set; }
         public int ToiletIndex { get; private set; }
@@ -19,6 +47,7 @@ namespace NatureCalls.Facility
         private static float MatchWeight(MessKind kind) => kind switch { MessKind.Accident => 2.5f, MessKind.Vomit => 1.8f, MessKind.Dropping => 1f, MessKind.DirtyToilet => .8f, MessKind.Backflow => 1.2f, MessKind.Puddle => .5f, _ => 0f };
         public void Configure(int index, MessKind kind, Vector3 position, int toiletIndex, bool saboteurSource = false)
         {
+            Source = null; Portion = default; DroppedAt = 0;
             Rinsed = false;
             Index = index; Kind = kind; ToiletIndex = toiletIndex; SaboteurSource = saboteurSource;
             name = kind.ToString();
@@ -33,9 +62,17 @@ namespace NatureCalls.Facility
 
         public Movement Source { get; private set; }
         public void SetSource(Movement source) { Source = source; SaboteurSource = source != null && RoleRegistry.IsSaboteur(source); }
+        public string CleaningPrompt(Movement player)
+        {
+            if (!Portion.Present) return Kind == MessKind.Backflow && !Rinsed && Map.MapRules.Current.Network
+                ? "先用水桶冲洗，再用拖把清理" : "按住清洁";
+            string owner = Portion.Author.Equals(StoolOutput.AuthorOf(player)) ? "自己" : "他人";
+            return Dry ? $"{owner} · 已干透，无法清洁" : $"{owner} · 干燥 {Dryness:P0} · 按住清洁";
+        }
+
         public bool CanClean(Movement player)
         {
-            if (Map.MapRules.Current.Network && Kind == MessKind.Backflow && !Rinsed) return false;
+            if (Dry || (!Portion.Present && Map.MapRules.Current.Network && Kind == MessKind.Backflow && !Rinsed)) return false;
             if (player == null || player.GaitFalling || Item.FindCarriedBy(player) is not Mop) return false;
             var delta = Vector3.ProjectOnPlane(transform.position - player.transform.position, Vector3.up);
             return delta.magnitude <= NeedsRules.InteractionDistance && (delta.magnitude < .15f || Vector3.Dot(player.transform.forward, delta.normalized) >= NeedsRules.CleaningFacingCosine);

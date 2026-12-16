@@ -34,13 +34,13 @@ namespace NatureCalls.Tests
             for (var i = 0; i < 60; i++) world.AddMess(MessKind.Dropping, player.transform.position + Vector3.right * (i * .01f), -1, player);
             yield return null; yield return null;
             Assert.That(MatchContext.Phase, Is.EqualTo(MatchPhase.Ended));
-            Assert.That(MatchContext.Winner, Is.EqualTo(MatchWinner.Saboteur));
+            Assert.That(MatchContext.Winner, Is.EqualTo(MatchWinner.Individual));
             Assert.That(MatchContext.EndReason, Does.Contain("干净值归零"));
             Match.End();
         }
 
         [UnityTest]
-        public IEnumerator OfflineCleanupEndsWithKeeperWin()
+        public IEnumerator OfflineCleanupRanksByArea()
         {
             Match.End(); yield return SceneManager.LoadSceneAsync("Assets/Scenes/Playground.unity", LoadSceneMode.Single);
             Match.RevealDurationSeconds = 0; Match.CleanupDurationSeconds = 0; Match.SettlementDurationSeconds = 30;
@@ -48,8 +48,8 @@ namespace NatureCalls.Tests
             Match.RoundSecondsOverrideForTests = .1f;
             yield return new WaitForSeconds(.25f);
             Assert.That(MatchContext.Phase, Is.EqualTo(MatchPhase.Ended));
-            Assert.That(MatchContext.Winner, Is.EqualTo(MatchWinner.Keepers));
-            Assert.That(MatchContext.Settlement.Reason, Does.Contain("保洁队"));
+            Assert.That(MatchContext.Winner, Is.EqualTo(MatchWinner.Individual));
+            Assert.That(MatchContext.Settlement.Reason, Does.Contain("个人面积"));
             Match.End();
         }
 

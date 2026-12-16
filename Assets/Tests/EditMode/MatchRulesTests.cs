@@ -13,6 +13,6 @@ namespace NatureCalls.Tests
             Assert.That(schedule.Width, Is.EqualTo(20f));
         }
         [Test] public void TidinessUsesClampedKernel() { Assert.That(MatchRules.Tidiness(2), Is.EqualTo(88)); Assert.That(MatchRules.Tidiness(100), Is.Zero); Assert.That(MatchRules.Tidiness(-1), Is.EqualTo(100)); }
-        [Test] public void OutcomeUsesTidinessThenCleanup() { Assert.That(MatchRules.Resolve(0, false).Winner, Is.EqualTo(MatchWinner.Saboteur)); Assert.That(MatchRules.Resolve(10, true).Winner, Is.EqualTo(MatchWinner.Keepers)); Assert.That(MatchRules.Resolve(10, false).Winner, Is.EqualTo(MatchWinner.None)); }
+        [Test] public void OutcomeUsesTidinessThenCleanup() { Assert.That(MatchRules.Resolve(0, false).Winner, Is.EqualTo(MatchWinner.Individual)); Assert.That(MatchRules.Resolve(10, true).Winner, Is.EqualTo(MatchWinner.Individual)); Assert.That(MatchRules.Resolve(10, false).Winner, Is.EqualTo(MatchWinner.None)); }
     }
 }

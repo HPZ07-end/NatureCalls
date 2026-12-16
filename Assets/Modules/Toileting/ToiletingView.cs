@@ -116,30 +116,20 @@ namespace NatureCalls.Input
     }
 
     /// <summary>
-    /// Local toileting effects: the stool squeezes out and falls from the buttocks (into the water with a splash, maybe
-    /// splashing the buttocks), and the urine stream is a ballistic arc aimed with the mouse that rebounds off the
-    /// urinal wall by its angle of incidence; a rebound coming straight back splashes the player (BodyEvents.Splash).
+    /// Local falling stool and impact effects.
     /// </summary>
     public sealed class ToiletingFx : MonoBehaviour
     {
-        public const float WaterDepth = .2f, StreamWidth = .018f, Restitution = .45f;
-        /// <summary>Cosine of incidence above which an off-target rebound comes back at the player.</summary>
-        public const float SelfSplashCosine = .8f, SelfSplashSeconds = .35f;
+        public const float WaterDepth = .2f;
         public static float ButtSplashChance = .5f;
 
         public event System.Action<bool, bool> Dropped; // inBowl, buttSplash
-        public event System.Action<Vector3, bool> StreamHit; // point, inside target
-        public event System.Action SelfSplashed;
         public bool Dropping => pieces.Count > 0;
-        public LineRenderer Stream { get; private set; }
-        public Vector3 StreamOrigin { get; private set; }
-        public Vector3 StreamVelocity { get; private set; }
 
         private PlayerInput input;
         private Movement movement;
         private PlayerInput.Stage lastPhase;
-        private bool dropped, selfSplashed;
-        private float offTargetBack, nextSplash;
+        private bool dropped;
         private float dropWater, dropFloor, dropAge;
         private bool dropInBowl;
         private int seenDrop;
@@ -149,44 +139,17 @@ namespace NatureCalls.Input
 
         private void Update()
         {
-            if (input == null || !movement.Controlled) { HideStream(); return; }
             var phase = input.Phase;
             if (phase != lastPhase)
             {
                 // C confirmed the squat aim: the stool leaves now, so show it falling into (or past) the bowl.
                 // (The squat release is detected through PlayerInput.DropSerial below.)
                 if (phase == PlayerInput.Stage.Squatting || phase == PlayerInput.Stage.Aiming) { dropped = false; }
-                if (phase == PlayerInput.Stage.Urinating) { selfSplashed = false; offTargetBack = 0; FaceUrinal(); }
                 lastPhase = phase;
             }
             if ((phase == PlayerInput.Stage.Squatting || phase == PlayerInput.Stage.Aiming) && !dropped && input.Duration > 0 && input.Elapsed >= input.Duration - 1.2f) BeginDrop();
             if (input.DropSerial != seenDrop) { seenDrop = input.DropSerial; BeginDrop(); }
-            if (phase == PlayerInput.Stage.Urinating && input.UrineFlowing) TickStream(Time.deltaTime); else HideStream();
             TickDrop(Time.deltaTime);
-            FadeBlockers(phase == PlayerInput.Stage.Urinating && movement.Seat == null ? input.CurrentToilet : null);
-        }
-
-        private readonly System.Collections.Generic.List<Renderer> faded = new();
-        /// <summary>
-        /// Standing close to a toilet, its tank or lid can sit between the eye and the bowl. While aiming the stream,
-        /// parts of that toilet which cover the line of sight to the opening (and do not contain it) are hidden.
-        /// </summary>
-        private void FadeBlockers(Toilet target)
-        {
-            foreach (var renderer in faded) if (renderer != null) renderer.forceRenderingOff = false;
-            faded.Clear();
-            var eye = UnityEngine.Camera.main;
-            if (target == null || eye == null) return;
-            var from = eye.transform.position; var to = input.TargetCenter;
-            var ray = new Ray(from, (to - from).normalized); float length = Vector3.Distance(from, to);
-            var root = target.transform.parent != null && target.transform.parent.GetComponent<StallDoor>() == null ? target.transform.parent : target.transform;
-            foreach (var renderer in root.GetComponentsInChildren<Renderer>())
-            {
-                if (renderer is LineRenderer || renderer.forceRenderingOff) continue;
-                var bounds = renderer.bounds;
-                if (bounds.Contains(to) || Vector3.Distance(bounds.center, to) > 1.2f) continue; // keep the bowl itself; only nearby parts
-                if (bounds.IntersectRay(ray, out var distance) && distance < length - .2f) { renderer.forceRenderingOff = true; faded.Add(renderer); }
-            }
         }
 
         // ---------------------------------------------------------------- defecation
@@ -339,85 +302,7 @@ namespace NatureCalls.Input
             if (first) Dropped?.Invoke(piece.InBowl, butt);
         }
 
-        // ---------------------------------------------------------------- urination
-        private void FaceUrinal()
-        {
-            var target = input.TargetCenter;
-            movement.LookAt(target); // the view is the aim: start looking straight at the target
-        }
-
-        /// <summary>Crotch height and lead, in front of the standing body (never shown: the view faces the urinal).</summary>
-        public Vector3 Origin => movement.transform.position + Vector3.up * .92f + movement.transform.forward * .2f;
-
-        /// <summary>Launch velocity that reaches <paramref name="target"/> after a flight time set by distance.</summary>
-        public static Vector3 Launch(Vector3 origin, Vector3 target, out float time)
-        {
-            time = Mathf.Clamp(Vector3.Distance(origin, target) / 2.4f, .2f, .6f);
-            return (target - origin - .5f * Physics.gravity * time * time) / time;
-        }
-
-        /// <summary>Velocity after bouncing off a surface with normal <paramref name="normal"/>.</summary>
-        public static Vector3 Rebound(Vector3 incident, Vector3 normal) => Vector3.Reflect(incident, normal.normalized) * Restitution;
-
-        /// <summary>Cosine between the reversed incident ray and the wall normal: 1 is head-on (bounces straight back).</summary>
-        public static float Incidence(Vector3 incident, Vector3 normal) => Vector3.Dot(-incident.normalized, normal.normalized);
-
-        public void TickStream(float dt)
-        {
-            var art = MessArt.Current;
-            if (Stream == null)
-            {
-                var go = new GameObject("Urine stream");
-                Stream = go.AddComponent<LineRenderer>();
-                Stream.positionCount = 18; Stream.useWorldSpace = true; Stream.numCapVertices = 2;
-                Stream.widthCurve = AnimationCurve.Linear(0, StreamWidth, 1, StreamWidth * .6f);
-                Stream.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                if (art != null) Stream.sharedMaterial = art.Urine;
-            }
-            Stream.enabled = true;
-            var origin = Origin; var target = input.CurrentLanding;
-            var velocity = Launch(origin, target, out float time);
-            StreamOrigin = origin; StreamVelocity = velocity;
-            for (int i = 0; i < Stream.positionCount; i++)
-            {
-                float t = time * i / (Stream.positionCount - 1);
-                Stream.SetPosition(i, origin + velocity * t + .5f * Physics.gravity * t * t + Random.insideUnitSphere * .002f);
-            }
-            var incident = velocity + Physics.gravity * time;
-            var wallNormal = WallNormal();
-            bool inside = Vector3.Distance(target, input.TargetCenter) <= input.TargetRadius;
-            StreamHit?.Invoke(target, inside);
-            if (Time.time >= nextSplash)
-            {
-                nextSplash = Time.time + .12f;
-                var tint = new Color(1f, .9f, .3f, .9f);
-                if (inside) MessFx.Splash(target, tint, 3);
-                else MessFx.Splash(target + wallNormal * .01f, tint, 5)?.Aim(Rebound(incident, wallNormal).normalized, Rebound(incident, wallNormal).magnitude);
-            }
-            // Off target and nearly head-on: the rebound comes back at the player.
-            bool back = !inside && Incidence(incident, wallNormal) >= SelfSplashCosine;
-            offTargetBack = back ? offTargetBack + dt : 0;
-            if (!selfSplashed && offTargetBack >= SelfSplashSeconds) SplashSelf();
-        }
-
-        private Vector3 WallNormal()
-        {
-            var toPlayer = Vector3.ProjectOnPlane(movement.transform.position - input.TargetCenter, Vector3.up);
-            return toPlayer.sqrMagnitude > .0001f ? toPlayer.normalized : -movement.transform.forward;
-        }
-
-        public void SplashSelf()
-        {
-            selfSplashed = true;
-            var sync = GetComponent<DoorSync>();
-            if (sync != null && sync.IsSpawned) sync.GetComponent<ToiletingSync>().ReportSplash();
-            else BodyEvents.Splash(movement, BodyEvents.SplashKind.OwnRebound);
-            SplashOverlay.Show(new Color(1f, .9f, .25f, .8f), "溅到自己了！", 1.2f);
-            SelfSplashed?.Invoke();
-        }
-
-        private void HideStream() { if (Stream != null) Stream.enabled = false; }
-        private void OnDestroy() { if (Stream != null) Destroy(Stream.gameObject); ClearPieces(); FadeBlockers(null); }
+        private void OnDestroy() => ClearPieces();
     }
 
     /// <summary>Gold sparkles while the explicit comfort boost runs (GLOSSARY Comfort); shown on every peer.</summary>

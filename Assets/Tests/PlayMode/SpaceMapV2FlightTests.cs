@@ -83,7 +83,6 @@ namespace NatureCalls.Tests
                 Assert.That(angle, Is.InRange(.02f, .55f));
                 var raised = player.transform.position.y;
                 Assert.That(raised, Is.GreaterThan(start + .05f));
-                Assert.That(input.HoldingUrine, Is.False);
                 Keys();
                 yield return new WaitForSeconds(.1f);
                 Assert.That(player.transform.position.y, Is.EqualTo(raised).Within(.01f));
@@ -95,6 +94,14 @@ namespace NatureCalls.Tests
                 Assert.That(player.transform.position.y, Is.LessThan(raised - .05f));
                 Assert.Greater(jet.volume, 0);
                 Assert.That(input.HoldingBowel, Is.False);
+                var space = player.GetComponent<SpacePracticeNeeds>();
+                space.Advance(20f);
+                Assert.That(space.Bladder, Is.GreaterThan(20f));
+                Keys(Key.V);
+                yield return null;
+                Keys();
+                Assert.That(space.Bladder, Is.LessThan(1f), "V only drains the space bladder.");
+                Assert.That(input.IsToileting, Is.False);
             }
             finally
             {
@@ -165,7 +172,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator LocalPracticeDoesNotStartLegacyRoundOrNeeds()
+        public IEnumerator LocalPracticeUsesTransitWithoutLegacyRound()
         {
             Match.End();
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
@@ -175,11 +182,12 @@ namespace NatureCalls.Tests
             var needs = player.GetComponent<PlayerNeeds>();
             var spaceNeeds = player.GetComponent<SpacePracticeNeeds>();
             Assert.That(spaceNeeds, Is.Not.Null);
-            Assert.That(needs.Ticking, Is.False);
+            Assert.That(needs.Ticking, Is.True);
             Assert.That(Match.Mode, Is.EqualTo(MatchMode.None));
             yield return new WaitForSeconds(2f);
             Assert.That(Match.Mode, Is.EqualTo(MatchMode.None));
-            Assert.That(needs.Urgency, Is.GreaterThan(0));
+            Assert.That(needs.Transit.Cells, Is.Not.Zero);
+            Assert.That(needs.Urgency, Is.Zero);
             Assert.That(needs.Vomiting || needs.InEndurance || needs.IsOutOfControl, Is.False);
             var hud = Object.FindFirstObjectByType<VersusHud>();
             Assert.That(hud, Is.Not.Null);

@@ -92,7 +92,7 @@ namespace NatureCalls.Map
                 else if (needs != null && needs.NoticeVisible)
                     Box(new Rect(width * .5f - 340, 170, 680, 54), needs.Notice);
                 GUI.Box(new Rect(right, 202, 390, 92), "");
-                GUI.Label(new Rect(right + 18, 207, 362, 36), $"已收集尿量  {shared.SpaceUrine:0.0}", label);
+                GUI.Label(new Rect(right + 18, 207, 362, 36), $"V 尿量 {needs?.Bladder ?? 0:0}  ·  已收集 {shared.SpaceUrine:0.0}", label);
                 float rate = SpacePracticeRound.BaseAirPerSecond + (leaking ? SpacePracticeRound.LeakAirPerSecond : 0) + shared.SpacePollution * SpacePracticeRound.WasteAirPerSecond;
                 GUI.Label(new Rect(right + 18, 248, 362, 36), $"污染物 {shared.SpacePollution}  ·  耗气 {rate:0.0} / 秒", label);
                 if (shared.SpaceProcessing > 0)
@@ -121,7 +121,7 @@ namespace NatureCalls.Map
                 return;
             }
             GUI.Box(new Rect(right, 202, 390, 48), "");
-            GUI.Label(new Rect(right + 18, 207, 355, 36), $"已收集尿量  {round.CollectedUrine:0.0}", label);
+            GUI.Label(new Rect(right + 18, 207, 355, 36), $"V 尿量 {needs?.Bladder ?? 0:0}  ·  已收集 {round.CollectedUrine:0.0}", label);
             int seconds = Mathf.CeilToInt(round.Remaining);
             var clockRect = new Rect(width * .5f - 220, 22, 440, 72);
             GUI.Box(clockRect, "");

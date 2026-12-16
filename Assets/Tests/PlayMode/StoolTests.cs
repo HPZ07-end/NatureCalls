@@ -80,10 +80,12 @@ namespace NatureCalls.Tests
         {
             StoolOutput.Forced = StoolKind.Hard;
             needs.BeginRound(0);
-            PlayerInput.ApplyResult(player, null, null, 1, Ahead(1), -1);
-            Assert.That(StoolPool.Stools.Count(stool => stool.InPlay), Is.EqualTo(1));
+            Transit.Reserve(player);
+            PlayerInput.ApplyResult(player, null, 1, Ahead(1), -1);
+            Assert.That(world.Messes.Last().Portion.Kind, Is.EqualTo(StoolKind.Hard));
             StoolOutput.Forced = StoolKind.Loose;
-            PlayerInput.ApplyResult(player, null, null, 1, Ahead(2), -1);
+            Transit.Reserve(player);
+            PlayerInput.ApplyResult(player, null, 1, Ahead(2), -1);
             Assert.That(world.Messes.Last().Kind, Is.EqualTo(MessKind.LooseStool));
         }
 

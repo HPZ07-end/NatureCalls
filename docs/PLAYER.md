@@ -35,7 +35,7 @@ Assets/Prefabs/Characters/DressingRoomPlayer.prefab
 - 模型根节点固定为 `Body`。
 - `Movement.Body` 必须引用 `Body`。
 - `PlayerAppearance.Body` 必须引用同一个 `Body`。
-- `Movement.Enter(Transform)` 保留玩家对位的位置；Anchor 识别设施，站起恢复进入前的位置。`Aiming` 供镜头读取，`Immobile` 暂停小便期间的位移和转向；瞄准/HUD 只读接口见 [PLAYGROUND](PLAYGROUND.md#表现层读取接口)。
+- `Movement.Enter(Transform)` 保留玩家对位的位置；Anchor 识别设施，站起恢复进入前的位置。`Aiming` 供镜头读取，`Immobile` 控制是否允许移动；瞄准/HUD 只读接口见 [PLAYGROUND](PLAYGROUND.md#表现层读取接口)。
 - 场景交互通过 `Movement.SetControl(bool)` 控制玩家输入，不依赖具体本地或网络控制器。
 - `PlayerAppearance.SetGender` 切换 Humanoid 模型，`ApplyOutfit` 按 `OutfitCatalog` 的编号给上衣染色。镜头一开始就登记两款模型的 Renderer，以便第一人称隐藏角色，同时保留镜面显示。
 - `PlayerOutfitController` 管理两项预览、确认和取消。确认后通过 `LocalProfile.SetAppearance` 保存性别和衣服编号，供大厅和之后的地图使用。

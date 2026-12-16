@@ -44,7 +44,7 @@ namespace NatureCalls.Facility
             Look.SetActive(isActiveAndEnabled);
             float seed = Hash(position);
             var yaw = Quaternion.Euler(0, seed * 360f, 0);
-            SlipRadius = kind is MessKind.LooseStool or MessKind.Accident ? .35f * (kind == MessKind.Accident ? 1.3f : 1f) : kind == MessKind.Puddle ? .45f : 0f; // urine on the floor is a wet, slippery patch
+            SlipRadius = kind is MessKind.LooseStool or MessKind.Accident ? .35f * (kind == MessKind.Accident ? 1.3f : 1f) : kind == MessKind.Puddle ? .45f : 0f; // water on the floor is a wet, slippery patch
             OdorWeight = StoolRules.Odor(kind);
             var art = MessArt.Current;
             if (extra != null) extra.SetActive(false);

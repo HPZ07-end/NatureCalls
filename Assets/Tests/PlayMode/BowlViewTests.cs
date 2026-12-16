@@ -12,7 +12,7 @@ using PlayerInput = NatureCalls.Input.PlayerInput;
 
 namespace NatureCalls.Tests
 {
-    /// <summary>What a toilet looks like with stool and urine in it, and the straddling look-down, on each map (screenshots).</summary>
+    /// <summary>What a toilet looks like with stool in it, and the straddling look-down, on each map (screenshots).</summary>
     public sealed class BowlViewTests
     {
         [UnityTest] public IEnumerator PlaygroundBowl() => Shoot("Assets/Scenes/Playground.unity", "playground");
@@ -39,7 +39,7 @@ namespace NatureCalls.Tests
             var toilet = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Toilet>(true))
                 .OrderBy(t => t.name.Contains("_M_") ? 1 : 0) // Map3: prefer the walkable N segment over its mirrored twin
                 .First(t => t.gameObject.activeInHierarchy && (t.GetComponentInParent<StallDoor>() == null || t.GetComponentInParent<StallDoor>().State != StallDoorState.Locked));
-            toilet.AddBowlStool(); toilet.AddBowlStool(); toilet.AddBowlUrine();
+            toilet.AddBowlStool(); toilet.AddBowlStool();
             yield return null;
             Assert.That(toilet.transform.Find("Bowl contents"), Is.Not.Null, tag);
             var center = toilet.TargetCenter;
@@ -55,10 +55,22 @@ namespace NatureCalls.Tests
             var stand = toilet.TargetCenter + facing * NatureCalls.Core.NeedsRules.ButtOffset; stand.y = toilet.transform.position.y;
             var controller = player.GetComponent<CharacterController>(); controller.enabled = false;
             player.transform.SetPositionAndRotation(stand, Quaternion.LookRotation(facing)); controller.enabled = true; Physics.SyncTransforms();
+            var needs = player.GetComponent<PlayerNeeds>();
+            needs.BeginRound(0);
+            Assert.That(needs.CanRelease, Is.False);
+            float oldScale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 12;
+                float deadline = Time.time + 75;
+                while (!needs.CanRelease && Time.time < deadline) yield return null;
+                Assert.That(needs.CanRelease, Is.True);
+            }
+            finally { Time.timeScale = oldScale; }
             bool full = MapRules.Current.Full;
             if (full)
             {
-                player.GetComponent<PlayerNeeds>().BeginRound(0);
+
                 input.CaptureMouse = false;
                 input.enabled = true;
                 controller.enabled = false;

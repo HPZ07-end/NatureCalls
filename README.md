@@ -2,17 +2,19 @@
 
 软件工程课程的厕所主题合作游戏。人类定义系统逻辑，Coding Agent 负责遵守语义的技术实现。共同依据是 [GLOSSARY.md](GLOSSARY.md)，人类可见的信息也是 Agent 必须读取的信息。
 
-当前整合分支还包含已批准的正式角色与地图美术、重建换装准备房、双隔间 LAN/Relay 联机入口、实体冲水确认和离场转场；这些内容仍需完成本分支的 Unity 回归后才算验收。
+当前整合分支还包含已批准的正式角色与地图美术、重建换装准备房、双隔间 LAN/Relay 联机入口、地图门把手确认和离场转场；这些内容仍需完成本分支的 Unity 回归后才算验收。
 
-游戏从换装准备房（DressingRoom）启动：镜子前换装，左侧门进入联机大厅，可单人离线测试、创建或加入房间（2–4 人），开始后由房主选择地图。地图提供第一人称移动与 MC 式准星、C 拉屎 / V 撒尿（第一人称瞄准后按 C 确认）、对准马桶冲水按钮冲水、隔间门与卷纸交互、对抗模式（捣蛋者与保洁队、干净值、急迫值与镇定值），以及 NGO Host/Client 与专用服务器联机。仓库已关联 Unity Cloud 项目，大厅「创建房间」使用 Relay Join Code，加入时输入 IP 仍可局域网直连；Relay 真实联机尚待验收。正式玩法数值、冲水等设施规则和胜负判定尚未实现。实际验收范围见 [DEVELOPMENT_STATUS](docs/DEVELOPMENT_STATUS.md)。
+游戏从换装准备房（DressingRoom）启动：镜子前换装，左侧门进入联机大厅，可单人离线测试、创建或加入房间（2–4 人），开始后由房主选择地图。地图提供第一人称移动与 MC 式准星、分段排便（C）、对准马桶冲水按钮冲水、隔间门与卷纸交互、个人剩余污物面积排名（太空保留团队生存胜负和 V 键小便制氧），以及 NGO Host/Client 与专用服务器联机。仓库已关联 Unity Cloud 项目，大厅「创建房间」使用 Relay Join Code，加入时输入 IP 仍可局域网直连；Relay 真实联机尚待验收。各地图按个人剩余粪便面积从少到多排名。实际验收范围见 [DEVELOPMENT_STATUS](docs/DEVELOPMENT_STATUS.md)。
 
 ## 打开工程
 
 1. 安装 Unity Hub 和 **6000.3.26f1**，本人完成登录与许可。Mac/Windows 使用同一补丁版本。
 2. 克隆仓库，切换团队的 `dev` 分支；在根目录运行 `git lfs install --local`、`git lfs pull`。
 3. Hub → Add project from disk，选择包含 `Assets`、`Packages`、`ProjectSettings` 的根目录。
-4. 打开 `Assets/Scenes/DressingRoom.unity`，点击 Play。镜子前 E 换装；左侧门 E 打开联机大厅，选「单人离线测试」再选地图即可进入。WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。空格憋尿，左 Shift 憋便。详见[角色操作](docs/design/character-controls.md)。
-   Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳后第二次 C 排便，持纸按住对应鼠标键自动擦拭。其余地图用简易流程，C 蹲下、再按 C 排便，V 瞄准、再按 V 开始小便。对抗地图保留 E 交互、F 使用和 R 投掷。
+4. 打开 `Assets/Scenes/DressingRoom.unity`，点击 Play。镜子前 E 换装；左侧门 E 打开联机大厅，选「单人离线测试」再选地图即可进入。WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。详见[角色操作](docs/design/character-controls.md)。
+   Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳且右侧出现「可排便」后第二次 C 排便，持纸按住对应鼠标键自动擦拭。简易流程在便意达标后按 C 蹲下、再按 C 排便。对抗地图保留 E 交互、F 使用和 R 投掷。
+   左右鼠标键分别控制两只手，可同时点按不同目标，双键竖向拉动控制裤子。太空地图用 WASD 水平移动、Space 上升、Shift 下降，仅该地图保留 V 小便和回收制氧。
+   右侧肠道从上到下显示内容。抵达底部后开始计便意，一次排一段，相接的段可以一起排出。冲一次清空碗内各份，2 份起倒灌，3 份起同时堵塞。用拖把清路，污物干透后无法拖掉。清理他人的污物也会减少对方的剩余面积。详见[排便玩法与执行计划](docs/records/toileting-2026-12-16.md)。
 5. 双客户端：一端在大厅「创建房间」，另一端点「加入房间」，在「隔间大厅」点选该房间或输入房主局域网地址（同机 `127.0.0.1`）；准备后房主开始并选择地图。两台电脑、校园网注意事项与 Relay 配置见 [Playground 指南](docs/PLAYGROUND.md)。
 
 平台安装、VS Code 和命令行入口见 [development](docs/DEVELOPMENT.md)。
@@ -49,7 +51,7 @@ Unity 中的 FBX 位于 `Assets/Art/Models/<分类>/`，例如 `Assets/Art/Model
 ### 卫浴设施 · Facilities
 
 - **马桶（Toilet）** · `Facilities-Toilet.blend`：放在隔间内。独立座圈、抬起的盖板和便盆内壁让俯视镜头能看清开口；可与马桶内壁污渍叠放。
-- **小便池（Urinal）** · `Facilities-Urinal.blend`：沿公共厕所墙面安装。带内槽、排水口和冲水件，内槽用作第一人称瞄准区的视觉参考。
+- **小便池（Urinal）** · `Facilities-Urinal.blend`：沿公共厕所墙面安装。带内槽、排水口和冲水件，保留模型，不提供排泄操作。
 - **隔间门（Stall Door）** · `Facilities-StallDoor.blend`：安装在隔间门框内。门扇原点位于左侧铰链轴，可供 Unity 设置开关旋转；带把手和门闩。
 - **洗手池（Sink）** · `Facilities-Sink.blend`：用于厕所及准备房的洗手区。带盆体、水龙头和排水口，盆沿离地约 0.865 m。
 - **洗手池镜（Sink Mirror）** · `Facilities-SinkMirror.blend`：安装在洗手池上方。镜框与镜面可分别设置材质，镜面可接 Unity 反射。

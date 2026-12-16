@@ -1,3 +1,13 @@
+## 共用操作与太空例外
+
+用 `python3 scripts/unity.py test-playmode --test-filter 'HandFreedomTests;PalaceRoundTests.PalaceWasd;PalaceRoundTests.PalaceRelief;SpaceMapV2FlightTests;SpaceMapV2CapsuleTests;SpaceEngineeringTests'` 联测左右手、WASD、如厕门槛、太空 V 键和制氧。太空回收量只来自尿液，排便和吸取漂浮粪便不能增加制氧资源。宫殿按 V 不应改变如厕状态。
+
+## 分段排便
+
+运行 `python3 scripts/unity.py test-editmode --test-filter 'BowelTests;BowlTests'` 验证生成批次、蠕动、便意、擦拭、强排、双栈与面积。
+
+运行 `python3 scripts/unity.py test-playmode --test-filter 'PortionTests;ToiletingTests;ToiletingViewTests;BowlViewTests;VersusHudTests'` 验证真实输入门槛、移动排出守恒、倒灌归属、疏通、干燥和跨玩家清洁。Transit 测试助手推进真实模拟，Host 结算测试使用真实时长。
+
 ## Palace 联机任务回归
 
 使用同一份 macOS 开发版执行 `python3 scripts/multiplayer.py Builds/macOS/<build-id>/NatureCalls.app --palace`。房主和普通客户端从大厅进入白金汉宫，检查双方均已生成两个玩家，各自的五行任务 ID 与本地玩家分配一致，计时同步推进后分配不变。两端列表允许不同。报告见 Artifacts 对应目录的 summary.json。PlayMode 的 ClientStartsTasksOnceWhenSharedRoundBegins 另行验证重复 Playing 快照不会重置任务。
@@ -76,7 +86,7 @@ python3 scripts/server.py "$app"
 python3 scripts/unity.py build-server
 ```
 
-将 app 设为本次 macOS summary.json 的 build 路径。双客户端检查两端使用 V 请求小便池、等待授权、再次 V 放水并清洁。三进程专服使用软便固定样本，等入座授权后再发第二次 C。回房等待覆盖揭晓、45 秒测试回合、45 秒收尾及结算。测试报告在 Artifacts 的各次运行目录。新增脚本或移动脚本需要保留对应 .meta。
+将 app 设为本次 macOS summary.json 的 build 路径。双客户端等待各自达到便意门槛，验证排出、归属和清洁。三进程专服使用软便固定样本，等入座授权后再发第二次 C。回房等待覆盖揭晓、测试回合、收尾及结算。日志位于各次 Artifacts 目录。
 
 - FullToiletingAndGaitWorkOnStandardStall 在标准隔间替换配置并验证完整动作。
 - BothDuctsAllowTravelInBothDirectionsAndRestoreStanding 和 LobbyLoadsMap2AndAllowsSewerRoundTrip 分别验证风道、竖井和连续维修。
@@ -209,7 +219,7 @@ Windows 使用 `py -3 scripts/multiplayer.py Builds/Windows/NatureCalls.exe`，�
 
 双进程探针还依次由 Host、Client 发起门开/关/锁/解锁，以及卷纸拾取、丢掷；两端各自检查实际场景的门状态、卷纸携带者、Renderer/Collider 显隐及落点（位置差小于 0.15m）。同一运行目录内的标记文件只协调测试步骤，不写入游戏设施状态；实际交互走 同步组件 请求/RPC。测试会临时设置自己角色的位置，不代表人工键鼠路径或大厅/Relay 验收。
 
-MPPM GUI、2–4 人、真实 LAN、Relay、Mac/Windows 互联分别人工记录。按 [PLAYGROUND](PLAYGROUND.md) 启动，逐端验证 WASD 前后左右移动、鼠标、C/V、E 和 Esc，观察远端移动和蹲下，确认 A 的镜头变化不影响 B；大厅中验证准备/开始按键、人数不足时不能开始、选图与随机地图、对局中双方外观一致；Client 点左上角「退出」后 Host 只剩自己的角色，Host 退出后 Client 回到准备房并看到原因。再测试重新加入、游戏开始后加入被拒、无效地址或 Join Code、房间满员与端口不可达。未执行项不能因脚本通过而勾选。
+MPPM GUI、2–4 人、真实 LAN、Relay、Mac/Windows 互联分别人工记录。按 [PLAYGROUND](PLAYGROUND.md) 启动，逐端验证 WASD 前后左右移动、鼠标、C、E 和 Esc（V 仅在太空生效），观察远端移动和蹲下，确认 A 的镜头变化不影响 B；大厅中验证准备/开始按键、人数不足时不能开始、选图与随机地图、对局中双方外观一致；Client 点左上角「退出」后 Host 只剩自己的角色，Host 退出后 Client 回到准备房并看到原因。再测试重新加入、游戏开始后加入被拒、无效地址或 Join Code、房间满员与端口不可达。未执行项不能因脚本通过而勾选。
 
 ## Semantic Diff
 
@@ -259,8 +269,8 @@ Actions 的 `repository` 在 Linux/macOS/Windows 运行仓库检查与 Python �
 
 ## 如厕对准与清洁回归（2026-11-13）
 
-`AccuracyTests`（EditMode）验证时间加权、最后一帧截断、阈值边界、漂移与急迫值单调关系、卷纸次数和需求数值。`ToiletingTests`（PlayMode）加载真实 Playground，验证对位→保持→三档结算、小便池占用/减半/积水、拾纸再擦拭与消耗、未擦拭门/走出两分支、工具箱容量与唯一拖把、丢掷后最近物品拾取、清洁松开/离开中断、积水距离、Host 共享拖把/污物与清洁。离线确定性准度测试直接向生产 TickAim 提供修正和时间；真实计时由启用 PlayerInput 的既有回归及服务器计时验证覆盖。无人键盘环境下不要关闭 PlayerInput 后仍等待其 Update 计时。
+ToiletingTests 在 Playground 验证对位、三档结算、卷纸、未擦拭、拖把及 Host 共享设施。精度测试使用 TickAim，真实计时另测。
 
-`multiplayer.py` 额外检查 Host 与 Client 各自使用小便池生成积水、取拖把清理并归还后的双方场景；`server.py` 两次 C 对位/保持并检查污物、专用服务器下拖把取放。两者都是本机 UDP，不是 Relay、跨设备或真人手感。完整命令及实际结果追加到 [status-log](records/status-log.md)。
+multiplayer.py 与 server.py 仅验证本机 UDP，多设备、Relay 和真人操作需另测。
 
-如厕回归应覆盖 C→蹲姿→低头 `Aiming`→C 确认、V 在马桶/小便池进入 `Urinating`、小便池按 C 不启动、瞄准时急迫倍率，以及只对准 `ToiletFlushButton` 且在距离内按 E 冲水。旧的 `Aligning/Holding`、目标圈和定时自动结算断言不再适用。
+简易流程覆盖阈值前拒绝、C 蹲下、低头瞄准、第二次 C 确认，以及对准冲水按钮按 E。完整流程另测脱裤、坐稳及 V 无效。

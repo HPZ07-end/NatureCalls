@@ -24,15 +24,15 @@ namespace NatureCalls.Input
     {
         internal Vector2 Move, Look;
         internal Button Left, Right;
-        internal bool Crouch, HoldUrine, HoldBowel, Jump, Toilet, Urinate, Interact, HoldInteraction;
+        internal bool Crouch, HoldBowel, Jump, Toilet, Interact, HoldInteraction;
         internal bool Use, HoldUse, Throw, Release, Exit, Pointer;
-        internal bool Ascend, Descend, ReleaseThrust, HoldThrow, ReleaseThrow;
+        internal bool SpaceUrinate, Ascend, Descend, ReleaseThrust, HoldThrow, ReleaseThrow;
         internal float Scroll;
     }
 
     internal sealed class InputReader : System.IDisposable
     {
-        private readonly InputAction move, look, jump, toggle, urinate, interact, action, throwRoll, release;
+        private readonly InputAction move, look, jump, toggle, interact, action, throwRoll, release;
         private readonly InputAction[] bindings;
         internal InputReader()
         {
@@ -42,12 +42,11 @@ namespace NatureCalls.Input
             look = new InputAction("Look", InputActionType.Value, "<Mouse>/delta");
             jump = new InputAction("Jump", InputActionType.Button, "<Keyboard>/space");
             toggle = new InputAction("Posture", InputActionType.Button, "<Keyboard>/c");
-            urinate = new InputAction("Urinate", InputActionType.Button, "<Keyboard>/v");
             interact = new InputAction("Interact", InputActionType.Button, "<Keyboard>/e");
             action = new InputAction("Action", InputActionType.Button, "<Keyboard>/f");
             throwRoll = new InputAction("Throw Paper Roll", InputActionType.Button, "<Keyboard>/r");
             release = new InputAction("Release", InputActionType.Button, "<Keyboard>/escape");
-            bindings = new[] { move, look, jump, toggle, urinate, interact, action, throwRoll, release };
+            bindings = new[] { move, look, jump, toggle, interact, action, throwRoll, release };
         }
         internal void Enable() { foreach (var binding in bindings) binding.Enable(); }
         internal void Disable() { foreach (var binding in bindings) binding.Disable(); }
@@ -63,10 +62,11 @@ namespace NatureCalls.Input
                 Move = move.ReadValue<Vector2>(), Look = look.ReadValue<Vector2>(),
                 Left = new(mouse?.leftButton), Right = new(mouse?.rightButton), Pointer = mouse != null,
                 Scroll = mouse?.scroll.ReadValue().y ?? 0, Crouch = keys?.leftCtrlKey.isPressed == true,
-                HoldUrine = jump.IsPressed(), HoldBowel = keys?.leftShiftKey.isPressed == true,
-                Jump = jump.WasPressedThisFrame(), Toilet = toggle.WasPressedThisFrame(), Urinate = urinate.WasPressedThisFrame(),
+                HoldBowel = keys?.leftShiftKey.isPressed == true,
+                Jump = jump.WasPressedThisFrame(), Toilet = toggle.WasPressedThisFrame(),
                 Interact = interact.WasPressedThisFrame(), HoldInteraction = interact.IsPressed(),
                 Use = action.WasPressedThisFrame(), HoldUse = action.IsPressed(), Throw = throwRoll.WasPressedThisFrame(),
+                SpaceUrinate = keys?.vKey.wasPressedThisFrame == true,
                 Ascend = jump.IsPressed(), ReleaseThrust = jump.WasReleasedThisFrame(),
                 Descend = keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true,
                 HoldThrow = throwRoll.IsPressed(), ReleaseThrow = throwRoll.WasReleasedThisFrame(),

@@ -86,13 +86,13 @@ namespace NatureCalls.UI
             stretch.anchorMax = Vector2.one;
             stretch.offsetMin = stretch.offsetMax = Vector2.zero;
             Image(stretch, new Color(.015f, .025f, .04f, .93f));
-            var card = Rect(stretch, "Result card", Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, new Vector2(520, 260));
+            var card = Rect(stretch, "Result card", Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, new Vector2(520, 316));
             Image(card, new Color(.08f, .1f, .15f));
-            resultTitle = Label(card, "Title", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, 72), new Vector2(460, 60), 38);
+            resultTitle = Label(card, "Title", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, 112), new Vector2(460, 60), 38);
             resultTitle.alignment = TextAnchor.MiddleCenter;
-            resultReason = Label(card, "Reason", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, 8), new Vector2(460, 60), 22);
+            resultReason = Label(card, "Reason", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, 4), new Vector2(460, 142), 22);
             resultReason.alignment = TextAnchor.MiddleCenter;
-            var buttonRect = Rect(card, "Return", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, -79), new Vector2(220, 42));
+            var buttonRect = Rect(card, "Return", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, -112), new Vector2(220, 42));
             Image(buttonRect, new Color(.25f, .36f, .43f));
             buttonRect.GetComponent<Image>().raycastTarget = true;
             var button = buttonRect.gameObject.AddComponent<Button>();
@@ -174,9 +174,9 @@ namespace NatureCalls.UI
             controls.enabled = input != null;
             if (input == null) return;
             var gait = target.GetComponent<Gait>();
-            controls.text = gait != null && gait.Prompt.Length > 0 ? gait.Prompt : input.ToiletPrompt.Length > 0 ? input.ToiletPrompt : input.HoldingUrine || input.HoldingBowel
-                ? (input.HoldingUrine ? "正在憋尿  " : "") + (input.HoldingBowel ? "正在憋便" : "")
-                : (input.Reversing ? "后退" : "前进") + " · WASD 前后左右移动   左 Ctrl 下蹲   双键下拉脱裤/上拉提裤   空格/左 Shift 忍耐";
+            controls.text = gait != null && gait.Prompt.Length > 0 ? gait.Prompt : input.ToiletPrompt.Length > 0 ? input.ToiletPrompt : input.HoldingBowel
+                ? "正在憋便"
+                : (input.Reversing ? "后退" : "前进") + " · WASD 前后左右移动   左 Ctrl 下蹲   双键下拉脱裤/上拉提裤   左 Shift 憋便";
         }
 
         private void Update()
@@ -216,8 +216,8 @@ namespace NatureCalls.UI
             result.SetActive(round.Ended);
             if (round.Ended)
             {
-                resultTitle.text = round.Phase == PalaceRoundPhase.Failed ? "游戏失败" : "守护成功";
-                resultReason.text = round.ResultText;
+                resultTitle.text = "个人剩余面积排名";
+                resultReason.text = Standings.Summary();
             }
         }
 

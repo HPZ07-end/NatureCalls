@@ -10,7 +10,7 @@ namespace NatureCalls.Map
 
     public static class Match
     {
-        public static bool Frozen => MapRules.Current.Prison ? Prison.Current != null && Prison.Current.Ended : MapRules.Current.Palace && PalaceRound.Current?.Ended == true;
+        public static bool Frozen => MatchContext.Phase == MatchPhase.Ended || (MapRules.Current.Prison ? Prison.Current != null && Prison.Current.Ended : MapRules.Current.Palace && PalaceRound.Current?.Ended == true);
 
         private static readonly IRoundRules prison = new PrisonRules();
         private static readonly IRoundRules versus = new VersusRules();
@@ -42,7 +42,7 @@ namespace NatureCalls.Map
         public static int MapIndex { get; private set; } = -1;
         public static string ReturnMessage { get; private set; } = "";
         public static float RoundSeconds { get; private set; } = MatchRules.DefaultLengthSeconds;
-        public const string RoundOverMessage = "收尾完成，保洁队获胜。";
+        public const string RoundOverMessage = "收尾完成，按个人面积结算。";
         private static double phaseStart = -1;
         private static double offlineRoundEnd = -1;
         private static double settlementUntil = -1;
@@ -93,8 +93,8 @@ namespace NatureCalls.Map
             MatchContext.Elapsed = System.Math.Max(0, since - RevealDurationSeconds);
             MatchContext.BlackoutRemaining = MatchDirector.BlackoutRemaining;
             if (MatchContext.Phase == MatchPhase.Playing && nextRandomEvent > 0 && Map.MapRules.Current.RandomEvents && now >= nextRandomEvent) { MatchDirector.TriggerNextEvent(); nextRandomEvent = now + UnityEngine.Random.Range(MatchRules.RandomEventMinSeconds, MatchRules.RandomEventMaxSeconds); }
-            if (winner == MatchWinner.Saboteur) { Finish(MatchWinner.Saboteur, "干净值归零，捣蛋者获胜。", false); return; }
-            if (winner == MatchWinner.Keepers) Finish(MatchWinner.Keepers, RoundOverMessage, true);
+            if (winner != MatchWinner.None)
+                Finish(winner, MatchContext.Tidiness <= 0 ? "干净值归零，按个人面积结算。" : RoundOverMessage, true);
         }
         public static void SetTidiness(float value) => MatchContext.Tidiness = Mathf.Clamp(value, 0, 100);
         public static void Finish(MatchWinner winner, string message, bool cleanup)
