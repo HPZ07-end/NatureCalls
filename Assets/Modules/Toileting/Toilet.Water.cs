@@ -109,7 +109,7 @@ namespace NatureCalls.Facility
             }
             if (FlushState.Tier(held) == 2) StrongFlushSerial = (StrongFlushSerial + 1) & 65535;
             FlushCount = (FlushCount + 1) & 15; PlayFlush();
-            if (Water.Pollution <= .001f) { BowlStools = 0; BowlPaper = 0; }
+            if (Water.Pollution <= .001f) { BowlStools = 0; BowlPaper = 0; bowlColors = 0; }
             RefreshBowl();
             if (spill > 0 && Plumbing == null)
             {

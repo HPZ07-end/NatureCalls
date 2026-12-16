@@ -39,7 +39,7 @@ namespace NatureCalls.Map
             return participants;
         }
 
-        public static string Summary()
+        public static string Summary(bool showColors = false)
         {
             var room = LobbyRoom.Current;
             if (room != null && room.IsSpawned)
@@ -53,6 +53,11 @@ namespace NatureCalls.Map
                     if (i > 0 && row.Tiles != room.Results[i - 1].Tiles) rank = i + 1;
                     if (i > 0) text.AppendLine();
                     string name = row.Author.Id == room.LocalClientId ? "你" : $"玩家 {row.Slot + 1}";
+                    if (showColors)
+                    {
+                        var tint = Player.LobbyPalette.ForAuthor(row.Author);
+                        name = $"<color=#{ColorUtility.ToHtmlStringRGB(Color.Lerp(tint, Color.white, .25f))}>{name}</color>";
+                    }
                     text.Append($"{rank}  {name}   {row.Tiles * Footprint.TileArea:0.0000} m²");
                 }
                 return text.ToString();

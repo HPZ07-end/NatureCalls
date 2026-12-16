@@ -88,6 +88,16 @@ namespace NatureCalls.UI
         {
             if (RuntimeMode.Dedicated) { EnsureSession(); gameObject.SetActive(false); return; }
             view = GetComponent<LobbyView>();
+            var theme = HudTheme.For("DressingRoom");
+            foreach (var panel in new[] { view.MapPanel, view.OutfitPanel, view.LobbyPanel })
+                if (panel && panel.TryGetComponent<Image>(out var face) && face.color.a > .65f)
+                    theme.Frame(face);
+            foreach (var label in new[] { view.MapHint, view.RoomCode, view.Status, view.OutfitCurrent })
+                if (label) label.color = theme.Paper;
+            foreach (var button in new[] { view.OfflineButton, view.CreateButton, view.CreateServerButton,
+                view.JoinButton, view.PrimaryButton, view.LeaveButton, view.MapBack, view.CloseButton,
+                view.OutfitConfirm, view.OutfitCancel, view.LanRoomTemplate })
+                StyleButton(button, theme);
             outfitText = view.OutfitPanel.GetComponent<FloatingOutfitMenu>();
             var heading = view.OutfitPanel.transform.Find("ColorHeading")?.GetComponent<Text>();
             if (heading != null)
@@ -784,6 +794,7 @@ namespace NatureCalls.UI
             {
                 var choice = index;
                 var button = CloneOption(view.MapOptionTemplate, view.MapOptions, MapLabel(maps[index].DisplayName));
+                StyleButton(button, HudTheme.For(System.IO.Path.GetFileNameWithoutExtension(maps[index].ScenePath)));
                 button.onClick.AddListener(() => ChooseMap(choice));
                 mapButtons.Add(button);
             }
@@ -809,10 +820,19 @@ namespace NatureCalls.UI
             return suffix < 0 ? label : label.Substring(0, suffix).Trim();
         }
 
-        private static Button CloneOption(Button template, RectTransform parent, string label)
+        private static void StyleButton(Button button, HudTheme theme)
+        {
+            if (!button || !button.image) return;
+            theme.Frame(button.image);
+            var label = button.GetComponentInChildren<Text>(true);
+            if (label) label.color = theme.Accent;
+        }
+
+        private Button CloneOption(Button template, RectTransform parent, string label)
         {
             var button = Instantiate(template, parent);
             button.gameObject.SetActive(true);
+            if (template == view.MapOptionTemplate) StyleButton(button, HudTheme.For("DressingRoom"));
             button.name = template.name + " " + label;
             var text = button.GetComponentInChildren<Text>(true);
             if (text != null) text.text = label;
@@ -837,13 +857,13 @@ namespace NatureCalls.UI
             holdBar = root;
             var background = new GameObject("Track", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             background.transform.SetParent(root, false);
-            background.color = new Color(.08f, .10f, .10f, .78f);
+            HudTheme.For("DressingRoom").Frame(background);
             ((RectTransform)background.transform).anchorMin = Vector2.zero;
             ((RectTransform)background.transform).anchorMax = Vector2.one;
             ((RectTransform)background.transform).sizeDelta = Vector2.zero;
             var fill = new GameObject("Fill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             fill.transform.SetParent(root, false);
-            fill.color = new Color(.96f, .82f, .55f, .95f);
+            fill.color = HudTheme.For("DressingRoom").Accent;
             fill.type = Image.Type.Filled;
             fill.fillMethod = Image.FillMethod.Horizontal;
             fill.fillOrigin = 0;
@@ -868,7 +888,7 @@ namespace NatureCalls.UI
             toast.font = HandwritingFont.Shared;
             toast.fontSize = 26;
             toast.alignment = TextAnchor.MiddleCenter;
-            toast.color = new Color(1f, .95f, .82f);
+            toast.color = HudTheme.For("DressingRoom").Paper;
             toast.raycastTarget = false;
             toast.gameObject.AddComponent<Outline>().effectColor = new Color(.06f, .09f, .09f, .9f);
             var toastRect = toast.rectTransform;

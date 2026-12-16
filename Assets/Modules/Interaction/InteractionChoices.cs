@@ -33,11 +33,12 @@ namespace NatureCalls.UI
             if(font==null)font=NatureCalls.UI.HandwritingFont.Shared;
             var style=new GUIStyle(GUI.skin.label){font=font,fontSize=18,wordWrap=true};
             float x=Screen.width/2f+45,y=Screen.height*.5f;
-            GUI.Box(new Rect(x-12,y-8,360,58+choices.Length*28),"");
+            HudTheme.Current.Box(new Rect(x-12,y-8,360,62+choices.Length*28));
+            style.normal.textColor=HudTheme.Current.Paper;
             GUI.Label(new Rect(x,y,340,48),"滚轮选择操作 · 短点对应鼠标键确认",style);y+=48;
             for(int i=0;i<choices.Length;i++)
             {
-                style.normal.textColor=choices[i].CanWork(context.Player)?i==selected?Color.yellow:Color.white:Color.gray;
+                style.normal.textColor=choices[i].CanWork(context.Player)?i==selected?HudTheme.Current.Accent:HudTheme.Current.Paper:Color.gray;
                 GUI.Label(new Rect(x,y+i*28,340,28),(i==selected?"> ":"   ")+choices[i].MenuLabel,style);
             }
         }

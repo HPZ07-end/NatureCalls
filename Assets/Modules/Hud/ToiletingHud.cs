@@ -32,6 +32,11 @@ namespace NatureCalls.UI
 
         private void Awake()
         {
+            var theme=HudTheme.For(gameObject.scene.name);
+            if (statusPanel.TryGetComponent<Image>(out var plate)) theme.Frame(plate);
+            phaseLabel.color=theme.Paper;
+            itemLabel.color=theme.Paper;
+            progressFill.color=theme.Accent;
             ringDot.gameObject.SetActive(false);
             for (int index = 0; index < RingDots; index++)
             {

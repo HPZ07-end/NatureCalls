@@ -77,6 +77,25 @@ namespace NatureCalls.Tests
                 Assert.IsNull(shared.transform.Find(name), name);
         }
 
+        [UnityTest] public IEnumerator SegmentsAndPainUseDifferentSignals()
+        {
+            var original = UI.VersusHudFeed.Transit;
+            try
+            {
+                UI.VersusHudFeed.Transit = _ => new BowelState(0xfff0000ffff0ff00UL, 66, 6, false);
+                yield return Shot("bowel");
+                var gauge = Object.FindFirstObjectByType<UI.IntestineGauge>();
+                Assert.Greater(gauge.rectTransform.rect.width, 150);
+                var pain = gauge.transform.parent.Find("Pain");
+                Assert.IsFalse(pain.gameObject.activeSelf);
+                UI.VersusHudFeed.Transit = _ => new BowelState(ulong.MaxValue, 130, 0, true);
+                yield return Shot("pain");
+                Assert.IsTrue(pain.gameObject.activeSelf);
+                Assert.AreEqual(1f,gauge.Fill);
+            }
+            finally { UI.VersusHudFeed.Transit = original; }
+        }
+
         [UnityTest] public IEnumerator DigAndScatter()
         {
             yield return Shot("hud");

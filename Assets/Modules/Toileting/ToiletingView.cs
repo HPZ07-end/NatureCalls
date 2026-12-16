@@ -194,6 +194,8 @@ namespace NatureCalls.Input
                     AddPiece(art.HardLog != null ? art.HardLog : art.SoftSwirl, art.Stool, butt, .5f, 0, span * .85f, .12f, yaw, Vector3.zero);
                     break;
             }
+            var identity = LobbyPalette.ForAuthor(StoolOutput.AuthorOf(movement));
+            foreach (var piece in pieces) MessLook.Paint(piece.T.GetComponent<Renderer>(),identity);
         }
 
         private struct Piece
@@ -378,7 +380,9 @@ namespace NatureCalls.Input
             age += Time.deltaTime;
             float a = Mathf.Clamp01(1 - age / life);
             foreach (var d in drops) { var c = tint; c.a *= a; d.color = c; d.rectTransform.anchoredPosition += Vector2.down * 30 * Time.deltaTime; }
-            caption.color = new Color(1, 1, 1, a);
+            var paper = UI.HudTheme.Current.Paper;
+            paper.a = a;
+            caption.color = paper;
             caption.rectTransform.localScale = Vector3.one * (1 + .25f * Mathf.Exp(-age * 8));
             if (age >= life) gameObject.SetActive(false);
         }

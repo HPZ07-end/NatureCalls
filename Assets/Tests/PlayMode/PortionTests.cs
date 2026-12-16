@@ -108,12 +108,21 @@ namespace NatureCalls.Tests
             var player = world.OfflinePlayer;
             var toilet = Object.FindFirstObjectByType<Toilet>();
             for (ulong i = 0; i < 3; i++) toilet.AddBowlStool(new Portion(new Author(i), StoolKind.Soft, 5));
+            Assert.That(toilet.ReadShared(1).Owner, Is.EqualTo(0x030201UL));
             toilet.Flush();
+            Assert.That(toilet.ReadShared(1).Owner, Is.Zero);
             Assert.That(toilet.Clogged);
             var returned = world.Messes.Where(x => x && x.Portion.Present).ToArray();
             Assert.That(returned.Length, Is.EqualTo(2));
             Assert.That(returned[0].Portion.Author.Id, Is.Zero);
             Assert.That(returned[1].Portion.Author.Id, Is.EqualTo(1));
+            Color Tint(Mess mess)
+            {
+                var block = new MaterialPropertyBlock();
+                mess.GetComponent<MessLook>().Look.GetComponent<MeshRenderer>().GetPropertyBlock(block);
+                return block.GetColor("_BaseColor");
+            }
+            Assert.That(Tint(returned[0]), Is.Not.EqualTo(Tint(returned[1])));
             var plunger = new GameObject("Plunger").AddComponent<Plunger>();
             plunger.Take(player);
             player.GetComponent<CharacterController>().enabled = false;

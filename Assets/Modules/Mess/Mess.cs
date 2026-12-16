@@ -21,7 +21,9 @@ namespace NatureCalls.Facility
         {
             Portion = portion;
             DroppedAt = time;
-            if (!portion.Present || !TryGetComponent<MessLook>(out var look) || !look.Look) return;
+            if (!TryGetComponent<MessLook>(out var look) || !look.Look) return;
+            look.Tint(portion);
+            if (!portion.Present) return;
             var model = look.Look;
             if (!model.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) return;
             var size = filter.sharedMesh.bounds.size;

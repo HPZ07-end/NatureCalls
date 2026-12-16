@@ -31,7 +31,9 @@ namespace NatureCalls.UI
         {
             button.onClick.AddListener(Exit);
             label = button.GetComponentInChildren<Text>(true);
-            if (label != null) label.text = Caption;
+            var theme = HudTheme.For(gameObject.scene.name);
+            if (button.image) theme.Frame(button.image);
+            if (label != null) { label.text = Caption; label.color = theme.Paper; }
             var rect = (RectTransform)button.transform;
             if (rect.sizeDelta.x < 260) rect.sizeDelta = new Vector2(260, rect.sizeDelta.y);
         }

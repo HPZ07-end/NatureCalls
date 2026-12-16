@@ -35,7 +35,7 @@ namespace NatureCalls.UI
     }
 
     // Prison owns the top of the screen and the result card; the shared VersusHud keeps the gut,
-    // composure gauges and edge signals bottom-left. Layout follows VersusHud's 1920x1080 reference.
+    // composure gauge and edge signals. Layout follows VersusHud's 1920x1080 reference.
     public sealed class PrisonHud : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
@@ -74,6 +74,17 @@ namespace NatureCalls.UI
             {
                 if (LobbyRoom.Current) LobbyRoom.Current.ReturnFromPrisonRpc();
                 else Match.ReturnToDressingRoom();
+            }
+        }
+
+        void Stripes(RectTransform parent,float x,float y,int count,Color tint)
+        {
+            var top=new Vector2(0,1);
+            for(int i=0;i<count;i++)
+            {
+                var stripe=Rect("Hatch",parent,top,Vector2.one*.5f,new Vector2(x+i*12,y),new Vector2(6,19));
+                stripe.localRotation=Quaternion.Euler(0,0,-27);
+                Fill(stripe,tint);
             }
         }
 
@@ -129,16 +140,20 @@ namespace NatureCalls.UI
             var root = (RectTransform)transform;
             var top = new Vector2(.5f,1);
 
-            // Alert: the team's shared fate, top centre where VersusHud puts tidiness.
-            var alert = Rect("Alert",root,top,top,new Vector2(0,-22),new Vector2(660,50));
-            alertBack = Fill(alert,Ink);
-            var inner = Rect("Inner",alert,new Vector2(0,.5f),new Vector2(0,.5f),new Vector2(6,0),new Vector2(648,38));
+            var skin=HudTheme.For("Prison");
+            var left=new Vector2(0,1);
+            var alert=Rect("Alert",root,left,left,new Vector2(24,-22),new Vector2(442,132));
+            alertBack=Fill(alert,Ink);
+            skin.Frame(alertBack);
+            alertLabel=Label(Rect("Label",alert,left,left,new Vector2(23,-12),new Vector2(210,44)),30,Paper,TextAnchor.MiddleLeft);
+            Stripes(alert,320,-29,8,Jumpsuit);
+            var inner=Rect("Inner",alert,left,left,new Vector2(24,-61),new Vector2(394,17));
             Fill(inner,Empty);
-            alertFillRect = Rect("Fill",inner,new Vector2(0,.5f),new Vector2(0,.5f),Vector2.zero,new Vector2(648,38));
-            alertFill = Fill(alertFillRect,Calm);
-            alertFillRect.localScale = new Vector3(0,1,1);
-            alertLabel = Label(Rect("Label",alert,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(640,40)),26,Paper,TextAnchor.MiddleCenter);
-            callLabel = Label(Rect("Next roll call",root,top,top,new Vector2(0,-78),new Vector2(660,34)),24,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
+            alertFillRect=Rect("Fill",inner,left,left,Vector2.zero,inner.sizeDelta);
+            alertFill=Fill(alertFillRect,Calm);
+            for(int i=1;i<20;i++)
+                Fill(Rect("Tick",inner,left,left,new Vector2(19.7f*i-1,0),new Vector2(3,17)),Ink);
+            callLabel=Label(Rect("Next roll call",alert,left,left,new Vector2(24,-85),new Vector2(395,32)),23,Paper,TextAnchor.MiddleLeft,FontStyle.Normal);
 
             // Roll call banner: hazard yellow, impossible to miss mid-poop.
             var b = Rect("Roll call",root,top,top,new Vector2(0,-122),new Vector2(980,96));
@@ -150,17 +165,19 @@ namespace NatureCalls.UI
 
             // Clock and prisoner badge, top right.
             var right = new Vector2(1,1);
-            clockLabel = Label(Rect("Clock",root,right,right,new Vector2(-28,-14),new Vector2(260,60)),48,Paper,TextAnchor.MiddleRight);
-            escapedLabel = Label(Rect("Escaped",root,right,right,new Vector2(-28,-74),new Vector2(260,30)),24,Paper,TextAnchor.MiddleRight,FontStyle.Normal);
-            var badge = Rect("Badge",root,right,right,new Vector2(-28,-112),new Vector2(170,46));
+            skin.Frame(Fill(Rect("Time plate",root,right,right,new Vector2(-24,-22),new Vector2(228,142)),Ink));
+            clockLabel = Label(Rect("Clock",root,right,right,new Vector2(-44,-29),new Vector2(260,60)),48,Paper,TextAnchor.MiddleRight);
+            escapedLabel = Label(Rect("Escaped",root,right,right,new Vector2(-44,-88),new Vector2(260,30)),24,Paper,TextAnchor.MiddleRight,FontStyle.Normal);
+            var badge = Rect("Badge",root,right,right,new Vector2(-44,-122),new Vector2(186,30));
             Fill(badge,Jumpsuit);
-            badgeLabel = Label(Rect("Text",badge,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(170,46)),26,new Color(.1f,.06f,.03f),TextAnchor.MiddleCenter);
+            badgeLabel = Label(Rect("Text",badge,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(184,28)),21,new Color(.1f,.06f,.03f),TextAnchor.MiddleCenter);
             badgeLabel.GetComponent<Outline>().effectColor = new Color(1,1,1,.2f);
 
             // Escape progress, bottom right.
             var corner = new Vector2(1,0);
             var panel = Rect("Escape",root,corner,corner,new Vector2(-24,24),new Vector2(400,238));
-            Fill(panel,Ink);
+            skin.Frame(Fill(panel,Ink));
+            Stripes(panel,292,-27,8,Jumpsuit);
             Label(Rect("Title",panel,new Vector2(0,1),new Vector2(0,1),new Vector2(18,-10),new Vector2(360,30)),22,Jumpsuit,TextAnchor.MiddleLeft).text = "越狱进度";
             wallLabel = Label(Rect("Wall",panel,new Vector2(0,1),new Vector2(0,1),new Vector2(18,-46),new Vector2(364,28)),22,Paper,TextAnchor.MiddleLeft,FontStyle.Normal);
             Bar(panel,new Vector2(18,-76),new Vector2(364,12),Stone,out wallRect);
@@ -174,15 +191,17 @@ namespace NatureCalls.UI
             mopRow = mop.gameObject;
 
             // Context controls, bottom centre.
-            var hint = Rect("Hint",root,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,26),new Vector2(760,44));
-            Fill(hint,new Color(0,0,0,.55f));
-            hintLabel = Label(Rect("Text",hint,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(740,40)),22,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
+            var hint = Rect("Hint",root,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,26),new Vector2(680,56));
+            skin.Frame(Fill(hint,Ink));
+            hintLabel = Label(Rect("Text",hint,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(650,40)),22,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
 
             // Result card.
-            var c = Rect("Result",root,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,40),new Vector2(860,380));
+            var c = Rect("Result",root,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,40),new Vector2(860,410));
             cardBack = Fill(c,Ink);
+            skin.Frame(cardBack);
+            Stripes(c,356,-128,13,Jumpsuit);
             cardTitle = Label(Rect("Title",c,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-30),new Vector2(820,100)),76,Paper,TextAnchor.MiddleCenter);
-            cardBody = Label(Rect("Body",c,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-150),new Vector2(780,200)),32,Paper,TextAnchor.UpperCenter,FontStyle.Normal);
+            cardBody = Label(Rect("Body",c,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-150),new Vector2(780,230)),30,Paper,TextAnchor.UpperCenter,FontStyle.Normal);
             card = c.gameObject;
             card.SetActive(false);
         }
@@ -203,11 +222,11 @@ namespace NatureCalls.UI
             alertFillRect.localScale = new Vector3(shownAlert,1,1);
             alertFill.color = a < .5f ? Color.Lerp(Calm,Warn,a*2) : Color.Lerp(Warn,Danger,(a-.5f)*2);
             var throb = a >= .7f ? .5f+.5f*Mathf.Sin(t*(a >= .9f ? 12 : 6)) : 0;
-            alertBack.color = Color.Lerp(Ink,new Color(.6f,.06f,.04f,.92f),throb);
+            alertBack.color = Color.Lerp(Color.white,new Color(1,.49f,.38f),throb);
             alertLabel.text = a >= 1 ? "全面封锁" : $"警戒  {m.Alert} / {m.Limit}";
 
             var soon = !m.Calling && m.Countdown <= 10;
-            callLabel.text = m.Out ? "" : m.Calling ? "" : $"下次点名  {Clock(m.Countdown)}";
+            callLabel.text = m.Out ? "已逃出" : m.Calling ? "正在点名" : $"下次点名  {Clock(m.Countdown)}";
             callLabel.color = soon ? Color.Lerp(Paper,Hazard,.5f+.5f*Mathf.Sin(t*8)) : Paper;
             banner.SetActive(m.Calling && !m.Out && m.Result == Escape.Playing);
             if (banner.activeSelf)
@@ -253,8 +272,8 @@ namespace NatureCalls.UI
             bool ended = m.Result != Escape.Playing;
             cardTitle.text = ended ? "个人剩余面积排名" : "你爬出来了";
             cardTitle.color = Jumpsuit;
-            cardBack.color = Color.Lerp(Ink, Jumpsuit * .35f, .35f);
-            cardBody.text = ended ? Map.Standings.Summary() + "\nEnter 返回准备房" :
+            cardBack.color = Color.white;
+            cardBody.text = ended ? Map.Standings.Summary(showColors: true) + "\nEnter 返回准备房" :
                 $"已逃出 {m.Escaped} / {m.Players}    警戒 {m.Alert}\n在出口等队友……";
         }
     }

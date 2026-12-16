@@ -54,13 +54,17 @@ namespace NatureCalls.UI
             // The top-left area is reserved for the five-task PalaceTaskView checklist.
             timer = Label(root, "Timer", new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -18), new Vector2(240, 40), 30);
             timer.alignment = TextAnchor.MiddleCenter;
+            var dial=Rect(root,"Clock frame",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-10),new Vector2(184,58));
+            HudTheme.For("Palace").Frame(Image(dial,Color.white));
+            timer.transform.SetAsLastSibling();
+            timer.color=HudTheme.For("Palace").Accent;
             var bottom = new Vector2(.5f, 0);
             controls = Label(root, "Palace controls", bottom, bottom, new Vector2(0, 14), new Vector2(680, 26), 16);
             controls.alignment = TextAnchor.MiddleCenter;
             leftHand = HandLabel(root, "左手");
             rightHand = HandLabel(root, "右手");
             var panel = Rect(root, "Live map", Vector2.one, Vector2.one, new Vector2(-18, -18), new Vector2(280, 244));
-            Image(panel, new Color(.07f, .09f, .13f, .94f));
+            HudTheme.For("Palace").Frame(Image(panel, Color.white));
             Label(panel, "Map legend", new Vector2(0, 1), new Vector2(0, 1), new Vector2(10, -5), new Vector2(260, 27), 16).text = "PALACE   ○ 玩家   × 维修";
             map = Rect(panel, "Map", new Vector2(0, 1), new Vector2(0, 1), new Vector2(10, -34), new Vector2(MapWidth, MapHeight));
             foreach (Transform room in transform)
@@ -71,7 +75,7 @@ namespace NatureCalls.UI
                 var min = MapPosition(b.min);
                 var max = MapPosition(b.max);
                 var area = Rect(map, room.name, Vector2.zero, Vector2.zero, min + Vector2.one * .5f, max - min - Vector2.one);
-                Image(area, new Color(.82f, .78f, .66f));
+                Image(area, new Color(.81f, .68f, .49f));
             }
             var tex = new Texture2D(24, 24, TextureFormat.RGBA32, false);
             var pixels = new Color[24 * 24];
@@ -87,13 +91,13 @@ namespace NatureCalls.UI
             stretch.offsetMin = stretch.offsetMax = Vector2.zero;
             Image(stretch, new Color(.015f, .025f, .04f, .93f));
             var card = Rect(stretch, "Result card", Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, new Vector2(520, 316));
-            Image(card, new Color(.08f, .1f, .15f));
+            HudTheme.For("Palace").Frame(Image(card,Color.white));
             resultTitle = Label(card, "Title", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, 112), new Vector2(460, 60), 38);
             resultTitle.alignment = TextAnchor.MiddleCenter;
             resultReason = Label(card, "Reason", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, 4), new Vector2(460, 142), 22);
             resultReason.alignment = TextAnchor.MiddleCenter;
             var buttonRect = Rect(card, "Return", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, -112), new Vector2(220, 42));
-            Image(buttonRect, new Color(.25f, .36f, .43f));
+            HudTheme.For("Palace").Frame(Image(buttonRect,Color.white));
             buttonRect.GetComponent<Image>().raycastTarget = true;
             var button = buttonRect.gameObject.AddComponent<Button>();
             button.onClick.AddListener(() =>
@@ -131,7 +135,7 @@ namespace NatureCalls.UI
             var label = Rect(parent, name, anchor, pivot, position, size).gameObject.AddComponent<Text>();
             label.font = font;
             label.fontSize = fontSize;
-            label.color = new Color(.96f, .94f, .85f);
+            label.color = HudTheme.For("Palace").Paper;
             label.raycastTarget = false;
             return label;
         }
@@ -217,7 +221,7 @@ namespace NatureCalls.UI
             if (round.Ended)
             {
                 resultTitle.text = "个人剩余面积排名";
-                resultReason.text = Standings.Summary();
+                resultReason.text = Standings.Summary(showColors: true);
             }
         }
 

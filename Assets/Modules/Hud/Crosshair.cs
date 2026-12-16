@@ -16,7 +16,7 @@ namespace NatureCalls.UI
     public sealed class Crosshair : MonoBehaviour
     {
         public static readonly Color Idle = new(1f, 1f, 1f, .9f);
-        public static readonly Color Ready = new(1f, .86f, .3f, 1f);
+        public static Color Ready => HudTheme.Current.Accent;
         private Playground world;
         private Canvas canvas;
         private RectTransform plus;

@@ -25,12 +25,14 @@ namespace NatureCalls.UI
                 InteractionRegistry.Resolve(new InteractionContext(movement,owner,false,null), movement.ViewRay) as RepairPoint);
             if (point == null) return;
             var rect = new Rect(Screen.width/2-150, Screen.height*.65f,300,24);
-            GUI.Box(rect, point.State == RepairState.Repairing ? $"{point.Config.ActionLabel}  {point.Progress:P0}" : point.Prompt(new InteractionContext(movement,0,false,null)));
+            var theme=HudTheme.Current;
+            theme.Box(new Rect(rect.x-14,rect.y-10,328,100));
+            GUI.Label(rect, point.State == RepairState.Repairing ? $"{point.Config.ActionLabel}  {point.Progress:P0}" : point.Prompt(new InteractionContext(movement,0,false,null)));
             rect.y += 28;
-            GUI.Box(rect, ""); rect.width *= point.Progress;
-            var oldColor=GUI.color; GUI.color=new Color(.2f,.85f,.55f);
+            rect.height=10; rect.width *= point.Progress;
+            var oldColor=GUI.color; GUI.color=theme.Accent;
             GUI.DrawTexture(rect,Texture2D.whiteTexture); GUI.color=oldColor;
-            rect.width = 300; rect.y += 28;
+            rect.width = 300; rect.height=24; rect.y += 20;
             GUI.Label(rect,$"已完成维修 {manager.CompletedRepairs}   剩余故障 {manager.FaultsRemaining}");
         }
     }

@@ -4,6 +4,8 @@
 
 ## 分段排便
 
+用 `UNITY_NOGRAPHICS=0 python3 scripts/unity.py test-playmode --test-filter 'PrisonGameplayTests.SegmentsAndPain;PortionTests'` 检查身体面板与倒灌颜色。监狱用固定状态渲染 `Artifacts/PrisonPreview/gameplay-bowel.png` 和 `gameplay-pain.png`。核对弧光、出口圈和腹痛横幅，确认不挡点名与越狱进度。三份倒灌用例检查配色编码、冲后清零及两名原主的渲染颜色。双端人工验证时让两位不同颜色的玩家依次使用同一马桶，对照落地、桶内和结算颜色。
+
 运行 `python3 scripts/unity.py test-editmode --test-filter 'BowelTests;BowlTests'` 验证生成批次、蠕动、便意、擦拭、强排、双栈与面积。
 
 运行 `python3 scripts/unity.py test-playmode --test-filter 'PortionTests;ToiletingTests;ToiletingViewTests;BowlViewTests;VersusHudTests'` 验证真实输入门槛、移动排出守恒、倒灌归属、疏通、干燥和跨玩家清洁。Transit 测试助手推进真实模拟，Host 结算测试使用真实时长。

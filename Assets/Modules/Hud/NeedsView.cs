@@ -29,6 +29,15 @@ namespace NatureCalls.UI
         [SerializeField] private Image disgustFill;
         private Playground world;
 
+        private void Start()
+        {
+            var theme = HudTheme.Current;
+            if (urgencyLabel) urgencyLabel.color = theme.Paper;
+            if (disgustLabel) disgustLabel.color = theme.Paper;
+            if (urgencyFill) urgencyFill.color = theme.Accent;
+            if (disgustFill) disgustFill.color = IntestineGauge.AlarmColor;
+        }
+
         private void Update()
         {
             SetBarsHidden(!Hud.Visible<NeedsView>());

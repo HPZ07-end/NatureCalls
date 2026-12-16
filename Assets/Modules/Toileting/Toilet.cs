@@ -69,14 +69,33 @@ namespace NatureCalls.Facility
             if (index == 9) return new SharedFacilityValue(seatState);
             if (index >= 2) return WaterShared(index);
             var owner = Occupant != null ? Occupant.GetComponentsInParent<MonoBehaviour>(true).OfType<IClientOwner>().FirstOrDefault() : null;
-            return index == 1 ? new SharedFacilityValue((ushort)BowlPaper) : new SharedFacilityValue(BowlState, owner != null ? owner.ClientId + 1 : 0);
+            return index == 1 ? new SharedFacilityValue((ushort)BowlPaper, bowlColors) : new SharedFacilityValue(BowlState, owner != null ? owner.ClientId + 1 : 0);
         }
-        public void ApplyShared(int index, SharedFacilityValue value) { if(index==9){ApplySeatState(value.State);return;} if (index >= 2) { ApplyWaterShared(index, value.State); return; } if (index == 1) { BowlPaper = value.State; RefreshBowl(); return; } var next=FindMovement(value.Owner); if(Occupant!=next && Seated)ReleaseSeat(); Occupant = next; SetBowlState(value.State); }
+        public void ApplyShared(int index, SharedFacilityValue value)
+        {
+            if (index == 9) { ApplySeatState(value.State); return; }
+            if (index >= 2) { ApplyWaterShared(index, value.State); return; }
+            if (index == 1)
+            {
+                BowlPaper = value.State;
+                bowlColors = value.Owner;
+                RefreshBowl();
+                return;
+            }
+            var next = FindMovement(value.Owner);
+            if (Occupant != next && Seated) ReleaseSeat();
+            Occupant = next;
+            SetBowlState(value.State);
+        }
         public int BowlPaper { get; private set; }
         public void AddBowlPaper() { BowlPaper = Mathf.Min(ushort.MaxValue, BowlPaper + 1); RefreshBowl(); }
 
         // ---- What is in the bowl until it is flushed (shared with everyone through the occupancy entry). ----
         public const int MaxBowlStools = 7;
+        // Entry 1 carries one palette index + 1 per visible deposit, oldest in the low byte.
+        // Zero keeps the original clay material when no color was published.
+        private ulong bowlColors;
+        private readonly Color[] localColors = new Color[MaxBowlStools];
         /// <summary>Number of deposits. Only the visible props are capped.</summary>
         public int BowlStools { get; private set; }
         /// <summary>Counts flushes (wraps at 16) so every peer can play the flush when it changes.</summary>
@@ -134,12 +153,19 @@ namespace NatureCalls.Facility
             if (!waterAuthority) return;
             bowl.Deposit(portion);
             BowlStools = bowl.Count;
+            if (BowlStools == 1) bowlColors = 0;
+            if (BowlStools <= MaxBowlStools)
+            {
+                int slot = BowlStools - 1;
+                localColors[slot] = LobbyPalette.ForAuthor(portion.Author);
+                bowlColors |= (ulong)(LobbyPalette.IndexFor(portion.Author) + 1) << (slot * 8);
+            }
             if (Map.MapRules.Current.Network) Water.Pollution = Mathf.Min(300, Water.Pollution + 100);
             RefreshBowl();
         }
 
         /// <summary>Flushing empties the bowl.</summary>
-        public void ClearBowl() { bowl.Clear(); Water.Pollution = 0; BowlStools = 0; BowlPaper = 0; RefreshBowl(); }
+        public void ClearBowl() { bowl.Clear(); bowlColors = 0; Water.Pollution = 0; BowlStools = 0; BowlPaper = 0; RefreshBowl(); }
 
         private GameObject bowlLook;
         private Material paperMaterial;
@@ -170,7 +196,12 @@ namespace NatureCalls.Facility
                 float angle = i * 2.4f, radius = i == 0 ? 0f : .05f + .012f * i;
                 piece.transform.SetPositionAndRotation(water + new Vector3(Mathf.Cos(angle) * radius, -.01f, Mathf.Sin(angle) * radius), Quaternion.Euler(0, i * 67f, 0));
                 piece.transform.localScale = Vector3.one * .28f;
-                piece.GetComponent<MeshFilter>().sharedMesh = art.SoftSwirl; piece.GetComponent<MeshRenderer>().sharedMaterial = art.Stool;
+                piece.GetComponent<MeshFilter>().sharedMesh = art.SoftSwirl;
+                var renderer = piece.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = art.Stool;
+                int code = (byte)(bowlColors >> (8 * i));
+                if (code > 0 && code <= LobbyPalette.Count)
+                    MessLook.Paint(renderer, waterAuthority ? localColors[i] : LobbyPalette.ColorOf(code - 1));
             }
         }
         private void OnDestroy() { if(Seated)ReleaseSeat(); if (bowlLook != null) Destroy(bowlLook); if (paperMaterial != null) Destroy(paperMaterial); }
