@@ -1,0 +1,2170 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 33c5c730c858a87439102397bd8bd68b, type: 3}
+  m_Name: PalaceTaskCatalog
+  m_EditorClassIdentifier: NatureCalls.Runtime::NatureCalls.Tasks.PalaceTaskCatalog
+  Definitions:
+  - TaskId: BA-01
+    TaskName: "\u6E05\u6D01\u9A6C\u6876"
+    Area: "\u5395\u6240\u4E0E\u6D74\u5BA4"
+    Description: "\u7ED9\u9A6C\u6876\u6D82\u62B9\u6E05\u6D01\u5242\uFF0C\u7528\u9A6C\u6876\u5237\u64E6\u51C0\u6240\u6709\u6C61\u6E0D\u533A\u57DF\uFF0C\u7136\u540E\u6309\u4E0B\u51B2\u6C34\u6309\u94AE\u3002"
+    TaskType: "\u6E05\u6D01"
+    TargetObjectIds:
+    - ba01_toilet
+    Conditions:
+    - Label: "\u6E05\u6D01\u5EA6\u8FBE\u6807"
+      ObjectId: ba01_toilet
+      Field: DirtLevel
+      Compare: 1
+      Value: 0
+    - Label: "\u6240\u6709\u6307\u5B9A\u6C61\u6E0D\u5DF2\u6E05\u7406"
+      ObjectId: ba01_toilet
+      Field: RegionsRemaining
+      Compare: 1
+      Value: 0
+    - Label: "\u51B2\u6C34\u6210\u529F"
+      ObjectId: ba01_toilet
+      Field: FlushSucceeded
+      Compare: 0
+      Value: 1
+    - Label: "\u9A6C\u6876\u5904\u4E8E\u53EF\u4F7F\u7528\u72B6\u6001"
+      ObjectId: ba01_toilet
+      Field: Usable
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ba01_toilet
+      RuleId: agent_apply
+      ToolId: detergent
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba01_toilet
+      RuleId: scrub
+      ToolId: toilet_brush
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba01_toilet
+      RuleId: scrub
+      ToolId: toilet_brush
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba01_toilet
+      RuleId: scrub
+      ToolId: toilet_brush
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba01_toilet
+      RuleId: flush
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: BA-02
+    TaskName: "\u758F\u901A\u9A6C\u6876"
+    Area: "\u5395\u6240\u4E0E\u6D74\u5BA4"
+    Description: "\u62FF\u76AE\u640B\u5B50\u5BF9\u51C6\u6392\u6C34\u53E3\u53CD\u590D\u6309\u538B\uFF0C\u6E05\u9664\u5835\u585E\u7269\u5E76\u6D4B\u8BD5\u51B2\u6C34\u3002"
+    TaskType: "\u7EF4\u4FEE"
+    TargetObjectIds:
+    - ba02_toilet
+    Conditions:
+    - Label: "\u5835\u585E\u89E3\u9664"
+      ObjectId: ba02_toilet
+      Field: IsBlocked
+      Compare: 1
+      Value: 0
+    - Label: "\u5835\u585E\u7269\u5DF2\u79FB\u9664"
+      ObjectId: ba02_toilet
+      Field: BlockageCount
+      Compare: 1
+      Value: 0
+    - Label: "\u6C34\u4F4D\u6062\u590D\u6B63\u5E38"
+      ObjectId: ba02_toilet
+      Field: WaterLevel
+      Compare: 1
+      Value: 40
+    - Label: "\u51B2\u6C34\u6D4B\u8BD5\u6210\u529F"
+      ObjectId: ba02_toilet
+      Field: FlushSucceeded
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ba02_toilet
+      RuleId: plunge
+      ToolId: plunger
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba02_toilet
+      RuleId: plunge
+      ToolId: plunger
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba02_toilet
+      RuleId: plunge
+      ToolId: plunger
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba02_toilet
+      RuleId: plunge
+      ToolId: plunger
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba02_toilet
+      RuleId: clear_blockage
+      ToolId: plunger
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba02_toilet
+      RuleId: flush_test
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: BA-03
+    TaskName: "\u66F4\u6362\u5395\u7EB8"
+    Area: "\u5395\u6240\u4E0E\u6D74\u5BA4"
+    Description: "\u53D6\u4E0B\u7A7A\u7EB8\u82AF\uFF0C\u53D6\u65B0\u5395\u7EB8\u5377\u5B89\u88C5\u5230\u7EB8\u67B6\uFF0C\u5E76\u8C03\u6574\u597D\u51FA\u7EB8\u65B9\u5411\u3002"
+    TaskType: "\u642C\u8FD0\u4E0E\u8865\u5145"
+    TargetObjectIds:
+    - ba03_holder
+    Conditions:
+    - Label: "\u65B0\u5395\u7EB8\u5377\u5DF2\u5B89\u88C5"
+      ObjectId: ba03_holder
+      Field: Installed
+      Compare: 0
+      Value: 1
+    - Label: "\u5395\u7EB8\u5377\u5904\u4E8E\u6B63\u786E\u69FD\u4F4D"
+      ObjectId: ba03_holder
+      Field: SlotAligned
+      Compare: 0
+      Value: 1
+    - Label: "\u5395\u7EB8\u4F59\u91CF\u5145\u8DB3"
+      ObjectId: ba03_holder
+      Field: PaperRemaining
+      Compare: 0
+      Value: 20
+    - Label: "\u5395\u7EB8\u67B6\u72B6\u6001\u6B63\u5E38"
+      ObjectId: ba03_holder
+      Field: HolderNormal
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ba03_holder
+      RuleId: remove_core
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba03_holder
+      RuleId: install_roll
+      ToolId: paper_roll
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba03_holder
+      RuleId: align_roll
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: BA-04
+    TaskName: "\u6E05\u7406\u5730\u9762\u79EF\u6C34"
+    Area: "\u5395\u6240\u4E0E\u6D74\u5BA4"
+    Description: "\u628A\u62D6\u628A\u653E\u5165\u6C34\u6876\u6D78\u6E7F\uFF0C\u62D6\u51C0\u6240\u6709\u79EF\u6C34\u533A\u57DF\u5E76\u8FBE\u5230\u5B89\u5168\u6E7F\u5EA6\u3002"
+    TaskType: "\u6E05\u6D01"
+    TargetObjectIds:
+    - ba04_bucket
+    - ba04_floor
+    Conditions:
+    - Label: "\u6240\u6709\u6307\u5B9A\u79EF\u6C34\u533A\u57DF\u5DF2\u5904\u7406"
+      ObjectId: ba04_floor
+      Field: PuddleCount
+      Compare: 1
+      Value: 0
+    - Label: "\u6E7F\u5EA6\u8FBE\u5230\u5B89\u5168\u6807\u51C6"
+      ObjectId: ba04_floor
+      Field: WetnessLevel
+      Compare: 1
+      Value: 10
+    - Label: "\u6307\u5B9A\u6E05\u6D01\u533A\u57DF\u5168\u90E8\u5B8C\u6210"
+      ObjectId: ba04_floor
+      Field: RegionsRemaining
+      Compare: 1
+      Value: 0
+    - Label: "\u62D6\u628A\u5DF2\u5728\u6C34\u6876\u6D78\u6E7F"
+      ObjectId: ba04_bucket
+      Field: MopWet
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ba04_bucket
+      RuleId: dip_mop
+      ToolId: mop
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba04_floor
+      RuleId: mop_puddle
+      ToolId: mop
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba04_floor
+      RuleId: mop_puddle
+      ToolId: mop
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba04_floor
+      RuleId: mop_puddle
+      ToolId: mop
+      WaitSeconds: 0
+  - TaskId: BA-05
+    TaskName: "\u4FEE\u7406\u6C34\u9F99\u5934"
+    Area: "\u5395\u6240\u4E0E\u6D74\u5BA4"
+    Description: "\u5148\u5173\u95ED\u4F9B\u6C34\u9600\uFF0C\u7528\u6273\u624B\u62C6\u4E0B\u65E7\u5BC6\u5C01\u4EF6\u5E76\u5B89\u88C5\u65B0\u5BC6\u5C01\u5708\u3001\u62E7\u7D27\u63A5\u5934\uFF0C\u6062\u590D\u4F9B\u6C34\u5E76\u5F00\u6C34\u6D4B\u8BD5\u3002"
+    TaskType: "\u7EF4\u4FEE"
+    TargetObjectIds:
+    - ba05_valve
+    - ba05_faucet
+    Conditions:
+    - Label: "\u5BC6\u5C01\u5708\u5B89\u88C5\u6B63\u786E"
+      ObjectId: ba05_faucet
+      Field: SealInstalled
+      Compare: 0
+      Value: 1
+    - Label: "\u7BA1\u9053\u8FDE\u63A5\u5DF2\u56FA\u5B9A"
+      ObjectId: ba05_faucet
+      Field: JointFixed
+      Compare: 0
+      Value: 1
+    - Label: "\u4F9B\u6C34\u5DF2\u6062\u590D"
+      ObjectId: ba05_valve
+      Field: ValveOpen
+      Compare: 0
+      Value: 1
+    - Label: "\u6F0F\u6C34\u505C\u6B62"
+      ObjectId: ba05_faucet
+      Field: LeakRate
+      Compare: 1
+      Value: 0
+    - Label: "\u6C34\u6D41\u6D4B\u8BD5\u901A\u8FC7"
+      ObjectId: ba05_faucet
+      Field: WaterFlowTestPassed
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ba05_valve
+      RuleId: close_valve
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba05_faucet
+      RuleId: remove_old
+      ToolId: wrench
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba05_faucet
+      RuleId: install_seal
+      ToolId: seal_ring
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba05_faucet
+      RuleId: tighten_joint
+      ToolId: wrench
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba05_valve
+      RuleId: open_valve
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba05_faucet
+      RuleId: test_flow
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: BA-06
+    TaskName: "\u8865\u5145\u6D17\u624B\u6DB2"
+    Area: "\u5395\u6240\u4E0E\u6D74\u5BA4"
+    Description: "\u53D6\u4E0B\u7A7A\u74F6\uFF0C\u6253\u5F00\u74F6\u76D6\uFF0C\u5012\u5165\u8865\u5145\u88C5\uFF0C\u76D6\u597D\u5E76\u88C5\u56DE\u6D17\u624B\u6DB2\u67B6\uFF0C\u6309\u538B\u6CF5\u5934\u6D4B\u8BD5\u3002"
+    TaskType: "\u642C\u8FD0\u4E0E\u8865\u5145"
+    TargetObjectIds:
+    - ba06_bottle
+    Conditions:
+    - Label: "\u6D17\u624B\u6DB2\u8FBE\u5230\u6307\u5B9A\u5BB9\u91CF"
+      ObjectId: ba06_bottle
+      Field: SoapAmount
+      Compare: 0
+      Value: 80
+    - Label: "\u74F6\u4F53\u5B89\u88C5\u6B63\u786E"
+      ObjectId: ba06_bottle
+      Field: BottleInstalled
+      Compare: 0
+      Value: 1
+    - Label: "\u6309\u538B\u6CF5\u51FA\u6DB2\u6D4B\u8BD5\u901A\u8FC7"
+      ObjectId: ba06_bottle
+      Field: PumpDispenseTestPassed
+      Compare: 0
+      Value: 1
+    - Label: "\u65E0\u660E\u663E\u6EA2\u51FA"
+      ObjectId: ba06_bottle
+      Field: Overflow
+      Compare: 1
+      Value: 0
+    Steps:
+    - Kind: 0
+      ObjectId: ba06_bottle
+      RuleId: remove_bottle
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba06_bottle
+      RuleId: open_cap
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba06_bottle
+      RuleId: pour_soap
+      ToolId: soap_refill
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba06_bottle
+      RuleId: close_cap
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba06_bottle
+      RuleId: install_bottle
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba06_bottle
+      RuleId: pump_test
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: BA-07
+    TaskName: "\u6E05\u6D01\u955C\u5B50"
+    Area: "\u5395\u6240\u4E0E\u6D74\u5BA4"
+    Description: "\u7528\u55B7\u96FE\u6E05\u6D01\u5242\u55B7\u5728\u955C\u9762\u4E0A\uFF0C\u518D\u7528\u62B9\u5E03\u9010\u533A\u64E6\u51C0\u6240\u6709\u6C34\u6E0D\u548C\u6307\u7EB9\u3002"
+    TaskType: "\u6E05\u6D01"
+    TargetObjectIds:
+    - ba07_mirror
+    Conditions:
+    - Label: "\u955C\u9762\u6E05\u6D01\u5EA6\u8FBE\u6807"
+      ObjectId: ba07_mirror
+      Field: DirtLevel
+      Compare: 1
+      Value: 0
+    - Label: "\u6240\u6709\u955C\u9762\u533A\u57DF\u6E05\u6D01\u8FBE\u6807"
+      ObjectId: ba07_mirror
+      Field: RegionsRemaining
+      Compare: 1
+      Value: 0
+    Steps:
+    - Kind: 0
+      ObjectId: ba07_mirror
+      RuleId: spray
+      ToolId: spray_bottle
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba07_mirror
+      RuleId: wipe
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba07_mirror
+      RuleId: wipe
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba07_mirror
+      RuleId: wipe
+      ToolId: cloth
+      WaitSeconds: 0
+  - TaskId: BA-08
+    TaskName: "\u6E05\u7406\u5783\u573E\u6876"
+    Area: "\u5395\u6240\u4E0E\u6D74\u5BA4"
+    Description: "\u6253\u5F00\u5783\u573E\u6876\uFF0C\u53D6\u51FA\u6EE1\u5783\u573E\u888B\u9001\u5230\u5783\u573E\u6536\u96C6\u70B9\uFF0C\u88C5\u5165\u65B0\u5783\u573E\u888B\u5E76\u5173\u95ED\u5783\u573E\u6876\u3002"
+    TaskType: "\u642C\u8FD0\u4E0E\u8865\u5145"
+    TargetObjectIds:
+    - ba08_bin
+    - ba08_disposal
+    Conditions:
+    - Label: "\u539F\u6709\u5783\u573E\u5DF2\u79FB\u9664"
+      ObjectId: ba08_bin
+      Field: TrashCount
+      Compare: 1
+      Value: 0
+    - Label: "\u65B0\u5783\u573E\u888B\u5B89\u88C5\u5B8C\u6210"
+      ObjectId: ba08_bin
+      Field: NewBagInstalled
+      Compare: 0
+      Value: 1
+    - Label: "\u5783\u573E\u6876\u5DF2\u5173\u95ED"
+      ObjectId: ba08_bin
+      Field: BinOpen
+      Compare: 1
+      Value: 0
+    - Label: "\u65E7\u5783\u573E\u888B\u5DF2\u9001\u81F3\u6536\u96C6\u70B9"
+      ObjectId: ba08_disposal
+      Field: BagsDeposited
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ba08_bin
+      RuleId: open_bin
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba08_bin
+      RuleId: take_out_bag
+      ToolId: bag_full
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba08_disposal
+      RuleId: deposit_bag
+      ToolId: bag_full
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba08_bin
+      RuleId: install_new_bag
+      ToolId: new_bag
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba08_bin
+      RuleId: close_bin
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: BA-09
+    TaskName: "\u6E05\u6D01\u5E76\u51C6\u5907\u6D74\u7F38"
+    Area: "\u5395\u6240\u4E0E\u6D74\u5BA4"
+    Description: "\u6D82\u62B9\u6E05\u6D01\u5242\u64E6\u51C0\u6D74\u7F38\u3001\u51B2\u6389\u6B8B\u7559\uFF0C\u5B89\u88C5\u6D74\u7F38\u585E\u5E76\u6CE8\u6C34\u81F3\u76EE\u6807\u533A\u95F4\u540E\u5173\u95ED\u6C34\u9F99\u5934\u3002"
+    TaskType: "\u7EC4\u5408"
+    TargetObjectIds:
+    - ba09_tub
+    Conditions:
+    - Label: "\u6D74\u7F38\u6D01\u51C0"
+      ObjectId: ba09_tub
+      Field: DirtLevel
+      Compare: 1
+      Value: 0
+    - Label: "\u6307\u5B9A\u6E05\u6D01\u533A\u57DF\u5168\u90E8\u5B8C\u6210"
+      ObjectId: ba09_tub
+      Field: RegionsRemaining
+      Compare: 1
+      Value: 0
+    - Label: "\u6D74\u7F38\u585E\u5DF2\u5B89\u88C5"
+      ObjectId: ba09_tub
+      Field: DrainPlugInstalled
+      Compare: 0
+      Value: 1
+    - Label: "\u6C34\u4F4D\u8FBE\u5230\u76EE\u6807\u533A\u95F4"
+      ObjectId: ba09_tub
+      Field: WaterLevel
+      Compare: 0
+      Value: 40
+    - Label: "\u6C34\u4F4D\u672A\u8D85\u8FC7\u76EE\u6807\u533A\u95F4"
+      ObjectId: ba09_tub
+      Field: WaterLevel
+      Compare: 1
+      Value: 80
+    - Label: "\u6C34\u9F99\u5934\u5DF2\u5173\u95ED"
+      ObjectId: ba09_tub
+      Field: TapOpen
+      Compare: 1
+      Value: 0
+    Steps:
+    - Kind: 0
+      ObjectId: ba09_tub
+      RuleId: agent_apply
+      ToolId: detergent
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba09_tub
+      RuleId: scrub
+      ToolId: bathtub_brush
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba09_tub
+      RuleId: scrub
+      ToolId: bathtub_brush
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba09_tub
+      RuleId: scrub
+      ToolId: bathtub_brush
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba09_tub
+      RuleId: scrub
+      ToolId: bathtub_brush
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba09_tub
+      RuleId: rinse
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba09_tub
+      RuleId: install_plug
+      ToolId: drain_plug
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba09_tub
+      RuleId: open_tap
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 2
+      ObjectId: 
+      RuleId: 
+      ToolId: 
+      WaitSeconds: 3
+    - Kind: 0
+      ObjectId: ba09_tub
+      RuleId: close_tap
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: BA-10
+    TaskName: "\u6E05\u7406\u6392\u6C34\u53E3"
+    Area: "\u5395\u6240\u4E0E\u6D74\u5BA4"
+    Description: "\u53D6\u4E0B\u6392\u6C34\u76D6\uFF0C\u7528\u6E05\u6D01\u5DE5\u5177\u53D6\u51FA\u6BDB\u53D1\u6742\u7269\uFF0C\u88C5\u56DE\u76D6\u5B50\u5E76\u6253\u5F00\u6C34\u9F99\u5934\u6D4B\u8BD5\u6392\u6C34\u3002"
+    TaskType: "\u7EC4\u5408"
+    TargetObjectIds:
+    - ba10_drain
+    - ba10_tap
+    Conditions:
+    - Label: "\u5835\u585E\u7269\u5DF2\u6E05\u9664"
+      ObjectId: ba10_drain
+      Field: BlockageCount
+      Compare: 1
+      Value: 0
+    - Label: "\u6392\u6C34\u76D6\u5B89\u88C5\u6B63\u786E"
+      ObjectId: ba10_drain
+      Field: CoverInstalled
+      Compare: 0
+      Value: 1
+    - Label: "\u6392\u6C34\u6548\u7387\u6062\u590D\u6B63\u5E38"
+      ObjectId: ba10_drain
+      Field: DrainageEfficiency
+      Compare: 0
+      Value: 100
+    - Label: "\u6392\u6C34\u6D4B\u8BD5\u901A\u8FC7"
+      ObjectId: ba10_drain
+      Field: TestPassed
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ba10_drain
+      RuleId: remove_cover
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba10_drain
+      RuleId: remove_hair
+      ToolId: drain_tool
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba10_drain
+      RuleId: remove_hair
+      ToolId: drain_tool
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba10_drain
+      RuleId: remove_hair
+      ToolId: drain_tool
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba10_drain
+      RuleId: install_cover
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba10_tap
+      RuleId: open_tap
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ba10_drain
+      RuleId: drain_test
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: KI-01
+    TaskName: "\u6E05\u6D17\u9910\u5177"
+    Area: "\u53A8\u623F"
+    Description: "\u628A\u6563\u843D\u9910\u5177\u653E\u5165\u6C34\u69FD\uFF0C\u52A0\u6D17\u6D01\u7CBE\u7528\u6D77\u7EF5\u64E6\u51C0\uFF0C\u5F00\u6C34\u9F99\u5934\u51B2\u6D17\u540E\u653E\u5165\u6CA5\u6C34\u67B6\u3002"
+    TaskType: "\u6E05\u6D01"
+    TargetObjectIds:
+    - ki01_sink
+    - ki01_dishes
+    Conditions:
+    - Label: "\u6240\u6709\u6307\u5B9A\u9910\u5177\u6D01\u51C0"
+      ObjectId: ki01_dishes
+      Field: CleanCount
+      Compare: 0
+      Value: 4
+    - Label: "\u6BCF\u4EF6\u9910\u5177\u8FDB\u5165\u6CA5\u6C34\u4F4D\u7F6E"
+      ObjectId: ki01_dishes
+      Field: RackCount
+      Compare: 0
+      Value: 4
+    - Label: "\u65E0\u6307\u5B9A\u9910\u5177\u9057\u7559\u5728\u6C34\u69FD"
+      ObjectId: ki01_dishes
+      Field: DirtyCount
+      Compare: 1
+      Value: 0
+    Steps:
+    - Kind: 0
+      ObjectId: ki01_dishes
+      RuleId: load_sink
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki01_dishes
+      RuleId: apply_soap
+      ToolId: dish_soap
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki01_dishes
+      RuleId: scrub
+      ToolId: sponge
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki01_dishes
+      RuleId: scrub
+      ToolId: sponge
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki01_dishes
+      RuleId: scrub
+      ToolId: sponge
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki01_dishes
+      RuleId: scrub
+      ToolId: sponge
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki01_sink
+      RuleId: open_tap
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki01_dishes
+      RuleId: rinse
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki01_dishes
+      RuleId: to_rack
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki01_dishes
+      RuleId: to_rack
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki01_dishes
+      RuleId: to_rack
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki01_dishes
+      RuleId: to_rack
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: KI-02
+    TaskName: "\u6E05\u7406\u7076\u53F0"
+    Area: "\u53A8\u623F"
+    Description: "\u79FB\u5F00\u9505\u5177\u5E76\u786E\u8BA4\u7076\u53F0\u5173\u95ED\u51B7\u5374\uFF0C\u55B7\u6D12\u6E05\u6D01\u5242\u7528\u62B9\u5E03\u64E6\u51C0\u6CB9\u6C61\uFF0C\u518D\u628A\u9505\u5177\u653E\u56DE\u3002"
+    TaskType: "\u6E05\u6D01"
+    TargetObjectIds:
+    - ki02_stove
+    Conditions:
+    - Label: "\u7076\u53F0\u5DF2\u5173\u95ED"
+      ObjectId: ki02_stove
+      Field: StoveOn
+      Compare: 1
+      Value: 0
+    - Label: "\u7076\u53F0\u6E05\u6D01\u533A\u57DF\u8FBE\u6807"
+      ObjectId: ki02_stove
+      Field: DirtLevel
+      Compare: 1
+      Value: 0
+    - Label: "\u6240\u6709\u6307\u5B9A\u6E05\u6D01\u533A\u57DF\u5B8C\u6210"
+      ObjectId: ki02_stove
+      Field: RegionsRemaining
+      Compare: 1
+      Value: 0
+    - Label: "\u9505\u5177\u5DF2\u5F52\u4F4D"
+      ObjectId: ki02_stove
+      Field: PotReturned
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ki02_stove
+      RuleId: move_pot
+      ToolId: pot
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki02_stove
+      RuleId: confirm_off
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki02_stove
+      RuleId: apply_agent
+      ToolId: detergent
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki02_stove
+      RuleId: wipe
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki02_stove
+      RuleId: wipe
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki02_stove
+      RuleId: wipe
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki02_stove
+      RuleId: return_pot
+      ToolId: pot
+      WaitSeconds: 0
+  - TaskId: KI-03
+    TaskName: "\u8865\u5145\u98DF\u6750"
+    Area: "\u53A8\u623F"
+    Description: "\u6253\u5F00\u50A8\u7269\u67DC\u68C0\u67E5\u7F3A\u5C11\u7684\u98DF\u6750\uFF0C\u4ECE\u4ED3\u50A8\u533A\u53D6\u6765\u5BF9\u5E94\u98DF\u6750\u653E\u5165\u6307\u5B9A\u50A8\u7269\u683C\uFF0C\u7136\u540E\u5173\u95ED\u50A8\u7269\u67DC\u3002"
+    TaskType: "\u642C\u8FD0\u4E0E\u8865\u5145"
+    TargetObjectIds:
+    - ki03_cabinet
+    Conditions:
+    - Label: "\u6307\u5B9A\u98DF\u6750\u6570\u91CF\u8FBE\u6807"
+      ObjectId: ki03_cabinet
+      Field: IngredientCount
+      Compare: 0
+      Value: 2
+    - Label: "\u98DF\u6750\u7C7B\u522B\u4E0E\u50A8\u7269\u683C\u5339\u914D"
+      ObjectId: ki03_cabinet
+      Field: MatchedSlots
+      Compare: 0
+      Value: 1
+    - Label: "\u50A8\u7269\u67DC\u5DF2\u5173\u95ED"
+      ObjectId: ki03_cabinet
+      Field: CabinetOpen
+      Compare: 1
+      Value: 0
+    Steps:
+    - Kind: 0
+      ObjectId: ki03_cabinet
+      RuleId: open_cabinet
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki03_cabinet
+      RuleId: check_missing
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki03_cabinet
+      RuleId: install_flour
+      ToolId: ingredient_flour
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki03_cabinet
+      RuleId: install_sugar
+      ToolId: ingredient_sugar
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki03_cabinet
+      RuleId: align_slots
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki03_cabinet
+      RuleId: close_cabinet
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: KI-04
+    TaskName: "\u4FEE\u7406\u6C34\u69FD"
+    Area: "\u53A8\u623F"
+    Description: "\u5173\u95ED\u4F9B\u6C34\u9600\uFF0C\u6253\u5F00\u6C34\u69FD\u67DC\u68C0\u67E5\u6392\u6C34\u7BA1\uFF0C\u6E05\u9664\u5835\u585E\u5E76\u91CD\u65B0\u56FA\u5B9A\u63A5\u5934\uFF0C\u6062\u590D\u4F9B\u6C34\u540E\u505A\u6392\u6C34\u6D4B\u8BD5\u3002"
+    TaskType: "\u7EF4\u4FEE"
+    TargetObjectIds:
+    - ki04_valve
+    - ki04_sink
+    Conditions:
+    - Label: "\u6C34\u69FD\u6392\u6C34\u6062\u590D\u901A\u7545"
+      ObjectId: ki04_sink
+      Field: DrainBlocked
+      Compare: 1
+      Value: 0
+    - Label: "\u7BA1\u9053\u63A5\u5934\u56FA\u5B9A"
+      ObjectId: ki04_sink
+      Field: JointFixed
+      Compare: 0
+      Value: 1
+    - Label: "\u6392\u6C34\u6D4B\u8BD5\u901A\u8FC7"
+      ObjectId: ki04_sink
+      Field: DrainageTestPassed
+      Compare: 0
+      Value: 1
+    - Label: "\u6F0F\u6C34\u505C\u6B62"
+      ObjectId: ki04_sink
+      Field: LeakRate
+      Compare: 1
+      Value: 0
+    Steps:
+    - Kind: 0
+      ObjectId: ki04_valve
+      RuleId: close_valve
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki04_sink
+      RuleId: open_cabinet
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki04_sink
+      RuleId: inspect_drain
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki04_sink
+      RuleId: clear_blockage
+      ToolId: drain_auger
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki04_sink
+      RuleId: fix_joint
+      ToolId: wrench
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki04_sink
+      RuleId: close_cabinet
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki04_valve
+      RuleId: open_valve
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki04_sink
+      RuleId: test_drain
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: KI-05
+    TaskName: "\u7184\u706D\u7089\u706B"
+    Area: "\u53A8\u623F"
+    Description: "\u627E\u5230\u6B63\u5728\u71C3\u70E7\u7684\u4E24\u4E2A\u7076\u773C\uFF0C\u5206\u522B\u65CB\u8F6C\u65CB\u94AE\u81F3\u5173\u95ED\u4F4D\u7F6E\uFF0C\u5E76\u786E\u8BA4\u706B\u7130\u7184\u706D\u3002"
+    TaskType: "\u8BBE\u5907\u64CD\u4F5C"
+    TargetObjectIds:
+    - ki05_stove
+    Conditions:
+    - Label: "\u6240\u6709\u6307\u5B9A\u7076\u773C\u5173\u95ED"
+      ObjectId: ki05_stove
+      Field: Burner1
+      Compare: 1
+      Value: 0
+    - Label: "\u7B2C\u4E8C\u7076\u773C\u5173\u95ED"
+      ObjectId: ki05_stove
+      Field: Burner2
+      Compare: 1
+      Value: 0
+    - Label: "\u706B\u7130\u5DF2\u7184\u706D"
+      ObjectId: ki05_stove
+      Field: Flames
+      Compare: 1
+      Value: 0
+    - Label: "\u5DF2\u786E\u8BA4\u7184\u706D"
+      ObjectId: ki05_stove
+      Field: Confirmed
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ki05_stove
+      RuleId: turn_knob1
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki05_stove
+      RuleId: turn_knob2
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki05_stove
+      RuleId: confirm_flames
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: KI-06
+    TaskName: "\u6E05\u7406\u53A8\u623F\u5730\u9762"
+    Area: "\u53A8\u623F"
+    Description: "\u7528\u626B\u5E1A\u6E05\u626B\u98DF\u7269\u6B8B\u6E23\uFF0C\u7528\u62D6\u628A\u6E05\u6D01\u6C61\u6E0D\uFF0C\u518D\u7528\u5E72\u5E03\u64E6\u5E72\u79EF\u6C34\u3002"
+    TaskType: "\u6E05\u6D01"
+    TargetObjectIds:
+    - ki06_floor
+    Conditions:
+    - Label: "\u6B8B\u6E23\u5DF2\u6E05\u9664"
+      ObjectId: ki06_floor
+      Field: DebrisCount
+      Compare: 1
+      Value: 0
+    - Label: "\u5730\u9762\u6C61\u6E0D\u8FBE\u6807"
+      ObjectId: ki06_floor
+      Field: DirtLevel
+      Compare: 1
+      Value: 0
+    - Label: "\u6CA1\u6709\u79EF\u6C34"
+      ObjectId: ki06_floor
+      Field: WetnessLevel
+      Compare: 1
+      Value: 10
+    - Label: "\u6E05\u6D01\u533A\u57DF\u5168\u90E8\u5B8C\u6210"
+      ObjectId: ki06_floor
+      Field: RegionsRemaining
+      Compare: 1
+      Value: 0
+    Steps:
+    - Kind: 0
+      ObjectId: ki06_floor
+      RuleId: sweep
+      ToolId: broom
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki06_floor
+      RuleId: sweep
+      ToolId: broom
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki06_floor
+      RuleId: sweep
+      ToolId: broom
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki06_floor
+      RuleId: mop
+      ToolId: mop
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki06_floor
+      RuleId: mop
+      ToolId: mop
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki06_floor
+      RuleId: dry
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki06_floor
+      RuleId: dry
+      ToolId: cloth
+      WaitSeconds: 0
+  - TaskId: KI-07
+    TaskName: "\u51C6\u5907\u8336\u6C34"
+    Area: "\u53A8\u623F"
+    Description: "\u6C34\u58F6\u88C5\u6C34\u653E\u4E0A\u52A0\u70ED\u5E95\u5EA7\u70E7\u5F00\uFF0C\u8336\u58F6\u653E\u5165\u8336\u53F6\u5E76\u5012\u5165\u70ED\u6C34\uFF0C\u6446\u597D\u8336\u676F\u548C\u6258\u76D8\uFF0C\u6700\u540E\u5173\u95ED\u52A0\u70ED\u8BBE\u5907\u3002"
+    TaskType: "\u7EC4\u5408"
+    TargetObjectIds:
+    - ki07_tea
+    Conditions:
+    - Label: "\u6C34\u6E29\u8FBE\u5230\u8981\u6C42"
+      ObjectId: ki07_tea
+      Field: WaterTemperature
+      Compare: 0
+      Value: 90
+    - Label: "\u8336\u58F6\u4E2D\u6709\u8336\u53F6"
+      ObjectId: ki07_tea
+      Field: TeaLeavesInPot
+      Compare: 0
+      Value: 1
+    - Label: "\u8336\u58F6\u4E2D\u6709\u70ED\u6C34"
+      ObjectId: ki07_tea
+      Field: HotWaterInPot
+      Compare: 0
+      Value: 1
+    - Label: "\u6307\u5B9A\u6570\u91CF\u8336\u676F\u5DF2\u6446\u653E"
+      ObjectId: ki07_tea
+      Field: CupsPlaced
+      Compare: 0
+      Value: 2
+    - Label: "\u8336\u58F6\u5DF2\u6446\u653E\u5230\u6258\u76D8"
+      ObjectId: ki07_tea
+      Field: TeapotOnTray
+      Compare: 0
+      Value: 1
+    - Label: "\u6258\u76D8\u4F4D\u4E8E\u6307\u5B9A\u4F4D\u7F6E"
+      ObjectId: ki07_tea
+      Field: TrayDelivered
+      Compare: 0
+      Value: 1
+    - Label: "\u52A0\u70ED\u8BBE\u5907\u5173\u95ED"
+      ObjectId: ki07_tea
+      Field: HeaterOn
+      Compare: 1
+      Value: 0
+    Steps:
+    - Kind: 0
+      ObjectId: ki07_tea
+      RuleId: fill_kettle
+      ToolId: kettle
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki07_tea
+      RuleId: place_kettle
+      ToolId: kettle
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki07_tea
+      RuleId: start_heater
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki07_tea
+      RuleId: add_tea
+      ToolId: tea_leaves
+      WaitSeconds: 0
+    - Kind: 2
+      ObjectId: 
+      RuleId: 
+      ToolId: 
+      WaitSeconds: 3
+    - Kind: 0
+      ObjectId: ki07_tea
+      RuleId: pour_water
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki07_tea
+      RuleId: place_teapot
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki07_tea
+      RuleId: place_cups
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki07_tea
+      RuleId: place_cups
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki07_tea
+      RuleId: deliver_tray
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ki07_tea
+      RuleId: turn_off_heater
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: DI-01
+    TaskName: "\u5E03\u7F6E\u9910\u684C"
+    Area: "\u5BB4\u4F1A\u5385\u4E0E\u9910\u5385"
+    Description: "\u4ECE\u9910\u5177\u67DC\u53D6\u9910\u5177\uFF0C\u4E3A\u6307\u5B9A\u5EA7\u4F4D\u6446\u653E\u9910\u76D8\u3001\u5200\u53C9\u3001\u9152\u676F\u548C\u9910\u5DFE\uFF0C\u5E76\u8C03\u6574\u5BF9\u9F50\u3002"
+    TaskType: "\u4F4D\u7F6E\u8C03\u6574"
+    TargetObjectIds:
+    - di01_table
+    Conditions:
+    - Label: "\u6BCF\u4E2A\u6307\u5B9A\u5EA7\u4F4D\u5747\u6709\u9910\u76D8"
+      ObjectId: di01_table
+      Field: Plates
+      Compare: 0
+      Value: 2
+    - Label: "\u5200\u53C9\u6446\u653E\u6B63\u786E"
+      ObjectId: di01_table
+      Field: Cutlery
+      Compare: 0
+      Value: 2
+    - Label: "\u9152\u676F\u5904\u4E8E\u6307\u5B9A\u4F4D\u7F6E"
+      ObjectId: di01_table
+      Field: Glasses
+      Compare: 0
+      Value: 2
+    - Label: "\u9910\u5DFE\u5DF2\u653E\u7F6E"
+      ObjectId: di01_table
+      Field: Napkins
+      Compare: 0
+      Value: 2
+    - Label: "\u9910\u5177\u4F4D\u7F6E\u548C\u65B9\u5411\u5DF2\u8C03\u6574"
+      ObjectId: di01_table
+      Field: Aligned
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: di01_table
+      RuleId: place_plate
+      ToolId: plate
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di01_table
+      RuleId: place_plate
+      ToolId: plate
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di01_table
+      RuleId: place_cutlery
+      ToolId: cutlery
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di01_table
+      RuleId: place_cutlery
+      ToolId: cutlery
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di01_table
+      RuleId: place_glass
+      ToolId: glass
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di01_table
+      RuleId: place_glass
+      ToolId: glass
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di01_table
+      RuleId: place_napkin
+      ToolId: napkin
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di01_table
+      RuleId: place_napkin
+      ToolId: napkin
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di01_table
+      RuleId: align_setting
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: DI-02
+    TaskName: "\u64E6\u62ED\u9910\u684C"
+    Area: "\u5BB4\u4F1A\u5385\u4E0E\u9910\u5385"
+    Description: "\u79FB\u8D70\u684C\u9762\u7269\u54C1\uFF0C\u62FF\u62B9\u5E03\u64E6\u62ED\u684C\u9762\u4E0D\u540C\u533A\u57DF\uFF0C\u64E6\u51C0\u540E\u628A\u62B9\u5E03\u653E\u56DE\u6307\u5B9A\u4F4D\u7F6E\u3002"
+    TaskType: "\u6E05\u6D01"
+    TargetObjectIds:
+    - di02_table
+    Conditions:
+    - Label: "\u684C\u9762\u6E05\u6D01\u5EA6\u8FBE\u6807"
+      ObjectId: di02_table
+      Field: DirtLevel
+      Compare: 1
+      Value: 0
+    - Label: "\u6307\u5B9A\u6E05\u6D01\u533A\u57DF\u5168\u90E8\u8986\u76D6"
+      ObjectId: di02_table
+      Field: RegionsRemaining
+      Compare: 1
+      Value: 0
+    - Label: "\u684C\u9762\u7269\u54C1\u5DF2\u79FB\u8D70"
+      ObjectId: di02_table
+      Field: ItemsCleared
+      Compare: 0
+      Value: 1
+    - Label: "\u62B9\u5E03\u5DF2\u653E\u56DE\u6307\u5B9A\u4F4D\u7F6E"
+      ObjectId: di02_table
+      Field: ClothReturned
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: di02_table
+      RuleId: clear_items
+      ToolId: crockery
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di02_table
+      RuleId: wipe_table
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di02_table
+      RuleId: wipe_table
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di02_table
+      RuleId: wipe_table
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di02_table
+      RuleId: return_cloth
+      ToolId: cloth
+      WaitSeconds: 0
+  - TaskId: DI-03
+    TaskName: "\u6446\u6B63\u5EA7\u6905"
+    Area: "\u5BB4\u4F1A\u5385\u4E0E\u9910\u5385"
+    Description: "\u6293\u4F4F\u504F\u79BB\u7684\u9910\u6905\uFF0C\u5C06\u4E24\u628A\u6905\u5B50\u5206\u522B\u63A8\u5230\u76EE\u6807\u4F4D\u7F6E\u5E76\u65CB\u8F6C\u81F3\u6B63\u786E\u65B9\u5411\u3002"
+    TaskType: "\u4F4D\u7F6E\u8C03\u6574"
+    TargetObjectIds:
+    - di03_chair_a
+    - di03_chair_b
+    Conditions:
+    - Label: "\u6905\u5B50A\u4F4D\u7F6E\u504F\u5DEE\u5728\u9608\u503C\u5185"
+      ObjectId: di03_chair_a
+      Field: Distance
+      Compare: 1
+      Value: 0.38
+    - Label: "\u6905\u5B50A\u671D\u5411\u6B63\u786E"
+      ObjectId: di03_chair_a
+      Field: Angle
+      Compare: 1
+      Value: 22
+    - Label: "\u6905\u5B50B\u4F4D\u7F6E\u504F\u5DEE\u5728\u9608\u503C\u5185"
+      ObjectId: di03_chair_b
+      Field: Distance
+      Compare: 1
+      Value: 0.38
+    - Label: "\u6905\u5B50B\u671D\u5411\u6B63\u786E"
+      ObjectId: di03_chair_b
+      Field: Angle
+      Compare: 1
+      Value: 22
+    Steps:
+    - Kind: 1
+      ObjectId: di03_chair_a
+      RuleId: 
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 1
+      ObjectId: di03_chair_b
+      RuleId: 
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: DI-04
+    TaskName: "\u8865\u5145\u9910\u5177"
+    Area: "\u5BB4\u4F1A\u5385\u4E0E\u9910\u5385"
+    Description: "\u6253\u5F00\u9910\u5177\u67DC\u53D6\u51FA\u7F3A\u5C11\u7684\u9910\u5177\uFF0C\u642C\u8FD0\u5230\u9910\u684C\u5E76\u5206\u7C7B\u6446\u653E\u6574\u9F50\u3002"
+    TaskType: "\u642C\u8FD0\u4E0E\u8865\u5145"
+    TargetObjectIds:
+    - di04_cabinet
+    - di04_table
+    Conditions:
+    - Label: "\u76D8\u5B50\u6570\u91CF\u8FBE\u6807"
+      ObjectId: di04_table
+      Field: Plates
+      Compare: 0
+      Value: 2
+    - Label: "\u676F\u5B50\u6570\u91CF\u8FBE\u6807"
+      ObjectId: di04_table
+      Field: Cups
+      Compare: 0
+      Value: 2
+    - Label: "\u5200\u53C9\u6570\u91CF\u8FBE\u6807"
+      ObjectId: di04_table
+      Field: Cutlery
+      Compare: 0
+      Value: 2
+    - Label: "\u9910\u5177\u7C7B\u522B\u4E0E\u4F4D\u7F6E\u6B63\u786E"
+      ObjectId: di04_table
+      Field: Matched
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: di04_cabinet
+      RuleId: open_cabinet
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di04_table
+      RuleId: place_plate
+      ToolId: plate
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di04_table
+      RuleId: place_plate
+      ToolId: plate
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di04_table
+      RuleId: place_cup
+      ToolId: cup
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di04_table
+      RuleId: place_cup
+      ToolId: cup
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di04_table
+      RuleId: place_cutlery
+      ToolId: cutlery
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di04_table
+      RuleId: place_cutlery
+      ToolId: cutlery
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di04_cabinet
+      RuleId: close_cabinet
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di04_table
+      RuleId: arrange
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: DI-05
+    TaskName: "\u6E05\u7406\u9910\u76D8"
+    Area: "\u5BB4\u4F1A\u5385\u4E0E\u9910\u5385"
+    Description: "\u9010\u4E2A\u62FF\u8D77\u7528\u8FC7\u7684\u9910\u76D8\u548C\u9910\u5177\uFF0C\u653E\u5165\u6258\u76D8\u5E76\u642C\u8FD0\u81F3\u9910\u5177\u56DE\u6536\u8F66\u6307\u5B9A\u56DE\u6536\u533A\u57DF\u3002"
+    TaskType: "\u642C\u8FD0\u4E0E\u8865\u5145"
+    TargetObjectIds:
+    - di05_cart
+    Conditions:
+    - Label: "\u6307\u5B9A\u9910\u76D8\u5168\u90E8\u79BB\u5F00\u9910\u684C\u8FDB\u5165\u56DE\u6536\u533A"
+      ObjectId: di05_cart
+      Field: PlatesInCart
+      Compare: 0
+      Value: 4
+    - Label: "\u6240\u6709\u6307\u5B9A\u9910\u5177\u8FDB\u5165\u56DE\u6536\u533A\u57DF"
+      ObjectId: di05_cart
+      Field: CutleryInCart
+      Compare: 0
+      Value: 4
+    Steps:
+    - Kind: 0
+      ObjectId: di05_cart
+      RuleId: place_plate
+      ToolId: dirty_plate
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di05_cart
+      RuleId: place_plate
+      ToolId: dirty_plate
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di05_cart
+      RuleId: place_plate
+      ToolId: dirty_plate
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di05_cart
+      RuleId: place_plate
+      ToolId: dirty_plate
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di05_cart
+      RuleId: place_cutlery
+      ToolId: dirty_cutlery
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di05_cart
+      RuleId: place_cutlery
+      ToolId: dirty_cutlery
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di05_cart
+      RuleId: place_cutlery
+      ToolId: dirty_cutlery
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di05_cart
+      RuleId: place_cutlery
+      ToolId: dirty_cutlery
+      WaitSeconds: 0
+  - TaskId: DI-06
+    TaskName: "\u66F4\u6362\u684C\u5E03"
+    Area: "\u5BB4\u4F1A\u5385\u4E0E\u9910\u5385"
+    Description: "\u79FB\u8D70\u684C\u9762\u9910\u5177\uFF0C\u53D6\u4E0B\u65E7\u684C\u5E03\uFF0C\u62FF\u65B0\u684C\u5E03\u5C55\u5F00\u94FA\u5E73\u5E76\u8C03\u6574\u8FB9\u7F18\u4F4D\u7F6E\u3002"
+    TaskType: "\u7EC4\u5408"
+    TargetObjectIds:
+    - di06_table
+    Conditions:
+    - Label: "\u65E7\u684C\u5E03\u5DF2\u79FB\u9664"
+      ObjectId: di06_table
+      Field: OldClothRemoved
+      Compare: 0
+      Value: 1
+    - Label: "\u65B0\u684C\u5E03\u5DF2\u5B89\u88C5"
+      ObjectId: di06_table
+      Field: NewClothInstalled
+      Compare: 0
+      Value: 1
+    - Label: "\u8986\u76D6\u8303\u56F4\u7B26\u5408\u8981\u6C42"
+      ObjectId: di06_table
+      Field: Coverage
+      Compare: 0
+      Value: 90
+    - Label: "\u5E73\u6574\u5EA6\u8FBE\u5230\u6807\u51C6"
+      ObjectId: di06_table
+      Field: Flatness
+      Compare: 0
+      Value: 90
+    - Label: "\u4F4D\u7F6E\u4E0E\u65CB\u8F6C\u5BF9\u9F50"
+      ObjectId: di06_table
+      Field: Aligned
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: di06_table
+      RuleId: clear_items
+      ToolId: tableware_set
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di06_table
+      RuleId: remove_old_cloth
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di06_table
+      RuleId: install_new_cloth
+      ToolId: new_tablecloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di06_table
+      RuleId: spread_cloth
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di06_table
+      RuleId: align_cloth
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: DI-07
+    TaskName: "\u8865\u5145\u996E\u54C1"
+    Area: "\u5BB4\u4F1A\u5385\u4E0E\u9910\u5385"
+    Description: "\u4ECE\u50A8\u85CF\u67DC\u53D6\u51FA\u996E\u54C1\uFF0C\u642C\u81F3\u9910\u684C\u5E76\u5411\u9152\u676F\u5012\u5165\u996E\u54C1\uFF0C\u6700\u540E\u5C06\u5BB9\u5668\u653E\u56DE\u6307\u5B9A\u4F4D\u7F6E\u3002"
+    TaskType: "\u642C\u8FD0\u4E0E\u8865\u5145"
+    TargetObjectIds:
+    - di07_cabinet
+    - di07_table
+    Conditions:
+    - Label: "\u6307\u5B9A\u996E\u54C1\u5DF2\u53D6\u51FA\u5E76\u653E\u7F6E"
+      ObjectId: di07_table
+      Field: BottlesPlaced
+      Compare: 0
+      Value: 1
+    - Label: "\u9152\u676F\u6DB2\u4F53\u5BB9\u91CF\u8FBE\u5230\u8981\u6C42"
+      ObjectId: di07_table
+      Field: GlassesFilled
+      Compare: 0
+      Value: 2
+    - Label: "\u996E\u54C1\u5BB9\u5668\u5DF2\u653E\u56DE\u6307\u5B9A\u4F4D\u7F6E"
+      ObjectId: di07_table
+      Field: ContainersReturned
+      Compare: 0
+      Value: 1
+    - Label: "\u5BB9\u5668\u6446\u653E\u6B63\u786E"
+      ObjectId: di07_table
+      Field: ContainerInPlace
+      Compare: 0
+      Value: 1
+    - Label: "\u6D12\u843D\u91CF\u4F4E\u4E8E\u5BB9\u8BB8\u9608\u503C"
+      ObjectId: di07_table
+      Field: Spill
+      Compare: 1
+      Value: 5
+    Steps:
+    - Kind: 0
+      ObjectId: di07_cabinet
+      RuleId: open_cabinet
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di07_table
+      RuleId: bring_bottle
+      ToolId: bottle
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di07_table
+      RuleId: pour_glass
+      ToolId: bottle
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di07_table
+      RuleId: pour_glass
+      ToolId: bottle
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: di07_table
+      RuleId: return_bottle
+      ToolId: bottle
+      WaitSeconds: 0
+  - TaskId: BE-01
+    TaskName: "\u6574\u7406\u5E8A\u94FA"
+    Area: "\u5367\u5BA4\u4E0E\u5BDD\u5BAB"
+    Description: "\u62C9\u5E73\u5E8A\u5355\u3001\u94FA\u5E73\u88AB\u5B50\uFF0C\u62FF\u8D77\u4E24\u4E2A\u6795\u5934\u653E\u5230\u6307\u5B9A\u4F4D\u7F6E\u5E76\u6574\u7406\u6392\u5217\u3002"
+    TaskType: "\u7EC4\u5408"
+    TargetObjectIds:
+    - be01_bed
+    Conditions:
+    - Label: "\u5E8A\u5355\u8986\u76D6\u5E73\u6574"
+      ObjectId: be01_bed
+      Field: SheetFlat
+      Compare: 0
+      Value: 1
+    - Label: "\u88AB\u5B50\u94FA\u8BBE\u6574\u9F50"
+      ObjectId: be01_bed
+      Field: QuiltSpread
+      Compare: 0
+      Value: 1
+    - Label: "\u6795\u5934\u6570\u91CF\u7B26\u5408\u8981\u6C42"
+      ObjectId: be01_bed
+      Field: PillowCount
+      Compare: 0
+      Value: 2
+    - Label: "\u6795\u5934\u6392\u5217\u6B63\u786E"
+      ObjectId: be01_bed
+      Field: PillowsAligned
+      Compare: 0
+      Value: 1
+    - Label: "\u5E8A\u94FA\u5E73\u6574\u5EA6\u8FBE\u5230\u6807\u51C6"
+      ObjectId: be01_bed
+      Field: Flatness
+      Compare: 0
+      Value: 90
+    Steps:
+    - Kind: 0
+      ObjectId: be01_bed
+      RuleId: pull_sheet
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be01_bed
+      RuleId: spread_quilt
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be01_bed
+      RuleId: place_pillow
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be01_bed
+      RuleId: place_pillow
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be01_bed
+      RuleId: align_pillows
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: BE-02
+    TaskName: "\u6574\u7406\u8863\u67DC"
+    Area: "\u5367\u5BA4\u4E0E\u5BDD\u5BAB"
+    Description: "\u6253\u5F00\u8863\u67DC\u548C\u62BD\u5C49\uFF0C\u628A\u6563\u843D\u8863\u7269\u5206\u522B\u6302\u4E0A\u8863\u67B6\u6216\u6298\u53E0\u653E\u5165\u62BD\u5C49\uFF0C\u6700\u540E\u5173\u95ED\u62BD\u5C49\u548C\u8863\u67DC\u3002"
+    TaskType: "\u7EC4\u5408"
+    TargetObjectIds:
+    - be02_wardrobe
+    Conditions:
+    - Label: "\u60AC\u6302\u8863\u7269\u5168\u90E8\u5F52\u4F4D"
+      ObjectId: be02_wardrobe
+      Field: HangingClothes
+      Compare: 0
+      Value: 2
+    - Label: "\u6298\u53E0\u8863\u7269\u5168\u90E8\u5F52\u4F4D"
+      ObjectId: be02_wardrobe
+      Field: FoldedClothes
+      Compare: 0
+      Value: 2
+    - Label: "\u62BD\u5C49\u5DF2\u5173\u95ED"
+      ObjectId: be02_wardrobe
+      Field: DrawerOpen
+      Compare: 1
+      Value: 0
+    - Label: "\u8863\u67DC\u5DF2\u5173\u95ED"
+      ObjectId: be02_wardrobe
+      Field: ClosetOpen
+      Compare: 1
+      Value: 0
+    Steps:
+    - Kind: 0
+      ObjectId: be02_wardrobe
+      RuleId: open_closet
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be02_wardrobe
+      RuleId: open_drawer
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be02_wardrobe
+      RuleId: hang_clothes
+      ToolId: hanging_clothes
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be02_wardrobe
+      RuleId: hang_clothes
+      ToolId: hanging_clothes
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be02_wardrobe
+      RuleId: fold_clothes
+      ToolId: folded_clothes
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be02_wardrobe
+      RuleId: fold_clothes
+      ToolId: folded_clothes
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be02_wardrobe
+      RuleId: close_drawer
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be02_wardrobe
+      RuleId: close_closet
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: BE-03
+    TaskName: "\u64E6\u62ED\u68B3\u5986\u955C"
+    Area: "\u5367\u5BA4\u4E0E\u5BDD\u5BAB"
+    Description: "\u7528\u6E05\u6D01\u5242\u55B7\u6D12\u68B3\u5986\u955C\uFF0C\u518D\u7528\u62B9\u5E03\u64E6\u51C0\u955C\u9762\u6307\u7EB9\u548C\u7070\u5C18\u3002"
+    TaskType: "\u6E05\u6D01"
+    TargetObjectIds:
+    - be03_mirror
+    Conditions:
+    - Label: "\u955C\u9762\u6E05\u6D01\u5EA6\u8FBE\u6807"
+      ObjectId: be03_mirror
+      Field: DirtLevel
+      Compare: 1
+      Value: 0
+    - Label: "\u6307\u5B9A\u6C61\u6E0D\u5168\u90E8\u6E05\u9664"
+      ObjectId: be03_mirror
+      Field: RegionsRemaining
+      Compare: 1
+      Value: 0
+    Steps:
+    - Kind: 0
+      ObjectId: be03_mirror
+      RuleId: spray
+      ToolId: spray_bottle
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be03_mirror
+      RuleId: wipe
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be03_mirror
+      RuleId: wipe
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be03_mirror
+      RuleId: wipe
+      ToolId: cloth
+      WaitSeconds: 0
+  - TaskId: BE-04
+    TaskName: "\u6574\u7406\u7A97\u5E18"
+    Area: "\u5367\u5BA4\u4E0E\u5BDD\u5BAB"
+    Description: "\u6293\u4F4F\u5DE6\u53F3\u7A97\u5E18\u8FB9\u7F18\u6CBF\u8F68\u9053\u62C9\u81F3\u6253\u5F00\u4F4D\u7F6E\uFF0C\u8C03\u6574\u4E24\u4FA7\u5BF9\u79F0\uFF0C\u5E76\u7528\u7ED1\u5E26\u56FA\u5B9A\uFF08\u672C\u4EFB\u52A1\u76EE\u6807\u4E3A\u6253\u5F00\u5E76\u7ED1\u624E\uFF09\u3002"
+    TaskType: "\u4F4D\u7F6E\u8C03\u6574"
+    TargetObjectIds:
+    - be04_curtain
+    Conditions:
+    - Label: "\u5DE6\u4FA7\u7A97\u5E18\u4F4D\u7F6E\u7B26\u5408\u76EE\u6807"
+      ObjectId: be04_curtain
+      Field: LeftPosition
+      Compare: 0
+      Value: 0.99
+    - Label: "\u53F3\u4FA7\u7A97\u5E18\u4F4D\u7F6E\u7B26\u5408\u76EE\u6807"
+      ObjectId: be04_curtain
+      Field: RightPosition
+      Compare: 0
+      Value: 0.99
+    - Label: "\u7A97\u5E18\u672A\u8131\u79BB\u8F68\u9053"
+      ObjectId: be04_curtain
+      Field: OnTrack
+      Compare: 0
+      Value: 1
+    - Label: "\u7ED1\u5E26\u5DF2\u56FA\u5B9A"
+      ObjectId: be04_curtain
+      Field: TiebackInstalled
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: be04_curtain
+      RuleId: slide_left
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be04_curtain
+      RuleId: slide_left
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be04_curtain
+      RuleId: slide_right
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be04_curtain
+      RuleId: slide_right
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be04_curtain
+      RuleId: install_tieback
+      ToolId: tieback
+      WaitSeconds: 0
+  - TaskId: BE-05
+    TaskName: "\u8865\u5145\u58C1\u7089\u71C3\u6599"
+    Area: "\u5367\u5BA4\u4E0E\u5BDD\u5BAB"
+    Description: "\u6253\u5F00\u58C1\u7089\u9632\u62A4\u95E8\uFF0C\u7528\u706B\u94B3\u5206\u6B21\u653E\u5165\u4E09\u5757\u6728\u67F4\u5E76\u8C03\u6574\u4F4D\u7F6E\uFF0C\u706B\u7130\u6062\u590D\u540E\u5173\u95ED\u9632\u62A4\u95E8\u3002"
+    TaskType: "\u7EC4\u5408"
+    TargetObjectIds:
+    - be05_fireplace
+    Conditions:
+    - Label: "\u6728\u67F4\u6570\u91CF\u8FBE\u5230\u8981\u6C42"
+      ObjectId: be05_fireplace
+      Field: WoodCount
+      Compare: 0
+      Value: 3
+    - Label: "\u6728\u67F4\u4F4D\u7F6E\u5DF2\u8C03\u6574"
+      ObjectId: be05_fireplace
+      Field: WoodAdjusted
+      Compare: 0
+      Value: 1
+    - Label: "\u706B\u7130\u8FBE\u5230\u76EE\u6807\u5F3A\u5EA6"
+      ObjectId: be05_fireplace
+      Field: FireIntensity
+      Compare: 0
+      Value: 90
+    - Label: "\u58C1\u7089\u9632\u62A4\u95E8\u5DF2\u5173\u95ED"
+      ObjectId: be05_fireplace
+      Field: DoorOpen
+      Compare: 1
+      Value: 0
+    Steps:
+    - Kind: 0
+      ObjectId: be05_fireplace
+      RuleId: open_door
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be05_fireplace
+      RuleId: add_wood
+      ToolId: fire_tongs
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be05_fireplace
+      RuleId: add_wood
+      ToolId: fire_tongs
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be05_fireplace
+      RuleId: add_wood
+      ToolId: fire_tongs
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be05_fireplace
+      RuleId: adjust_wood
+      ToolId: fire_tongs
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: be05_fireplace
+      RuleId: close_door
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: BE-06
+    TaskName: "\u6574\u7406\u5367\u5BA4\u5730\u6BEF"
+    Area: "\u5367\u5BA4\u4E0E\u5BDD\u5BAB"
+    Description: "\u6293\u4F4F\u5367\u5BA4\u5730\u6BEF\u8FB9\u7F18\u62D6\u52A8\uFF0C\u8C03\u6574\u65B9\u5411\u5E76\u94FA\u5E73\uFF0C\u4F7F\u5730\u6BEF\u4F4D\u7F6E\u548C\u65B9\u5411\u56DE\u5230\u76EE\u6807\u8303\u56F4\u3002"
+    TaskType: "\u4F4D\u7F6E\u8C03\u6574"
+    TargetObjectIds:
+    - be06_carpet
+    Conditions:
+    - Label: "\u5730\u6BEF\u4F4D\u7F6E\u504F\u5DEE\u5728\u9608\u503C\u5185"
+      ObjectId: be06_carpet
+      Field: Distance
+      Compare: 1
+      Value: 0.35
+    - Label: "\u5730\u6BEF\u65CB\u8F6C\u89D2\u5EA6\u504F\u5DEE\u5728\u9608\u503C\u5185"
+      ObjectId: be06_carpet
+      Field: Angle
+      Compare: 1
+      Value: 20
+    - Label: "\u5730\u6BEF\u5E73\u6574\u5EA6\u8FBE\u6807"
+      ObjectId: be06_carpet
+      Field: FoldLevel
+      Compare: 1
+      Value: 5
+    Steps:
+    - Kind: 1
+      ObjectId: be06_carpet
+      RuleId: 
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: HA-01
+    TaskName: "\u6E05\u6D01\u5899\u4E0A\u753B\u50CF"
+    Area: "\u8D70\u5ECA\u4E0E\u5927\u5385"
+    Description: "\u62FF\u62B9\u5E03\u64E6\u62ED\u753B\u6846\u3001\u6E05\u6D01\u753B\u50CF\u8868\u9762\u5E76\u6E05\u7406\u8FB9\u7F18\uFF0C\u4FDD\u6301\u753B\u50CF\u60AC\u6302\u4F4D\u7F6E\u6B63\u5E38\u3002"
+    TaskType: "\u6E05\u6D01"
+    TargetObjectIds:
+    - ha01_painting
+    Conditions:
+    - Label: "\u753B\u50CF\u8868\u9762\u6D01\u51C0"
+      ObjectId: ha01_painting
+      Field: PaintingDirtLevel
+      Compare: 1
+      Value: 0
+    - Label: "\u753B\u6846\u6062\u590D\u6574\u6D01"
+      ObjectId: ha01_painting
+      Field: FrameDirtLevel
+      Compare: 1
+      Value: 0
+    - Label: "\u753B\u50CF\u8FB9\u7F18\u6D01\u51C0"
+      ObjectId: ha01_painting
+      Field: EdgeDirtLevel
+      Compare: 1
+      Value: 0
+    - Label: "\u753B\u50CF\u4F4D\u7F6E\u672A\u5F02\u5E38\u504F\u79FB"
+      ObjectId: ha01_painting
+      Field: PaintingOffset
+      Compare: 1
+      Value: 5
+    - Label: "\u753B\u50CF\u4ECD\u5728\u6B63\u786E\u60AC\u6302\u4F4D\u7F6E"
+      ObjectId: ha01_painting
+      Field: Mounted
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ha01_painting
+      RuleId: wipe_painting
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha01_painting
+      RuleId: wipe_painting
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha01_painting
+      RuleId: wipe_frame
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha01_painting
+      RuleId: wipe_frame
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha01_painting
+      RuleId: clean_edges
+      ToolId: cloth
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha01_painting
+      RuleId: clean_edges
+      ToolId: cloth
+      WaitSeconds: 0
+  - TaskId: HA-02
+    TaskName: "\u6574\u7406\u5927\u5385\u5730\u6BEF"
+    Area: "\u8D70\u5ECA\u4E0E\u5927\u5385"
+    Description: "\u6293\u4F4F\u957F\u6761\u5730\u6BEF\u8FB9\u7F18\u62D6\u52A8\u5E76\u8C03\u6574\u65B9\u5411\uFF0C\u4F7F\u5730\u6BEF\u5C45\u4E2D\u3001\u65B9\u5411\u5BF9\u9F50\u4E14\u8868\u9762\u5E73\u6574\u3002"
+    TaskType: "\u4F4D\u7F6E\u8C03\u6574"
+    TargetObjectIds:
+    - ha02_carpet
+    Conditions:
+    - Label: "\u5730\u6BEF\u4F4D\u7F6E\u504F\u5DEE\u5C0F\u4E8E\u9608\u503C"
+      ObjectId: ha02_carpet
+      Field: Distance
+      Compare: 1
+      Value: 0.4
+    - Label: "\u5730\u6BEF\u65CB\u8F6C\u89D2\u5EA6\u504F\u5DEE\u5C0F\u4E8E\u9608\u503C"
+      ObjectId: ha02_carpet
+      Field: Angle
+      Compare: 1
+      Value: 20
+    - Label: "\u5730\u6BEF\u8868\u9762\u5E73\u6574"
+      ObjectId: ha02_carpet
+      Field: FoldLevel
+      Compare: 1
+      Value: 5
+    Steps:
+    - Kind: 1
+      ObjectId: ha02_carpet
+      RuleId: 
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: HA-03
+    TaskName: "\u4FEE\u7406\u540A\u706F"
+    Area: "\u8D70\u5ECA\u4E0E\u5927\u5385"
+    Description: "\u5148\u5173\u95ED\u540A\u706F\u7535\u6E90\uFF0C\u67B6\u597D\u68AF\u5B50\u63A5\u8FD1\u540A\u706F\uFF0C\u62C6\u4E0B\u635F\u574F\u706F\u6CE1\u5E76\u88C5\u4E0A\u4E24\u4E2A\u65B0\u706F\u6CE1\uFF0C\u6062\u590D\u4F9B\u7535\u540E\u786E\u8BA4\u5168\u90E8\u70B9\u4EAE\u3002"
+    TaskType: "\u7EF4\u4FEE"
+    TargetObjectIds:
+    - ha03_chandelier
+    - ha03_switch
+    Conditions:
+    - Label: "\u6307\u5B9A\u706F\u6CE1\u5747\u5DF2\u5B89\u88C5"
+      ObjectId: ha03_chandelier
+      Field: WorkingBulbs
+      Compare: 0
+      Value: 3
+    - Label: "\u635F\u574F\u706F\u6CE1\u5DF2\u5168\u90E8\u62C6\u9664"
+      ObjectId: ha03_chandelier
+      Field: DamagedBulbs
+      Compare: 1
+      Value: 0
+    - Label: "\u540A\u706F\u4F9B\u7535\u5DF2\u6062\u590D"
+      ObjectId: ha03_switch
+      Field: PowerOn
+      Compare: 0
+      Value: 1
+    - Label: "\u6240\u6709\u76EE\u6807\u706F\u5149\u6B63\u5E38\u70B9\u4EAE"
+      ObjectId: ha03_chandelier
+      Field: LightsNormal
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ha03_switch
+      RuleId: turn_off
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha03_chandelier
+      RuleId: position_ladder
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha03_chandelier
+      RuleId: remove_damaged_bulb
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha03_chandelier
+      RuleId: remove_damaged_bulb
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha03_chandelier
+      RuleId: install_bulb
+      ToolId: new_bulb
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha03_chandelier
+      RuleId: install_bulb
+      ToolId: new_bulb
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha03_switch
+      RuleId: turn_on
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha03_chandelier
+      RuleId: test_lights
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: HA-04
+    TaskName: "\u6E05\u6D01\u5927\u5385\u5730\u677F"
+    Area: "\u8D70\u5ECA\u4E0E\u5927\u5385"
+    Description: "\u7528\u626B\u5E1A\u6E05\u7406\u6307\u5B9A\u5927\u7406\u77F3\u5730\u9762\u533A\u57DF\uFF0C\u53EF\u7528\u6E05\u6D01\u5242\u914D\u5408\uFF0C\u518D\u7528\u62D6\u628A\u6E05\u6D01\u5E76\u64E6\u5E72\u6B8B\u4F59\u6C34\u5206\u3002"
+    TaskType: "\u6E05\u6D01"
+    TargetObjectIds:
+    - ha04_floor
+    Conditions:
+    - Label: "\u6240\u6709\u6307\u5B9A\u5730\u677F\u533A\u57DF\u6E05\u6D01\u5EA6\u8FBE\u6807"
+      ObjectId: ha04_floor
+      Field: DirtLevel
+      Compare: 1
+      Value: 0
+    - Label: "\u6307\u5B9A\u6E05\u6D01\u533A\u57DF\u5168\u90E8\u5B8C\u6210"
+      ObjectId: ha04_floor
+      Field: RegionsRemaining
+      Compare: 1
+      Value: 0
+    - Label: "\u5730\u9762\u65E0\u79EF\u6C34"
+      ObjectId: ha04_floor
+      Field: WetnessLevel
+      Compare: 1
+      Value: 10
+    Steps:
+    - Kind: 0
+      ObjectId: ha04_floor
+      RuleId: sweep
+      ToolId: broom
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha04_floor
+      RuleId: sweep
+      ToolId: broom
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha04_floor
+      RuleId: sweep
+      ToolId: broom
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha04_floor
+      RuleId: sweep
+      ToolId: broom
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha04_floor
+      RuleId: apply_cleaner
+      ToolId: detergent
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha04_floor
+      RuleId: mop
+      ToolId: mop
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha04_floor
+      RuleId: dry
+      ToolId: cloth
+      WaitSeconds: 0
+  - TaskId: HA-05
+    TaskName: "\u5173\u95ED\u7A97\u6237"
+    Area: "\u8D70\u5ECA\u4E0E\u5927\u5385"
+    Description: "\u6293\u4F4F\u7A97\u6237\u628A\u624B\u63A8\u52A8\u7A97\u6237\u5B8C\u5168\u5173\u95ED\uFF0C\u8F6C\u52A8\u9501\u6263\u9501\u5B9A\u5E76\u68C0\u67E5\u9501\u7D27\u72B6\u6001\u3002"
+    TaskType: "\u8BBE\u5907\u64CD\u4F5C"
+    TargetObjectIds:
+    - ha05_window
+    Conditions:
+    - Label: "\u7A97\u6237\u5B8C\u5168\u5173\u95ED"
+      ObjectId: ha05_window
+      Field: WindowOpen
+      Compare: 1
+      Value: 0
+    - Label: "\u7A97\u6237\u5DF2\u9501\u5B9A"
+      ObjectId: ha05_window
+      Field: WindowLocked
+      Compare: 0
+      Value: 1
+    - Label: "\u5DF2\u68C0\u67E5\u9501\u7D27\u72B6\u6001"
+      ObjectId: ha05_window
+      Field: Checked
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ha05_window
+      RuleId: push_closed
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha05_window
+      RuleId: turn_lock
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha05_window
+      RuleId: check_locked
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: HA-06
+    TaskName: "\u6574\u7406\u5927\u5385\u88C5\u9970\u54C1"
+    Area: "\u8D70\u5ECA\u4E0E\u5927\u5385"
+    Description: "\u6293\u53D6\u504F\u79FB\u7684\u82B1\u74F6\u548C\u70DB\u53F0\uFF0C\u642C\u5230\u88C5\u9970\u684C\u9762\u76EE\u6807\u4F4D\u7F6E\u5E76\u8C03\u6574\u65CB\u8F6C\u89D2\u5EA6\uFF0C\u4F7F\u5176\u7A33\u5B9A\u6446\u653E\u3002"
+    TaskType: "\u4F4D\u7F6E\u8C03\u6574"
+    TargetObjectIds:
+    - ha06_vase
+    - ha06_candle
+    Conditions:
+    - Label: "\u82B1\u74F6\u4F4D\u7F6E\u504F\u5DEE\u5C0F\u4E8E\u9608\u503C"
+      ObjectId: ha06_vase
+      Field: Distance
+      Compare: 1
+      Value: 0.3
+    - Label: "\u82B1\u74F6\u65CB\u8F6C\u89D2\u5EA6\u504F\u5DEE\u5C0F\u4E8E\u9608\u503C"
+      ObjectId: ha06_vase
+      Field: Angle
+      Compare: 1
+      Value: 20
+    - Label: "\u70DB\u53F0\u4F4D\u7F6E\u504F\u5DEE\u5C0F\u4E8E\u9608\u503C"
+      ObjectId: ha06_candle
+      Field: Distance
+      Compare: 1
+      Value: 0.3
+    - Label: "\u70DB\u53F0\u65CB\u8F6C\u89D2\u5EA6\u504F\u5DEE\u5C0F\u4E8E\u9608\u503C"
+      ObjectId: ha06_candle
+      Field: Angle
+      Compare: 1
+      Value: 20
+    Steps:
+    - Kind: 1
+      ObjectId: ha06_vase
+      RuleId: 
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 1
+      ObjectId: ha06_candle
+      RuleId: 
+      ToolId: 
+      WaitSeconds: 0
+  - TaskId: HA-07
+    TaskName: "\u66F4\u6362\u9C9C\u82B1"
+    Area: "\u8D70\u5ECA\u4E0E\u5927\u5385"
+    Description: "\u53D6\u51FA\u67AF\u840E\u82B1\u675F\u653E\u5165\u5E9F\u5F03\u7269\u6536\u96C6\u70B9\uFF0C\u7ED9\u82B1\u74F6\u8865\u6C34\uFF0C\u63D2\u5165\u65B0\u9C9C\u82B1\u675F\u5E76\u8C03\u6574\u65B9\u5411\u3002"
+    TaskType: "\u7EC4\u5408"
+    TargetObjectIds:
+    - ha07_vase
+    - ha07_waste
+    Conditions:
+    - Label: "\u67AF\u840E\u82B1\u675F\u5DF2\u53D6\u51FA"
+      ObjectId: ha07_vase
+      Field: OldFlowerRemoved
+      Compare: 0
+      Value: 1
+    - Label: "\u67AF\u840E\u82B1\u675F\u5DF2\u653E\u5165\u5E9F\u5F03\u7269\u6536\u96C6\u70B9"
+      ObjectId: ha07_waste
+      Field: OldFlowersDeposited
+      Compare: 0
+      Value: 1
+    - Label: "\u65B0\u9C9C\u82B1\u675F\u5DF2\u5B89\u88C5"
+      ObjectId: ha07_vase
+      Field: NewFlowerInstalled
+      Compare: 0
+      Value: 1
+    - Label: "\u82B1\u74F6\u6C34\u91CF\u5145\u8DB3"
+      ObjectId: ha07_vase
+      Field: WaterLevel
+      Compare: 0
+      Value: 60
+    - Label: "\u82B1\u675F\u4F4D\u7F6E\u548C\u65B9\u5411\u5DF2\u8C03\u6574"
+      ObjectId: ha07_vase
+      Field: Aligned
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: ha07_vase
+      RuleId: remove_old
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha07_waste
+      RuleId: deposit_old
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha07_vase
+      RuleId: add_water
+      ToolId: water_can
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha07_vase
+      RuleId: insert_new
+      ToolId: fresh_bouquet
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: ha07_vase
+      RuleId: adjust_bouquet
+      ToolId: 
+      WaitSeconds: 0

@@ -1483,12 +1483,13 @@ namespace NatureCalls.Tests
             if (MapRules.Current.Palace)
             {
                 var round=PalaceRound.Current;
-                Assert.That(round.IsAuthority,Is.True);Assert.That(round.PlannedVisits,Is.GreaterThan(10));
+                Assert.That(round.IsAuthority,Is.True);
                 Assert.That(MatchDirector.EventSerial,Is.Zero);
-                round.RecordMess();round.Advance(round.ObserverStarts[0]+2-round.Elapsed);Facilities.Current.PublishShared();
-                Assert.That(Facilities.Current.TryGetShared(round,3,out var collapse),Is.True);Assert.That(collapse.State,Is.GreaterThan(0));
-                Assert.That(Facilities.Current.TryGetShared(round,4,out var observer),Is.True);Assert.That(observer.State,Is.EqualTo(10000));
-                Assert.That(Facilities.Current.TryGetShared(round,6,out var visits),Is.True);Assert.That(visits.State,Is.EqualTo(round.PlannedVisits));
+                Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));
+                Assert.That(Object.FindFirstObjectByType<NatureCalls.Tasks.PalaceTaskView>(),Is.Not.Null);
+                round.RecordMess();round.Advance(5);Facilities.Current.PublishShared();
+                Assert.That(Facilities.Current.TryGetShared(round,1,out var elapsed),Is.True);Assert.That(elapsed.State,Is.GreaterThanOrEqualTo(50));
+                Assert.That(Facilities.Current.TryGetShared(round,2,out var collapse),Is.True);Assert.That(collapse.State,Is.GreaterThan(0));
                 round.Advance(PalaceRound.Duration);
                 Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Succeeded));
                 yield return null;room.ReturnFromPalace();

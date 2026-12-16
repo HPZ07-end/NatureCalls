@@ -49,14 +49,6 @@ namespace NatureCalls.Tests
             Assert.That(ToiletDetails.IsSelected(toilet,p),Is.False);
             Assert.That(toilet.Plumbing.GetComponentsInChildren<PipeControl>().All(c=>!c.CanInteract(context)),Is.True,"Paper handling must not select toilet status controls.");
         }
-        [UnityTest]public IEnumerator ObserverArrivesWithQuietNonverbalMurmursOnce()
-        {
-            yield return Load();var sound=Object.FindFirstObjectByType<InteractionAudio>();var round=PalaceRound.Current;
-            int initial=sound.Count(InteractionAudio.Cue.Murmur);round.Advance(round.ObserverStarts[0]+1);sound.Poll();sound.Poll();
-            Assert.That(sound.Count(InteractionAudio.Cue.Murmur),Is.EqualTo(initial+1));
-            var clip=sound.Clip(InteractionAudio.Cue.Murmur);Assert.That(clip.length,Is.InRange(3,6));var samples=new float[clip.samples];clip.GetData(samples,0);
-            Assert.That(samples.Sum(v=>(double)v*v)/samples.Length,Is.GreaterThan(.0001));
-        }
     }
 }
 #endif

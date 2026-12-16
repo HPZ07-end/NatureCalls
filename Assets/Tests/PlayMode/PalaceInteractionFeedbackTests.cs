@@ -77,8 +77,7 @@ namespace NatureCalls.Tests
             Assert.That(audio.Count(InteractionAudio.Cue.Cabinet),Is.EqualTo(count+1));
             var item=Object.FindFirstObjectByType<Wrench>();count=audio.Count(InteractionAudio.Cue.Pickup);item.Take(p);audio.Poll();item.ApplySharedPickup(p);audio.Poll();Assert.That(audio.Count(InteractionAudio.Cue.Pickup),Is.EqualTo(count+1));
             var toilet=Object.FindFirstObjectByType<Toilet>();count=audio.Count(InteractionAudio.Cue.Flush);Assert.That(toilet.Flush(.6f),Is.True);audio.Poll();audio.Poll();Assert.That(audio.Count(InteractionAudio.Cue.Flush),Is.EqualTo(count+1));
-            var round=PalaceRound.Current;count=audio.Count(InteractionAudio.Cue.Observer);round.Advance(round.ObserverStarts[0]+1);audio.Poll();audio.Poll();Assert.That(audio.Count(InteractionAudio.Cue.Observer),Is.EqualTo(count+1));
-            foreach(var cue in new[]{InteractionAudio.Cue.Cabinet,InteractionAudio.Cue.Flush,InteractionAudio.Cue.Pickup,InteractionAudio.Cue.Observer})
+            foreach(var cue in new[]{InteractionAudio.Cue.Cabinet,InteractionAudio.Cue.Flush,InteractionAudio.Cue.Pickup,InteractionAudio.Cue.Door})
             {var clip=audio.Clip(cue);var data=new float[clip.samples];clip.GetData(data,0);Assert.That(data.Sum(v=>(double)v*v)/data.Length,Is.GreaterThan(.0001),cue+" contains audible PCM.");}
         }
     }

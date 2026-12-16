@@ -1,3 +1,11 @@
+## Palace 联机任务回归
+
+使用同一份 macOS 开发版执行 `python3 scripts/multiplayer.py Builds/macOS/<build-id>/NatureCalls.app --palace`。房主和普通客户端从大厅进入白金汉宫，检查双方均已生成两个玩家，各自的五行任务 ID 与本地玩家分配一致，计时同步推进后分配不变。两端列表允许不同。报告见 Artifacts 对应目录的 summary.json。PlayMode 的 ClientStartsTasksOnceWhenSharedRoundBegins 另行验证重复 Playing 快照不会重置任务。
+
+## Palace 观展人清理与五项随机任务测试（2026-12-17）
+
+原始 PR 验证（新增客户端回归之前）：`PalaceTaskTests`（37 项任务逐项正常完成、未完成拒绝、错误操作、重置、重复触发，另含定义绑定与 BA-01 现有输入链路）和 `PalaceTaskAssignmentTests`（固定种子随机五项不重复、相同种子复现、新一局重抽、UI 刷新/重生不重抽、五项同时任意顺序自动验收、任务栏手写字体/左上布局/复选框/划线动画只播放一次/刷新持久化、场景无观展人与旧任务板残留）合计 44/44 通过。`PalaceTask` 最终 44/44、`Palace` 过滤 PlayMode 90/90、EditMode 130/130、PlayMode 全量 296/299（3 项既有忽略）通过。观展人清理删除 `Observer`、`ObserverEye` 资源、巨眼/怀疑值 UI、观展人音效和旧任务板；任务栏为左上角五项清单。未接入多人任务同步，未人工验收动画观感与完整手部操作。
+
 ## 太空大厅、移动与如厕测试（2026-12-15）
 
 太空 AED 监护界面。联机救援时检查左侧网格和扫描线刷新，未恢复时四项数值为 --。故意将 01 拖至 02，听低音且进度不变。依次正确贴好两片，听单音和双音，确认前队友仍无法行动。点击确认，收到恢复状态后检查宇航员轻颤、心跳与吸气声。旧波形随扫描线替换，约 4.2 秒内逐项显示模拟读数。保持界面打开，确认队友可行动且监护不会自动关闭。点击退出监护，另一次按 Esc，检查视角恢复、音效停止。监护数据仅为游戏表现。
@@ -90,7 +98,7 @@ python3 scripts/unity.py build-server
 
 2026-12-16 WASD 修订后：PalaceWasdKeyboardWalksInFourDirectionsAndFallRecovers 与 PalaceWasdStrideCadenceAndLanding 用固定 100 Hz 虚拟输入验证 W/A/S/D 前后左右、斜向、自动交替迈步与左右脚抬起、按住时逐帧连续前进无停顿、短按与按住的行走距离、后退约 75% 速度、松键下一帧停止、落脚、墙体碰撞与下蹲；旧 A/D 交替节奏回归已由该组替换。2026-12-16 手部自由操作：HandFreedomTests 验证双键同时点按左右两个目标、双键水平拖动不触发脱裤且竖向拉动仍脱裤/提裤、长按充水容忍 4 px 抖动并在 60 px 拖动时取消、未擦净的持纸手仍可开门且不丢纸。PalaceKeyboardAndMouseUseStepsAndSeparateDragFromGrab 检查门和卷纸在拖动结束后仍等待短点确认，并测量松手后的前进位移与重力降速。PalaceHeldToolsConfirmRepairWaterAndCleaningWithoutDropping 覆盖持物手开水、接水、倒回、选点倒水、维修及清洁中断/完成；HostUsesPalacePropsThroughServerRequests 增查真实 RPC 的投掷共享、选点倒水和越距拒绝。实际结果见 [角色操作试玩](design/character-controls.md)，虚拟输入与单进程 Host 不代替真人或双设备验收。
 
-2026-12-03 PalaceRoundTests 覆盖十分钟成功、初次随机故障、修后频率磨损、巨眼渐入、实际移动累积怀疑值、污物累积崩坏值、失败停止输入及客户端只读；Host Palace 回归检查实际共享计时/数值/眼睛状态和返回准备房。其他地图 Host 与原离线计时同时回归。实际结果见 [Palace 对局](PALACE_RUNTIME.md)。
+历史记录（#73 之前）：2026-12-03 PalaceRoundTests 覆盖十分钟成功、初次随机故障、修后频率磨损、巨眼渐入、实际移动累积怀疑值、污物累积崩坏值、失败停止输入及客户端只读；Host Palace 回归检查实际共享计时/数值/眼睛状态和返回准备房。其他地图 Host 与原离线计时同时回归。实际结果见 [Palace 对局](PALACE_RUNTIME.md)。
 
 2026-12-03 PalaceActionTests 覆盖三体型坐椅/躺床/浴缸姿态及控制恢复、如厕冲水、全部可搬物拾放和单件限制、柜门/窗帘/灯/龙头、镜面持物。HostUsesPalacePropsThroughServerRequests 验证真实家具占用/起身、姿态、柜门和拾取请求；附维修及旧设施回归。最终 PlayMode 15/15、ProjectTests EditMode 6/6，截图、失败修复和未验收项见 [道具动作](PROP_ACTIONS.md)。
 

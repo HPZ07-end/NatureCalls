@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 
 namespace NatureCalls.Editor
 {
-    // Static authoring geometry and route markers; no visitor gameplay.
+    // Static authoring geometry and route markers.
     public static partial class PalaceBuilder
     {
         public const string ScenePath = "Assets/Scenes/Palace.unity";

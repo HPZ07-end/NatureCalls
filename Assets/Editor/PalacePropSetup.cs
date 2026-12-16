@@ -26,11 +26,7 @@ namespace NatureCalls.Editor
         {
             if(!AssetDatabase.IsValidFolder(MeshFolder))AssetDatabase.CreateFolder("Assets/Art/Palace","InteractionMeshes");
             var root=GameObject.Find("Palace").transform;
-            Get<Map.PalaceRound>(root);var roundView=Get<UI.PalaceRoundView>(root);
-            const string eyePath="Assets/Materials/Palace/ObserverEye.mat";
-            var eyeMaterial=AssetDatabase.LoadAssetAtPath<Material>(eyePath);
-            if(eyeMaterial==null){eyeMaterial=new Material(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Materials/Palace/ObserverEye.shader"));AssetDatabase.CreateAsset(eyeMaterial,eyePath);}
-            roundView.ObserverMaterial=eyeMaterial;
+            Get<Map.PalaceRound>(root);Get<UI.PalaceRoundView>(root);
             foreach(var repair in root.GetComponentsInChildren<RepairPoint>(true))repair.InitiallyBroken=false;
             var catalog=AssetDatabase.LoadAssetAtPath<Map.MapCatalog>(LobbyFlowBuilder.MapCatalogPath);
             if(catalog!=null){for(int i=0;i<catalog.Count;i++)if(catalog[i].ScenePath==PalaceBuilder.ScenePath)catalog[i].RoundSeconds=Map.PalaceRound.Duration;EditorUtility.SetDirty(catalog);}

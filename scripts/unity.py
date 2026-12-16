@@ -293,6 +293,7 @@ EDITOR_METHODS = {
     "palace-plumbing": "SetupPalacePlumbing",
     "palace-props": "PalaceProps",
     "palace-repairs": "PalaceRepairs",
+    "palace-tasks": "PalaceTasks",
     "playground": "Playground",
     "plumbing": "Plumbing",
     "rules": "Rules",
