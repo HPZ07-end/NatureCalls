@@ -1,3 +1,5 @@
+太空门与柜门开关改为短机械扣声，保留跨舱气流。四个 WAV 格式与峰值已检查，未在 Unity 试听。HEAD e11e2e0、dev 93a1aef、main e43122a。Semantic-Diff: none。
+
 太空 AED 复苏监护。服务端确认后约 4.2 秒渐进扫描、分项读数、轻颤与本地心跳呼吸音，成功后手动退出。Mac 构建与同机双端 space 通过，覆盖稳定状态、按钮退出和结算返回。Esc、画面与听感待人工验收。HEAD 0ac08fd、dev 93a1aef、main e43122a。Semantic-Diff: none（表现）。
 
 太空 AED 第一阶段。新增动态模拟心电图、恢复读数、编号高亮和三种本地电极片音效。Mac 构建、同机双端 space 通过，覆盖错放、连接、等待确认与复活。未人工验收画面及听感。HEAD 0ac08fd、dev 93a1aef、main e43122a，Glossary 未变化。Semantic-Diff: none（表现）。
