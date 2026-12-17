@@ -14,7 +14,7 @@ namespace NatureCalls.UI
 
         public static readonly Color AlarmColor = new(1f,.35f,.22f);
         private static readonly Color Rose = new(1f,.78f,.86f);
-        private static readonly Color Full = new(1,.44f,.65f);
+        private static readonly Color Full = new(.88f,.43f,.49f);
         private static readonly Color Rim = new(.63f,.235f,.41f);
         private static readonly Color Honey = new(1f,.79f,.45f);
         private const int Samples = Bowel.Capacity * 4;
