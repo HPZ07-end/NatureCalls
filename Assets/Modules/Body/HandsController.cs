@@ -54,6 +54,14 @@ namespace NatureCalls.Input
                 var context = owner.Context();
                 bool tap = owner.controls.UpdateHand(hand, button, delta, context, heldHere,
                     active && held == null && Time.unscaledTime >= owner.pickupPendingUntil, out var throwVelocity);
+                // The roll mounted behind the seat cannot intersect a forward hand cast.
+                // Keep direct targets first and leave the other hand free to stand.
+                if (MapRules.Current.Prison && hand == owner.controls.Right && active && held == null &&
+                    owner.Unwiped && !owner.IsToileting && hand.Target == null && hand.Rail == null &&
+                    hand.Grip == null && Time.unscaledTime >= owner.pickupPendingUntil &&
+                    owner.GetComponent<FurniturePose>() is { Settled: true, Toilet: { } seat } &&
+                    seat.GetComponentInChildren<PaperRoll>() is { } roll && roll.CanInteract(context))
+                    hand.Target = roll;
                 if(Map.MapRules.Current.InteractionChoices && hand.Target is PipeControl)
                 {
                     var choices=owner.GetComponent<NatureCalls.UI.InteractionChoices>()??owner.gameObject.AddComponent<NatureCalls.UI.InteractionChoices>();

@@ -118,6 +118,10 @@ namespace NatureCalls.Camera
         {
             if (Target == null) return;
             Brain.DefaultBlend = new CinemachineBlendDefinition(CinemachineBlendDefinition.Styles.EaseInOut, TransitionDuration);
+            // The seated eye is inside the avatar. Discard the standing pullback and
+            // resume from first person when standing, even after looking straight down.
+            if (Map.MapRules.Current.Prison && posture.IsResting)
+                overview = overviewVelocity = crouch = 0;
             if (UseOverview && (Target.IsCrawling || Target.IsTraversing))
             {
                 overview=overviewVelocity=crouch=0;
