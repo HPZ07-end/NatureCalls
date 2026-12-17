@@ -189,6 +189,40 @@ namespace NatureCalls.Tests
             }
         }
 
+        [UnityTest] public IEnumerator SeatRoutes()
+        {
+            var failures = new System.Collections.Generic.List<string>();
+            var input = player.GetComponent<Input.PlayerInput>();
+
+            foreach (var toilet in Object.FindObjectsByType<Toilet>(FindObjectsSortMode.None))
+            {
+                var front = toilet.SittingRotation * Vector3.forward;
+                var start = toilet.TargetCenter + front * .86f;
+                Place(start.x,start.z,-front);
+                player.LookAt(toilet.TargetCenter);
+                player.SetPitch(70);
+                yield return new WaitForSeconds(.55f);
+                bool entered = input.TryToilet();
+                string id = toilet.transform.parent.name + "/" + toilet.name;
+                if (!entered) { failures.Add(id+" entry"); continue; }
+                float until = Time.time + .85f;
+                do
+                {
+                    yield return null;
+                    Assert.Zero(world.Camera.Output.cullingMask & (1 << NatureCalls.Camera.CameraController.LocalBodyLayer),id);
+                } while (Time.time < until);
+                var pose = player.GetComponent<FurniturePose>();
+                var paper = toilet.GetComponentInChildren<PaperRoll>();
+                if (pose.Toilet != toilet || !toilet.Contains(player)) failures.Add(id+" occupant");
+                if (!paper.CanPickup(player)) failures.Add(id+" paper");
+                if (!toilet.Stand(player)) { failures.Add(id+" exit"); break; }
+                yield return new WaitForSeconds(.75f);
+                Assert.IsTrue(player.GetComponent<CharacterController>().enabled);
+                Assert.IsFalse(pose.Active);
+            }
+            Assert.IsEmpty(failures,string.Join(", ",failures));
+        }
+
         [UnityTest] public IEnumerator Controls()
         {
             var exit = Object.FindObjectsByType<UI.MatchExit>(FindObjectsSortMode.None).Single();
@@ -200,6 +234,17 @@ namespace NatureCalls.Tests
             var input = player.GetComponent<Input.PlayerInput>();
             var appearance = player.GetComponent<PlayerAppearance>();
             var mouse = InputSystem.AddDevice<Mouse>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            IEnumerator PressC()
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard,new KeyboardState(Key.C));
+                keyboard.MakeCurrent();
+                yield return null;
+                InputSystem.Update();
+                InputState.Change(keyboard,new KeyboardState());
+                yield return null;
+            }
             var settings = InputSystem.settings;
             var mode = settings.updateMode;
             var background = settings.backgroundBehavior;
@@ -229,22 +274,55 @@ namespace NatureCalls.Tests
                 Place(3.6f,4.9f,Vector3.forward);
                 player.LookAt(cell.Toilet.TargetCenter);
                 yield return null;
-                Assert.IsTrue(input.TryToilet(),"sit");
+                yield return new WaitForSeconds(.55f);
+                yield return Shot("approach");
+                yield return PressC();
+                Assert.AreSame(player,cell.Toilet.Occupant,"sit");
                 yield return new WaitForSeconds(.9f);
                 Transit.Ready(player);
+                var pose = player.GetComponent<FurniturePose>();
+                var paper = cell.Toilet.GetComponentInChildren<PaperRoll>();
+                yield return Shot("sitting");
                 Assert.IsFalse(input.TryToilet(),"clothing");
                 Mouse(Vector2.zero,true,true); yield return null;
                 Mouse(new Vector2(0,-90),true,true); yield return null;
                 Assert.IsTrue(appearance.PantsLowered,"pull");
                 Mouse(Vector2.zero,false,false); yield return new WaitForSeconds(.8f);
                 Assert.AreEqual(1,appearance.PantsAmount);
-                Assert.IsTrue(input.TryToilet(),"release");
+                yield return PressC();
                 Assert.IsTrue(input.IsToileting);
+                yield return Shot("release");
+                yield return new WaitForSeconds(5.1f);
+                var needs = player.GetComponent<PlayerNeeds>();
+                yield return Shot("after");
+                Assert.IsTrue(input.Unwiped);
+                Assert.AreEqual(1,cell.Toilet.BowlStools);
+                Mouse(Vector2.zero,false,true); yield return null;
+                Mouse(Vector2.zero,false,false); yield return null;
+                Assert.AreSame(paper,input.HeldItem,input.HandPrompt(false));
+                int uses = paper.RemainingUses;
+                int required = needs.PaperRequired;
+                Mouse(Vector2.zero,false,false); yield return null;
+                Mouse(Vector2.zero,false,true);
+                yield return new WaitForSeconds(4);
+                Mouse(Vector2.zero,false,false); yield return null;
+                Mouse(Vector2.zero,true,false); yield return null;
+                Mouse(Vector2.zero,false,false); yield return new WaitForSeconds(.9f);
+                Mouse(Vector2.zero,true,true); yield return null;
+                Mouse(new Vector2(0,90),true,true); yield return null;
+                Mouse(Vector2.zero,false,false); yield return new WaitForSeconds(.8f);
+                Assert.IsFalse(appearance.PantsLowered,"raise");
+                yield return Shot("stood");
+                Assert.IsFalse(input.Unwiped);
+                Assert.AreEqual(uses-required,paper.RemainingUses);
+                Assert.IsFalse(pose.Active);
+                Assert.IsTrue(player.GetComponent<CharacterController>().enabled);
             }
             finally
             {
                 input.enabled = false;
                 InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
                 settings.updateMode = mode;
                 settings.backgroundBehavior = background;
                 settings.editorInputBehaviorInPlayMode = editor;

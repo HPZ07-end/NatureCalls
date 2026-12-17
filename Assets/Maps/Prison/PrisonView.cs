@@ -8,8 +8,6 @@ namespace NatureCalls.Map
         Transform beam;
         AudioSource speaker;
         AudioClip bell;
-        Light[] tubes;
-        float power;
         bool ringing;
         Quaternion rest;
 
@@ -21,9 +19,6 @@ namespace NatureCalls.Map
             rest = beam.localRotation;
             beam.GetComponentInChildren<Light>().intensity = 2;
             speaker = booth.Find("Speaker").gameObject.AddComponent<AudioSource>();
-            tubes = roots.First(g => g.name == "Lights").GetComponentsInChildren<Light>()
-                .Where(l => l.name.StartsWith("Fluorescent")).ToArray();
-            if (tubes.Length > 0) power = tubes[0].intensity;
             var samples = new float[44100];
             for (int i=0;i<samples.Length;i++)
             {
@@ -39,8 +34,6 @@ namespace NatureCalls.Map
             if (calling && !ringing) speaker.PlayOneShot(bell);
             ringing = calling;
             beam.localRotation = rest * Quaternion.Euler(0,calling ? Mathf.Sin(Time.time*2)*32 : 0,0);
-            for (int i=0;i<tubes.Length;i++)
-                tubes[i].intensity = power * (Mathf.PerlinNoise(Time.time*14,i+.23f) < .18f ? .35f : 1);
         }
         void OnDestroy() { if (bell) Destroy(bell); }
     }

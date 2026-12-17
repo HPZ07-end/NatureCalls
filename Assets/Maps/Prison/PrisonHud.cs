@@ -75,6 +75,14 @@ namespace NatureCalls.UI
 
             var outfit = player.GetComponent<PlayerAppearance>();
             var prompt = input.ToiletPrompt;
+            if (!input.IsToileting && player.GetComponent<FurniturePose>() is { Toilet: not null } pose)
+            {
+                if (!pose.Settled) prompt = pose.ExitPrompt;
+                else if (input.Unwiped)
+                    prompt = $"左手 · {input.HandPrompt(true)}    右手 · {input.HandPrompt(false)}";
+                else if (!pose.CanStand()) prompt = pose.ExitPrompt;
+                else if (!prompt.Contains("起身")) prompt += " · 空手短点空白起身";
+            }
             if (prompt.Length == 0 && outfit.PantsLowered)
                 prompt = outfit.PantsAmount < .95f ? "脱裤中…" : "已脱裤 · 便意达标按 C 排便 · 双键上拉提裤";
             if (prompt.Length == 0)
