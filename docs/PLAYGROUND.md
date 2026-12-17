@@ -23,7 +23,7 @@
 
 在 Unity Hub 打开当前工程，从 `Assets/Scenes/DressingRoom.unity` 开始完整流程，或直接 Play `Playground` 离线练习。点击 Game 视图取得焦点；WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。Esc 释放鼠标。
 
-Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳且右侧出现「可排便」后第二次 C 排便，持纸按住对应鼠标键自动擦拭。简易流程在便意达标后按 C 蹲下、再按 C 排便。对抗地图保留 E 交互、F 使用和 R 投掷。
+Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳且右侧出现「可排便」后第二次 C 排便，持纸按住对应鼠标键自动擦拭。简易流程在便意达标后按 C 蹲下、再按 C 排便。占用马桶后自动入桶，无需低头瞄准。监狱和太空也支持长按 Q 一秒退出。对抗地图保留 E 交互、F 使用和 R 投掷。
 
 E 只作用于准星指向的设施：拾取卷纸或地上拖把、工具箱取放、开关锁门、准备房的镜子与大厅门、Map2 的井口、售纸机、维修点与金币。视线未直接命中时取约 15° 窄锥内离视线最近的对象，仍并列再按优先级；坐下、蹲下、爬行或瞄准时（非第一人称）改为按距离与优先级选择，因此坐在马桶上也能关门、上锁和开门。F 只作用于手持物品或自身：未擦拭时持卷纸按 F 用卷纸擦（每卷 3 次，用完消失），没有卷纸按 F 用手擦（记为手脏，后果待定）；持拖把对准污物长按 F 三秒清洁，松开 F、失去焦点、走开或不再朝向污物会中断。未擦拭时 E 拾取卷纸或操作门都不扣恶心值，未擦拭就走出隔间扣一次。卷纸与拖把共用一件携带容量，R 丢掷。全场一个工具箱、一把拖把。门原有开/关/锁顺序保留。
 
@@ -43,7 +43,7 @@ E 只作用于准星指向的设施：拾取卷纸或地上拖把、工具箱取
 - StoolKind 决定推进与落地行为。每次排出保留原作者、种类和占用格数。马桶一次冲走全部份数，最新一份先排走，其余按从早到晚回到隔间。三份起同时堵塞。
 - 正式污物模型：`scripts/blender/mess_models.py` 用 Blender 后台生成（每个 < 2000 三角面，原点在底部中心），导入 `Assets/Art/Mess/`；`python3 scripts/unity.py mess-art` 配置导入设置、URP 材质与 `Assets/Art/Mess/Resources/MessArt.asset`。运行时 `Mess.Configure` 调用 `MessLook.Apply`，按种类显示软便堆、拉稀、失禁（大摊稀便加压扁堆）、呕吐物、尿迹、倒灌和马桶内壁抹痕；模型挂在单独的 `… look` 对象上，Mess 本身的位置、缩放和清洁判定不变。
 - 排出视觉由 ToiletingView 读取，HUD 由 IntestineGauge 绘制。蠕动中新增的部分只随填充移动。未擦时下一次抵达出口触发蠕动，擦拭后短暂抑制。
-- `Facility/Toilet`：姿态 Anchor、内部可见目标与占用（同一时间一人，站起释放；联机时由房主判定并经服务器拥有的 `Facilities` 的 `SharedFacilityState` 同步）；`TargetCenter`/`TargetRadius` 表示目标区；Anchor 只识别设施，坐下不再吸附。没有冲水状态。使用哪个马桶由 `StallDoor.Containing`（隔间门后方且在隔间范围内）决定。`WCStall.prefab` 的马桶由 `python3 scripts/unity.py toilet-anchors`（菜单 `NatureCalls/Configure WC Stall Toilet`）配置。
+- `Facility/Toilet`：姿态 Anchor、内部可见目标与占用（同一时间一人，站起释放；联机时由房主判定并经服务器拥有的 `Facilities` 的 `SharedFacilityState` 同步）。占用马桶后以 `TargetCenter` 为落点，冲水、倒灌和堵塞由设施状态同步。`Toilet.AtPlayer` 识别所在隔间或开放坑位，完整如厕还检查入座距离与朝向。`WCStall.prefab` 的马桶由 `python3 scripts/unity.py toilet-anchors`（菜单 `NatureCalls/Configure WC Stall Toilet`）配置。
 - `Map/Playground` 出生点：`Spawns[i]` 对应房间槽位 i（房主为 Spawn 1）。由 `python3 scripts/unity.py spawn-points`（菜单 `NatureCalls/Place Playground Spawn Points`）以 Spawn 1 为起点在场景中实测放置：脚下有地板、站立胶囊不碰撞、不在隔间内、与 Spawn 1 之间无遮挡，间距至少 1.2m。修改房间布局后重新运行。
 - `Facility/StallDoor`：驱动 WCStall Prefab 的 WC 门扇与独立碰撞体，依据玩家位于隔间内外处理打开、关闭、上锁和解锁。
 - `Facility/PlanarMirror`：为每个 WC 镜面实例创建独立运行时 RenderTexture；第一人称主摄像机隐藏本地身体时，镜面摄像机仍可渲染本地 Brown 角色。
@@ -180,7 +180,7 @@ PlayerNeeds.Transit 提供分段肠道、便意计数、蠕动、腹痛与排便
 
 本地 PlayerInput 的 Phase、CurrentLanding、Unwiped、PaperRemainingUses、CleaningProgress 和 FocusPrompt 提供操作状态。肠道界面只读 PlayerNeeds.Transit，包含 Cells、Urge、WaveTicks、Pain 与 CanRelease。
 
-Owner 本地累计落点在圈内的时间；结束经 `ToiletingSync` 上报准度与玩家位置。服务器验证请求者、开始记录、最低时长、设施占用、所在位置以及数值范围后应用需求和污物。此模式不验证客户端每一帧轨迹，不是反作弊方案。清洁服务器记录开始时间，并要求持续心跳、距离、朝向及持有拖把；松开时主动取消，缺失心跳也取消。
+结束经 `ToiletingSync` 上报结果。服务器按实际占用的设施确定是否入桶，保留 RPC 中的准度字段以兼容现有客户端。服务器验证请求者、开始记录、最低时长、设施占用、所在位置以及数值范围后应用需求和污物。此模式不验证客户端每一帧轨迹，不是反作弊方案。清洁服务器记录开始时间，并要求持续心跳、距离、朝向及持有拖把；松开时主动取消，缺失心跳也取消。
 ## 联机大厅补充
 
 Map3（后室）接入：运行 `python3 scripts/unity.py map3-integration`。集成可重复运行：整张后室等比放大 `Map3Integration.MapScale` = 1.2（FBX 是真实尺寸，隔间门洞净高 1.86 m 挡住了 2.05 m 高的玩家胶囊体，天花板 2.6 m 偏低；放大后门洞约 2.23 m、天花板约 3.1 m）；隔间里的地面装饰 `StallProps_*` 不带碰撞（曾堵在门口）；天花板换成双面材质 `Assets/Art/Map3/CeilingTileTwoSided.mat`（原面片单面朝上，从下方看不见）；出生点标记改为直立、朝 +X（循环前进方向），贴地 0.1 m（玩家原点在脚底）；场景里的玩家相机保存为开启；每段的地板支撑碰撞体只保留一份；镜子在玻璃面上加一块朝向房间的反射面片（`Map3 Reflection Surface`，原玻璃的轴是 Blender 的、原点在房间中心，反射从未生效）；马桶 `Anchor` 放在马桶前沿朝门一侧（碗口估计和水箱顶冲水按钮都以它为“前”）；卷纸的碰撞体按模型大小设置（原为 1 m 见方的隐形方块）。`map3-screenshots` 借用玩家相机截图后会还原机位并不再保存场景（之前会把相机存成关闭）。两段可走区通过 `Map/Portal` 循环连接，缓冲段只保留静态外观；本版本不做缓冲段真实状态同步、不加入恐怖元素，也不做小便池。

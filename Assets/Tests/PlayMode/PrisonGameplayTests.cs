@@ -11,6 +11,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace NatureCalls.Tests
 {
@@ -40,7 +42,10 @@ namespace NatureCalls.Tests
         {
             Match.End();
             SceneManager.CreateScene("Prison gameplay cleanup");
-            yield return SceneManager.UnloadSceneAsync(SceneManager.GetSceneByPath(PathName));
+            var scene = SceneManager.GetSceneByPath(PathName);
+            if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
+            else if (SceneManager.GetSceneByPath(Match.DressingRoomScenePath).isLoaded)
+                yield return SceneManager.UnloadSceneAsync(Match.DressingRoomScenePath);
         }
         void Place(float x,float z,Vector3 direction)
         {
@@ -153,6 +158,99 @@ namespace NatureCalls.Tests
             map.Advance(10);
             Assert.AreEqual(20,map.State.Alert);
         }
+        [UnityTest] public IEnumerator HoldQReturnsToDressingRoom()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+
+            try
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard,new KeyboardState(Key.Q));
+                keyboard.MakeCurrent();
+                Assert.IsTrue(Input.InputReader.ExitHeld);
+                var deadline = Time.realtimeSinceStartup + 6;
+                while (!SceneManager.GetSceneByPath(Match.DressingRoomScenePath).isLoaded &&
+                    Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.IsTrue(SceneManager.GetSceneByPath(Match.DressingRoomScenePath).isLoaded);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                settings.updateMode = mode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+            }
+        }
+
+        [UnityTest] public IEnumerator Controls()
+        {
+            var exit = Object.FindObjectsByType<UI.MatchExit>(FindObjectsSortMode.None).Single();
+            exit.Hold(true,.5f);
+            Assert.AreEqual(.5f,exit.HoldProgress);
+            exit.Hold(false,0);
+            Assert.AreEqual(0,exit.HoldProgress);
+            Assert.AreEqual(1.2f,map.Config.WalkSpeedScale);
+            var input = player.GetComponent<Input.PlayerInput>();
+            var appearance = player.GetComponent<PlayerAppearance>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            void Mouse(Vector2 delta, bool left, bool right)
+            {
+                InputSystem.Update();
+                var state = new MouseState { delta = delta };
+                if (left) state = state.WithButton(MouseButton.Left);
+                if (right) state = state.WithButton(MouseButton.Right);
+                InputState.Change(mouse, state);
+                mouse.MakeCurrent();
+            }
+            try
+            {
+                input.CaptureMouse = false;
+                input.enabled = true;
+                Mouse(Vector2.zero,true,false); yield return null;
+                Assert.IsTrue(input.TryGetHand(true,out _,out _,out _),"left");
+                Mouse(Vector2.zero,false,false); yield return null;
+                Mouse(Vector2.zero,false,true); yield return null;
+                Assert.IsTrue(input.TryGetHand(false,out _,out _,out _),"right");
+                Mouse(Vector2.zero,false,false); yield return null;
+                Place(3.6f,4.9f,Vector3.forward);
+                player.LookAt(cell.Toilet.TargetCenter);
+                yield return null;
+                Assert.IsTrue(input.TryToilet(),"sit");
+                yield return new WaitForSeconds(.9f);
+                Transit.Ready(player);
+                Assert.IsFalse(input.TryToilet(),"clothing");
+                Mouse(Vector2.zero,true,true); yield return null;
+                Mouse(new Vector2(0,-90),true,true); yield return null;
+                Assert.IsTrue(appearance.PantsLowered,"pull");
+                Mouse(Vector2.zero,false,false); yield return new WaitForSeconds(.8f);
+                Assert.AreEqual(1,appearance.PantsAmount);
+                Assert.IsTrue(input.TryToilet(),"release");
+                Assert.IsTrue(input.IsToileting);
+            }
+            finally
+            {
+                input.enabled = false;
+                InputSystem.RemoveDevice(mouse);
+                settings.updateMode = mode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+            }
+        }
+
         [UnityTest] public IEnumerator FullToilet()
         {
             Place(3.6f,4.9f,Vector3.forward);

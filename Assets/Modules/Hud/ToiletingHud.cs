@@ -92,8 +92,7 @@ namespace NatureCalls.UI
 
         private static string Prompt(PlayerInput.Stage phase) => phase switch
         {
-            PlayerInput.Stage.Squatting => "已半蹲，注意瞄准！\n鼠标往下看两腿之间 · WASD 挪动　再按 C 开拉　Esc 站起",
-            PlayerInput.Stage.Aiming => "看着两腿之间，再按 C 开拉　Esc 站起",
+            PlayerInput.Stage.Squatting or PlayerInput.Stage.Aiming => "再按 C 开拉　Esc 站起",
             PlayerInput.Stage.Cleaning => "清理中：按住 F",
             _ => ""
         };

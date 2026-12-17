@@ -61,6 +61,44 @@ namespace NatureCalls.UI
         readonly Image[] mopPips = new Image[8];
         GameObject banner, mopRow, card;
         float shownAlert;
+        Text controls, leftHand, rightHand;
+
+        void LateUpdate()
+        {
+            var world = Hud.World;
+            var player = world && world.Camera ? world.Camera.Target : null;
+            var input = player ? player.GetComponent<Input.PlayerInput>() : null;
+            bool active = input && !Model.Out && Model.Result == Escape.Playing && !Model.Cart;
+            controls.enabled = active;
+            leftHand.enabled = rightHand.enabled = false;
+            if (!active) return;
+
+            var outfit = player.GetComponent<PlayerAppearance>();
+            var prompt = input.ToiletPrompt;
+            if (prompt.Length == 0 && outfit.PantsLowered)
+                prompt = outfit.PantsAmount < .95f ? "脱裤中…" : "已脱裤 · 便意达标按 C 排便 · 双键上拉提裤";
+            if (prompt.Length == 0)
+                prompt = "左键 / 右键控制左右手 · 双键下拉脱裤 · 靠近马桶按 C 入座";
+            controls.text = prompt;
+            ShowHand(leftHand, input, true);
+            ShowHand(rightHand, input, false);
+        }
+
+        void ShowHand(Text label, Input.PlayerInput input, bool left)
+        {
+            if (!input.TryGetHand(left,out var point,out var ready,out var gripping)) return;
+            var screen = Hud.World.Camera.Output.WorldToScreenPoint(point);
+            if (screen.z <= 0) return;
+            var root = (RectTransform)transform;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(root,screen,null,out var pos)) return;
+            string prompt = input.HandPrompt(left);
+            label.text = (left ? "左手" : "右手") + (prompt.Length > 0 ? " · " + prompt : gripping ? " · 抓握" : "");
+            label.color = ready ? Crosshair.Ready : Paper;
+            label.rectTransform.anchoredPosition = new Vector2(
+                Mathf.Clamp(pos.x,-root.rect.width*.5f+175,root.rect.width*.5f-175),
+                Mathf.Clamp(pos.y+40,150-root.rect.height*.5f,root.rect.height*.5f-70));
+            label.enabled = true;
+        }
 
         void Update()
         {
@@ -191,6 +229,11 @@ namespace NatureCalls.UI
             mopRow = mop.gameObject;
 
             // Context controls, bottom centre.
+            var middle = new Vector2(.5f,.5f);
+            var bottom = new Vector2(.5f,0);
+            controls = Label(Rect("Controls",root,bottom,bottom,new Vector2(0,87),new Vector2(820,40)),23,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
+            leftHand = Label(Rect("Left hand",root,middle,middle,Vector2.zero,new Vector2(330,42)),22,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
+            rightHand = Label(Rect("Right hand",root,middle,middle,Vector2.zero,new Vector2(330,42)),22,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
             var hint = Rect("Hint",root,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,26),new Vector2(680,56));
             skin.Frame(Fill(hint,Ink));
             hintLabel = Label(Rect("Text",hint,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(650,40)),22,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);

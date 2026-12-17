@@ -159,7 +159,7 @@ namespace NatureCalls.Tests
             Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Squatting));
             player.SetPitch(55); input.RefreshAimPhase();
             Assert.That(toilet.Occupant, Is.SameAs(player));
-            input.TickAim(.1f, Vector2.zero); input.TryToilet();
+            input.TickLanding(.1f); input.TryToilet();
             Assert.That(toilet.IsOccupied, Is.False);
             Assert.That(input.Unwiped, Is.True);
             Assert.That(input.TryAction(), Is.True, "F wipes with the held paper roll in the unified interaction flow.");

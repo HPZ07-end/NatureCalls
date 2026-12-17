@@ -299,8 +299,8 @@ Actions 的 `repository` 在 Linux/macOS/Windows 运行仓库检查与 Python �
 
 ## 如厕对准与清洁回归（2026-11-13）
 
-ToiletingTests 在 Playground 验证对位、三档结算、卷纸、未擦拭、拖把及 Host 共享设施。精度测试使用 TickAim，真实计时另测。
+ToiletingTests 在 Playground 验证平视及低头转身时均自动入桶、卷纸、未擦拭、拖把及 Host 共享设施。TickLanding 只跟踪目的地与经过时间。PrisonGameplayTests.Controls 验证双手、坐下、脱裤与排便，HoldQReturnsToDressingRoom 验证 Q 退出。
 
 multiplayer.py 与 server.py 仅验证本机 UDP，多设备、Relay 和真人操作需另测。
 
-简易流程覆盖阈值前拒绝、C 蹲下、低头瞄准、第二次 C 确认，以及对准冲水按钮按 E。完整流程另测脱裤、坐稳及 V 无效。
+简易流程覆盖阈值前拒绝、C 蹲下、无需瞄准、第二次 C 确认，以及对准冲水按钮按 E。完整流程另测脱裤、坐稳及 V 无效。

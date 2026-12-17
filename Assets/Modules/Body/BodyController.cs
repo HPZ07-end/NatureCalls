@@ -112,7 +112,7 @@ namespace NatureCalls.Input
                         owner.Shuffle(new Vector2(Vector3.Dot(displacement, owner.movement.transform.right),
                             Vector3.Dot(displacement, owner.movement.transform.forward)), 1);
                     if (Map.MapRules.Current.Full) owner.TickFullToileting(Time.deltaTime);
-                    else owner.TickAim(Time.deltaTime, Vector2.zero);
+                    else owner.TickLanding(Time.deltaTime);
                 }
                 else owner.movement.MoveStep(displacement, Time.deltaTime);
                 owner.gait.PlayStepSound(owner.controls.GaitSample);

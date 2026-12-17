@@ -43,7 +43,7 @@ namespace NatureCalls.Input
         /// <summary>WASD moves the player except while aiming (squat look-down); squatting still shuffles.</summary>
         public bool AcceptsWalking => Phase != Stage.Aiming;
         /// <summary>Whether a stool leaving the buttocks right now drops into the bowl.</summary>
-        public bool ButtOverBowl => toilet != null && Vector3.Distance(Vector3.ProjectOnPlane(ButtLanding() + new Vector3(correction.x, 0, correction.y), Vector3.up), Vector3.ProjectOnPlane(TargetCenter, Vector3.up)) <= TargetRadius;
+        public bool ButtOverBowl => toilet != null;
         /// <summary>The toilet being used (seat, or the bowl aimed at while peeing), or null.</summary>
         public Toilet CurrentToilet => toilet;
         public bool IsToileting => Phase == Stage.Squatting || Phase == Stage.Aiming;
@@ -69,9 +69,6 @@ namespace NatureCalls.Input
         public float CleaningProgress => Phase == Stage.Cleaning ? Mathf.Clamp01(cleanElapsed / (cleaning?.CleaningSeconds ?? NeedsRules.CleaningSeconds)) : 0;
         private Toilet toilet;
         private Accuracy accuracy;
-        private Vector2 correction;
-        private Vector2 noiseSeed;
-        private Vector3 initialLanding;
         private float requested = -1, cleanElapsed, nextCleanReport;
         private IHoldInteractable heldInteract;
         public float SpaceRepairProgress => MapRules.Current.Space && Focus is SpaceWallRepair target
@@ -223,7 +220,7 @@ namespace NatureCalls.Input
             {
                 // The landing follows the body during the release.
                 if (accept) Shuffle(keys, Time.deltaTime);
-                TickAim(Time.deltaTime, Vector2.zero);
+                TickLanding(Time.deltaTime);
             }
             if (Phase == Stage.Cleaning) ContinueCleaning(accept && intent.HoldUse, Time.deltaTime);
             // While toileting the body is placed by Shuffle (it may straddle the toilet); a zero Move would still let

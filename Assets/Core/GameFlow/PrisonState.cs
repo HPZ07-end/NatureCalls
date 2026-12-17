@@ -17,6 +17,7 @@ namespace NatureCalls.Core
     [Serializable]
     public sealed class PrisonSettings
     {
+        public float WalkSpeedScale = 1.2f;
         public int Duration = 480, Interval = 70, Grace = 10, Limit = 100;
         public int Absent = 20, CellMess = 5, Poster = 25, Backflow = 10, PublicMess = 3;
         public int Wall = 40, Main = 30, RubbleEvery = 5, Dirty = 8;

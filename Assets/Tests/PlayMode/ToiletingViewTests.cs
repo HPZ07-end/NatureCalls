@@ -87,7 +87,7 @@ namespace NatureCalls.Tests
         {
             Sit();
             ToiletingFx.ButtSplashChance = 1;
-            var delta = input.TargetCenter - input.CurrentLanding; input.TickAim(.01f, new Vector2(delta.x, delta.z));
+            input.TickLanding(.01f);
             var fx = player.GetComponent<ToiletingFx>();
             bool? inBowl = null, butt = null; fx.Dropped += (bowl, splash) => { inBowl = bowl; butt = splash; };
             fx.BeginDrop();

@@ -135,8 +135,8 @@ namespace NatureCalls.Network
             Toilet toilet = activeMode == Use.Seat ? host.toilets[activeIndex] : null;
             if (toilet != null && (!toilet.IsOccupied || toilet.Occupant != movement || !toilet.Contains(movement))) return;
             if (Map.MapRules.Current.Full && toilet != null)
-                Input.PlayerInput.ApplyResult(movement, toilet, Input.PlayerInput.BowelAccuracy(movement, toilet), position, buttSplash);
-            else Input.PlayerInput.ApplyResult(movement, toilet, accuracy, position, activeIndex);
+                Input.PlayerInput.ApplyResult(movement, toilet, 1f, position, buttSplash);
+            else Input.PlayerInput.ApplyResult(movement, toilet, toilet ? 1f : 0f, position, activeIndex);
             ClearUse();
         }
         private void ClearUse()

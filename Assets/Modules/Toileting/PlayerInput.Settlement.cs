@@ -29,24 +29,17 @@ namespace NatureCalls.Input
             posture.Set(PostureState.Squatting);
             needs.Toileting = true;
             accuracy = new Accuracy(9999f);
-            initialLanding = ButtLanding();
             shuffleOrigin = movement.transform.position;
-            CurrentLanding = initialLanding; correction = Vector2.zero;
-            noiseSeed = new Vector2(Random.Range(0f, 100f), Random.Range(0f, 100f));
+            CurrentLanding = toilet ? toilet.TargetCenter : ButtLanding();
             needs.Aiming = false;
             return true;
         }
-        public void TickAim(float seconds, Vector2 adjustment)
+        // Reserving a fixture fixes the destination. Looking around only changes the camera.
+        public void TickLanding(float seconds)
         {
             if (!IsToileting) return;
-            correction += adjustment;
-            float t = accuracy.Elapsed * 2;
-            var appearance = GetComponent<PlayerAppearance>();
-            var profile = CharacterProfile.For(appearance != null ? appearance.BodyType : LocalProfile.BodyType);
-            var drift = new Vector2(Mathf.PerlinNoise(noiseSeed.x, t) * 2 - 1, Mathf.PerlinNoise(noiseSeed.y, t) * 2 - 1) * NeedsRules.DriftAmplitude(needs != null ? needs.Urgency : 0) * (1f + (needs != null ? needs.AimJitterIntensity : 0)) * (GetComponent<ToiletGaze>()?.DriftScale ?? 1f) / Mathf.Max(.01f, profile.AimSteadiness);
-            var offset = correction + drift;
-            CurrentLanding = ButtLanding() + new Vector3(offset.x, 0, offset.y);
-            accuracy.Sample(seconds, Vector3.Distance(CurrentLanding, TargetCenter) <= TargetRadius);
+            CurrentLanding = toilet ? toilet.TargetCenter : ButtLanding();
+            accuracy.Sample(seconds, toilet != null);
             if (accuracy.Complete && !Releasing && !Map.MapRules.Current.Full) FinishToileting();
         }
         /// <summary>The latest squat release: where the stool left and whether it went into the bowl (for the falling-stool view).</summary>
@@ -70,7 +63,7 @@ namespace NatureCalls.Input
             releaseRemaining -= seconds;
             if (releaseRemaining <= 0)
             {
-                // Settled where the buttocks ended up (WASD may have moved them during the release).
+                // Outside the stall the player can move during the release.
                 releaseRemaining = -1; accuracy = Accuracy.Fixed(ReleaseAccuracy());
                 LastDropPoint = CurrentLanding; LastDropInBowl = toilet != null && accuracy.Value >= NeedsRules.PerfectAccuracy;
                 FinishToileting();
@@ -138,18 +131,10 @@ namespace NatureCalls.Input
             return Physics.Raycast(point + Vector3.up * .5f, Vector3.down, out var hit, 3f, mask, QueryTriggerInteraction.Ignore)
                 ? hit.point : new Vector3(point.x, movement.transform.position.y, point.z);
         }
-        /// <summary>Squat result at the moment of release: in the opening, on the rim, or past the bowl.</summary>
-        private float ReleaseAccuracy()
-        {
-            if (toilet == null) return 0f;
-            // Judged where the buttocks are (aim jitter only wobbles the view): aimed means in.
-            var aimed = ButtLanding() + new Vector3(correction.x, 0, correction.y); // deliberate shifts count, the jitter does not
-            float distance = Vector3.Distance(Vector3.ProjectOnPlane(aimed, Vector3.up), Vector3.ProjectOnPlane(TargetCenter, Vector3.up));
-            return distance <= TargetRadius ? 1f : distance <= TargetRadius * 1.6f ? (NeedsRules.PerfectAccuracy + NeedsRules.FloorAccuracy) / 2f : 0f;
-        }
+        private float ReleaseAccuracy() => toilet ? 1f : 0f;
         private void FinishToileting()
         {
-            // Messes land where the aim went (the floor under it), not at the player's feet.
+            // Use the ground below the last landing for outside releases and backflow.
             var position = FloorUnder(CurrentLanding);
             if (!dropAnnounced) { if (accuracy != null && accuracy.Duration > 1000f) accuracy = Accuracy.Fixed(ReleaseAccuracy()); AnnounceDrop(); }
             dropAnnounced = false; releaseRemaining = -1;

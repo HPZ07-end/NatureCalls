@@ -62,14 +62,6 @@ namespace NatureCalls.Input
             }
         }
 
-        // Shared by the local input and server: no hand target and no teleport onto the seat.
-        public static float BowelAccuracy(Movement player, Toilet target)
-        {
-            if(target.Seated && target.Occupant==player)return 1;
-            float distance = Vector3.ProjectOnPlane(player.transform.position - player.transform.forward * NeedsRules.ButtOffset - target.TargetCenter, Vector3.up).magnitude;
-            return distance <= target.TargetRadius ? 1 : distance <= target.TargetRadius * 1.6f ? (NeedsRules.PerfectAccuracy + NeedsRules.FloorAccuracy) / 2f : 0;
-        }
-
         public static bool CanBeginToileting(Movement player, Toilet target)
         {
             if (!Map.MapRules.Current.Full || NatureCalls.Map.Match.Frozen || player == null || target == null ||
@@ -147,8 +139,7 @@ namespace NatureCalls.Input
             dropAnnounced = false;
             accuracy = new Accuracy(BowelSeconds);
             shuffleOrigin = movement.transform.position;
-            correction = Vector2.zero;
-            CurrentLanding = ButtLanding();
+            CurrentLanding = target.TargetCenter;
             needs.Toileting = true;
             HoldingBowel = false;
             ReleaseDuration = releaseRemaining = BowelSeconds;
@@ -159,7 +150,7 @@ namespace NatureCalls.Input
         private void TickFullToileting(float seconds)
         {
             if (!IsToileting) return;
-            TickAim(seconds, Vector2.zero);
+            TickLanding(seconds);
             releaseRemaining = Mathf.Max(0, BowelSeconds - accuracy.Elapsed);
             if (!accuracy.Complete) return;
             float result = ReleaseAccuracy();

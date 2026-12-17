@@ -140,33 +140,39 @@ namespace NatureCalls.Tests
             Assert.That(player.transform.position, Is.EqualTo(alignedPosition), "No anchor snap.");
             return toilet;
         }
-        private void Score(float insideSeconds, float duration)
+        private void Release()
         {
-            var delta = input.TargetCenter - input.CurrentLanding;
-            // Squat: the result is decided where the stool lands at release — opening, rim, or past the bowl.
-            var aim = new Vector2(delta.x, delta.z);
-            input.TickAim(.01f, insideSeconds >= duration ? aim : insideSeconds > 0 ? aim + new Vector2(input.TargetRadius * 1.3f, 0) : new Vector2(5, 5));
-            if (input.Phase == PlayerInput.Stage.Aiming || input.Phase == PlayerInput.Stage.Squatting) input.TryToilet();
+            input.TickLanding(.01f);
+            Assert.That(input.TryToilet(), Is.True);
         }
-        [TestCase(5f, MessKind.None)] [TestCase(2f, MessKind.DirtyToilet)] [TestCase(0f, MessKind.Dropping)]
-        public void AlignHoldAndSettleThreeAccuracyBands(float inside, MessKind expected)
+
+        [TestCase(0f)] [TestCase(55f)]
+        public void ReservedBowlReceivesStoolRegardlessOfView(float pitch)
         {
-            var toilet = Align(); var before = player.transform.position;
-            Score(inside, 5);
+            var toilet = Align();
+            player.SetPitch(pitch);
+            input.RefreshAimPhase();
+            player.transform.Rotate(Vector3.up,90);
+            Release();
             Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.None));
             Assert.That(player.GetComponent<Posture>().IsSquatting, Is.False);
-            Assert.That(player.transform.position, Is.EqualTo(before)); Assert.That(toilet.IsOccupied, Is.False);
-            Assert.That(needs.Urgency, Is.Zero); Assert.That(input.Unwiped, Is.True);
-            if (expected == MessKind.None) Assert.That(world.Messes.Where(m => m != null), Is.Empty);
-            else Assert.That(world.Messes.Where(m => m != null).Select(m => m.Kind), Is.EquivalentTo(new[] { expected }));
-            if (expected == MessKind.DirtyToilet)
-            {
-                Transit.Reserve(player);
-                float previous = needs.Disgust;
-                PlayerInput.ApplyResult(player, toilet, 1, before, PlayerInput.ToiletIndex(toilet));
-                Assert.That(needs.Disgust - previous, Is.EqualTo(NeedsRules.DirtyToiletDisgust));
-            }
+            Assert.That(toilet.IsOccupied, Is.False);
+            Assert.That(needs.Urgency, Is.Zero);
+            Assert.That(input.Unwiped, Is.True);
+            Assert.That(world.Messes.Where(m => m != null), Is.Empty);
+            Assert.That(toilet.BowlStools, Is.EqualTo(1));
+            Assert.That(input.LastDropPoint, Is.EqualTo(toilet.TargetCenter));
         }
+
+        [Test] public void ExistingDirtyToiletStillAddsDisgust()
+        {
+            var toilet = Align();
+            world.AddMess(MessKind.DirtyToilet,toilet.TargetCenter,PlayerInput.ToiletIndex(toilet));
+            float previous = needs.Disgust;
+            Release();
+            Assert.That(needs.Disgust - previous, Is.EqualTo(NeedsRules.DirtyToiletDisgust));
+        }
+
         [UnityTest] public IEnumerator ToiletingHudShowsPromptTargetAndUnwipedWarning()
         {
             var hud = Object.FindFirstObjectByType<UI.ToiletingHud>();
@@ -181,7 +187,7 @@ namespace NatureCalls.Tests
             Assert.That(Find("AccuracyLabel").activeSelf, Is.False, "Defecation is blind: no live accuracy (GLOSSARY 统一如厕过程).");
             Assert.That(Find("TargetOverlay").activeSelf, Is.False, "No target circle while holding; only the timed look-down marker.");
             Assert.That(Find("LandingMarker").activeSelf, Is.False);
-            Score(5, 5);
+            Release();
             yield return null;
             Assert.That(Find("PhaseLabel").GetComponent<UnityEngine.UI.Text>().text, Does.Not.Contain("用力中"), "The toileting prompt hides when the toileting ends.");
             Assert.That(Find("PhaseLabel").GetComponent<UnityEngine.UI.Text>().text, Does.Contain("F  用手擦拭"), "Unwiped without paper, the F wipe prompt is offered.");
@@ -197,7 +203,7 @@ namespace NatureCalls.Tests
         }
         [Test] public void UnwipedCanPickupThenWipeThreeTimesAndConsumeRoll()
         {
-            var toilet = Align(); Score(5, 5);
+            var toilet = Align(); Release();
             var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None)
                 .First(roll => roll.gameObject.scene == world.gameObject.scene && roll.RemainingUses == NeedsRules.PaperRollUnits);
             Assert.That(paper.RemainingUses, Is.EqualTo(6));
@@ -217,7 +223,7 @@ namespace NatureCalls.Tests
         }
         [UnityTest] public IEnumerator UnwipedDoorAndWalkingOutChargeOnceEach()
         {
-            var toilet = Align(); Score(5, 5); var stall = toilet.GetComponentInParent<StallDoor>();
+            var toilet = Align(); Release(); var stall = toilet.GetComponentInParent<StallDoor>();
             // Stand far enough inside to look at the door panel (pitch is clamped, so not from right at the hinge).
             Place(stall.DoorColliderPivot.position + stall.transform.forward * .6f, stall.transform.forward);
             TestAim.AimAt(player, stall); Assert.That(input.TryInteract(), Is.True, "E operates the door.");
@@ -248,7 +254,7 @@ namespace NatureCalls.Tests
 
         [Test] public void PaperShortageKeepsUnwipedState()
         {
-            var toilet = Align(); Score(5, 5);
+            var toilet = Align(); Release();
             var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).First();
             paper.ApplyUses(2); needs.SetPaperRequired(3);
             paper.transform.position = player.transform.position + player.transform.forward * .7f + Vector3.up * .6f; Physics.SyncTransforms();

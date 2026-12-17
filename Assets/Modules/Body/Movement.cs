@@ -132,7 +132,9 @@ namespace NatureCalls.Player
             if (deltaTime <= 0) return;
             var local = transform.InverseTransformDirection(displacement) / deltaTime;
             var velocity = new Vector2(local.x, local.z);
-            Move(velocity.normalized, deltaTime, velocity.magnitude);
+            var rules = Map.MapRules.Current;
+            float scale = rules.Prison && !posture.IsCrawling ? rules.PrisonSettings.WalkSpeedScale : 1f;
+            Move(velocity.normalized, deltaTime, velocity.magnitude * scale);
         }
 
         private void Move(Vector2 direction, float deltaTime, float speedOverride)
