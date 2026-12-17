@@ -107,13 +107,6 @@ namespace NatureCalls.Tasks
             return Vector3.Distance(origin, point) <= InteractionDistance;
         }
 
-        private static string ToolLabel(string tool)
-        {
-            if (string.IsNullOrEmpty(tool) || tool == "hand") return "空手";
-            if (tool == "*") return "手持物品";
-            return tool;
-        }
-
         private static bool ToolMatches(TaskRule rule, Item held)
         {
             var required = string.IsNullOrEmpty(rule.RequiredToolId) ? "hand" : rule.RequiredToolId;
@@ -122,18 +115,8 @@ namespace NatureCalls.Tasks
             return held is PalaceTaskTool tool && !tool.Installed && tool.ToolId == required;
         }
 
-        public override string Prompt(InteractionContext context)
-        {
-            var held = Item.FindCarriedBy(context.Player);
-            foreach (var rule in Rules)
-            {
-                if (rule == null || !ToolMatches(rule, held)) continue;
-                return "E  " + rule.Prompt;
-            }
-            if (Rules != null && Rules.Length > 0 && Rules[0] != null)
-                return "E  " + DisplayName + "（需要 " + ToolLabel(Rules[0].RequiredToolId) + "）";
-            return "E  " + DisplayName;
-        }
+        // Hand-only interaction: the task object is targeted by the left/right hand ray, never by an E option.
+        public override string Prompt(InteractionContext context) => "";
 
         public override bool Perform(InteractionContext context)
         {
