@@ -16,6 +16,14 @@ namespace NatureCalls.Editor
 {
     public static class Playground
     {
+        public static void ConfigurePlayerWindow()
+        {
+            PlayerSettings.defaultScreenWidth = 1100;
+            PlayerSettings.defaultScreenHeight = 760;
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.resizableWindow = true;
+        }
+
         public const string ScenePath = "Assets/Scenes/Playground.unity";
         private static Material floor, wall, ceramic, water, brown, stain;
 
@@ -49,9 +57,7 @@ namespace NatureCalls.Editor
             settings.FindProperty("activeInputHandler").intValue = 2;
             settings.ApplyModifiedPropertiesWithoutUndo();
             PlayerSettings.runInBackground = true;
-            PlayerSettings.defaultScreenWidth = 1100;
-            PlayerSettings.defaultScreenHeight = 760;
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            ConfigurePlayerWindow();
             floor = Material("Floor", new Color(.25f, .34f, .36f));
             wall = Material("Wall", new Color(.68f, .77f, .72f));
             ceramic = Material("Ceramic", new Color(.76f, .8f, .75f));

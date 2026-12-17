@@ -185,6 +185,23 @@ class AutoDeployTests(unittest.TestCase):
 
 
 class PruneBuildsTests(unittest.TestCase):
+    def test_client_keeps_verified_stamp_and_unrelated_directories(self):
+        for platform, player in (("Windows", "NatureCalls.exe"), ("macOS", "NatureCalls.app")):
+            with self.subTest(platform=platform), tempfile.TemporaryDirectory() as directory:
+                root = Path(directory).resolve()
+                base = root / "Builds" / platform
+                current = base / "20261216T010000Z-aaaaaa" / player
+                old = base / "20261217T010000Z-bbbbbb" / player
+                custom = base / "manual" / player
+                for path in (current, old, custom):
+                    path.parent.mkdir(parents=True)
+                    path.touch()
+                with patch.object(unity, "ROOT", root):
+                    self.assertEqual(unity.prune_client_builds(current), [old.parent])
+                self.assertTrue(current.exists())
+                self.assertTrue(custom.exists())
+                self.assertFalse(old.parent.exists())
+
     def test_keeps_the_newest_three_by_stamp(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

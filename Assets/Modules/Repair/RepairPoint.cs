@@ -154,6 +154,7 @@ namespace NatureCalls.Facility
             if (CompletionVisual != null && CompletionCount > shownCompletions) CompletionVisual.SetActive(true);
             shownCompletions = CompletionCount;
             // A shared function stays unavailable until every point affecting it is normal.
+            if (FunctionTargets.Length == 0 && (Plumbing != null || (AffectedToilet == null && AffectedSink == null))) return;
             var peers = transform.root.GetComponentsInChildren<RepairPoint>(true);
             if (AffectedToilet != null && Plumbing == null) AffectedToilet.IsBroken = peers.Any(p => p.State != RepairState.Normal && p.AffectedToilet == AffectedToilet);
             if (AffectedSink != null && Plumbing == null) AffectedSink.IsBroken = peers.Any(p => p.State != RepairState.Normal && p.AffectedSink == AffectedSink);

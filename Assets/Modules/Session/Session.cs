@@ -352,15 +352,16 @@ namespace NatureCalls.Network
             try
             {
                 if (!host && string.IsNullOrWhiteSpace(code)) throw new ArgumentException("Enter a Session join code.");
-                Status = "Connecting to Unity Services...";
+                Status = "正在连接 Unity 联机服务…";
                 await Authenticate();
                 if (destroyed) return;
                 if (!LobbyMode) World.StopPractice();
                 bool webSockets = RelayWebSockets;
+                Status = host ? "正在创建 Relay 房间…" : "正在加入 Relay 房间…";
                 var failure = await TryConnectRelayAsync(host, code, webSockets);
                 if (failure != null && !webSockets && !destroyed)
                 {
-                    Status = "Retrying Relay over WebSockets...";
+                    Status = "正在通过 WebSocket 重试连接…";
                     failure = await TryConnectRelayAsync(host, code, true);
                     if (failure == null) RelayWebSockets = true;
                 }

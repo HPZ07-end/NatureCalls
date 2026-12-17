@@ -313,9 +313,13 @@ namespace NatureCalls.Input
             else if (hand.Target == null && hand.CleanTarget == null && !hand.PourPoint.HasValue && hand.Rail == null && hand.Grip == null)
             {
                 // Released hands accelerate downward, then settle beside the body with their existing grip.
-                float seconds = Mathf.Min(Time.deltaTime, .05f);
+                // Integrate the whole frame, including time at terminal speed on slow frames.
+                float seconds = Time.deltaTime;
+                float accelerating = Mathf.Min(seconds, (2.4f - hand.FallSpeed) / 9.8f);
+                float distance = (hand.FallSpeed + 4.9f * accelerating) * accelerating +
+                    2.4f * (seconds - accelerating);
                 hand.FallSpeed = Mathf.Min(2.4f, hand.FallSpeed + 9.8f * seconds);
-                hand.Offset.y = Mathf.MoveTowards(hand.Offset.y, hand.Rest.y, hand.FallSpeed * seconds);
+                hand.Offset.y = Mathf.MoveTowards(hand.Offset.y, hand.Rest.y, distance);
                 if (hand.Offset.y == hand.Rest.y) hand.FallSpeed = 0;
                 hand.Offset.x = Mathf.MoveTowards(hand.Offset.x, hand.Rest.x, seconds * 1.6f);
                 hand.Offset.z = Mathf.MoveTowards(hand.Offset.z, hand.Rest.z, seconds * 1.6f);

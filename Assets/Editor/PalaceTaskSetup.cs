@@ -68,6 +68,7 @@ namespace NatureCalls.Editor
                     var collider = go.GetComponent<Collider>();
                     if (collider != null) collider.isTrigger = true;
                     var taskObject = go.AddComponent<PalaceTaskObject>();
+                    PropSupportReview.SupportStation(taskObject, spec.Position.y);
                     taskObject.ObjectId = objectSpec.ObjectId;
                     taskObject.DisplayName = objectSpec.DisplayName;
                     taskObject.OwnerTaskIds = new[] { spec.TaskId };
@@ -108,6 +109,7 @@ namespace NatureCalls.Editor
                     tool.OwnerTaskIds = new[] { spec.TaskId };
                     tool.FloorY = spec.Position.y;
                     tool.InteractionDistance = 2.1f;
+                    PropSupportReview.Ground(go.transform, tool.FloorY);
                     tool.HomePosition = go.transform.position;
                     tool.HomeRotation = go.transform.rotation;
                     tool.HasHome = true;

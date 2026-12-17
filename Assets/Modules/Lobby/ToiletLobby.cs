@@ -83,6 +83,12 @@ namespace NatureCalls.UI
         {
             if (Focused || Transitioning || World.OfflinePlayer == null || mode < 0 || mode >= Water.Length) return;
             Mode = mode; JoinPage = false; Focused = true;
+            foreach (var panel in new[] { View.LobbyPanel, View.MapPanel })
+            {
+                if (panel.TryGetComponent<Image>(out var bg)) bg.enabled = false;
+                foreach (var button in panel.GetComponentsInChildren<Button>(true))
+                    if (button.image != null) button.image.color = Color.clear;
+            }
             originalPosition = Camera.transform.position; originalRotation = Camera.transform.rotation; originalFov = Camera.fieldOfView;
             World.OfflinePlayer.SetControl(false); NatureCalls.Input.PlayerInput.Unlock();
             World.Camera.Brain.enabled = false;
@@ -119,10 +125,96 @@ namespace NatureCalls.UI
         }
         public void CloseView()
         {
-            if (Departing) return;
-            if (!Focused) { World.OfflinePlayer.SetControl(true); World.Camera.Brain.enabled = true; return; }
+            if (Departing || !Focused) return;
+            if (LobbyRoom.Current != null || World.OfflinePlayer == null)
+            {
+                ShowCompartment();
+                return;
+            }
             StopAllCoroutines();
             World.OfflinePlayer.SetControl(false); StartCoroutine(Blend(false));
+        }
+        // A network avatar owns the camera in the shared hall. The water canvases must
+        // follow the player back to the screen instead of staying at the offline toilet.
+        public void ShowCompartment()
+        {
+            if (Departing) return;
+            StopAllCoroutines();
+            Inside = Focused = Transitioning = JoinPage = false;
+            SetLettering(false);
+            if (World.OfflinePlayer != null && !World.OfflinePlayer.gameObject.activeSelf)
+                World.OfflinePlayer.SetControl(true);
+            World.Camera.Brain.enabled = true;
+            Camera.fieldOfView = originalFov;
+            foreach (var panel in new[] { View.LobbyPanel, View.MapPanel })
+            {
+                var rect = (RectTransform)panel.transform;
+                rect.SetParent(View.transform, false);
+                rect.localScale = Vector3.one;
+                rect.localRotation = Quaternion.identity;
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, .5f);
+                rect.anchoredPosition3D = Vector3.zero;
+                panel.GetComponent<Canvas>().worldCamera = null;
+                if (panel.TryGetComponent<CanvasGroup>(out var group)) group.blocksRaycasts = true;
+                foreach (var effect in panel.GetComponentsInChildren<UnderwaterText>(true)) effect.enabled = false;
+            }
+            StyleScreenPanels();
+        }
+
+        public void StyleScreenPanels()
+        {
+            // Water controls use transparent graphics and tight bounds. Restore a readable
+            // backdrop, separate hit areas and screen-sized labels when leaving the bowl.
+            foreach (var panel in new[] { View.LobbyPanel, View.MapPanel })
+            {
+                var bg = panel.GetComponent<Image>() ?? panel.AddComponent<Image>();
+                bg.enabled = true;
+                bg.color = new Color(.055f, .092f, .105f, .98f);
+                ((RectTransform)panel.transform).sizeDelta = new Vector2(700, 680);
+                foreach (var button in panel.GetComponentsInChildren<Button>(true))
+                    if (button.image != null) button.image.color = new Color(.16f, .29f, .30f, .95f);
+            }
+            // Returning from the water can leave the input hidden or the join page active.
+            if (View.EntryGroup.TryGetComponent<VerticalLayoutGroup>(out var entryLayout)) entryLayout.enabled = false;
+            if (View.RoomGroup.TryGetComponent<VerticalLayoutGroup>(out var roomLayout)) roomLayout.enabled = false;
+            Centre(View.EntryGroup, 640, 620);
+            View.OfflineButton.gameObject.SetActive(true);
+            View.CreateButton.gameObject.SetActive(true);
+            View.JoinButton.gameObject.SetActive(true);
+            View.CodeInput.gameObject.SetActive(true);
+            View.CodeInput.placeholder.GetComponent<Text>().text = "房间号 / Relay 加入码 / IP:端口";
+            Item(View.OfflineButton, 0, 187, 510, 58, 29);
+            Item(View.CreateButton, 0, 116, 510, 58, 29);
+            if (View.CreateServerButton != null)
+            {
+                View.CreateServerButton.gameObject.SetActive(true);
+                Item(View.CreateServerButton, 0, 45, 510, 58, 29);
+            }
+            At((RectTransform)View.CodeInput.transform, 0, -39, 510, 58);
+            View.CodeInput.textComponent.fontSize = 26;
+            View.CodeInput.placeholder.GetComponent<Text>().fontSize = 24;
+            Item(View.JoinButton, 0, -110, 510, 58, 29);
+            Item(View.CloseButton, 0, -181, 510, 58, 27);
+            Centre(View.RoomGroup, 640, 620);
+            Label(View.LobbyPanel.transform.Find("Title").GetComponent<Text>(), 0, 275, 600, 65, 40);
+            Label(View.RoomCode, 0, 202, 610, 64, 30);
+            for (int slot = 0; slot < View.Slots.Length; slot++)
+            {
+                At((RectTransform)View.Slots[slot].transform.parent, slot % 2 == 0 ? -152 : 152,
+                    slot < 2 ? 106 : 10, 290, 90);
+                View.Slots[slot].fontSize = 28;
+            }
+            Item(View.PrimaryButton, 0, -91, 530, 68, 33);
+            Item(View.LeaveButton, 0, -175, 530, 60, 28);
+            Label(View.Status, 0, -265, 620, 98, 25);
+            View.Status.resizeTextForBestFit = true;
+            View.Status.resizeTextMinSize = 16;
+            View.Status.resizeTextMaxSize = 25;
+            View.LobbyPanel.transform.Find("Title").GetComponent<Text>().text = "联机大厅";
+            View.RoomCode.resizeTextForBestFit = true;
+            View.RoomCode.resizeTextMinSize = 14;
+            View.RoomCode.resizeTextMaxSize = 30;
+            View.CloseButton.GetComponentInChildren<Text>(true).text = "关闭";
         }
         public void PlayDeparture(System.Action completed)
         {
@@ -185,6 +277,15 @@ namespace NatureCalls.UI
         private void LateUpdate()
         {
             if (!Focused || Departing) return;
+            // Binding a newly spawned avatar re-enables Cinemachine. Keep the water page
+            // under the cursor until the player exits or the room enters the meeting.
+            if (!Transitioning && World.Camera.Brain.enabled)
+            {
+                World.Camera.Brain.enabled = false;
+                Camera.transform.SetPositionAndRotation(Water[Mode].position + Vector3.up * 1.2f +
+                    Vector3.forward * .2f, Quaternion.Euler(90, 0, 0));
+                Camera.fieldOfView = 35;
+            }
             Place(View.LobbyPanel); Place(View.MapPanel);
             UnderwaterText.ClipCenter = Water[Mode].position; UnderwaterText.ClipRadius = WaterRadius;
             if (Time.unscaledTime >= nextSubmerge) { Submerge(View.LobbyPanel); Submerge(View.MapPanel); nextSubmerge = Time.unscaledTime + .25f; }
@@ -294,7 +395,8 @@ namespace NatureCalls.UI
         private static void Submerge(GameObject panel)
         {
             foreach (var text in panel.GetComponentsInChildren<Text>(true))
-                if (!text.TryGetComponent<UnderwaterText>(out _)) text.gameObject.AddComponent<UnderwaterText>();
+                if (text.TryGetComponent<UnderwaterText>(out var effect)) effect.enabled = true;
+                else text.gameObject.AddComponent<UnderwaterText>();
         }
 
         /// <summary>World radius of the visible water in the bowl opening; text fades out before it.</summary>

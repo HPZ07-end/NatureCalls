@@ -36,6 +36,8 @@ namespace NatureCalls.Camera
         private float crouch;
         private float overview, overviewVelocity;
         private bool bodyVisible;
+        private readonly RaycastHit[] cameraHits = new RaycastHit[32];
+        private float clearFraction = 1f;
         private Renderer[] body;
         private Dictionary<GameObject, int> originalBodyLayers;
         private int outputCullingMask;
@@ -55,6 +57,7 @@ namespace NatureCalls.Camera
             localInput = target.GetComponent<Input.PlayerInput>();
             crouch = posture.IsSquatting ? 1 : 0;
             overview = overviewVelocity = 0;
+            clearFraction = 1f;
             bodyVisible = false;
             // Register both variants so switching the mirror preview preserves first-person hiding.
             var arms = target.GetComponent<PlayerAppearance>()?.Arms;
@@ -132,7 +135,25 @@ namespace NatureCalls.Camera
                 var rotation = Quaternion.Euler(pitch, Target.transform.eulerAngles.y, -(Target.GetComponent<Gait>()?.Lean ?? 0) * 4);
                 var center = Target.transform.position + Vector3.up * Mathf.Lerp(.72f, .48f, crouch);
                 var overviewPosition = center - rotation * Vector3.forward * Mathf.Lerp(2.8f, 2.3f, crouch);
-                Eye.SetPositionAndRotation(Vector3.Lerp(eye, overviewPosition, overview), rotation);
+                var desired = Vector3.Lerp(eye, overviewPosition, overview);
+                var offset = desired - eye;
+                // The overview moves the first-person rig, bypassing ThirdPersonFollow's obstacle filter.
+                // Sweep the entire pullback, even during the blend or after a sudden turn.
+                float limit = ClearFraction(eye, offset);
+                clearFraction = Mathf.Min(limit, Mathf.MoveTowards(clearFraction, 1f, 3f * Time.unscaledDeltaTime));
+                var position = eye + offset * clearFraction;
+                if (clearFraction < 1f)
+                {
+                    // Keep height where possible at a wall, and tilt down to keep the body in frame.
+                    var rise = Vector3.up * Mathf.Max(0, desired.y - position.y);
+                    var raised = position + rise * ClearFraction(position, rise);
+                    position = eye + (raised - eye) * ClearFraction(eye, raised - eye);
+                    float back = Vector3.Dot(eye - position, Target.transform.forward);
+                    float down = Mathf.Atan2(position.y - center.y, Mathf.Max(.01f, back)) * Mathf.Rad2Deg;
+                    rotation = Quaternion.Euler(Mathf.Lerp(pitch, Mathf.Min(86, down), overview),
+                        Target.transform.eulerAngles.y, -(Target.GetComponent<Gait>()?.Lean ?? 0) * 4);
+                }
+                Eye.SetPositionAndRotation(position, rotation);
             }
             else if (posture.IsSquatting && Gaze > 0) // seated on a toilet or squatting on the floor: same look-down
             {
@@ -171,6 +192,37 @@ namespace NatureCalls.Camera
                 Enabled = true, CollisionFilter = CameraCollisionLayers, CameraRadius = CameraRadius,
                 IgnoreTag = "", DampingIntoCollision = 0, DampingFromCollision = .25f
             };
+        }
+
+        private float ClearFraction(Vector3 origin, Vector3 offset)
+        {
+            float length = offset.magnitude;
+            if (length < .001f) return 1f;
+            float halfHeight = Output.nearClipPlane * Mathf.Tan(Output.fieldOfView * Mathf.Deg2Rad * .5f);
+            float radius = Mathf.Max(CameraRadius, halfHeight * Mathf.Sqrt(1 + Output.aspect * Output.aspect));
+            int count = Physics.SphereCastNonAlloc(origin, radius, offset / length, cameraHits, length,
+                CameraCollisionLayers, QueryTriggerInteraction.Ignore);
+            var hits = count == cameraHits.Length
+                ? Physics.SphereCastAll(origin, radius, offset / length, length, CameraCollisionLayers, QueryTriggerInteraction.Ignore)
+                : cameraHits;
+            if (hits != cameraHits) count = hits.Length;
+            float allowed = length;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = hits[i];
+                if (hit.collider.transform.IsChildOf(Target.transform)) continue;
+                allowed = Mathf.Min(allowed, Mathf.Max(0, hit.distance - .015f));
+            }
+            // A sweep can miss a wall already touching the starting sphere.
+            count = Physics.RaycastNonAlloc(origin, offset / length, cameraHits, allowed,
+                CameraCollisionLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var hit = cameraHits[i];
+                if (!hit.collider.transform.IsChildOf(Target.transform))
+                    allowed = Mathf.Min(allowed, Mathf.Max(0, hit.distance - radius - .015f));
+            }
+            return allowed / length;
         }
     }
 }

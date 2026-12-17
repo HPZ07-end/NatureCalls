@@ -231,6 +231,12 @@ namespace NatureCalls.Network
 
         private FacilityStateEntry GetFacilityState(ushort id, out bool found)
         {
+            // Initial publication assigns consecutive IDs in list order.
+            if (id < SharedFacilityState.Count && SharedFacilityState[id].Id == id)
+            {
+                found = true;
+                return SharedFacilityState[id];
+            }
             for (int i = 0; i < SharedFacilityState.Count; i++) if (SharedFacilityState[i].Id == id) { found = true; return SharedFacilityState[i]; }
             found = false; return new FacilityStateEntry { Id = id };
         }
@@ -239,7 +245,25 @@ namespace NatureCalls.Network
             for (int i = 0; i < SharedFacilityState.Count; i++) if (SharedFacilityState[i].Id == id) { SharedFacilityState[i] = new FacilityStateEntry { Id = id, State = state, Owner = owner }; return; }
             SharedFacilityState.Add(new FacilityStateEntry { Id = id, State = state, Owner = owner });
         }
-        private void FacilityStateChanged(NetworkListEvent<FacilityStateEntry> change) => ApplyGenericFacilityState();
+        private void FacilityStateChanged(NetworkListEvent<FacilityStateEntry> change)
+        {
+            if (IsServer) return;
+            // A Palace round can change dozens of repair points in a single packet.
+            // Replaying every fixture for each value stalls the network thread.
+            // Full snapshots still use the ordered replay below.
+            if (Map.MapRules.Current.Palace && change.Type == NetworkListEvent<FacilityStateEntry>.EventType.Value)
+            {
+                var entry = change.Value;
+                for (int i = sharedSources.Length - 1; i >= 0; i--)
+                {
+                    int index = entry.Id - sharedFirstId[i];
+                    if (index < 0 || index >= sharedSources[i].SharedEntryCount) continue;
+                    sharedSources[i].ApplyShared(index, new SharedFacilityValue(entry.State, entry.Owner));
+                    return;
+                }
+            }
+            ApplyGenericFacilityState();
+        }
         private void ApplyGenericFacilityState()
         {
             if (IsServer) return;

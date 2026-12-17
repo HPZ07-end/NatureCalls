@@ -461,9 +461,11 @@ namespace NatureCalls.Tests
                 yield return null;
                 Capture("first-person-hand");
                 SendMouse(new MouseState());
+                // Let Update consume the release before measuring the free fall.
+                yield return null;
                 yield return new WaitForSeconds(.55f);
-                input.TryGetHand(false, out var afterFall, out _, out _);
-                Assert.That(afterFall.y, Is.EqualTo(restRight.y).Within(.06f));
+                input.TryGetHand(false, out var afterFall, out var readyAfter, out var grippingAfter);
+                Assert.That(afterFall.y, Is.EqualTo(restRight.y).Within(.06f), $"Target={input.HandTarget(false)}, ready={readyAfter}, gripping={grippingAfter}, player={player.transform.position}, rest={restRight}, after={afterFall}, dt={Time.deltaTime}");
                 Assert.That(Vector3.Dot(afterFall - player.transform.position, player.transform.right), Is.GreaterThan(.065f));
 
                 SendMouse(new MouseState().WithButton(MouseButton.Right));

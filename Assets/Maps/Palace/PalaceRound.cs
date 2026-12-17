@@ -147,7 +147,7 @@ namespace NatureCalls.Map
                     var previous = Phase;
                     Phase = (PalaceRoundPhase)value.State;
                     // Clients receive the start here, not through the authority's BeginRound.
-                    // Facilities replays the whole snapshot whenever any facility changes.
+                    // A full snapshot can repeat an already observed phase.
                     if (!IsAuthority && previous == PalaceRoundPhase.Waiting && Phase == PalaceRoundPhase.Playing)
                         PalaceTaskManager.Current?.BeginNewRound();
                     break;
