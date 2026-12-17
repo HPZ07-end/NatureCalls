@@ -13,8 +13,9 @@ namespace NatureCalls.UI
         private BowelState state;
 
         public static readonly Color AlarmColor = new(1f,.35f,.22f);
-        private static readonly Color Rose = new(.94f,.50f,.43f);
-        private static readonly Color Rim = new(.24f,.09f,.11f);
+        private static readonly Color Rose = new(1f,.78f,.86f);
+        private static readonly Color Full = new(1,.44f,.65f);
+        private static readonly Color Rim = new(.63f,.235f,.41f);
         private static readonly Color Honey = new(1f,.79f,.45f);
         private const int Samples = Bowel.Capacity * 4;
         private const int Sides = 16;
@@ -22,14 +23,6 @@ namespace NatureCalls.UI
         private readonly Vector2[] axes = new Vector2[Samples+1];
         private readonly float[] radii = new float[Samples+1];
         private Vector2 dimensions;
-        private Color identity = Honey;
-        public void SetIdentity(Color value)
-        {
-            if (value == identity) return;
-            identity = value;
-            SetVerticesDirty();
-        }
-
         private void Update()
         {
             if (state.Contracting || Alarm > 0 || Kind == StoolKind.Loose && Fill > 0) SetVerticesDirty();
@@ -48,26 +41,37 @@ namespace NatureCalls.UI
             SetVerticesDirty();
         }
 
-        // Five rounded bends joined by short straight runs. Distance along the path, not
-        // screen height, maps to the simulation's 64 cells. Cache the local frames.
+        // Tuck both ends into a soft stack. Sample the folds by arc length so
+        // a bend and a straight section give the same space to one cell.
+        private static readonly Vector2[] knots =
+        {
+            new(-17,103), new(-16,61), new(69,112), new(65,52),
+            new(61,10), new(-76,91), new(-72,26),
+            new(-69,-26), new(81,50), new(74,-15),
+            new(68,-71), new(-64,4), new(-60,-55),
+            new(-57,-99), new(16,-37), new(14,-98)
+        };
+        private readonly Vector2[] curve = new Vector2[161];
+        private readonly float[] length = new float[161];
         private void Layout(Rect rect)
         {
             if (dimensions == rect.size) return;
             dimensions = rect.size;
-            float bend = (rect.height - 72) / 10;
-            float run = Mathf.Max(12,rect.width - 2 * (bend + 34));
-            float arc = Mathf.PI * bend;
-            for (int i=0;i<=Samples;i++)
+            for (int i=0; i<curve.Length; i++)
             {
-                float t = i/(float)Samples;
-                float distance = t*(6*run+5*arc);
-                int row = Mathf.Min(5,(int)(distance/(run+arc)));
-                float s = distance-row*(run+arc);
-                float sign = row%2==0 ? 1 : -1;
-                float angle = Mathf.Max(0,s-run)/bend;
-                float x = sign*(Mathf.Min(run,s)-run*.5f+bend*Mathf.Sin(angle));
-                float y = rect.yMax-36-bend*(row*2+1-Mathf.Cos(angle));
-                path[i] = new Vector2(rect.center.x+x+7*Mathf.Sin(17*t), y+5*Mathf.Sin(27*t+.6f));
+                int segment = Mathf.Min(i/32,4);
+                int k = segment*3;
+                float t = (i-segment*32)/32f, u = 1-t;
+                var p = u*u*u*knots[k] + 3*u*u*t*knots[k+1] + 3*u*t*t*knots[k+2] + t*t*t*knots[k+3];
+                curve[i] = rect.center + Vector2.Scale(p, new Vector2(rect.width/214,rect.height/276));
+                if (i>0) length[i] = length[i-1] + Vector2.Distance(curve[i],curve[i-1]);
+            }
+            int end = 1;
+            for (int i=0; i<=Samples; i++)
+            {
+                float distance = length[length.Length-1]*i/Samples;
+                while (end<length.Length-1 && length[end]<distance) end++;
+                path[i] = Vector2.Lerp(curve[end-1],curve[end],Mathf.InverseLerp(length[end-1],length[end],distance));
             }
             for (int i=0;i<=Samples;i++)
                 axes[i] = Vector2.Perpendicular(path[Mathf.Min(i+1,Samples)]-path[Mathf.Max(i-1,0)]).normalized;
@@ -93,6 +97,13 @@ namespace NatureCalls.UI
             }
         }
 
+        private static Color Shade(Vector2 offset, Color clay, float mark)
+        {
+            float z = Mathf.Sqrt(Mathf.Max(0,1-offset.sqrMagnitude));
+            float lighting = Mathf.Clamp01(.24f+.74f*z+Vector2.Dot(offset,new Vector2(-.18f,.28f)));
+            return Color.Lerp(Color.Lerp(Rim,clay,lighting),new Color(1,.97f,1),Mathf.Pow(lighting,12)*.27f+mark*.32f);
+        }
+
         protected override void OnPopulateMesh(VertexHelper vh)
         {
             vh.Clear();
@@ -102,18 +113,17 @@ namespace NatureCalls.UI
             float time=Time.unscaledTime;
             float beat = Mathf.Pow(.5f+.5f*Mathf.Sin(time*(4+7*Alarm)),3);
             float wave=1-state.WaveTicks/(float)Bowel.WaveDuration;
-            float scale=Mathf.Min(1,Mathf.Min(rect.width/176,rect.height/400));
-            Color wall=Color.Lerp(Rose,AlarmColor,Alarm*(.34f+.4f*beat));
+            float scale=Mathf.Min(1,Mathf.Min(rect.width/214,rect.height/276));
+            Color wall=Color.Lerp(Rose,new Color(1,.54f,.69f),Alarm*beat*.32f);
             for(int i=0;i<=Samples;i++)
             {
                 float t=i/(float)Samples;
                 float fullness=0;
                 for(int j=-3;j<=3;j++)
                     if(state.Occupied(Mathf.Clamp(i+j,0,Samples-1)/4)) fullness+=(4-Mathf.Abs(j))/16f;
-                float groove = Mathf.Pow(.5f+.5f*Mathf.Cos(t*153+Mathf.Sin(t*38)),5);
                 float squeeze=state.Contracting ? Mathf.Max(0,1-Mathf.Abs(t-wave)*10) : 0;
                 float ripple=Kind==StoolKind.Loose ? Mathf.Sin(time*6-t*55)*fullness : 0;
-                radii[i]=scale*(17+9*fullness-2.1f*groove-6*squeeze+ripple+Alarm*beat*(1+3*t));
+                radii[i]=scale*(22+6*fullness-4*squeeze+ripple+Alarm*beat*(1+t));
             }
 
             for(int i=0;i<=Samples;i++)
@@ -121,46 +131,45 @@ namespace NatureCalls.UI
                 var n=axes[i];
                 float r=radii[i]+3*scale;
                 Vector2 p=path[i]+Vector2.down*3*scale;
-                Strip(vh,p-r*n,new Color(.09f,.025f,.04f,.6f),2,false);
-                Strip(vh,p+r*n,new Color(.09f,.025f,.04f,.6f),2,i>0);
+                Strip(vh,p-r*n,new Color(.32f,.10f,.22f,.45f),2,false);
+                Strip(vh,p+r*n,new Color(.32f,.10f,.22f,.45f),2,i>0);
             }
-            // A shaded clay tube with a recessed, pigmented centre. Interpolate the
+            // Smooth opaque pink clay. Interpolate the
             // bulge, but keep each cell's pigment separate so one-cell gaps survive.
             for(int i=0;i<=Samples;i++)
             {
                 float t=i/(float)Samples;
                 var n=axes[i];
                 float r=radii[i];
-                float fold=Mathf.Pow(.5f+.5f*Mathf.Cos(t*153+Mathf.Sin(t*38)),5);
                 float mark=state.Contracting? Mathf.Clamp01(1-Mathf.Abs(t-wave)*20):0;
                 float fill=state.Occupied(Mathf.Min(i,Samples-1)/4)?1:0;
                 if (i%4==0 && i>0 && i<Samples) fill=(fill+(state.Occupied(i/4-1)?1:0))*.5f;
+                var clay = Color.Lerp(wall,Full,fill);
                 for(int j=0;j<=Sides;j++)
                 {
-                    float u=j*2f/Sides-1;
-                    float z=Mathf.Sqrt(1-u*u);
-                    float lighting=Mathf.Clamp01(.14f+.75f*z+u*Vector2.Dot(n,new Vector2(-.4f,.52f))-.21f*fold);
-                    var clay=Color.Lerp(wall,Color.Lerp(Rim,identity,.55f),fill*Mathf.SmoothStep(0,1,Mathf.InverseLerp(.69f,.29f,Mathf.Abs(u))));
-                    var shade=Color.Lerp(Rim,clay,lighting);
-                    shade=Color.Lerp(shade,new Color(1,.9f,.73f),Mathf.Pow(lighting,8)*.42f+mark*.32f);
-                    if (j==0 || j==Sides) shade=Rim;
-                    Strip(vh,path[i]+n*(u*r),shade,Sides+1,i>0 && j>0);
+                    var offset = n*(j*2f/Sides-1);
+                    var shade = j==0 || j==Sides ? Rim : Shade(offset,clay,mark);
+                    Strip(vh,path[i]+offset*r,shade,Sides+1,i>0 && j>0);
                 }
             }
-            for(int i=0;i<=Samples;i+=Samples)
+            for (int i=0;i<=Samples;i+=Samples)
             {
-                var n=axes[i];
-                float angle=Mathf.Atan2(n.y,n.x)+(i==0?0:Mathf.PI);
-                for(int j=0;j<16;j++)
+                var n = axes[i];
+                float r = radii[i];
+                float mark = state.Contracting ? Mathf.Clamp01(1-Mathf.Abs(i/(float)Samples-wave)*20) : 0;
+                var clay = state.Occupied(i==0 ? 0 : Bowel.Capacity-1) ? Full : wall;
+                // Continue the same light over both domes, sharing the diameter profile.
+                var tangent = Vector2.Perpendicular(n)*(i==0 ? 1 : -1);
+                for (int arc=0;arc<=Sides;arc++)
                 {
-                    int k=vh.currentVertCount;
-                    Strip(vh,path[i],wall,0,false);
-                    for(int l=0;l<2;l++)
+                    float angle = Mathf.PI*arc/Sides;
+                    var direction = n*Mathf.Cos(angle)+tangent*Mathf.Sin(angle);
+                    for (int ring=0;ring<=Sides/2;ring++)
                     {
-                        float a=angle+(j+l)*Mathf.PI/16;
-                        Strip(vh,path[i]+new Vector2(Mathf.Cos(a),Mathf.Sin(a))*radii[i],Rim,0,false);
+                        var offset = direction*(ring*2f/Sides);
+                        var shade = ring==Sides/2 ? Rim : Shade(offset,clay,mark);
+                        Strip(vh,path[i]+offset*r,shade,Sides/2+1,arc>0 && ring>0);
                     }
-                    vh.AddTriangle(k,k+1,k+2);
                 }
             }
             if (state.Contracting)

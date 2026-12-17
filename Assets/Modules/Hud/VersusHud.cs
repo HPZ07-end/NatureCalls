@@ -209,7 +209,7 @@ namespace NatureCalls.UI
         private void BuildBody()
         {
             var right = new Vector2(1, .5f);
-            gut = Rect("Intestine", root, right, right, new Vector2(-12, 22), new Vector2(196, 432));
+            gut = Rect("Intestine", root, right, right, new Vector2(-12, 22), new Vector2(214, 276));
             gut.gameObject.AddComponent<CanvasRenderer>();
             intestine = gut.gameObject.AddComponent<IntestineGauge>();
             intestine.raycastTarget = false;
@@ -341,19 +341,18 @@ namespace NatureCalls.UI
             {
                 owner=me;
                 swatch.color=LobbyPalette.ForAuthor(Facility.StoolOutput.AuthorOf(me));
-                intestine.SetIdentity(swatch.color);
             }
             // Keep the pressure strip between the palace map and the prison inventory on wide screens.
             int height=Mathf.RoundToInt(root.rect.height);
             if (lastHeight!=height && height>0)
             {
                 lastHeight=height;
-                float size=Mathf.Clamp(height-(bodyOnly?510:palace?500:430),276,452);
+                float size=Mathf.Clamp(height-(bodyOnly?510:palace?500:430),232,276);
                 // Palace uses a 1280 reference canvas. Reserve its 262 px map at our 1.5x scale.
                 float y = bodyOnly ? 24 : palace ? Mathf.Min(0, (height-size)*.5f-405) : 0;
-                gut.sizeDelta=new Vector2(196,size);
+                gut.sizeDelta=new Vector2(214,size);
                 gut.anchoredPosition=new Vector2(-12,y);
-                pressureTag.anchoredPosition=new Vector2(-21,y-size*.5f-32);
+                pressureTag.anchoredPosition=new Vector2(-30,y-size*.5f-32);
             }
             float pressure=intestine.Alarm;
             float beat=.5f+.5f*Mathf.Sin(Time.unscaledTime*(4+7*pressure));
