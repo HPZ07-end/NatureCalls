@@ -101,6 +101,20 @@ namespace NatureCalls.Editor
             return Save(mesh,name+".asset");
         }
 
+        // Blender diffuse_color is scene-linear. Store sRGB bytes so Gamma players
+        // sample display values and Linear players decode them exactly once.
+        static Texture2D Pigments(IReadOnlyList<Color> linear)
+        {
+            if (linear.Count > 256) throw new InvalidDataException("Palette overflow");
+            var atlas = new Texture2D(16, 16, TextureFormat.RGBA32, false, false)
+                { filterMode = FilterMode.Point };
+            var pixels = new Color32[256];
+            for (int i = 0; i < linear.Count; i++) pixels[i] = linear[i].gamma;
+            atlas.SetPixels32(pixels);
+            atlas.Apply();
+            return Save(atlas, "Pigments.asset");
+        }
+
         public static void Import()
         {
             directory=Environment.GetEnvironmentVariable("CLAY_INPUT");
@@ -150,11 +164,7 @@ namespace NatureCalls.Editor
                 }
                 finally { PrefabUtility.UnloadPrefabContents(root); }
             }
-            if(Palette.Count>256) throw new InvalidDataException("Palette overflow");
-            var atlas=new Texture2D(16,16,TextureFormat.RGBA32,false,true) { filterMode=FilterMode.Point };
-            for(int i=0;i<Palette.Count;i++) atlas.SetPixel(i%16,i/16,Palette[i]);
-            atlas.Apply();
-            paint.SetTexture("_BaseMap",Save(atlas,"Pigments.asset"));
+            paint.SetTexture("_BaseMap",Pigments(Palette));
             EditorUtility.SetDirty(paint);
             AssetDatabase.SaveAssets();
             Debug.Log("CLAY_IMPORT_OK");

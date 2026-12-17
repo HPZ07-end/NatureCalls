@@ -1,5 +1,11 @@
 # 当前开发状态
 
+## 2026-12-17 角色色板与换装镜
+
+基于 dev aa3f3b1、main e43122a。Semantic-Diff: none。ClayImport 将 Blender 线性颜色编码为 sRGB，已有 35 色通过 Unity API 迁移，保留 GUID。客户端构建检查 Clay 的主贴图。换装镜增加局部补光，未启用 Clothing 的地图保留原模型裤腿。服装目录、房间身份色、HUD 和全局色彩空间保持原值。
+
+Windows Unity 6000.3.26f1。PlayMode 035407Z-55c743 通过 49/49，补光后复测 035744Z-301f9b 通过 8/8。EditMode 035919Z-3f3f9d 通过 15/15。Windows 包 035831Z-50abe5 与修复前 035102Z-60ac27 各采集 48 张角色图，四场景、三体型、四种主色。新版与编辑器角色前景逐通道平均绝对差按换装间、宫殿、监狱、太空分别约为 0.52、0.56、0.50、3.08（0–255）。监狱 Swift 蓝色样本略暗，太空浮动姿态有偏移。双客户端 localhost 035931Z-691464 通过，双方身份色索引互为 0/1。未运行 macOS，未部署。
+
 ## 2026-12-17 监狱操作、步速与自动入桶
 
 基于 f97c35f，公共 dev 5151f72、main e43122a。Semantic-Diff: changed。应弈劼要求加快监狱移动、补齐操作并取消排便瞄准。PrisonSettings.WalkSpeedScale 暂取 1.2，其他地图与爬行不变。监狱和太空缺少预制退出按钮时复用 MatchExit。监狱增加双手提示和脱裤、坐下、排便反馈。TickLanding 取代 TickAim，移除 BowelAccuracy 和漂移修正。成功占用马桶后直接入桶，地面随身体移动，保留原 RPC 布局。
