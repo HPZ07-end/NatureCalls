@@ -169,7 +169,7 @@ namespace NatureCalls.Facility
             transform.SetPositionAndRotation(Vector3.Lerp(transform.position, predicted, blend), Quaternion.Slerp(transform.rotation, followRotation, blend));
         }
 
-        public void ApplySharedThrow(Vector3 position, Quaternion rotation, Vector3 velocity, bool simulate)
+        public virtual void ApplySharedThrow(Vector3 position, Quaternion rotation, Vector3 velocity, bool simulate)
         {
             Stored = false;
             PickedUpBy = null;

@@ -21,8 +21,7 @@ namespace NatureCalls.Map
         {
             if (phase == MatchPhase.Ended) return MatchWinner.None;
             if (phase == MatchPhase.Reveal && elapsed >= 0) phase = MatchPhase.Playing;
-            if (phase == MatchPhase.Playing && tidiness <= 0) return MatchWinner.Saboteur;
-            return expired ? MatchWinner.Keepers : MatchWinner.None;
+            return MatchRules.Resolve(phase == MatchPhase.Playing ? tidiness : 100, expired).Winner;
         }
     }
 }

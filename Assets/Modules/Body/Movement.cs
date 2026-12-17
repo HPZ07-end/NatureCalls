@@ -132,7 +132,9 @@ namespace NatureCalls.Player
             if (deltaTime <= 0) return;
             var local = transform.InverseTransformDirection(displacement) / deltaTime;
             var velocity = new Vector2(local.x, local.z);
-            Move(velocity.normalized, deltaTime, velocity.magnitude);
+            var rules = Map.MapRules.Current;
+            float scale = rules.Prison && !posture.IsCrawling ? rules.PrisonSettings.WalkSpeedScale : 1f;
+            Move(velocity.normalized, deltaTime, velocity.magnitude * scale);
         }
 
         private void Move(Vector2 direction, float deltaTime, float speedOverride)
@@ -140,7 +142,12 @@ namespace NatureCalls.Player
             if (!Controlled || !controller.enabled || IsTraversing || posture.IsResting) return;
             LastMoveInput = direction; LastInputMagnitude = direction.magnitude;
             RefreshVentPosture();
-            if (MovementEffectRegistry.ForcedInput(this, ref direction)) { LastMoveInput = direction; LastInputMagnitude = direction.magnitude; }
+            if (MovementEffectRegistry.ForcedInput(this, ref direction))
+            {
+                if (LastInputMagnitude == 0 && direction.sqrMagnitude > 0) speedOverride = Speed;
+                LastMoveInput = direction;
+                LastInputMagnitude = direction.magnitude;
+            }
             var startPosition = transform.position;
             var effect = MovementEffectRegistry.Combine(this);
             var movement = (posture.IsSquatting && !IsCrouching || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));

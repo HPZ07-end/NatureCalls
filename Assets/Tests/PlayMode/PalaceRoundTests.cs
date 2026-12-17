@@ -390,17 +390,14 @@ namespace NatureCalls.Tests
                 yield return null;
                 var origin = player.transform.position;
                 var needs = player.GetComponent<PlayerNeeds>();
-                var bladder = needs.Bladder;
                 var bowel = needs.Bowel;
                 SendKeys(Key.Space, Key.LeftShift);
                 yield return null;
                 yield return null;
                 Assert.That(keyboard.spaceKey.isPressed && keyboard.leftShiftKey.isPressed, Is.True, "Virtual device received the keys.");
-                Assert.That(input.HoldingUrine && input.HoldingBowel, Is.True,
-                    $"Palace={NatureCalls.Map.MapRules.Current.Gait} controlled={player.Controlled} space={input.HoldingUrine} shift={input.HoldingBowel}");
+                Assert.That(input.HoldingBowel, Is.True);
                 Assert.That((player.transform.position - origin).sqrMagnitude, Is.LessThan(.005f));
                 Assert.That(player.Airborne, Is.False);
-                Assert.That(needs.Bladder, Is.EqualTo(bladder).Within(.05f));
                 Assert.That(needs.Bowel, Is.EqualTo(bowel).Within(.05f));
 
                 SendKeys(Key.W, Key.Space, Key.LeftShift);
@@ -428,7 +425,7 @@ namespace NatureCalls.Tests
                 float longStep = Vector3.Dot(player.transform.position - afterLeft, player.transform.forward);
                 Time.captureDeltaTime = originalStep;
                 Assert.That(longStep, Is.GreaterThan(shortStep + .1f));
-                Assert.That(input.HoldingUrine || input.HoldingBowel, Is.False);
+                Assert.That(input.HoldingBowel, Is.False);
                 SendKeys(Key.LeftCtrl, Key.C, Key.V, Key.E, Key.F, Key.R);
                 yield return new WaitForSeconds(.12f);
                 Assert.That(keyboard.leftCtrlKey.isPressed, Is.True, "The virtual Ctrl key reached the game.");
@@ -437,8 +434,7 @@ namespace NatureCalls.Tests
                 SendKeys();
                 yield return new WaitForSeconds(.05f);
                 Assert.That(player.GetComponent<Posture>().State, Is.EqualTo(PostureState.Standing));
-                Assert.That(needs.Bladder, Is.GreaterThan(bladder));
-                Assert.That(needs.Bowel, Is.GreaterThan(bowel));
+                Assert.That(needs.Transit.Cells, Is.Not.Zero);
 
                 var appearance = player.GetComponent<PlayerAppearance>();
                 Place(new Vector3(0, 1.84f, 12f), new Vector3(0, 2.4f, 15f));
@@ -465,9 +461,11 @@ namespace NatureCalls.Tests
                 yield return null;
                 Capture("first-person-hand");
                 SendMouse(new MouseState());
+                // Let Update consume the release before measuring the free fall.
+                yield return null;
                 yield return new WaitForSeconds(.55f);
-                input.TryGetHand(false, out var afterFall, out _, out _);
-                Assert.That(afterFall.y, Is.EqualTo(restRight.y).Within(.06f));
+                input.TryGetHand(false, out var afterFall, out var readyAfter, out var grippingAfter);
+                Assert.That(afterFall.y, Is.EqualTo(restRight.y).Within(.06f), $"Target={input.HandTarget(false)}, ready={readyAfter}, gripping={grippingAfter}, player={player.transform.position}, rest={restRight}, after={afterFall}, dt={Time.deltaTime}");
                 Assert.That(Vector3.Dot(afterFall - player.transform.position, player.transform.right), Is.GreaterThan(.065f));
 
                 SendMouse(new MouseState().WithButton(MouseButton.Right));
@@ -857,7 +855,7 @@ namespace NatureCalls.Tests
                 Assert.That(appearance.PantsLowered,Is.True,"The seated player can lower pants with the actual dual-button gesture.");
                 Both(Vector2.zero);yield return null;Both(new Vector2(0,85));yield return null;Mouse(false);
                 Assert.That(appearance.PantsLowered,Is.True,"Pants cannot be raised until standing.");
-                needs.SetVersusState(60,80);
+                Transit.Ready(player);
                 input.enabled=true;
                 Keys(Key.LeftCtrl, Key.C);
                 yield return null;
@@ -879,7 +877,6 @@ namespace NatureCalls.Tests
                 Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Seated));
                 Assert.That(toilet.BowlStools, Is.EqualTo(1));
                 Assert.That(needs.Bowel, Is.LessThan(2));
-                Assert.That(needs.Bladder, Is.GreaterThanOrEqualTo(60));
                 Assert.That(needs.PaperRequired, Is.EqualTo(2));
                 Assert.That(needs.Unwiped, Is.True);
                 input.enabled = false;
@@ -903,11 +900,9 @@ namespace NatureCalls.Tests
                 Assert.That(needs.Unwiped, Is.False);
                 Assert.That(toilet.BowlPaper, Is.EqualTo(2), $"Wiping stays near the used fixture. Player={player.transform.position}, toilet={toilet.TargetCenter}, contains={toilet.Contains(player)}");
                 Capture("palace-wiped-paper-in-bowl");
-                needs.SetVersusState(75,55);player.SetPitch(0);
                 Keys(Key.V);yield return null;Keys();
-                Assert.That(input.UrineFlowing,Is.True,"Seated V does not require aiming a standing stream.");
-                yield return new WaitForSeconds(3.2f);
-                Assert.That(toilet.BowlUrine,Is.True);Assert.That(toilet.Occupant,Is.SameAs(player));
+                Assert.That(input.IsToileting, Is.False);
+                Assert.That(toilet.Occupant, Is.SameAs(player));
                 Keys();
                 InputSystem.Update();InputState.Change(mouse,new MouseState().WithButton(MouseButton.Left));mouse.MakeCurrent();yield return null;
                 Mouse(false);yield return null;
@@ -928,37 +923,18 @@ namespace NatureCalls.Tests
                 yield return new WaitForSeconds(.7f);
 
                 // The same authority result distinguishes rim, floor and splash cleanup requirements.
-                PlayerInput.ApplyResult(player, toilet, false, 1, aligned, true);
+                Transit.Reserve(player);
+                PlayerInput.ApplyResult(player, toilet, 1, aligned, true);
                 Assert.That(needs.PaperRequired, Is.EqualTo(3));
-                PlayerInput.ApplyResult(player, toilet, false, .5f, aligned, false);
+                Transit.Reserve(player);
+                PlayerInput.ApplyResult(player, toilet, .5f, aligned, false);
                 Assert.That(needs.PaperRequired, Is.EqualTo(4));
                 Assert.That(world.IsDirty(PlayerInput.ToiletIndex(toilet)), Is.True);
-                PlayerInput.ApplyResult(player, toilet, false, 0, aligned + Vector3.right, false);
+                Transit.Reserve(player);
+                PlayerInput.ApplyResult(player, toilet, 0, aligned + Vector3.right, false);
                 Assert.That(needs.PaperRequired, Is.EqualTo(4));
                 Capture("palace-rim-and-floor-mess");
 
-                Place(aligned, toilet.TargetCenter);
-                needs.SetVersusState(75, 55);
-                input.enabled = true;
-                Keys(Key.LeftCtrl); yield return null;
-                Place(aligned, toilet.TargetCenter);
-                float urinePitch = player.Pitch;
-                player.SetPitch(0);
-                Assert.That(PlayerInput.CanBeginToileting(player, toilet, true), Is.False);
-                Assert.That(PlayerInput.CanBeginToileting(player, toilet, true, urinePitch), Is.True, "The authority can validate transmitted pitch without a remote camera.");
-                Assert.That(PlayerInput.CanBeginToileting(player, toilet, true, float.NaN), Is.False);
-                Assert.That(PlayerInput.CanBeginToileting(player, toilet, true, 180), Is.False);
-                player.SetPitch(urinePitch);
-                Keys(Key.LeftCtrl, Key.Space, Key.V);
-                yield return null;
-                Keys(Key.LeftCtrl, Key.Space);
-                Assert.That(input.UrineFlowing, Is.True);
-                Assert.That(input.HoldingUrine, Is.False);
-                yield return new WaitForSeconds(3.2f);
-                Assert.That(input.IsToileting, Is.False);
-                Assert.That(toilet.BowlUrine, Is.True);
-                Assert.That(needs.Bladder, Is.LessThan(2));
-                Assert.That(needs.Bowel, Is.GreaterThanOrEqualTo(55));
             }
             finally
             {
@@ -1151,12 +1127,10 @@ namespace NatureCalls.Tests
             Assert.That(bodyHud, Is.Not.Null);
             Assert.That(bodyHud.GetComponentInChildren<IntestineGauge>(), Is.Not.Null);
             Assert.That(bodyHud.transform.Find("Timer"), Is.Null, "Palace only reuses the body gauges.");
-            var bladderFill = bodyHud.transform.Find("Body/Bladder/Urine").GetComponent<UnityEngine.UI.Image>();
-            var previousFill = bladderFill.fillAmount;
-            player.GetComponent<PlayerNeeds>().SetVersusState(85, 55);
+            Transit.Ready(player);
             yield return null;
             yield return null;
-            Assert.That(bladderFill.fillAmount, Is.GreaterThan(previousFill));
+            Assert.That(bodyHud.GetComponentInChildren<IntestineGauge>().Fill, Is.GreaterThan(0));
             Assert.That(Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).All(p=>p.State==RepairState.Normal),Is.True);
             round.Advance(570);yield return null;
             Assert.That(Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).All(p=>p.State==RepairState.Broken),Is.True);
@@ -1165,7 +1139,7 @@ namespace NatureCalls.Tests
             Assert.That(round.Collapse,Is.Zero,"A maintenance fault is not a player-created mess.");
             var view=Object.FindFirstObjectByType<PalaceRoundView>();Assert.That(view.PlayerMarkers,Is.EqualTo(1));Assert.That(view.FaultMarkers,Is.GreaterThan(0));Capture("map-faults");
             round.Advance(40);yield return null;
-            Assert.That(round.Elapsed,Is.EqualTo(600));Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Succeeded));Assert.That(view.ResultVisible,Is.True);Capture("success");
+            Assert.That(round.Elapsed,Is.EqualTo(600));Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Succeeded));Assert.That(view.ResultVisible,Is.True);AssertAreaResult();Capture("success");
         }
         [UnityTest]
         public IEnumerator RepairedFixturesFailFromCountAndFrequencyInsteadOfAnotherTimer()
@@ -1189,8 +1163,16 @@ namespace NatureCalls.Tests
             Assert.That(round.Elapsed,Is.EqualTo(clock));Assert.That(round.Collapse,Is.EqualTo(collapse));
             round.ApplyShared(2,new SharedFacilityValue(1234));Assert.That(round.Collapse,Is.EqualTo(12.34f).Within(.001f));
             round.SetAuthority(true);for(int i=0;i<30;i++)round.RecordMess();yield return null;
-            Assert.That(round.Collapse,Is.EqualTo(100));Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Failed));Assert.That(round.FailureReason,Is.EqualTo(1));Capture("collapse-failure");
+            Assert.That(round.Collapse,Is.EqualTo(100));Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Failed));Assert.That(round.FailureReason,Is.EqualTo(1));AssertAreaResult();Capture("collapse-failure");
         }
+        private void AssertAreaResult()
+        {
+            var labels = Object.FindObjectsByType<UnityEngine.UI.Text>(FindObjectsSortMode.None)
+                .Where(label => label.isActiveAndEnabled).Select(label => label.text).ToArray();
+            CollectionAssert.Contains(labels, "个人剩余面积排名");
+            CollectionAssert.Contains(labels, world.LocalResult);
+        }
+
         private void Capture(string name)
         {
             Canvas.ForceUpdateCanvases();var target=RenderTexture.GetTemporary(1280,720,24);var camera=world.Camera.Output;var previous=camera.targetTexture;var active=RenderTexture.active;

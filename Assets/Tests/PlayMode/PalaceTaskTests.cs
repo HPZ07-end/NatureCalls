@@ -59,6 +59,55 @@ namespace NatureCalls.Tests
             Assert.That(manager, Is.Not.Null, "PalaceTaskManager must exist in the Palace scene.");
         }
 
+        [Test]
+        public void PalaceToolsRestOnFloor()
+        {
+            var tools = UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None);
+            Assert.That(tools.Length, Is.EqualTo(74));
+            foreach (var tool in tools)
+            {
+                var mesh = tool.GetComponent<MeshRenderer>();
+                Assert.That(mesh.bounds.min.y, Is.EqualTo(tool.FloorY).Within(.002f), tool.name);
+                tool.ApplySharedPickup(player);
+                tool.ReleaseTo(tool.HomePosition + Vector3.right);
+                Assert.That(mesh.bounds.min.y, Is.EqualTo(tool.FloorY).Within(.002f), tool.name);
+                tool.ResetToHome();
+                Assert.That(mesh.bounds.min.y, Is.EqualTo(tool.FloorY).Within(.002f), tool.name);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceDroppedToolStopsOnFloor()
+        {
+            var tool = UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None)
+                .First(t => t.ToolId == "napkin");
+            tool.ApplySharedPickup(player);
+            Assert.That(tool.Drop(player, tool.HomePosition + Vector3.up * .6f), Is.True);
+            yield return new WaitForSeconds(1);
+            Assert.That(tool.GetComponent<MeshRenderer>().bounds.min.y, Is.EqualTo(tool.FloorY).Within(.025f));
+            tool.ResetToHome();
+            Assert.That(tool.GetComponent<Collider>().isTrigger, Is.True);
+        }
+
+        [Test]
+        public void PalaceStationBasesReachFloor()
+        {
+            var fixtures = UnityEngine.Object.FindObjectsByType<PalaceTaskObject>(FindObjectsSortMode.None);
+            Assert.That(fixtures, Is.Not.Empty);
+            foreach (var fixture in fixtures)
+            {
+                var floor = fixture.GetComponentInParent<PalaceTaskStation>().FloorY;
+                var bottom = fixture.GetComponent<MeshRenderer>().bounds.min.y;
+                if (bottom <= floor + .002f) continue;
+                var support = fixture.transform.Find("Station base");
+                Assert.That(support, Is.Not.Null, fixture.ObjectId);
+                var bounds = support.GetComponent<MeshRenderer>().bounds;
+                Assert.That(bounds.min.y, Is.EqualTo(floor).Within(.002f), fixture.ObjectId);
+                Assert.That(bounds.max.y, Is.EqualTo(bottom).Within(.002f), fixture.ObjectId);
+                Assert.That(support.GetComponent<Collider>(), Is.Null);
+            }
+        }
+
         [UnityTearDown]
         public IEnumerator Unload()
         {

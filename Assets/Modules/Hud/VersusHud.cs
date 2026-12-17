@@ -40,9 +40,16 @@ namespace NatureCalls.UI
         private Image roleBadge;
         private GameObject revealCard, endCard;
         private Text revealTitle, revealBody, endTitle, endBody;
-        private Image bladderFill, bladderRim, composureFill;
+        private Image composureFill;
         private IntestineGauge intestine;
-        private Text bladderLabel, bowelLabel, composureLabel;
+        private Text bowelLabel, composureLabel;
+        private RectTransform painBanner, gut;
+        private RectTransform pressureTag;
+        private Image urgencyFill, swatch;
+        private HudTheme skin;
+        private Movement owner;
+        private float painSince;
+        private int lastHeight;
         private Graphic pulse, tunnel, nausea, glow, blackout;
         private CanvasGroup toastGroup;
         private int lastEventSerial;
@@ -56,6 +63,7 @@ namespace NatureCalls.UI
 
         private void Awake()
         {
+            skin = HudTheme.Current;
             font = NatureCalls.UI.HandwritingFont.Shared;
             palace = Map.MapRules.Current.Palace;
             spacePrototype = MapRules.Current.Space || Hud.World != null && Hud.World.SpacePractice;
@@ -110,7 +118,7 @@ namespace NatureCalls.UI
             var text = rect.gameObject.AddComponent<Text>();
             text.font = font; text.fontSize = size; text.color = color; text.alignment = anchor; text.fontStyle = style;
             text.raycastTarget = false; text.horizontalOverflow = HorizontalWrapMode.Overflow; text.verticalOverflow = VerticalWrapMode.Overflow;
-            var outline = rect.gameObject.AddComponent<Outline>(); outline.effectColor = new Color(0, 0, 0, .7f); outline.effectDistance = new Vector2(2, -2);
+            var outline = rect.gameObject.AddComponent<Outline>(); outline.effectColor = new Color(0, 0, 0, .7f); outline.effectDistance = new Vector2(1, -1);
             return text;
         }
 
@@ -178,7 +186,7 @@ namespace NatureCalls.UI
         private void BuildTop()
         {
             var bar = Rect("Tidiness", root, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -22), new Vector2(640, 46));
-            tidinessBack = Panel(bar, Ink, RoundSprite()); tidinessBack.type = Image.Type.Sliced;
+            tidinessBack = Panel(bar, Color.white); skin.Frame(tidinessBack);
             var fillRect = Stretch("Fill", bar); fillRect.offsetMin = new Vector2(6, 6); fillRect.offsetMax = new Vector2(-6, -6);
             tidinessFill = Panel(fillRect, Clean, RoundSprite());
             tidinessFill.type = Image.Type.Filled; tidinessFill.fillMethod = Image.FillMethod.Horizontal;
@@ -193,37 +201,48 @@ namespace NatureCalls.UI
             cooldownLabel = Label(Rect("Cooldowns", root, new Vector2(0, 1), new Vector2(0, 1), new Vector2(28, -84), new Vector2(360, 120)), 22, Paper, TextAnchor.UpperLeft, FontStyle.Normal);
 
             var toast = Rect("Toast", root, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -118), new Vector2(760, 58));
-            var toastBack = Panel(toast, new Color(.98f, .86f, .30f, .95f), RoundSprite()); toastBack.type = Image.Type.Sliced;
-            toastLabel = Label(Stretch("Label", toast), 31, Ink, TextAnchor.MiddleCenter);
+            skin.Frame(Panel(toast,Color.white));
+            toastLabel = Label(Stretch("Label", toast), 29, skin.Accent, TextAnchor.MiddleCenter);
             toastGroup = toast.gameObject.AddComponent<CanvasGroup>(); toastGroup.alpha = 0;
         }
 
         private void BuildBody()
         {
-            // Urge is shown as body organs, not numbers or "waves": an intestine filling top-down (bowel, with the
-            // coming stool kind visible) and a bladder flask filling bottom-up.
-            var panel = Rect("Body", root, Vector2.zero, Vector2.zero, new Vector2(24, 24), new Vector2(372, palace || spacePrototype ? 270 : 318));
-            var back = Panel(panel, new Color(Ink.r, Ink.g, Ink.b, .55f), RoundSprite()); back.type = Image.Type.Sliced;
-            var gut = Rect("Intestine", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -12), new Vector2(206, 222));
-            gut.gameObject.AddComponent<CanvasRenderer>(); // a code-built Graphic needs its renderer added explicitly
-            intestine = gut.gameObject.AddComponent<IntestineGauge>(); intestine.raycastTarget = false;
-            bowelLabel = Label(Rect("Bowel", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -234), new Vector2(206, 30)), 22, Paper, TextAnchor.MiddleCenter, FontStyle.Normal);
-            var flask = Rect("Bladder", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(240, -60), new Vector2(112, 136));
-            bladderRim = Panel(flask, IntestineGauge.WallEdge, RoundSprite()); bladderRim.type = Image.Type.Simple;
-            var wall = Stretch("Wall", flask); wall.offsetMin = new Vector2(4, 4); wall.offsetMax = new Vector2(-4, -4);
-            Panel(wall, new Color(1f, .93f, .80f, .9f), RoundSprite()).type = Image.Type.Simple;
-            var urine = Stretch("Urine", flask); urine.offsetMin = new Vector2(9, 9); urine.offsetMax = new Vector2(-9, -9);
-            bladderFill = Panel(urine, new Color(.98f, .82f, .18f), RoundSprite());
-            bladderFill.type = Image.Type.Filled; bladderFill.fillMethod = Image.FillMethod.Vertical; bladderFill.fillOrigin = (int)Image.OriginVertical.Bottom;
-            if (palace) bladderFill.fillAmount = 0;
-            bladderLabel = Label(Rect("Bladder label", panel, new Vector2(0, 1), new Vector2(0, 1), new Vector2(240, -200), new Vector2(112, 30)), 22, Paper, TextAnchor.MiddleCenter, FontStyle.Normal);
-            bladderLabel.text = "尿意"; bowelLabel.text = "便意";
-            if (spacePrototype) { bladderLabel.fontSize = 28; bowelLabel.fontSize = 28; }
+            var right = new Vector2(1, .5f);
+            gut = Rect("Intestine", root, right, right, new Vector2(-12, 22), new Vector2(214, 276));
+            gut.gameObject.AddComponent<CanvasRenderer>();
+            intestine = gut.gameObject.AddComponent<IntestineGauge>();
+            intestine.raycastTarget = false;
+            var tag = pressureTag = Rect("Urge",root,right,right,new Vector2(-22,-229),new Vector2(178,64));
+            skin.Frame(Panel(tag,Color.white));
+            swatch = Panel(Rect("Owner",tag,new Vector2(0,.5f),new Vector2(0,.5f),new Vector2(14,5),new Vector2(18,18)),Color.white,RoundSprite());
+            bowelLabel = Label(Rect("Bowel",tag,Vector2.one*.5f,Vector2.one*.5f,new Vector2(11,6),new Vector2(134,34)),
+                21,skin.Paper,TextAnchor.MiddleCenter);
+            var track = Rect("Pressure",tag,new Vector2(0,0),Vector2.zero,new Vector2(16,11),new Vector2(146,6));
+            Panel(track,new Color(1,1,1,.18f));
+            urgencyFill = Panel(Stretch("Fill",track),skin.Accent);
+            urgencyFill.type=Image.Type.Filled;
+            urgencyFill.fillMethod=Image.FillMethod.Horizontal;
+            var top=new Vector2(.5f,1);
+            painBanner=Rect("Pain",root,top,Vector2.one*.5f,new Vector2(0,-268),new Vector2(320,76));
+            skin.Frame(Panel(painBanner,Color.white));
+            Label(Stretch("Severity",painBanner),35,new Color(1,.78f,.63f),TextAnchor.MiddleCenter).text="剧烈腹痛";
+            for(int i=-1;i<=1;i+=2)
+            {
+                var line=Rect("Rule",painBanner,Vector2.one*.5f,Vector2.one*.5f,new Vector2(117*i,0),new Vector2(42,2));
+                Panel(line,skin.Accent);
+                var seal=Rect("Seal",line,Vector2.one*.5f,Vector2.one*.5f,new Vector2(-21*i,0),Vector2.one*8);
+                seal.localRotation=Quaternion.Euler(0,0,45);
+                Panel(seal,skin.Accent);
+            }
+            painBanner.gameObject.SetActive(false);
             if (palace || spacePrototype) return;
+            var panel = Rect("Body", root, Vector2.zero, Vector2.zero, new Vector2(24, 24), new Vector2(372, 62));
             var compBack = Rect("Composure", panel, new Vector2(0, 0), new Vector2(0, 0), new Vector2(16, 14), new Vector2(340, 34));
-            var cb = Panel(compBack, new Color(0, 0, 0, .55f), RoundSprite()); cb.type = Image.Type.Sliced;
+            skin.Frame(Panel(panel,Color.white));
+            Panel(compBack, new Color(0, 0, 0, .32f));
             var compFill = Stretch("Fill", compBack); compFill.offsetMin = new Vector2(4, 4); compFill.offsetMax = new Vector2(-4, -4);
-            composureFill = Panel(compFill, new Color(.40f, .85f, .45f), RoundSprite());
+            composureFill = Panel(compFill, new Color(.40f, .85f, .45f));
             composureFill.type = Image.Type.Filled; composureFill.fillMethod = Image.FillMethod.Horizontal;
             composureLabel = Label(Stretch("Label", compBack), 22, Paper, TextAnchor.MiddleCenter);
         }
@@ -231,8 +250,8 @@ namespace NatureCalls.UI
         private GameObject Card(string name, out Text title, out Text body, Vector2 size)
         {
             var card = Rect(name, root, new Vector2(.5f, .5f), new Vector2(.5f, .5f), new Vector2(0, 40), size);
-            var back = Panel(card, new Color(Ink.r, Ink.g, Ink.b, .93f), RoundSprite()); back.type = Image.Type.Sliced;
-            title = Label(Rect("Title", card, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -26), new Vector2(size.x - 40, 90)), 70, Paper, TextAnchor.MiddleCenter);
+            skin.Frame(Panel(card,Color.white));
+            title = Label(Rect("Title", card, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -26), new Vector2(size.x - 40, 90)), 62, skin.Accent, TextAnchor.MiddleCenter);
             body = Label(Rect("Body", card, new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -130), new Vector2(size.x - 80, size.y - 150)), 30, Paper, TextAnchor.UpperCenter, FontStyle.Normal);
             body.horizontalOverflow = HorizontalWrapMode.Wrap;
             card.gameObject.SetActive(false);
@@ -292,9 +311,9 @@ namespace NatureCalls.UI
             var tidy = Mathf.Clamp(MatchContext.Tidiness, 0, 100);
             var t = tidy / 100f;
             tidinessFill.fillAmount = Mathf.Lerp(tidinessFill.fillAmount, t, Time.unscaledDeltaTime * 6f);
-            tidinessFill.color = t > .5f ? Color.Lerp(Grimy, Clean, (t - .5f) * 2f) : Color.Lerp(Filthy, Grimy, t * 2f);
+            tidinessFill.color = t > .5f ? Color.Lerp(Grimy, skin.Accent, (t - .5f) * 2f) : Color.Lerp(Filthy, Grimy, t * 2f);
             var danger = tidy < 25 ? .5f + .5f * Mathf.Sin(Time.unscaledTime * 8f) : 0f;
-            tidinessBack.color = Color.Lerp(Ink, new Color(.75f, .12f, .10f, .9f), danger);
+            tidinessBack.color = Color.Lerp(Color.white, new Color(.75f, .12f, .10f, .9f), danger);
             tidinessLabel.text = $"干净值  {Mathf.CeilToInt(tidy)}";
 
             var remaining = VersusHudFeed.TimeRemaining();
@@ -315,23 +334,50 @@ namespace NatureCalls.UI
 
         private void UpdateBody(Movement me)
         {
-            var needs = (palace || spacePrototype) && me != null ? me.GetComponent<PlayerNeeds>() : null;
-            var bladder = Mathf.Clamp01(needs != null ? needs.Bladder / NeedsRules.UrgencyMax : VersusHudFeed.Bladder(me));
-            var bowel = Mathf.Clamp01(needs != null ? needs.Bowel / NeedsRules.UrgencyMax : VersusHudFeed.Bowel(me));
-            var endurance = palace || spacePrototype ? 0 : Mathf.Clamp01(VersusHudFeed.Endurance(me));
-            var alarm = Mathf.Max(endurance, Stage(bowel) == 3 ? .6f : 0f, !palace && VersusHudFeed.LostControl(me) ? 1f : 0f);
-            intestine.Set(bowel, needs != null ? needs.NextStoolKind : VersusHudFeed.NextStool(me), VersusHudFeed.Speed(me), alarm);
-            bladderFill.fillAmount = Mathf.Lerp(bladderFill.fillAmount, bladder, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 8f));
-            var bladderAlarm = Stage(bladder) == 3 || (endurance > 0 && bladder >= bowel) ? .5f + .5f * Mathf.Sin(Time.unscaledTime * 10f) : 0f;
-            bladderRim.color = Color.Lerp(IntestineGauge.WallEdge, IntestineGauge.AlarmColor, bladderAlarm);
-            var shake = bladderAlarm > 0 ? 1f + .06f * Mathf.Sin(Time.unscaledTime * 10f) : 1f;
-            bladderRim.rectTransform.localScale = new Vector3(shake, shake, 1);
-            bowelLabel.text = bowel >= .9f ? "便意！" : "便意";
-            bladderLabel.text = bladder >= .9f ? "尿意！" : "尿意";
+            var needs = me != null ? me.GetComponent<PlayerNeeds>() : null;
+            var state = VersusHudFeed.Transit(me);
+            intestine.Set(state, VersusHudFeed.NextStool(me));
+            if (owner != me && me)
+            {
+                owner=me;
+                swatch.color=LobbyPalette.ForAuthor(Facility.StoolOutput.AuthorOf(me));
+            }
+            // Keep the pressure strip between the palace map and the prison inventory on wide screens.
+            int height=Mathf.RoundToInt(root.rect.height);
+            if (lastHeight!=height && height>0)
+            {
+                lastHeight=height;
+                float size=Mathf.Clamp(height-(bodyOnly?510:palace?500:430),232,276);
+                // Palace uses a 1280 reference canvas. Reserve its 262 px map at our 1.5x scale.
+                float y = bodyOnly ? 24 : palace ? Mathf.Min(0, (height-size)*.5f-405) : 0;
+                gut.sizeDelta=new Vector2(214,size);
+                gut.anchoredPosition=new Vector2(-12,y);
+                pressureTag.anchoredPosition=new Vector2(-30,y-size*.5f-32);
+            }
+            float pressure=intestine.Alarm;
+            float beat=.5f+.5f*Mathf.Sin(Time.unscaledTime*(4+7*pressure));
+            urgencyFill.fillAmount=Mathf.Clamp01(state.Urge/(float)Bowel.Threshold);
+            urgencyFill.color=Color.Lerp(skin.Accent,IntestineGauge.AlarmColor,pressure);
+            bool dressed = MapRules.Current.Clothing && me && me.GetComponent<PlayerAppearance>().PantsAmount < .95f;
+            bowelLabel.text = needs && needs.IsOutOfControl ? "冲向厕所" :
+                state.CanRelease ? (dressed ? "先脱裤" : "C  可排便") :
+                state.Slowed ? "行动缓慢" : state.Urge>0 ? "便意上升" : "便意";
+            bowelLabel.color=Color.Lerp(skin.Paper,new Color(1,.57f,.34f),pressure*beat);
+            if (state.Pain != painBanner.gameObject.activeSelf)
+            {
+                painBanner.gameObject.SetActive(state.Pain);
+                painSince=Time.unscaledTime;
+            }
+            if (state.Pain)
+            {
+                float entry=Mathf.Exp(-9*(Time.unscaledTime-painSince));
+                painBanner.localScale=Vector3.one*(1+.18f*entry+.022f*beat);
+                painBanner.anchoredPosition=new Vector2(0,-Mathf.Max(235,height*.25f)+entry*18);
+            }
             if (palace || spacePrototype) return;
             var composure = Mathf.Clamp01(VersusHudFeed.Composure(me));
             composureFill.fillAmount = composure;
-            composureFill.color = Color.Lerp(new Color(.55f, .75f, .20f), new Color(.40f, .85f, .45f), composure);
+            composureFill.color = Color.Lerp(IntestineGauge.AlarmColor,skin.Accent,composure);
             var vomit = VersusHudFeed.Vomit(me);
             composureLabel.text = vomit > 0 ? "要吐了……" : $"镇定值  {Mathf.CeilToInt(composure * 100)}";
         }
@@ -382,7 +428,7 @@ namespace NatureCalls.UI
                 revealTitle.color = mine ? new Color(.82f, .58f, 1f) : new Color(.55f, .80f, 1f);
                 revealBody.text = mine
                     ? "把厕所搞脏，让他们拉不成！\n塞纸、弄坏、泼水、敲门……\n你便秘：急得慢、用纸少，但随地拉不划算。"
-                    : (string.IsNullOrEmpty(saboteurName) ? "捣蛋者头顶有紫色标记。" : $"捣蛋者是 {saboteurName}（头顶有紫色标记）") + "\n守住干净值，撑过所有便意高峰！\n你们看不到彼此有多急——记得喊话。";
+                    : (string.IsNullOrEmpty(saboteurName) ? "捣蛋者头顶有紫色标记。" : $"捣蛋者是 {saboteurName}（头顶有紫色标记）") + "\n局末马桶外剩余面积最少者获胜。\n你们看不到彼此有多急——记得喊话。";
                 var alpha = phase == MatchPhase.Reveal ? 1f : Mathf.Clamp01((4.5f - (Time.unscaledTime - revealShownAt)) / .6f);
                 foreach (var g in revealCard.GetComponentsInChildren<Graphic>()) { var c = g.color; c.a = g == revealTitle || g == revealBody ? alpha : .93f * alpha; g.color = c; }
             }
@@ -390,11 +436,9 @@ namespace NatureCalls.UI
             endCard.SetActive(phase == MatchPhase.Ended);
             if (phase == MatchPhase.Ended)
             {
-                var (keepersWon, reason, stats) = VersusHudFeed.Outcome();
-                var iWon = keepersWon != RoleRegistry.IsSaboteur(me);
-                endTitle.text = keepersWon ? "保洁队胜利" : "捣蛋者胜利";
-                endTitle.color = keepersWon ? new Color(.55f, .85f, 1f) : new Color(.82f, .58f, 1f);
-                endBody.text = (iWon ? "你赢了！" : "你输了……") + "\n" + reason + (string.IsNullOrEmpty(stats) ? "" : "\n\n" + stats);
+                endTitle.text = "个人剩余面积排名";
+                endTitle.color = Paper;
+                endBody.text = Map.Standings.Summary(showColors: true);
             }
         }
 

@@ -141,7 +141,7 @@ namespace NatureCalls.Tests
             Assert.That(gait.Falling,Is.True);
             var at=player.transform.position;
             player.Move(Vector2.one,.2f);Assert.That(Vector3.Distance(Vector3.ProjectOnPlane(player.transform.position-at,Vector3.up),Vector3.zero),Is.LessThan(.001f));
-            Assert.That(player.Jump(),Is.False);Assert.That(input.TryToilet(),Is.False);Assert.That(input.TryUrinate(),Is.False);
+            Assert.That(player.Jump(),Is.False);Assert.That(input.TryToilet(),Is.False);
             var blocker=GameObject.CreatePrimitive(PrimitiveType.Cube);blocker.transform.position=player.transform.position+Vector3.up*1.6f;blocker.transform.localScale=new Vector3(1,.2f,1);Physics.SyncTransforms();
             for(int i=0;i<300;i++)gait.Tick(0,false,true,.01f);
             Assert.That(gait.Falling,Is.True);Assert.That(gait.FallSeconds,Is.EqualTo(1.05f));
@@ -173,7 +173,7 @@ namespace NatureCalls.Tests
                     var expected=name=="Bed"?PostureState.Lying:PostureState.Seated;
                     Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(expected));
                     Assert.That(player.GetComponent<PlayerNeeds>().Toileting,Is.False,"Furniture does not start toileting.");
-                    Assert.That(input.TryToilet(),Is.False);Assert.That(input.TryUrinate(),Is.False);Assert.That(player.Jump(),Is.False);
+                    Assert.That(input.TryToilet(),Is.False);Assert.That(player.Jump(),Is.False);
                     var position=player.transform.position;player.Move(Vector2.one,.3f);Assert.That(player.transform.position,Is.EqualTo(position));
                     var animator=appearance.ActiveAnimator;
                     var hips=PlayerAppearance.FindBone(animator,HumanBodyBones.Hips);
@@ -244,15 +244,15 @@ namespace NatureCalls.Tests
             var toilet=Object.FindFirstObjectByType<Toilet>();
             var front=toilet.TargetCenter+toilet.SittingRotation*Vector3.forward*.8f;front.y=PalaceBuilderFloor;Place(front,toilet.TargetCenter);
             Assert.That(Toilet.AtPlayer(player),Is.SameAs(toilet));
-            Assert.That(input.TryToilet(),Is.True);Assert.That(input.TryUrinate(),Is.False);
+            Assert.That(input.TryToilet(),Is.True);
             yield return new WaitForSeconds(.85f);
             Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Seated));Assert.That(toilet.IsOccupied,Is.True);
             Assert.That(player.GetComponent<PlayerNeeds>().Toileting,Is.False);
             Assert.That(toilet.Stand(player),Is.True);yield return new WaitForSeconds(.75f);
-            toilet.AddBowlStool();toilet.AddBowlUrine();
+            toilet.AddBowlStool();
             var flush=Object.FindObjectsByType<ToiletFlushButton>(FindObjectsSortMode.None).Single(f=>f.Toilet==toilet);
             var p=flush.AimPoint+toilet.transform.forward*.55f;p.y=PalaceBuilderFloor;Place(p,flush.AimPoint);
-            Assert.That(flush.Perform(Context),Is.True);Assert.That(toilet.BowlStools,Is.Zero);Assert.That(toilet.BowlUrine,Is.False);Assert.That(toilet.FlushCount,Is.GreaterThan(0));
+            Assert.That(flush.Perform(Context),Is.True);Assert.That(toilet.BowlStools,Is.Zero);Assert.That(toilet.FlushCount,Is.GreaterThan(0));
             var key=flush.transform.Find("Flush enamel");
             yield return new WaitForSeconds(.08f);
             Assert.That(key.localPosition.z,Is.LessThan(-.005f));

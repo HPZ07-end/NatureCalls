@@ -16,7 +16,9 @@ namespace NatureCalls.Network
         public int ToiletIndex;
         public bool SaboteurSource;
         public bool Rinsed;
-        public bool Equals(MessSnapshot other) => Kind == other.Kind && Position == other.Position && ToiletIndex == other.ToiletIndex && SaboteurSource == other.SaboteurSource && Rinsed == other.Rinsed;
+        public Portion Portion;
+        public double DroppedAt;
+        public bool Equals(MessSnapshot other) => Kind == other.Kind && Position == other.Position && ToiletIndex == other.ToiletIndex && SaboteurSource == other.SaboteurSource && Rinsed == other.Rinsed && Portion.Equals(other.Portion) && DroppedAt == other.DroppedAt;
     }
     public struct FacilityStateEntry : INetworkSerializeByMemcpy, IEquatable<FacilityStateEntry>
     {
@@ -85,7 +87,6 @@ namespace NatureCalls.Network
         internal StallDoor[] doors;
         internal Item[] items;
         internal Toilet[] toilets;
-        internal Urinal[] urinals;
         internal Toolbox[] toolboxes;
         private static int facilitySceneHandle = -1;
         private static StallDoor[] sceneDoors;
@@ -137,7 +138,6 @@ namespace NatureCalls.Network
                         .Where(item => item.gameObject.scene == world.gameObject.scene)
                         .OrderBy(item => FacilityPath(item.transform), StringComparer.Ordinal).ToArray();
                 }
-                urinals = FindObjectsByType<Urinal>(FindObjectsSortMode.None).OrderBy(item => FacilityPath(item.transform), StringComparer.Ordinal).ToArray();
                 doors = sceneDoors;
                 items = sceneItems;
                 toilets = sceneToilets;
@@ -231,6 +231,12 @@ namespace NatureCalls.Network
 
         private FacilityStateEntry GetFacilityState(ushort id, out bool found)
         {
+            // Initial publication assigns consecutive IDs in list order.
+            if (id < SharedFacilityState.Count && SharedFacilityState[id].Id == id)
+            {
+                found = true;
+                return SharedFacilityState[id];
+            }
             for (int i = 0; i < SharedFacilityState.Count; i++) if (SharedFacilityState[i].Id == id) { found = true; return SharedFacilityState[i]; }
             found = false; return new FacilityStateEntry { Id = id };
         }
@@ -239,7 +245,25 @@ namespace NatureCalls.Network
             for (int i = 0; i < SharedFacilityState.Count; i++) if (SharedFacilityState[i].Id == id) { SharedFacilityState[i] = new FacilityStateEntry { Id = id, State = state, Owner = owner }; return; }
             SharedFacilityState.Add(new FacilityStateEntry { Id = id, State = state, Owner = owner });
         }
-        private void FacilityStateChanged(NetworkListEvent<FacilityStateEntry> change) => ApplyGenericFacilityState();
+        private void FacilityStateChanged(NetworkListEvent<FacilityStateEntry> change)
+        {
+            if (IsServer) return;
+            // A Palace round can change dozens of repair points in a single packet.
+            // Replaying every fixture for each value stalls the network thread.
+            // Full snapshots still use the ordered replay below.
+            if (Map.MapRules.Current.Palace && change.Type == NetworkListEvent<FacilityStateEntry>.EventType.Value)
+            {
+                var entry = change.Value;
+                for (int i = sharedSources.Length - 1; i >= 0; i--)
+                {
+                    int index = entry.Id - sharedFirstId[i];
+                    if (index < 0 || index >= sharedSources[i].SharedEntryCount) continue;
+                    sharedSources[i].ApplyShared(index, new SharedFacilityValue(entry.State, entry.Owner));
+                    return;
+                }
+            }
+            ApplyGenericFacilityState();
+        }
         private void ApplyGenericFacilityState()
         {
             if (IsServer) return;
@@ -284,23 +308,39 @@ namespace NatureCalls.Network
             }
         }
 
-        private void MessesChanged(NetworkListEvent<MessSnapshot> change) => ShowMesses();
+        // Deposits are append-only. Cleaning writes an empty snapshot at the same stable index.
+        private void MessesChanged(NetworkListEvent<MessSnapshot> change)
+        {
+            if (world == null) return;
+            if (change.Type is NetworkListEvent<MessSnapshot>.EventType.Add or NetworkListEvent<MessSnapshot>.EventType.Value)
+                ShowMess(change.Index);
+            else ShowMesses();
+        }
+
         private void ShowMesses()
         {
             if (IsServer) Mess.RinseAuthority = SetMessRinsed;
             if (world == null) return;
-            for (int i = 0; i < SharedMesses.Count; i++) { world.ShowMess(i, SharedMesses[i].Kind, SharedMesses[i].Position, SharedMesses[i].ToiletIndex, SharedMesses[i].SaboteurSource); if (i < world.Messes.Count && world.Messes[i] != null) world.Messes[i].ApplyRinse(SharedMesses[i].Rinsed); }
+            for (int i = 0; i < SharedMesses.Count; i++) ShowMess(i);
         }
+
+        private void ShowMess(int index)
+        {
+            var state = SharedMesses[index];
+            world.ShowMess(index, state.Kind, state.Position, state.ToiletIndex, state.SaboteurSource, state.Portion, state.DroppedAt);
+            if (world.Messes[index] is { } mess) mess.ApplyRinse(state.Rinsed);
+        }
+
         public int AddMess(MessKind kind, Vector3 position, int toiletIndex = -1)
         {
-            return AddMessWithSource(kind, position, toiletIndex, null);
+            return AddMessWithSource(kind, position, toiletIndex, null, default);
         }
-        private int AddMessWithSource(MessKind kind, Vector3 position, int toiletIndex, Movement source)
+        private int AddMessWithSource(MessKind kind, Vector3 position, int toiletIndex, Movement source, Portion portion)
         {
             if (!IsServer || kind == MessKind.None) return -1;
             if (kind == MessKind.DirtyToilet)
                 foreach (var state in SharedMesses) if (state.Kind == kind && state.ToiletIndex == toiletIndex) return -1;
-            SharedMesses.Add(new MessSnapshot { Kind = kind, Position = position, ToiletIndex = toiletIndex, SaboteurSource = RoleRegistry.IsSaboteur(source) });
+            SharedMesses.Add(new MessSnapshot { Portion = portion, DroppedAt = Mess.Now, Kind = kind, Position = position, ToiletIndex = toiletIndex, SaboteurSource = RoleRegistry.IsSaboteur(source) });
             Map.PalaceRound.Current?.RecordMess();
             return SharedMesses.Count - 1;
         }

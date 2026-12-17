@@ -24,12 +24,44 @@ namespace NatureCalls.Facility
             return StoolRules.Roll(RoleRegistry.IsSaboteur(player), urgency01, lost, needs != null ? needs.ComfortIntensity : 0, Random.value);
         }
 
-        /// <summary>A stool lands on the floor. Hard stools become a kickable item; if none is free it falls back to a heap.</summary>
+        public static Author AuthorOf(Movement player)
+        {
+            if (!player) return default;
+            var identity = player.GetComponentInParent<IClientOwner>();
+            return new Author(identity != null ? identity.ClientId : unchecked((ulong)player.GetInstanceID()));
+        }
+
+        public static Portion Released(Movement player, StoolKind kind) =>
+            new(AuthorOf(player), kind, player.GetComponent<PlayerNeeds>().ReleasedAmount);
+
+        // Sampled by the authority, never supplied by the client. Divide the original amount exactly.
+        internal static void Trail(Movement player, Vector3 landing, StoolKind kind)
+        {
+            var points = player.GetComponent<PlayerNeeds>().Trail;
+            var portion = Released(player, kind);
+            int count = Mathf.Min(portion.Amount, points.Count, 8);
+            if (count < 2) { Floor(player, landing, kind); return; }
+            var mess = kind == StoolKind.Loose ? MessKind.LooseStool : MessKind.Dropping;
+            for (int i = 0; i < count; i++)
+            {
+                int amount = portion.Amount / count + (i < portion.Amount % count ? 1 : 0);
+                var point = i == count - 1 ? landing : points[i * (points.Count - 1) / (count - 1)];
+                MessSinkRegistry.Current?.AddPortion(mess, point, -1, player, new Core.Portion(portion.Author, kind, amount));
+            }
+        }
+
         public static void Floor(Movement player, Vector3 position, StoolKind kind)
         {
+            if (player && player.TryGetComponent<PlayerNeeds>(out var needs) && needs.ReleasedAmount > 0)
+            {
+                var portion = Released(player, kind);
+                var mess = kind == StoolKind.Loose ? MessKind.LooseStool : MessKind.Dropping;
+                MessSinkRegistry.Current?.AddPortion(mess, position, -1, player, portion);
+                return;
+            }
+            // Legacy hard-stool props, removed when all authored scenes use portions.
             if (kind == StoolKind.Hard && HardStool.Spawn(position, player)) return;
-            var mess = kind == StoolKind.Hard ? MessKind.Dropping : StoolRules.FloorMess(kind);
-            MessSinkRegistry.Current?.AddMess(mess, position, -1, player);
+            MessSinkRegistry.Current?.AddMess(kind == StoolKind.Hard ? MessKind.Dropping : StoolRules.FloorMess(kind), position, -1, player);
         }
 
         /// <summary>A stool goes into a toilet: pipe load by kind; loose stool into an already blocked pipe backflows.</summary>

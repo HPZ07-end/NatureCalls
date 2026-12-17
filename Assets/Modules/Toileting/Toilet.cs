@@ -22,6 +22,10 @@ namespace NatureCalls.Facility
         public void SetPipe(Pipe value) => pipe = value;
         public void SetFlushTarget(Transform value) => flushTarget = value;
         public bool IsBackflow { get; private set; }
+        private readonly Core.Bowl bowl = new();
+        public bool Clogged { get; private set; }
+        public string Status => $"马桶 · {BowlStools} 份{(IsBackflow ? " · 倒灌" : "")}{(Blocked ? " · 堵塞" : "")}";
+        public bool Blocked => Clogged || Water.Blocked;
         /// <summary>Versus: broken by the saboteur until repaired (owned by the saboteur-actions work).</summary>
         public bool IsBroken { get; set; }
         /// <summary>Versus: a toilet a player losing control can run to.</summary>
@@ -32,8 +36,8 @@ namespace NatureCalls.Facility
         public override float Distance => Interaction.ReachDistance;
         public override Transform Target => transform;
         public override Vector3 AimPoint => transform.position + transform.up * .55f - transform.forward * .12f;
-        public override bool CanInteract(InteractionContext context) => (Map.MapRules.Current.Network ? !context.Busy && Interaction.InReach(context.Player, Target) && !IsOccupied && (Item.FindCarriedBy(context.Player) is Bucket || Item.FindCarriedBy(context.Player) is Plunger && Water.Blocked) : Interaction.InReach(context, Target) &&
-            ((Item.FindCarriedBy(context.Player) is Plunger && IsBackflow && ConnectedPipe != null && ConnectedPipe.CanClear) ||
+        public override bool CanInteract(InteractionContext context) => (Map.MapRules.Current.Network ? !context.Busy && Interaction.InReach(context.Player, Target) && !IsOccupied && (Item.FindCarriedBy(context.Player) is Bucket || Item.FindCarriedBy(context.Player) is Plunger && Blocked) : Interaction.InReach(context, Target) &&
+            ((Item.FindCarriedBy(context.Player) is Plunger && (Clogged || IsBackflow && ConnectedPipe != null && ConnectedPipe.CanClear)) ||
              (RoleRegistry.IsSaboteur(context.Player) && Item.FindCarriedBy(context.Player) is PaperRoll && !IsBroken && Cooldown.Ready(context.Player, this)) ||
              ((!IsBroken && Item.FindCarriedBy(context.Player) is Plunger && ConnectedPipe != null && ConnectedPipe.CanClear && (!IsOccupied || Occupant == context.Player)))));
         public override string Prompt(InteractionContext context) => Map.MapRules.Current.Network ? Item.FindCarriedBy(context.Player) is Bucket ? LidOpen?"按住补水":"短点打开水箱盖" : "上下压拔疏通" : "E  疏通";
@@ -45,6 +49,12 @@ namespace NatureCalls.Facility
                 if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
                 if (!Cooldown.Claim(context.Player, this, 20f) || pipe == null) return false;
                 pipe.AddSabotagePaper(); paper.gameObject.SetActive(false); return true;
+            }
+            if (Clogged && Item.FindCarriedBy(context.Player) is Plunger && CanInteract(context))
+            {
+                if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
+                Unclog();
+                return true;
             }
             if (Item.FindCarriedBy(context.Player) is Plunger && pipe != null && pipe.CanClear)
             { if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this); return pipe.ClearAndReport(); }
@@ -59,29 +69,75 @@ namespace NatureCalls.Facility
             if (index == 9) return new SharedFacilityValue(seatState);
             if (index >= 2) return WaterShared(index);
             var owner = Occupant != null ? Occupant.GetComponentsInParent<MonoBehaviour>(true).OfType<IClientOwner>().FirstOrDefault() : null;
-            return index == 1 ? new SharedFacilityValue((ushort)BowlPaper) : new SharedFacilityValue(BowlState, owner != null ? owner.ClientId + 1 : 0);
+            return index == 1 ? new SharedFacilityValue((ushort)BowlPaper, bowlColors) : new SharedFacilityValue(BowlState, owner != null ? owner.ClientId + 1 : 0);
         }
-        public void ApplyShared(int index, SharedFacilityValue value) { if(index==9){ApplySeatState(value.State);return;} if (index >= 2) { ApplyWaterShared(index, value.State); return; } if (index == 1) { BowlPaper = value.State; RefreshBowl(); return; } var next=FindMovement(value.Owner); if(Occupant!=next && Seated)ReleaseSeat(); Occupant = next; SetBowlState(value.State); }
+        public void ApplyShared(int index, SharedFacilityValue value)
+        {
+            if (index == 9) { ApplySeatState(value.State); return; }
+            if (index >= 2) { ApplyWaterShared(index, value.State); return; }
+            if (index == 1)
+            {
+                BowlPaper = value.State;
+                bowlColors = value.Owner;
+                RefreshBowl();
+                return;
+            }
+            var next = FindMovement(value.Owner);
+            if (Occupant != next && Seated) ReleaseSeat();
+            Occupant = next;
+            SetBowlState(value.State);
+        }
         public int BowlPaper { get; private set; }
         public void AddBowlPaper() { BowlPaper = Mathf.Min(ushort.MaxValue, BowlPaper + 1); RefreshBowl(); }
 
         // ---- What is in the bowl until it is flushed (shared with everyone through the occupancy entry). ----
         public const int MaxBowlStools = 7;
-        /// <summary>Stools floating in the bowl (0–7).</summary>
+        // Entry 1 carries one palette index + 1 per visible deposit, oldest in the low byte.
+        // Zero keeps the original clay material when no color was published.
+        private ulong bowlColors;
+        private readonly Color[] localColors = new Color[MaxBowlStools];
+        /// <summary>Number of deposits. Only the visible props are capped.</summary>
         public int BowlStools { get; private set; }
-        /// <summary>The water is yellow with urine.</summary>
-        public bool BowlUrine { get; private set; }
         /// <summary>Counts flushes (wraps at 16) so every peer can play the flush when it changes.</summary>
         public int FlushCount { get; private set; }
-        private ushort BowlState => (ushort)(Mathf.Clamp(BowlStools, 0, MaxBowlStools) | (BowlUrine ? 8 : 0) | ((FlushCount & 15) << 4));
+        private ushort BowlState => (ushort)(Mathf.Clamp(BowlStools, 0, 2047) | (Clogged ? 2048 : 0) | ((FlushCount & 15) << 12));
         private void SetBowlState(ushort state)
         {
-            int flushes = (state >> 4) & 15;
+            int flushes = state >> 12;
             if (flushes != FlushCount) { FlushCount = flushes; PlayFlush(); }
-            BowlStools = state & 7; BowlUrine = (state & 8) != 0; RefreshBowl();
+            BowlStools = state & 2047; Clogged = (state & 2048) != 0; RefreshBowl();
         }
         /// <summary>A working flush: the water swirls, whatever is in the bowl goes down, and the bowl is empty.</summary>
-        public void Flush() { FlushCount = (FlushCount + 1) & 15; PlayFlush(); ClearBowl(); }
+        public void Flush()
+        {
+            if (!waterAuthority || Clogged) return;
+            Discharge();
+            FlushCount = (FlushCount + 1) & 15;
+            PlayFlush();
+            ClearBowl();
+        }
+
+        private void Unclog()
+        {
+            bowl.Unblock();
+            Clogged = false;
+        }
+
+        private void Discharge()
+        {
+            var returned = bowl.Flush();
+            Clogged = bowl.Blocked;
+            var sink = MessSinkRegistry.Current;
+            if (sink == null || returned.Length == 0) return;
+            int index = sink.ToiletIndex(this);
+            Vector3 front = Anchor ? Anchor.position : transform.position + transform.forward * .5f;
+            for (int i = 0; i < returned.Length; i++)
+            {
+                float angle = i * 2.4f;
+                Vector3 offset = new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * .25f;
+                sink.AddPortion(Core.MessKind.Backflow, front + offset, index, null, returned[i]);
+            }
+        }
 
         private void PlayFlush()
         {
@@ -91,10 +147,25 @@ namespace NatureCalls.Facility
             var swirl = new GameObject("Flush swirl").AddComponent<FlushSwirl>();
             swirl.Begin(going, TargetCenter, MessArt.Current);
         }
-        public void AddBowlStool() { if (Map.MapRules.Current.Network) Water.Pollution = Mathf.Min(300, Water.Pollution + 100); BowlStools = Mathf.Min(MaxBowlStools, BowlStools + 1); RefreshBowl(); }
-        public void AddBowlUrine() { if (Map.MapRules.Current.Network) Water.Pollution = Mathf.Min(300, Mathf.Max(40, Water.Pollution)); BowlUrine = true; RefreshBowl(); }
+        public void AddBowlStool() => AddBowlStool(new Core.Portion(default, Core.StoolKind.Soft, 1));
+        public void AddBowlStool(Core.Portion portion)
+        {
+            if (!waterAuthority) return;
+            bowl.Deposit(portion);
+            BowlStools = bowl.Count;
+            if (BowlStools == 1) bowlColors = 0;
+            if (BowlStools <= MaxBowlStools)
+            {
+                int slot = BowlStools - 1;
+                localColors[slot] = LobbyPalette.ForAuthor(portion.Author);
+                bowlColors |= (ulong)(LobbyPalette.IndexFor(portion.Author) + 1) << (slot * 8);
+            }
+            if (Map.MapRules.Current.Network) Water.Pollution = Mathf.Min(300, Water.Pollution + 100);
+            RefreshBowl();
+        }
+
         /// <summary>Flushing empties the bowl.</summary>
-        public void ClearBowl() { Water.Pollution = 0; BowlStools = 0; BowlUrine = false; BowlPaper = 0; RefreshBowl(); }
+        public void ClearBowl() { bowl.Clear(); bowlColors = 0; Water.Pollution = 0; BowlStools = 0; BowlPaper = 0; RefreshBowl(); }
 
         private GameObject bowlLook;
         private Material paperMaterial;
@@ -104,7 +175,7 @@ namespace NatureCalls.Facility
             var art = MessArt.Current;
             if (art == null) return;
             if (bowlLook != null) Destroy(bowlLook);
-            if (BowlStools == 0 && !BowlUrine && BowlPaper == 0) return;
+            if (BowlStools == 0 && BowlPaper == 0) return;
             bowlLook = new GameObject("Bowl contents");
             bowlLook.transform.SetParent(transform, true);
             var water = TargetCenter;
@@ -118,22 +189,19 @@ namespace NatureCalls.Facility
                 if (paperMaterial == null) { paperMaterial = new Material(art.Urine); paperMaterial.color = new Color(.86f, .84f, .74f); }
                 paper.GetComponent<Renderer>().sharedMaterial = paperMaterial;
             }
-            if (BowlUrine && art.UrinePuddle != null)
-            {
-                var tint = new GameObject("Urine water", typeof(MeshFilter), typeof(MeshRenderer));
-                tint.transform.SetParent(bowlLook.transform, false);
-                tint.transform.SetPositionAndRotation(water + Vector3.up * .004f, Quaternion.identity);
-                tint.transform.localScale = new Vector3(.34f, .2f, .34f); // stays inside the bowl rim
-                tint.GetComponent<MeshFilter>().sharedMesh = art.UrinePuddle; tint.GetComponent<MeshRenderer>().sharedMaterial = art.Urine;
-            }
-            for (int i = 0; i < BowlStools && art.SoftSwirl != null; i++)
+            for (int i = 0; i < Mathf.Min(MaxBowlStools, BowlStools) && art.SoftSwirl != null; i++)
             {
                 var piece = new GameObject("Bowl stool", typeof(MeshFilter), typeof(MeshRenderer));
                 piece.transform.SetParent(bowlLook.transform, false);
                 float angle = i * 2.4f, radius = i == 0 ? 0f : .05f + .012f * i;
                 piece.transform.SetPositionAndRotation(water + new Vector3(Mathf.Cos(angle) * radius, -.01f, Mathf.Sin(angle) * radius), Quaternion.Euler(0, i * 67f, 0));
                 piece.transform.localScale = Vector3.one * .28f;
-                piece.GetComponent<MeshFilter>().sharedMesh = art.SoftSwirl; piece.GetComponent<MeshRenderer>().sharedMaterial = art.Stool;
+                piece.GetComponent<MeshFilter>().sharedMesh = art.SoftSwirl;
+                var renderer = piece.GetComponent<MeshRenderer>();
+                renderer.sharedMaterial = art.Stool;
+                int code = (byte)(bowlColors >> (8 * i));
+                if (code > 0 && code <= LobbyPalette.Count)
+                    MessLook.Paint(renderer, waterAuthority ? localColors[i] : LobbyPalette.ColorOf(code - 1));
             }
         }
         private void OnDestroy() { if(Seated)ReleaseSeat(); if (bowlLook != null) Destroy(bowlLook); if (paperMaterial != null) Destroy(paperMaterial); }

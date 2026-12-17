@@ -15,6 +15,16 @@ namespace NatureCalls.UI
         public LobbyController Lobby;
         public Text Label;
 
+        private void Start()
+        {
+            if (!Label) return;
+            var theme = HudTheme.For("DressingRoom");
+            Label.color = theme.Paper;
+            if (!Label.TryGetComponent<Outline>(out var outline)) outline = Label.gameObject.AddComponent<Outline>();
+            outline.effectColor = theme.Ink;
+            outline.effectDistance = new Vector2(1,-1);
+        }
+
         private void LateUpdate()
         {
             var manager = NetworkManager.Singleton;

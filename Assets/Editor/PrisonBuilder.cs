@@ -74,6 +74,7 @@ namespace NatureCalls.Editor
                 var paper = (GameObject)PrefabUtility.InstantiatePrefab(
                     AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Gallery/Props/Paper roll.prefab"),child);
                 paper.transform.localPosition = new Vector3(.32f,squat?.16f:1.04f,.12f);
+                PropSupportReview.RollStand(paper.transform, 0);
                 toilet.Anchor = Node(child,"Anchor",front.x*.65f,0,front.z*.65f);
                 toilet.Interior = Node(child,"Interior",0,squat?.08f:.44f,0);
             }

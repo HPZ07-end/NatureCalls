@@ -100,13 +100,13 @@ namespace NatureCalls.Tasks
             PanelRect.anchoredPosition = new Vector2(12f, -12f);
             PanelRect.sizeDelta = new Vector2(PanelWidth, PanelHeight);
             var background = panel.AddComponent<Image>();
-            background.color = new Color(.07f, .09f, .13f, .82f);
+            HudTheme.For("Palace").Frame(background);
             background.raycastTarget = false;
 
             boxSprite = CreateBoxSprite(20);
             checkSprite = CreateCheckSprite(20);
 
-            header = CreateText(panel.transform, "Header", "PALACE DUTIES", 16, new Color(.96f, .94f, .85f));
+            header = CreateText(panel.transform, "Header", "PALACE DUTIES", 17, HudTheme.For("Palace").Accent);
             var headerRect = header.rectTransform;
             headerRect.anchorMin = headerRect.anchorMax = new Vector2(0, 1);
             headerRect.pivot = new Vector2(0, 1);
@@ -297,7 +297,7 @@ namespace NatureCalls.Tasks
             row.NameRect.pivot = new Vector2(0, 1);
             row.NameRect.anchoredPosition = new Vector2(44f, -2f);
             row.NameRect.sizeDelta = new Vector2(260f, 22f);
-            row.AreaText = CreateText(rowObject.transform, "Area", definition.Area, 12, new Color(.72f, .72f, .68f));
+            row.AreaText = CreateText(rowObject.transform, "Area", definition.Area, 12, new Color(.95f,.79f,.58f));
             var areaRect = row.AreaText.rectTransform;
             areaRect.anchorMin = areaRect.anchorMax = new Vector2(0, 1);
             areaRect.pivot = new Vector2(0, 1);

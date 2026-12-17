@@ -22,6 +22,10 @@ namespace NatureCalls.Facility
             if (flush != null)
             {
                 lid = GameObject.CreatePrimitive(PrimitiveType.Cube).transform; lid.name="Water tank cover";
+                // The primitive's built-in material has no URP pass in the Player.
+                var porcelain = GetComponentsInChildren<MeshRenderer>()
+                    .Select(r => r.sharedMaterial).FirstOrDefault(m => m && m.name == "Porcelain");
+                lid.GetComponent<Renderer>().sharedMaterial = porcelain ? porcelain : material;
                 Destroy(lid.GetComponent<Collider>()); lid.SetParent(flush.transform, false);
                 lid.localPosition = new Vector3(-.2f,.17f,0); lid.localScale = new Vector3(.42f,.035f,.25f);
             }

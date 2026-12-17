@@ -2,7 +2,7 @@ using System;
 
 namespace NatureCalls.Core
 {
-    public enum MatchWinner : byte { None, Keepers, Saboteur }
+    public enum MatchWinner : byte { None, Individual }
     public readonly struct MatchOutcome
     {
         public readonly MatchWinner Winner;
@@ -37,7 +37,7 @@ namespace NatureCalls.Core
 
         public static float Tidiness(float dirtTotal) => MathF.Max(0f, MathF.Min(100f, 100f - MathF.Max(0f, dirtTotal) * TidinessKernel));
         public static MatchOutcome Resolve(float tidiness, bool cleanupFinished) =>
-            tidiness <= 0f ? new MatchOutcome(MatchWinner.Saboteur, "干净值归零，捣蛋者获胜。") :
-            cleanupFinished ? new MatchOutcome(MatchWinner.Keepers, "撑过最后一波，保洁队获胜。") : new MatchOutcome(MatchWinner.None, "");
+            tidiness <= 0f ? new MatchOutcome(MatchWinner.Individual, "干净值归零，按个人面积结算。") :
+            cleanupFinished ? new MatchOutcome(MatchWinner.Individual, "收尾完成，按个人面积结算。") : new MatchOutcome(MatchWinner.None, "");
     }
 }

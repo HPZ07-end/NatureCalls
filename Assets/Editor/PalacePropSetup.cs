@@ -136,10 +136,17 @@ namespace NatureCalls.Editor
         }
         private static void Supply(Transform parent,string name,string path,Vector3 position)
         {
-            if(parent.Find(name)!=null){parent.Find(name).localPosition=position;return;}
-            var prefab=AssetDatabase.LoadAssetAtPath<GameObject>(path);
-            if(prefab==null)throw new InvalidOperationException("Missing supply "+path);
-            var instance=(GameObject)PrefabUtility.InstantiatePrefab(prefab,parent);instance.name=name;instance.transform.localPosition=position;
+            var supply = parent.Find(name);
+            if (!supply)
+            {
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+                if (!prefab) throw new InvalidOperationException("Missing supply " + path);
+                supply = ((GameObject)PrefabUtility.InstantiatePrefab(prefab, parent)).transform;
+                supply.name = name;
+            }
+            supply.localPosition = position;
+            if (name == "PaperRoll") PropSupportReview.RollStand(supply, PalaceBuilder.UpperLevel);
+            else PropSupportReview.Ground(supply, PalaceBuilder.UpperLevel);
         }
         private static void Mirror(Transform prop,UnityEngine.Camera viewer)
         {

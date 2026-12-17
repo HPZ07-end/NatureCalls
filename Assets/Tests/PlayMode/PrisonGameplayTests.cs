@@ -11,6 +11,8 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 
 namespace NatureCalls.Tests
 {
@@ -40,7 +42,10 @@ namespace NatureCalls.Tests
         {
             Match.End();
             SceneManager.CreateScene("Prison gameplay cleanup");
-            yield return SceneManager.UnloadSceneAsync(SceneManager.GetSceneByPath(PathName));
+            var scene = SceneManager.GetSceneByPath(PathName);
+            if (scene.isLoaded) yield return SceneManager.UnloadSceneAsync(scene);
+            else if (SceneManager.GetSceneByPath(Match.DressingRoomScenePath).isLoaded)
+                yield return SceneManager.UnloadSceneAsync(Match.DressingRoomScenePath);
         }
         void Place(float x,float z,Vector3 direction)
         {
@@ -75,6 +80,25 @@ namespace NatureCalls.Tests
             Assert.IsNotNull(shared.transform.Find("Endurance pulse"));
             foreach (var name in new[] { "Tidiness", "Role", "Reveal", "End" })
                 Assert.IsNull(shared.transform.Find(name), name);
+        }
+
+        [UnityTest] public IEnumerator SegmentsAndPainUseDifferentSignals()
+        {
+            var original = UI.VersusHudFeed.Transit;
+            try
+            {
+                UI.VersusHudFeed.Transit = _ => new BowelState(0xfff0000ffff0ff00UL, 66, 6, false);
+                yield return Shot("bowel");
+                var gauge = Object.FindFirstObjectByType<UI.IntestineGauge>();
+                Assert.Greater(gauge.rectTransform.rect.width, 150);
+                var pain = gauge.transform.parent.Find("Pain");
+                Assert.IsFalse(pain.gameObject.activeSelf);
+                UI.VersusHudFeed.Transit = _ => new BowelState(ulong.MaxValue, 130, 0, true);
+                yield return Shot("pain");
+                Assert.IsTrue(pain.gameObject.activeSelf);
+                Assert.AreEqual(1f,gauge.Fill);
+            }
+            finally { UI.VersusHudFeed.Transit = original; }
         }
 
         [UnityTest] public IEnumerator DigAndScatter()
@@ -134,6 +158,99 @@ namespace NatureCalls.Tests
             map.Advance(10);
             Assert.AreEqual(20,map.State.Alert);
         }
+        [UnityTest] public IEnumerator HoldQReturnsToDressingRoom()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+
+            try
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard,new KeyboardState(Key.Q));
+                keyboard.MakeCurrent();
+                Assert.IsTrue(Input.InputReader.ExitHeld);
+                var deadline = Time.realtimeSinceStartup + 6;
+                while (!SceneManager.GetSceneByPath(Match.DressingRoomScenePath).isLoaded &&
+                    Time.realtimeSinceStartup < deadline) yield return null;
+                Assert.IsTrue(SceneManager.GetSceneByPath(Match.DressingRoomScenePath).isLoaded);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                settings.updateMode = mode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+            }
+        }
+
+        [UnityTest] public IEnumerator Controls()
+        {
+            var exit = Object.FindObjectsByType<UI.MatchExit>(FindObjectsSortMode.None).Single();
+            exit.Hold(true,.5f);
+            Assert.AreEqual(.5f,exit.HoldProgress);
+            exit.Hold(false,0);
+            Assert.AreEqual(0,exit.HoldProgress);
+            Assert.AreEqual(1.2f,map.Config.WalkSpeedScale);
+            var input = player.GetComponent<Input.PlayerInput>();
+            var appearance = player.GetComponent<PlayerAppearance>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            void Mouse(Vector2 delta, bool left, bool right)
+            {
+                InputSystem.Update();
+                var state = new MouseState { delta = delta };
+                if (left) state = state.WithButton(MouseButton.Left);
+                if (right) state = state.WithButton(MouseButton.Right);
+                InputState.Change(mouse, state);
+                mouse.MakeCurrent();
+            }
+            try
+            {
+                input.CaptureMouse = false;
+                input.enabled = true;
+                Mouse(Vector2.zero,true,false); yield return null;
+                Assert.IsTrue(input.TryGetHand(true,out _,out _,out _),"left");
+                Mouse(Vector2.zero,false,false); yield return null;
+                Mouse(Vector2.zero,false,true); yield return null;
+                Assert.IsTrue(input.TryGetHand(false,out _,out _,out _),"right");
+                Mouse(Vector2.zero,false,false); yield return null;
+                Place(3.6f,4.9f,Vector3.forward);
+                player.LookAt(cell.Toilet.TargetCenter);
+                yield return null;
+                Assert.IsTrue(input.TryToilet(),"sit");
+                yield return new WaitForSeconds(.9f);
+                Transit.Ready(player);
+                Assert.IsFalse(input.TryToilet(),"clothing");
+                Mouse(Vector2.zero,true,true); yield return null;
+                Mouse(new Vector2(0,-90),true,true); yield return null;
+                Assert.IsTrue(appearance.PantsLowered,"pull");
+                Mouse(Vector2.zero,false,false); yield return new WaitForSeconds(.8f);
+                Assert.AreEqual(1,appearance.PantsAmount);
+                Assert.IsTrue(input.TryToilet(),"release");
+                Assert.IsTrue(input.IsToileting);
+            }
+            finally
+            {
+                input.enabled = false;
+                InputSystem.RemoveDevice(mouse);
+                settings.updateMode = mode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+            }
+        }
+
         [UnityTest] public IEnumerator FullToilet()
         {
             Place(3.6f,4.9f,Vector3.forward);
@@ -143,12 +260,13 @@ namespace NatureCalls.Tests
             Assert.IsTrue(toilet.Sit(player));
             player.GetComponent<PlayerAppearance>().LowerPants();
             yield return new WaitForSeconds(.9f);
-            Assert.IsTrue(Input.PlayerInput.CanBeginToileting(player,toilet,false));
+            Transit.Reserve(player);
+            Assert.IsTrue(Input.PlayerInput.CanBeginToileting(player,toilet));
             var needs = player.GetComponent<PlayerNeeds>();
-            needs.SetVersusState(50,80);
-            Input.PlayerInput.ApplyResult(player,toilet,false,1,toilet.TargetCenter,false);
+            Input.PlayerInput.ApplyResult(player,toilet,1,toilet.TargetCenter,false);
             Assert.AreEqual(0,needs.Bowel);
-            Assert.AreEqual(25,toilet.Plumbing.Local.Load);
+            Assert.AreEqual(1,toilet.BowlStools);
+            Assert.AreEqual(0,toilet.Plumbing.Local.Load);
             Assert.IsTrue(needs.Unwiped);
             Assert.AreEqual(7,Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).Length);
         }
@@ -166,6 +284,33 @@ namespace NatureCalls.Tests
             Assert.IsTrue(cell.Toilet.IsBackflow);
             Assert.AreEqual(1,Count(MessKind.Backflow));
         }
+        [Test] public void CartCleansAnotherPlayersLooseDepositButLeavesDryWaste()
+        {
+            Place(-2.5f,2.42f,Vector3.left);
+            E();
+            Assert.IsTrue(map.Driving(player));
+            var cleaner = StoolOutput.AuthorOf(player);
+            var other = new Author(cleaner.Id + 1);
+            var portion = new Portion(other, StoolKind.Loose, 9);
+            int Add() => world.AddPortion(MessKind.LooseStool, new Vector3(-3,0,2.42f), -1, player, portion);
+            int events = 0;
+            world.Cleaned += e =>
+            {
+                Assert.AreEqual(other, e.Portion.Author);
+                Assert.AreEqual(cleaner, e.Cleaner);
+                events++;
+            };
+            int dry = Add();
+            world.Messes[dry].SetPortion(portion, Mess.Now - Portion.DrySeconds);
+            int fresh = Add();
+            Hold(1.3f);
+            Assert.IsNull(world.Messes[fresh]);
+            Hold(10);
+            Assert.IsTrue(world.Messes[dry].Dry);
+            Assert.AreEqual(1, map.State.Dirt);
+            Assert.AreEqual(1, events);
+        }
+
         [Test] public void BrushAndDrain()
         {
             Place(0,5.2f,Vector3.forward);

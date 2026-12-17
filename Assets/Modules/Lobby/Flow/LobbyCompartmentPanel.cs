@@ -15,8 +15,24 @@ namespace NatureCalls.Map
 
         public override float Distance => InteractionDistance;
 
+        private TextMesh sign;
+
+        private void Awake() => sign = GetComponentInChildren<TextMesh>();
+
+        private void LateUpdate()
+        {
+            if (sign == null || !UnityEngine.Camera.main) return;
+            var eye = UnityEngine.Camera.main.transform.position;
+            var offset = eye - transform.position;
+            // The font material draws through walls. Only show the sign from its own stall.
+            var visible = Mathf.Abs(offset.x) < 1.375f && offset.z < 0 && -offset.z <= InteractionDistance;
+            sign.GetComponent<Renderer>().enabled = visible;
+            var text = LobbyLocal.Room == null ? "<房间>\nE 创建 / 加入" : "<房间>\nE 查看房间";
+            if (sign.text != text) sign.text = text;
+        }
+
         public override bool CanInteract(InteractionContext context) => context.Player != null &&
-            Vector3.Distance(context.Player.transform.position, transform.position) <= InteractionDistance;
+            Vector3.Distance(context.Player.ViewOrigin, transform.position) <= InteractionDistance;
 
         public override string Prompt(InteractionContext context)
         {

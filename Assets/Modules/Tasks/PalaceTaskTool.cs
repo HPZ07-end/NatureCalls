@@ -45,9 +45,19 @@ namespace NatureCalls.Tasks
             return true;
         }
 
+        public override void ApplySharedThrow(Vector3 position, Quaternion rotation, Vector3 velocity, bool simulate)
+        {
+            // The pickup trigger alone would fall straight through the floor.
+            // Only the peer simulating the throw should resolve contacts.
+            if (TryGetComponent<Collider>(out var shape)) shape.isTrigger = !simulate;
+            base.ApplySharedThrow(position, rotation, velocity, simulate);
+        }
+
         public void ReleaseTo(Vector3 position)
         {
             if (Installed) return;
+            // All task tool meshes are centred primitives, released upright.
+            position.y = FloorY + GetComponent<MeshRenderer>().localBounds.extents.y * Mathf.Abs(transform.lossyScale.y);
             ApplySharedRest(position, Quaternion.Euler(0, transform.eulerAngles.y, 0));
             Settle();
         }

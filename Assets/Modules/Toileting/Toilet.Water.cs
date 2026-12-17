@@ -56,14 +56,18 @@ namespace NatureCalls.Facility
 
         public bool Flush(float held)
         {
-            if (!waterAuthority || !Map.MapRules.Current.Network || NatureCalls.Map.Match.Frozen || IsBroken || Plumbing != null && Plumbing.HandleFault) return false;
+            if (!waterAuthority || Clogged || !Map.MapRules.Current.Network || NatureCalls.Map.Match.Frozen || IsBroken || Plumbing != null && Plumbing.HandleFault) return false;
             PlumbingNetwork network=Network;
             if(Plumbing!=null && Pipe!=null) Water.Load=Pipe.Load;
             float before=Water.Tank+Water.Extra;
+            // Deposits are resolved once by the two stacks. Water still accounts for tank and overflow volume.
+            float pollution = Water.Pollution;
+            if (bowl.Count > 0) Water.Pollution = 0;
             bool dirty=Water.Pollution>0;
             float initialLoad = Water.Load;
-            if(!Water.Flush(held,out float spill))return false;
-            // Prison records each deposit through the local pipe at release time.
+            if (!Water.Flush(held, out float spill)) { Water.Pollution = pollution; return false; }
+            Discharge();
+            // Only a strong flush adds hydraulic load in Prison.
             if (Map.MapRules.Current.Prison && FlushState.Tier(held) != 2) Water.Load = initialLoad;
             if(Plumbing!=null && network!=null && Pipe!=null && Container!=null)
             {
@@ -105,7 +109,7 @@ namespace NatureCalls.Facility
             }
             if (FlushState.Tier(held) == 2) StrongFlushSerial = (StrongFlushSerial + 1) & 65535;
             FlushCount = (FlushCount + 1) & 15; PlayFlush();
-            if (Water.Pollution <= .001f) { BowlStools = 0; BowlUrine = false; BowlPaper = 0; }
+            if (Water.Pollution <= .001f) { BowlStools = 0; BowlPaper = 0; bowlColors = 0; }
             RefreshBowl();
             if (spill > 0 && Plumbing == null)
             {
@@ -120,11 +124,12 @@ namespace NatureCalls.Facility
 
         public bool Plunge(Movement player)
         {
-            if (!waterAuthority || !Map.MapRules.Current.Network || NatureCalls.Map.Match.Frozen || !Water.Blocked || Item.FindCarriedBy(player) is not Plunger ||
+            if (!waterAuthority || !Map.MapRules.Current.Network || NatureCalls.Map.Match.Frozen || !Blocked || Item.FindCarriedBy(player) is not Plunger ||
                 !Interaction.InReach(player, transform) || Time.time - lastStroke < .65f) return false;
             lastStroke = Time.time;
             if (++plungerStrokes >= 4)
             {
+                Unclog();
                 Water.Load=0;
                 if(Plumbing!=null)
                 {
@@ -158,6 +163,6 @@ namespace NatureCalls.Facility
             switch(index) { case 2: Water.Tank=value/100f;break; case 3:Water.Pollution=value/100f;break;case 4:Water.Load=value/100f;break;
             case 5:Water.Extra=value/100f;break;case 6:LidOpen=value!=0;break;case 7:StrongFlushSerial=value;break;case 8:plungerStrokes=value;break; }
         }
-        public string WaterPrompt => (Plumbing!=null?Plumbing.Diagnosis+" · "+Plumbing.DrainDiagnosis+" · ":"") + $"水箱 {Water.Tank:0.0}/6 L · {(Water.Blocked ? "堵塞 · 压拔 " + plungerStrokes + "/4" : "排水正常")} · 碗内残留 {Water.Pollution:0}%";
+        public string WaterPrompt => (Plumbing!=null?Plumbing.Diagnosis+" · "+Plumbing.DrainDiagnosis+" · ":"") + $"水箱 {Water.Tank:0.0}/6 L · {(Blocked ? "堵塞 · 压拔 " + plungerStrokes + "/4" : "排水正常")} · 碗内残留 {Water.Pollution:0}%";
     }
 }

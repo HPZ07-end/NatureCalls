@@ -7,15 +7,15 @@ using UnityEngine.SceneManagement;
 namespace NatureCalls.Facility
 {
     /// <summary>
-    /// Presentation only: urine puddles laid by one stream sit close together, and drawn as separate translucent
+    /// Presentation only: water puddles sit close together, and drawn as separate translucent
     /// patches they overlapped and darkened. Puddles closer than <see cref="Link"/> are joined into one flat,
     /// continuous trail (a single mesh, so it never overlaps itself); a lone puddle keeps its patch. Gameplay
     /// (slip, composure, tidiness, networking) still uses the individual Puddle messes.
     /// </summary>
-    public sealed class UrineTrails : MonoBehaviour
+    public sealed class PuddleTrails : MonoBehaviour
     {
         public const float Link = .7f, Width = .34f, Lift = .006f;
-        private static UrineTrails instance;
+        private static PuddleTrails instance;
         private Playground world;
         private readonly List<LineRenderer> lines = new();
         private readonly List<Mess> puddles = new();
@@ -36,9 +36,9 @@ namespace NatureCalls.Facility
         {
             if (RuntimeMode.Dedicated) return;
             if (instance != null || FindFirstObjectByType<Playground>() == null) return;
-            var go = new GameObject("Urine trails");
+            var go = new GameObject("Puddle trails");
             SceneManager.MoveGameObjectToScene(go, scene);
-            instance = go.AddComponent<UrineTrails>();
+            instance = go.AddComponent<PuddleTrails>();
         }
 
         private void OnDestroy() { if (instance == this) instance = null; }
@@ -121,14 +121,14 @@ namespace NatureCalls.Facility
         {
             while (lines.Count <= index)
             {
-                var go = new GameObject("Urine trail");
+                var go = new GameObject("Puddle trail");
                 go.transform.SetParent(transform, false);
                 go.transform.rotation = Quaternion.Euler(90, 0, 0); // lie flat: the strip faces up
                 var line = go.AddComponent<LineRenderer>();
                 line.useWorldSpace = true; line.alignment = LineAlignment.TransformZ;
                 line.widthMultiplier = Width; line.numCapVertices = 8; line.numCornerVertices = 6;
                 line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; line.receiveShadows = false;
-                line.generateLightingData = true; // proper normals so the lit urine material is not shaded dark
+                line.generateLightingData = true; // proper normals so the lit water material is not shaded dark
                 lines.Add(line);
             }
             return lines[index];

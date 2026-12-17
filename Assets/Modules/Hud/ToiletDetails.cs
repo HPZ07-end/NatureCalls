@@ -27,8 +27,9 @@ namespace NatureCalls.UI
             if(Selected==null)return;HandwritingFont.ApplyGui();
             var style=new GUIStyle(GUI.skin.label){font=HandwritingFont.Shared,fontSize=19,wordWrap=true};
             float x=20,y=Screen.height*.32f;
-            GUI.Box(new Rect(x,y,340,138),"");
-            GUI.Label(new Rect(x+12,y+8,316,124),$"马桶状态\n水箱 {Selected.Water.Tank:0.0}/6 L   残留 {Selected.Water.Pollution:0}%\n"+
+            HudTheme.Current.Box(new Rect(x,y,340,148));
+            style.normal.textColor=HudTheme.Current.Paper;
+            GUI.Label(new Rect(x+12,y+8,316,124),$"{Selected.Status}\n水箱 {Selected.Water.Tank:0.0}/6 L   残留 {Selected.Water.Pollution:0}%\n"+
                 (Selected.Plumbing!=null?Selected.Plumbing.Diagnosis+"\n"+Selected.Plumbing.DrainDiagnosis:Selected.WaterPrompt)+"\nC 入座 · 取纸或 Esc 收起",style);
         }
     }

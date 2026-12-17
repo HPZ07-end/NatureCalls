@@ -8,6 +8,7 @@ namespace NatureCalls.Facility
         int AddMess(MessKind kind, UnityEngine.Vector3 position, int toiletIndex = -1);
         /// <summary>Versus: same as AddMess, but records who produced it (saboteur droppings weigh less). Map overrides this.</summary>
         int AddMess(MessKind kind, UnityEngine.Vector3 position, int toiletIndex, NatureCalls.Player.Movement source) => AddMess(kind, position, toiletIndex);
+        int AddPortion(MessKind kind, UnityEngine.Vector3 position, int toiletIndex, NatureCalls.Player.Movement source, Portion portion);
         int ToiletIndex(Toilet toilet);
         void RemoveMess(int index);
     }

@@ -244,6 +244,7 @@ namespace NatureCalls.Tests
 
             // Outside any stall C squats where the player stands, for a fixed time.
             Assert.That(StallDoor.Containing(player), Is.Null);
+            Transit.Ready(player);
             Assert.That(input.TryToilet(), Is.True);
             Assert.That(posture.State, Is.EqualTo(PostureState.Squatting));
             Assert.That(player.Seat, Is.Null, "Squatting outside a stall uses no toilet.");
@@ -273,6 +274,7 @@ namespace NatureCalls.Tests
                 }
                 yield return Teleport(player, toilet.Anchor.position + outward * .25f);
                 var before = player.transform.position;
+                Transit.Ready(player);
                 Assert.That(input.TryToilet(), Is.True);
                 Assert.That(input.Phase, Is.EqualTo(NatureCalls.Input.PlayerInput.Stage.Squatting));
                 player.SetPitch(55); input.RefreshAimPhase();
@@ -316,13 +318,13 @@ namespace NatureCalls.Tests
             needs.BeginRound(0);
             Assert.That(needs.Urgency, Is.Zero);
             yield return new WaitForSeconds(1);
-            Assert.That(needs.Urgency, Is.EqualTo(NatureCalls.Core.NeedsRules.UrgencyPerSecond).Within(.5f), "Urgency fills once a minute.");
+            Assert.That(needs.Urgency, Is.Zero, "No urge before arrival.");
 
-            // Outside a stall: Urgency pauses while toileting, then clears; Disgust +10 and a dropping stays behind.
+            Transit.Ready(player);
             Assert.That(input.TryToilet(), Is.True);
             var paused = needs.Urgency;
             yield return new WaitForSeconds(1);
-            Assert.That(needs.Urgency, Is.GreaterThan(paused), "Aiming is the only toileting phase with accelerated urgency.");
+            Assert.That(needs.Urgency, Is.GreaterThan(paused), "Urge keeps growing until relief.");
             var posture = player.GetComponent<Posture>();
             player.SetPitch(50); input.TryToilet(); if (input.Phase == NatureCalls.Input.PlayerInput.Stage.Aiming) input.TryToilet();
             Assert.That(posture.IsSquatting, Is.False);
@@ -341,6 +343,7 @@ namespace NatureCalls.Tests
             var toilet = FindToilet();
             yield return OpenStallAndStandAt(player, toilet);
             yield return Teleport(player, toilet.Anchor.position - toilet.Anchor.forward * .25f);
+            Transit.Ready(player);
             Assert.That(input.TryToilet(), Is.True);
             Assert.That(player.Seat, Is.EqualTo(toilet.Anchor));
             player.SetPitch(50); Assert.That(input.TryToilet(), Is.True); if (input.Phase == NatureCalls.Input.PlayerInput.Stage.Aiming) Assert.That(input.TryToilet(), Is.True);
@@ -377,15 +380,22 @@ namespace NatureCalls.Tests
             player.GetComponent<NatureCalls.Input.PlayerInput>().enabled = true;
             yield return OpenStallAndStandAt(player, toilet);
             yield return Teleport(player, toilet.Anchor.position - toilet.Anchor.forward * .25f);
+            Transit.Ready(player);
             Assert.That(player.GetComponent<NatureCalls.Input.PlayerInput>().TryToilet(), Is.True);
             player.SetPitch(55);
             deadline = Time.time + 2;
             while (player.Seat == null && Time.time < deadline) yield return null;
             Assert.That(player.Seat, Is.EqualTo(toilet.Anchor), "The host grants the free seat.");
             Assert.That(SeatOwner(toilet), Is.EqualTo(avatar.OwnerClientId + 1), "The occupant is shared.");
-            Assert.That(player.GetComponent<NatureCalls.Input.PlayerInput>().TryToilet(), Is.True);
-            deadline = Time.time + 2;
-            while (SeatOwner(toilet) != 0 && Time.time < deadline) yield return null;
+            float scale = NatureCalls.Input.PlayerInput.ReleaseScale;
+            try
+            {
+                NatureCalls.Input.PlayerInput.ReleaseScale = 1;
+                Assert.That(player.GetComponent<NatureCalls.Input.PlayerInput>().TryToilet(), Is.True);
+                deadline = Time.time + 6;
+                while (SeatOwner(toilet) != 0 && Time.time < deadline) yield return null;
+            }
+            finally { NatureCalls.Input.PlayerInput.ReleaseScale = scale; }
             Assert.That(SeatOwner(toilet), Is.Zero, "Standing up frees the shared seat.");
             Assert.That(toilet.IsOccupied, Is.False);
         }
@@ -456,6 +466,7 @@ namespace NatureCalls.Tests
             var camera = world.Camera.Output;
             Capture(camera, "standing.png");
             var input = player.GetComponent<NatureCalls.Input.PlayerInput>(); input.enabled = false;
+            Transit.Ready(player);
             Assert.That(input.TryToilet(), Is.True);
             Assert.That(player.GetComponent<Posture>().State, Is.EqualTo(PostureState.Squatting));
             player.SetPitch(55); input.RefreshAimPhase();

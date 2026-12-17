@@ -21,9 +21,9 @@
 
 ## 打开和重建
 
-在 Unity Hub 打开当前工程，从 `Assets/Scenes/DressingRoom.unity` 开始完整流程，或直接 Play `Playground` 离线练习。点击 Game 视图取得焦点；WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。空格憋尿，左 Shift 憋便，Esc 释放鼠标。
+在 Unity Hub 打开当前工程，从 `Assets/Scenes/DressingRoom.unity` 开始完整流程，或直接 Play `Playground` 离线练习。点击 Game 视图取得焦点；WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。Esc 释放鼠标。
 
-Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳后第二次 C 排便，持纸按住对应鼠标键自动擦拭。其余地图用简易流程，C 蹲下、再按 C 排便，V 瞄准、再按 V 开始小便。对抗地图保留 E 交互、F 使用和 R 投掷。
+Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳且右侧出现「可排便」后第二次 C 排便，持纸按住对应鼠标键自动擦拭。简易流程在便意达标后按 C 蹲下、再按 C 排便。占用马桶后自动入桶，无需低头瞄准。监狱和太空也支持长按 Q 一秒退出。对抗地图保留 E 交互、F 使用和 R 投掷。
 
 E 只作用于准星指向的设施：拾取卷纸或地上拖把、工具箱取放、开关锁门、准备房的镜子与大厅门、Map2 的井口、售纸机、维修点与金币。视线未直接命中时取约 15° 窄锥内离视线最近的对象，仍并列再按优先级；坐下、蹲下、爬行或瞄准时（非第一人称）改为按距离与优先级选择，因此坐在马桶上也能关门、上锁和开门。F 只作用于手持物品或自身：未擦拭时持卷纸按 F 用卷纸擦（每卷 3 次，用完消失），没有卷纸按 F 用手擦（记为手脏，后果待定）；持拖把对准污物长按 F 三秒清洁，松开 F、失去焦点、走开或不再朝向污物会中断。未擦拭时 E 拾取卷纸或操作门都不扣恶心值，未擦拭就走出隔间扣一次。卷纸与拖把共用一件携带容量，R 丢掷。全场一个工具箱、一把拖把。门原有开/关/锁顺序保留。
 
@@ -39,11 +39,11 @@ E 只作用于准星指向的设施：拾取卷纸或地上拖把、工具箱取
 - `Player/Movement`：CharacterController、角色朝向、俯仰、姿态下的身体与碰撞体调整。
 - `InputReader` 产生 Intent，`PlayerInput` 向各模块控制器分发移动、双手、观察、姿态与交互请求。
 - `Camera/CameraController`：唯一实际 Camera + CinemachineBrain，两个 CinemachineCamera 的优先级和 Blend；仅绑定本地角色。
-- `Player/PlayerNeeds`：急迫值与恶心值。规则在 Core `NeedsRules`：急迫值上限 100、从 0 涨满 60 秒、开局初值随机 0–40、如厕中不涨、大便结束清零、小便减半；隔间外如厕 +10 恶心值；任一项到阈值（100）全队失败。离线由 Playground 驱动，联机由房主驱动并经 `NeedsSync` 的 `SharedUrgency`/`SharedDisgust`/`SharedUnwiped`/`SharedHandsDirty` 同步；地图 HUD 的 `NeedsView` 显示本地玩家的两项数值。三种污物由 `Playground` 从同一对象池取出，联机时类型、位置和马桶索引经服务器拥有的 `Facilities` 的 `SharedMesses` 同步。
-- 粪便种类（GLOSSARY `Mess/StoolKind`，2026-11-26 起，数值暂定）：大便结算时由服务器或离线 `Facility/StoolOutput` 按 Core `StoolRules` 抽取软便/硬便/拉稀（基础 0.6/0.25/0.15；捣蛋者硬 +0.35；急迫值 ≥ 90% 或失控时稀 +0.35；舒爽度时软 +0.2×舒爽度，舒爽度待 PlayerNeeds 发布后接入）。落地：软便是 `Dropping`（螺旋堆或压扁堆），拉稀是新的 `MessKind.LooseStool`（薄片带气泡，站上去与 WetZone 相同的惯性 8），二者仍走 `IMessSink.AddMess`（带来源）与 `SharedMesses`；硬便是 `Facility/HardStool` 物品（干裂长条或一串小球），走过会被踢飞，E 拾取扣 8 点镇定值，R 丢掷，落进马桶开口时加 45 堵塞并回到存放池，同步沿用 `SharedItems`（每个地图场景运行时生成 6 个存放态硬便，用完时退回软便堆）。进马桶：堵塞值软 +25、硬 +45、稀 +10；管路已堵时拉稀立即倒灌。气味权重软 1.5、稀 1.0、硬 0.4，决定污物上方绿色臭气精灵的数量和大小；脏度权重建议软 1.0、硬 0.6、稀 1.2（`StoolRules.DirtWeight`，由对局的脏度规则取用）。
+- [PlayerNeeds](../Assets/Modules/Needs/PlayerNeeds.cs) 驱动 Core 的 Bowel。粪便抵达出口后计数，达到阈值可排出一个连续段。NeedsSync 只向本人复制肠道分布、种类与蠕动状态。右侧肠道的填充量与便意强度独立。
+- StoolKind 决定推进与落地行为。每次排出保留原作者、种类和占用格数。马桶一次冲走全部份数，最新一份先排走，其余按从早到晚回到隔间。三份起同时堵塞。
 - 正式污物模型：`scripts/blender/mess_models.py` 用 Blender 后台生成（每个 < 2000 三角面，原点在底部中心），导入 `Assets/Art/Mess/`；`python3 scripts/unity.py mess-art` 配置导入设置、URP 材质与 `Assets/Art/Mess/Resources/MessArt.asset`。运行时 `Mess.Configure` 调用 `MessLook.Apply`，按种类显示软便堆、拉稀、失禁（大摊稀便加压扁堆）、呕吐物、尿迹、倒灌和马桶内壁抹痕；模型挂在单独的 `… look` 对象上，Mess 本身的位置、缩放和清洁判定不变。
-- 如厕视觉交互（GLOSSARY `Squatting/统一如厕过程`，2026-11-26，数值暂定）：坐在马桶上大便时把鼠标往下移即低头（`Input/ToiletGaze`），镜头从头顶看向臀部下方，地面出现落点（绿色在马桶开口内，红色在外）；每次坐下约 3 秒的「看」额度，用完视线被拉回、不能再低头。低头时 `Movement.Pitch` > 45°，由 `PlayerNeeds` 按 +1/秒 计入舒爽度，落点漂移 ×0.6。结束前约 1.2 秒大便从臀部挤出并按重力下落：落进马桶有水花，并有 50% 溅到屁股（全屏水滴与「噗通！屁股一凉」字幕，不扣镇定值，是否扣待定）；落在外面溅出棕色小点。小便时视角转为正对小便池，尿流是一条从胯部出发、落在鼠标瞄准点上的抛物线；打在目标区外的池壁上按入射角反弹出飞溅，入射接近正面（余弦 ≥ 0.8）持续 0.35 秒时溅到自己，扣 15 镇定值（`BodyEvents.Splash(OwnRebound)`，每次小便最多一次，联机经服务器）。舒爽增益开始时头顶出现金色闪光。均为本机表现，其他玩家看不到尿流和下落；目前没有声音资源。
-- `Facility/Toilet`：姿态 Anchor、内部可见目标与占用（同一时间一人，站起释放；联机时由房主判定并经服务器拥有的 `Facilities` 的 `SharedFacilityState` 同步）；`TargetCenter`/`TargetRadius` 表示目标区；Anchor 只识别设施，坐下不再吸附。没有冲水状态。使用哪个马桶由 `StallDoor.Containing`（隔间门后方且在隔间范围内）决定。`WCStall.prefab` 的马桶由 `python3 scripts/unity.py toilet-anchors`（菜单 `NatureCalls/Configure WC Stall Toilet`）配置。
+- 排出视觉由 ToiletingView 读取，HUD 由 IntestineGauge 绘制。蠕动中新增的部分只随填充移动。未擦时下一次抵达出口触发蠕动，擦拭后短暂抑制。
+- `Facility/Toilet`：姿态 Anchor、内部可见目标与占用（同一时间一人，站起释放；联机时由房主判定并经服务器拥有的 `Facilities` 的 `SharedFacilityState` 同步）。占用马桶后以 `TargetCenter` 为落点，冲水、倒灌和堵塞由设施状态同步。`Toilet.AtPlayer` 识别所在隔间或开放坑位，完整如厕还检查入座距离与朝向。`WCStall.prefab` 的马桶由 `python3 scripts/unity.py toilet-anchors`（菜单 `NatureCalls/Configure WC Stall Toilet`）配置。
 - `Map/Playground` 出生点：`Spawns[i]` 对应房间槽位 i（房主为 Spawn 1）。由 `python3 scripts/unity.py spawn-points`（菜单 `NatureCalls/Place Playground Spawn Points`）以 Spawn 1 为起点在场景中实测放置：脚下有地板、站立胶囊不碰撞、不在隔间内、与 Spawn 1 之间无遮挡，间距至少 1.2m。修改房间布局后重新运行。
 - `Facility/StallDoor`：驱动 WCStall Prefab 的 WC 门扇与独立碰撞体，依据玩家位于隔间内外处理打开、关闭、上锁和解锁。
 - `Facility/PlanarMirror`：为每个 WC 镜面实例创建独立运行时 RenderTexture；第一人称主摄像机隐藏本地身体时，镜面摄像机仍可渲染本地 Brown 角色。
@@ -63,7 +63,7 @@ E 只作用于准星指向的设施：拾取卷纸或地上拖把、工具箱取
 
 从大厅开始一局后，服务器先发布 4 秒 Reveal，再进入 Playing；默认局长 480 秒，最后一波后保留 45 秒收尾。离线直接播放 Playground 时可在命令行加入 `-saboteur`，或设置 `MatchDirector.ForceSaboteur = true` 做捣蛋者路径测试。每局身份通过 `LobbyRoom.Roles` 同步，客户端角色由 `RoleRegistry` 读取；`MatchContext.Phase`、`Elapsed`、`Tidiness` 和 `Schedule` 是 UI/身体逻辑的只读入口。
 
-污物统一经过 `Playground.AddMess`/`Facilities.SharedMesses`，`Mess.SaboteurSource` 表示来源，`DirtField.Total()` 经 `MatchRules.Tidiness` 计算共享干净值。结算条件是干净值归零（捣蛋者胜）或最后收尾结束时仍大于零（保洁队胜）；急迫值和镇定值不再直接结束对局。 `MatchContext.Winner`、`EndReason`、`Settlement` 提供结算快照；Ended 阶段默认停留 8 秒。随机事件通过 `MatchDirector.LastEventText`、`EventSerial`、`BlackoutRemaining` 暴露给 UI，服务器同步事件造成的 Pipe、售纸机和高峰变化。
+污物统一经过 `Playground.AddMess`/`Facilities.SharedMesses`，`Mess.SaboteurSource` 表示来源，`DirtField.Total()` 经 `MatchRules.Tidiness` 计算共享干净值。干净值归零或最后收尾结束时停止对局，按每位玩家的剩余面积结算，排名由服务器的 LobbyRoom.Results 同步；急迫值和镇定值不再直接结束对局。 `MatchContext.Winner`、`EndReason`、`Settlement` 提供结算快照；Ended 阶段默认停留 8 秒。随机事件通过 `MatchDirector.LastEventText`、`EventSerial`、`BlackoutRemaining` 暴露给 UI，服务器同步事件造成的 Pipe、售纸机和高峰变化。
 
 验证顺序：先关闭同工程 Unity GUI，再运行 `python3 scripts/unity.py test-editmode`、`python3 scripts/unity.py test-playmode`、`python3 scripts/unity.py build-server`，最后运行 `python3 -m unittest discover -s scripts/tests` 与 `python3 scripts/check.py`。
 
@@ -86,7 +86,7 @@ E 只作用于准星指向的设施：拾取卷纸或地上拖把、工具箱取
 
 本机双开：用 Multiplayer Play Mode 启用 Player 2，或一个 Editor + 一个 Development 构建；一端创建房间，另一端加入 `127.0.0.1`。
 
-简易如厕操作：`C` 在马桶或隔间外进入第一人称蹲姿，可低头看马桶（往下看过约 50° 镜头转向身下的马桶，隐藏躯干），再按 `C` 开拉，粪便落下；蹲着时按 `V` 直接开尿，尿完继续蹲。`V` 在马桶或小便池进入第一人称撒尿瞄准（视线即尿的方向，中间显示准星，自己的模型隐藏），再按 `V` 开尿，开始后必须尿完；撒尿时不能拉屎。开始之前按 `Esc` 退出瞄准，开始后 `Esc` 无效。如厕中 WASD 小范围挪动身体（拉屎约 25 cm、撒尿约 35 cm）：拉屎落点跟着屁股走，开拉那一刻落点在马桶开口内为成功、在边缘为弄脏马桶、其外掉到地上；尿迹和掉在地上的屎落在瞄准点下方的地面，不再在脚下。对准即进：拉屎按屁股位置（含有意挪动，不含急迫抖动）判定，撒尿按准星射线是否从马桶或小便池开口附近（约 0.3 m 内）经过判定；对准时马桶外不会出现任何东西，马桶里会出现粪便和变黄的水（所有玩家可见）。准星对准马桶上看得见的冲水按钮按 `E` 冲水（冲水碰撞体启动时贴到模型里名为 Flush/Button/Handle/Lever 的部件上，没有这类部件的整体模型放在水箱顶部靠后；场景里集成脚本写死的位置在各图都偏了）：管路通时水在碗里打旋、内容转着沉下去并清空（冲水次数经马桶共享状态同步，所有玩家都看得到）；管路堵塞时冲水倒灌。拖把对着尿迹任意一处按住 `F` 清理，整条相连的尿迹一起清掉。开拉之后仍可 WASD 挪动，正在出来的粪便跟着屁股，每块脱离时按屁股是否在开口上方决定掉进马桶还是地上，结算以拉完那一刻为准；如厕期间身体只由 WASD 挪动（不再每帧调用普通移动，避免被马桶碰撞体推出）。第一次按 `C` 在原地蹲下（提示“已半蹲，注意瞄准！”），在马桶上可用 WASD 往后挪到马桶上方（约 0.7 m 内，跨坐、靠近水箱；屁股在身体中心后约 0.25 m，`NeedsRules.ButtOffset`），站起回到原处；隔间“人在里面”按自动找出的门→马桶纵深轴判断（Map3 从 Blender 导入的隔间轴向不同）；水面标记未设置的马桶（Map3）按模型包围盒估算碗口位置；第一次按 `V` 提示“进入瞄准模式！”。尿流最远约 1.6 m（`PlayerInput.StreamReach`），瞄更远时落在该距离的地面上。不看碰撞体（马桶的碰撞盒常把盖子和水箱包在水面之上）；坐在马桶上撒尿一律尿进马桶；站着对马桶瞄准时，挡在镜头和开口之间的马桶部件（如水箱）会暂时隐藏。蹲在地上低头与坐在马桶上相同：前倾并看向两腿之间。没尿进去时，尿流落到哪里就在哪里实时留下湿滑尿迹（边尿边留，间隔约 0.3 m、最多 12 块，会滑，附近扣镇定值）；相距不到 0.7 m 的尿迹由 `Facility/UrineTrails` 画成一条连续的贴地尿迹（单一网格，不叠色），单独一块仍显示为一滩。第二次按 `C` 开拉是一个过程：时长由粪便种类决定，越硬越慢（`StoolRules.ReleaseSeconds`，暂定拉稀约 1.4 s、软便约 2.6 s、硬便约 4.2 s），期间保持蹲姿、`Esc` 无效。往下看约 35° 起镜头前倾、转向两腿之间（最多约八成，不直视地面），能看到粪便分两段：先从屁股慢慢出来（软便垂成一条并轻晃、硬便一颗颗挤出、拉稀拉长成水滴），脱离后由物理引擎（Rigidbody 重力）掉落。Map2 竖井：准星对准竖井任意部位（梯子、柱体、开口）即可选中，从井底也能按 `E` 爬梯返回。拉完或尿完后，若尿意和便意都低于上限，极限忍耐的红色状态立即解除。拉屎瞄准不显示准星或落点。马桶冲水必须把准星对准独立冲水按钮，在约 1.5 m 内按 `E`。
+简易如厕在「可排便」后按 C 进入蹲姿，低头看向身下，再按 C 排出。Esc 可取消。仅在太空地图按 V 小便，尿量在胶囊内直接回收，舱内液滴可由吸尘器收集后制氧。
 
 ### 替换界面与美术
 
@@ -158,7 +158,7 @@ Inspector 参数位于场景 `Local camera`：Eye Height、Third Person Distance
 
 ## 对抗身体规则（feat/versus-body）
 
-离线 Playground 中由 `PlayerNeeds` 驱动两条急迫值：`Bladder`、`Bowel`，`Urgency` 是两者最大值的兼容读数。UI 可读取 `Composure`、`InEndurance`、`EnduranceIntensity`、`Vomiting`、`VomitProgress`、`ComfortIntensity` 和 `ComfortBoostRemaining`；事件 `OnAccident`、`OnRelieved`、`OnVomit` 可用于统计与表现。移动限制通过 `IMovementEffectSource` 自动合并。网络模式由 `NeedsSync` 发布相同状态，极限忍耐只发布布尔值。
+PlayerNeeds.Transit 提供分段肠道、便意计数、蠕动、腹痛与排便门槛。Urgency 是旧表现使用的 0–100 读数。NeedsSync 只向本人复制肠道占用与稀便状态。移动通过 IMovementEffectSource 及 IForcedInputSource 接入。
 
 对抗身体回归使用 `python3 scripts/unity.py test-playmode --test-filter NatureCalls.Tests.VersusBodyTests`；该组覆盖分段限制、极限忍耐、溅射/敲门、呕吐暂停与溅射、捣蛋者便意速率。完整回归仍使用不带筛选器的 `test-playmode`。
 
@@ -178,9 +178,9 @@ Inspector 参数位于场景 `Local camera`：Eye Height、Third Person Distance
 
 ## 表现层读取接口
 
-本地玩家 `Input/PlayerInput` 的只读属性：`Phase`（None/Squatting/Aiming/Urinating/Cleaning）、`TargetCenter`、`TargetRadius`（世界坐标/米）、`CurrentLanding`（世界坐标）、`Elapsed`/`Duration`（秒）、`CurrentAccuracy`（0–1 时间比例）、`Unwiped`、`HeldItem`（Item，具体为 PaperRoll/Mop）、`PaperRemainingUses`、`CleaningProgress`（0–1）、`FocusPrompt`、`FPrompt`；需要刷新当前目标时调用 `RefreshFocus`。`Stage.None` 时瞄准值为上一次记录，不应用于显示目标区。另有 `TargetAxes`（目标圈所在平面的两个轴：马桶为地面，小便池为墙面）。`UI/ToiletingHud`（在 `MatchHud.prefab` 上，由 `python3 scripts/unity.py match-flow` 生成）只读取这些属性：底部显示阶段提示、进度条与实时准度（按结算阈值显示绿/黄/红），对位与如厕时在画面上投影目标圈与落点（落点在圈内时变绿），大便后未擦拭时显示红色提醒，左下角显示手持物品与卷纸剩余次数。布局、颜色与字体都在 Prefab 中，美术可直接替换；目前为纯色占位，没有图标与动画。
+本地 PlayerInput 的 Phase、CurrentLanding、Unwiped、PaperRemainingUses、CleaningProgress 和 FocusPrompt 提供操作状态。肠道界面只读 PlayerNeeds.Transit，包含 Cells、Urge、WaveTicks、Pain 与 CanRelease。
 
-Owner 本地累计落点在圈内的时间；结束经 `ToiletingSync` 上报准度与玩家位置。服务器验证请求者、开始记录、最低时长、设施占用、所在位置以及数值范围后应用需求和污物。此模式不验证客户端每一帧轨迹，不是反作弊方案。清洁服务器记录开始时间，并要求持续心跳、距离、朝向及持有拖把；松开时主动取消，缺失心跳也取消。
+结束经 `ToiletingSync` 上报结果。服务器按实际占用的设施确定是否入桶，保留 RPC 中的准度字段以兼容现有客户端。服务器验证请求者、开始记录、最低时长、设施占用、所在位置以及数值范围后应用需求和污物。此模式不验证客户端每一帧轨迹，不是反作弊方案。清洁服务器记录开始时间，并要求持续心跳、距离、朝向及持有拖把；松开时主动取消，缺失心跳也取消。
 ## 联机大厅补充
 
 Map3（后室）接入：运行 `python3 scripts/unity.py map3-integration`。集成可重复运行：整张后室等比放大 `Map3Integration.MapScale` = 1.2（FBX 是真实尺寸，隔间门洞净高 1.86 m 挡住了 2.05 m 高的玩家胶囊体，天花板 2.6 m 偏低；放大后门洞约 2.23 m、天花板约 3.1 m）；隔间里的地面装饰 `StallProps_*` 不带碰撞（曾堵在门口）；天花板换成双面材质 `Assets/Art/Map3/CeilingTileTwoSided.mat`（原面片单面朝上，从下方看不见）；出生点标记改为直立、朝 +X（循环前进方向），贴地 0.1 m（玩家原点在脚底）；场景里的玩家相机保存为开启；每段的地板支撑碰撞体只保留一份；镜子在玻璃面上加一块朝向房间的反射面片（`Map3 Reflection Surface`，原玻璃的轴是 Blender 的、原点在房间中心，反射从未生效）；马桶 `Anchor` 放在马桶前沿朝门一侧（碗口估计和水箱顶冲水按钮都以它为“前”）；卷纸的碰撞体按模型大小设置（原为 1 m 见方的隐形方块）。`map3-screenshots` 借用玩家相机截图后会还原机位并不再保存场景（之前会把相机存成关闭）。两段可走区通过 `Map/Portal` 循环连接，缓冲段只保留静态外观；本版本不做缓冲段真实状态同步、不加入恐怖元素，也不做小便池。

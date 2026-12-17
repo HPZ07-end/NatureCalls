@@ -46,6 +46,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [records/status-log.md](records/status-log.md) | 按日期的开发与回归记录 |
+| [跨地图排便玩法与执行计划](records/toileting-2026-12-16.md) | 分段肠道、双栈冲水、面积胜负、UI 分工及分阶段验收（含已确认规则与待定提案） |
 | [records/lobby-departure-2026-11-26.md](records/lobby-departure-2026-11-26.md) | 准备房扩容、退出修复、原马桶按钮与吸入转场 |
 | [records/setup-2026-10-19.md](records/setup-2026-10-19.md) | 首次环境验收 |
 | [records/governance-2026-10-19.md](records/governance-2026-10-19.md) | 治理任务记录与权限观察 |

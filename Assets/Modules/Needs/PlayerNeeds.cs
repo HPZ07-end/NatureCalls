@@ -14,7 +14,6 @@ namespace NatureCalls.Player
     public sealed class PlayerNeeds : MonoBehaviour, IMovementEffectSource, IForcedInputSource
     {
         public float Urgency { get; private set; }
-        public float Bladder { get; private set; }
         public float Bowel { get; private set; }
         public float Composure { get; private set; } = NeedsRules.ComposureMax;
         [Obsolete("Use Composure; retained for legacy HUD and saves.")] public float Disgust { get; private set; }
@@ -25,9 +24,7 @@ namespace NatureCalls.Player
         public bool Vomiting { get; private set; }
         public float VomitProgress { get; private set; }
         public float ComfortBoostRemaining { get; private set; }
-        public int BladderBand => NeedsBand(Bladder);
         public int BowelBand => NeedsBand(Bowel);
-        public float BladderUrgency => Bladder;
         public float BowelUrgency => Bowel;
         public float NarrowingIntensity => NeedsRules.ViewNarrowing(Urgency);
         public float ViewNarrowingIntensity => NarrowingIntensity;
@@ -38,15 +35,64 @@ namespace NatureCalls.Player
         public bool ComfortBoostActive => ComfortBoostRemaining > 0;
         public bool IsOutOfControl { get; private set; }
         public float OutOfControlIntensity => IsOutOfControl ? 1f : 0f;
-        public event Action<Toilet> AutoToiletRequested;
         public event Action<MessKind> OnAccident;
         public event Action OnRelieved;
         public event Action OnVomit;
         /// <summary>Set by whoever owns the round (offline Playground or the host); peers leave it off.</summary>
         public bool Ticking { get; private set; }
-        internal byte Holding { get; set; }
         internal bool NeedsAuthority { get; set; } = true;
-        public bool Failed => !Map.MapRules.Current.Prison && !MatchContext.Versus && NeedsRules.Failed(Urgency, Disgust);
+        public bool Failed => false;
+        private Core.Bowel transit = new();
+        private BowelState replica;
+        public BowelState Transit => NeedsAuthority ? transit.State : replica;
+        public bool CanRelease => Transit.CanRelease;
+        public int ReleasedAmount { get; private set; }
+        private Toilet[] fixtures = Array.Empty<Toilet>();
+        private float sampleAfter, rushCooldown;
+        private bool inStall, nearbyMess;
+        private Toilet nearby;
+        private Vector3 previousPosition;
+        private float speed;
+        private bool outside;
+
+        internal void Receive(BowelState state, StoolKind kind)
+        {
+            replica = state;
+            NextStoolKind = kind;
+        }
+
+        internal bool Reserve()
+        {
+            if (!NeedsAuthority || !Ticking || !transit.Begin()) return false;
+            ReleasedAmount = 0;
+            trail.Clear();
+            return true;
+        }
+
+        private readonly List<Vector3> trail = new(Core.Bowel.Capacity);
+        internal IReadOnlyList<Vector3> Trail => trail;
+        private void SampleTrail()
+        {
+            if (!transit.Releasing || trail.Count >= Core.Bowel.Capacity) return;
+            Vector3 point = transform.position - transform.forward * NeedsRules.ButtOffset;
+            if (trail.Count == 0 || (trail[^1] - point).sqrMagnitude >= .04f) trail.Add(point);
+        }
+
+        internal void CancelRelease() => transit.Cancel();
+
+        internal bool Settle(bool missed)
+        {
+            if (!NeedsAuthority || !Ticking || !transit.Releasing) return false;
+            ReleasedAmount = transit.Finish();
+            outside = missed;
+            UnwipedPipe = null;
+            wipeToilet = null;
+            Bowel = Urgency = 0;
+            InEndurance = IsOutOfControl = false;
+            lossTarget = null;
+            RollNextStool();
+            return true;
+        }
 
         private Posture posture;
         private StallDoor unwipedStall;
@@ -61,11 +107,11 @@ namespace NatureCalls.Player
         // PlayMode hook: lets tests isolate contact and cleaning costs from the vision channel.
         public bool VisionSuppressedForTests { get; set; }
         public void MarkUnwiped(StallDoor stall) { unwipedStall = stall; Unwiped = true; }
-        public void Wipe() { Unwiped = false; unwipedStall = null; }
-        public void WipeByHand() { if (!Unwiped) return; Wipe(); HandsDirty = true; }
+        private void ClearUnwiped() { Unwiped = false; unwipedStall = null; }
+        public void WipeByHand() { if (!Unwiped) return; ClearUnwiped(); HandsDirty = true; }
         public void SetPaperRequired(int units) { PaperRequired = System.Math.Max(0, units); }
         public void SetUnwipedPipe(Pipe pipe) { UnwipedPipe = pipe; }
-        public void ConsumePaper(int units) { units = System.Math.Max(0, units); PaperRequired = System.Math.Max(0, PaperRequired - units); UnwipedPipe?.AddPaper(units); AddComfort(2f / 100f); if (PaperRequired == 0) Wipe(); }
+        public void ConsumePaper(int units) { units = Math.Clamp(units, 0, PaperRequired); if (units == 0) return; transit.Wipe(); PaperRequired = System.Math.Max(0, PaperRequired - units); UnwipedPipe?.AddPaper(units); AddComfort(2f / 100f); if (PaperRequired == 0) ClearUnwiped(); }
         private Toilet wipeToilet;
         public void SetWipeToilet(Toilet value) => wipeToilet = value;
         public void ConsumePaper()
@@ -75,35 +121,36 @@ namespace NatureCalls.Player
             ConsumePaper(1);
             if (!Unwiped) wipeToilet = null;
         }
-        public void CompleteRelief(bool urine)
+        public void CompleteRelief()
         {
             if (!Ticking) return;
-            SetVersusState(urine ? 0 : Bladder, urine ? Bowel : 0);
             EndReliefAlarm(); OnRelieved?.Invoke();
         }
         public void WashHands() { HandsDirty = false; AddComfort(1f / 100f); }
-        public void LeaveUnwiped() { if (!Unwiped) return; AddDisgust(NeedsRules.UnwipedDisgust); Wipe(); }
+        public void LeaveUnwiped() { if (!Unwiped) return; AddDisgust(NeedsRules.UnwipedDisgust); ClearUnwiped(); }
         public void AddDisgust(float value) { if (Ticking) { Disgust += value; Composure = Mathf.Clamp(Composure - value, 0, NeedsRules.ComposureMax); } }
         public void AddComposure(float value) { if (Ticking) Composure = Mathf.Clamp(Composure + value, 0, NeedsRules.ComposureMax); }
         public void AddComfort(float value) { if (Ticking) { Comfort = Mathf.Clamp01(Comfort + value); comfortWindowRemaining = NeedsRules.ComfortWindowSeconds; } }
         public void SetComposure(float value) { Composure = Mathf.Clamp(value, 0, NeedsRules.ComposureMax); }
-        public void SetVersusState(float bladder, float bowel) { Bladder = Mathf.Clamp(bladder, 0, 100); Bowel = Mathf.Clamp(bowel, 0, 100); Urgency = NeedsRules.Highest(Bladder, Bowel); }
-        /// <summary>Authority hook used by match/facility rules when control is lost.</summary>
-        public void ForceAccident(bool bowel) => TriggerAccident(bowel ? MessKind.Accident : MessKind.Puddle);
-        /// <summary>After relief the red endurance state ends at once unless the other need is still at its limit.</summary>
-        private void EndReliefAlarm() { if (Bladder < 100 && Bowel < 100) { InEndurance = false; IsOutOfControl = false; } }
-        public void CompleteUrination() { if (Ticking) { if (MatchContext.Versus) { Bladder = 0; Urgency = NeedsRules.Highest(Bladder, Bowel); } else { Urgency = NeedsRules.UrgencyAfterUrination(Urgency); Bladder = Urgency; } /* versus: the bladder empties even when the bowel is fuller */ EndReliefAlarm(); ComfortBoostRemaining = 15; Comfort = Mathf.Clamp01(Comfort + .1f); OnRelieved?.Invoke(); } }
-
+        private void EndReliefAlarm() { if (Bowel < 100) { InEndurance = false; IsOutOfControl = false; } }
 
         private void Awake() => posture = GetComponent<Posture>();
 
         /// <summary>Starts this player's needs for a new round.</summary>
         public void BeginRound(float random01)
         {
-            Holding = 0;
-            Urgency = Map.MapRules.Current.Prison ? 0 : NeedsRules.InitialUrgency(random01);
-            Bladder = Urgency; Bowel = 0; Composure = NeedsRules.ComposureMax; Disgust = 0; Comfort = 0; InEndurance = false; Vomiting = false; IsOutOfControl = false; earlyBowelScale = 1f; comfortWindowRemaining = 0;
-            Disgust = 0;
+            transit = new Core.Bowel();
+            replica = default;
+            previousPosition = transform.position;
+            sampleAfter = rushCooldown = speed = 0;
+            fixtures = FindObjectsByType<Toilet>(FindObjectsSortMode.InstanceID);
+            trail.Clear();
+            wipeToilet = null; UnwipedPipe = null; unwipedStall = null;
+            outside = Unwiped = Toileting = InEndurance = Vomiting = IsOutOfControl = false;
+            ReleasedAmount = 0;
+            lossTarget = nearby = null;
+            Bowel = Urgency = Disgust = Comfort = comfortWindowRemaining = ComfortBoostRemaining = 0;
+            Composure = NeedsRules.ComposureMax;
             HandsDirty = false;
             PaperRequired = 0;
             Ticking = true;
@@ -112,74 +159,67 @@ namespace NatureCalls.Player
 
         public void StopRound() => Ticking = false;
 
-        private void Update()
+        private void Update() => Advance(Time.deltaTime);
+
+        internal void Advance(float dt)
         {
-            if (Map.MapRules.Current.Palace)
+            if (!Ticking || !NeedsAuthority || Map.Match.Frozen) return;
+            var player = GetComponent<Movement>();
+            if (player == null) return;
+            if (Time.time >= sampleAfter)
             {
-                if (Ticking && NeedsAuthority && !NatureCalls.Map.Match.Frozen)
+                speed = Vector3.ProjectOnPlane(transform.position - previousPosition, Vector3.up).magnitude /
+                    Mathf.Max(.1f, Time.time - sampleAfter + .15f);
+                previousPosition = transform.position;
+                sampleAfter = Time.time + .15f;
+                nearby = null;
+                float distance = 3f;
+                inStall = StallDoor.Containing(player) != null;
+                foreach (var toilet in fixtures)
                 {
-                    var scale = GetComponent<Movement>().Profile.UrgencyRateScale * Map.MapRules.Current.NeedsRateScale;
-                    var bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, scale, Toileting || (Holding & 1) != 0);
-                    var bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, profileScale: scale, paused: Toileting || (Holding & 2) != 0);
-                    SetVersusState(bladder, bowel);
+                    if (!toilet) continue;
+                    float d = Vector3.Distance(transform.position, toilet.TargetCenter);
+                    if (d > distance) continue;
+                    if (toilet.Contains(player)) inStall = true;
+                    if (toilet.IsAvailable) { distance = d; nearby = toilet; }
                 }
-                return;
+                nearbyMess = false;
+                foreach (var source in DirtField.Sources)
+                    if (source is Mess mess && mess && (mess.Kind == MessKind.Dropping || mess.Kind == MessKind.Backflow ||
+                        mess.Kind == MessKind.Accident || mess.Kind == MessKind.LooseStool) &&
+                        (mess.transform.position - transform.position).sqrMagnitude < 9) { nearbyMess = true; break; }
             }
-            var appearance = GetComponent<PlayerAppearance>();
-            var bodyType = appearance != null ? appearance.BodyType : LocalProfile.BodyType;
-            if (Ticking)
+            var activity = player.IsCrouching || posture.IsSquatting ? Exertion.Crouch : speed > player.Speed ? Exertion.Run :
+                speed > .1f ? Exertion.Walk : Exertion.Rest;
+            var environment = new BowelContext(NextStoolKind, activity, nearbyMess, nearby != null, inStall,
+                Mathf.Clamp(player.Profile.UrgencyRateScale * Map.MapRules.Current.NeedsRateScale, 0, 100));
+            SampleTrail();
+            transit.Advance(dt, environment);
+            Urgency = Bowel = Mathf.Min(100, Transit.Urge);
+            InEndurance = Transit.Pain;
+            rushCooldown -= dt;
+            if (Transit.Pain || Toileting) IsOutOfControl = false;
+            else if (Transit.Slowed && nearby != null && !inStall && rushCooldown <= 0)
             {
-                float bowelBefore = Bowel;
-                float aimingRate = Aiming ? NeedsRules.AimingUrgencyRate : 1f;
-                if (!MatchContext.Versus && !Map.MapRules.Current.Prison)
-                {
-                    Urgency = NeedsRules.TickUrgency(Urgency, Time.deltaTime, false, CharacterProfile.For(bodyType).UrgencyRateScale * Map.MapRules.Current.NeedsRateScale * aimingRate);
-                    Bladder = Urgency;
-                }
-                else
-                {
-                    var map = Map.MapRules.Current;
-                    if (map.Prison)
-                    {
-                        if (!NeedsAuthority || Map.Match.Frozen) return;
-                        var settings = map.PrisonSettings;
-                        bool paused = Toileting || Vomiting;
-                        float rate = Time.deltaTime * 100 * map.NeedsRateScale / 3f;
-                        if (!paused && (Holding & 1) == 0) Bladder = Mathf.Min(100,Bladder + rate * settings.Body(bodyType).Bladder/settings.BladderSeconds);
-                        if (!paused && (Holding & 2) == 0) Bowel = Mathf.Min(100,Bowel + rate/settings.BowelSeconds);
-                    }
-                    else
-                    {
-                        Bladder = NeedsRules.TickBladder(Bladder, Time.deltaTime, CharacterProfile.For(bodyType).UrgencyRateScale * Map.MapRules.Current.NeedsRateScale * aimingRate, false);
-                        Bowel = NeedsRules.TickBowel(Bowel, Time.deltaTime, MatchContext.BowelMultiplier(GetComponent<Movement>()), CharacterProfile.For(bodyType).UrgencyRateScale * Map.MapRules.Current.NeedsRateScale * aimingRate, Comfort, RoleRegistry.IsSaboteur(GetComponent<Movement>()), false, earlyBowelScale);
-                    }
-                    if (bowelBefore <= 0f && Bowel > 0f) RollNextStool();
-                    if (Bowel >= NeedsRules.UrgencyMax && bowelBefore < NeedsRules.UrgencyMax) RollNextStool();
-                    if (comfortWindowRemaining > 0) comfortWindowRemaining -= Time.deltaTime; else Comfort = 0;
-                    if (earlyScaleRemaining > 0) { earlyScaleRemaining -= Time.deltaTime; if (earlyScaleRemaining <= 0) earlyBowelScale = 1f; }
-                    Urgency = NeedsRules.Highest(Bladder, Bowel);
-                    if (!InEndurance && !IsOutOfControl && (Bladder >= 100 || Bowel >= 100)) { InEndurance = true; enduranceRemaining = NeedsRules.EnduranceDuration(UnityEngine.Random.value, CharacterProfile.For(bodyType).EnduranceBonus, Comfort) * (map.Prison ? map.PrisonSettings.Body(bodyType).Endurance : 1); }
-                    if (InEndurance && !(map.Prison && Toileting)) { enduranceRemaining -= Time.deltaTime; if (enduranceRemaining <= 0) { InEndurance = false; BeginLossOfControl(); } }
-                    if (ComfortBoostRemaining > 0) ComfortBoostRemaining -= Time.deltaTime;
-                    if (!Vomiting)
-                    {
-                        if (ComfortBoostRemaining > 0) AddComposure(3f * Time.deltaTime);
-                        else if (Composure > 0 && !VisionSuppressedForTests && DirtField.Local(transform.position) <= 0) AddComposure(Time.deltaTime);
-                    }
-                    if (Composure <= 0 && !Vomiting) { Vomiting = true; VomitProgress = 0; }
-                    if (Vomiting) TickVomit(Time.deltaTime);
-                }
+                IsOutOfControl = true;
+                lossTarget = nearby;
+                lossControlElapsed = 0;
+                rushCooldown = 8;
             }
-            if (!Ticking) return;
-            TickVision(Time.deltaTime);
+            if (transit.Forced) TriggerAccident(MessKind.Accident);
+            if (comfortWindowRemaining > 0) comfortWindowRemaining -= dt; else Comfort = 0;
+            if (ComfortBoostRemaining > 0) ComfortBoostRemaining -= dt;
+            if (!Vomiting && ComfortBoostRemaining > 0) AddComposure(3f * dt);
+            if (Composure <= 0 && !Vomiting) { Vomiting = true; VomitProgress = 0; }
+            if (Vomiting) TickVomit(dt);
+            TickVision(dt);
             if (Unwiped && unwipedStall != null && !unwipedStall.Contains(GetComponent<Movement>())) LeaveUnwiped();
             if (Toileting && Bowel > 0)
             {
-                if (GetComponent<Movement>().Pitch > 45f) AddComfort(Time.deltaTime / 100f);
-                if (GetComponent<Movement>().LastInputMagnitude < .05f) AddComfort(.5f * Time.deltaTime / 100f);
+                if (GetComponent<Movement>().Pitch > 45f) AddComfort(dt / 100f);
+                if (GetComponent<Movement>().LastInputMagnitude < .05f) AddComfort(.5f * dt / 100f);
             }
-            if (stunRemaining > 0) { stunRemaining -= Time.deltaTime; GetComponent<Movement>().Immobile = true; if (stunRemaining <= 0 && !IsOutOfControl) GetComponent<Movement>().Immobile = false; }
-            if (IsOutOfControl) TickLossOfControl(Time.deltaTime);
+            if (IsOutOfControl) TickLossOfControl(dt);
             Comfort = Mathf.Clamp01(Comfort);
         }
 
@@ -187,8 +227,7 @@ namespace NatureCalls.Player
         public void CompleteToileting(bool insideStall)
         {
             if (!Ticking) return;
-            if (MatchContext.Versus) { if (Bowel > 0) Bowel = 0; else Bladder = 0; Urgency = NeedsRules.Highest(Bladder, Bowel); }
-            else { Urgency = 0; Bladder = 0; Bowel = 0; }
+            Bowel = Urgency = 0;
             EndReliefAlarm();
             ComfortBoostRemaining = 15; Comfort = Mathf.Clamp01(Comfort + .1f);
             Disgust = NeedsRules.DisgustAfterToileting(Disgust, insideStall);
@@ -200,7 +239,7 @@ namespace NatureCalls.Player
         {
             float urgency01 = (MatchContext.Versus || Map.MapRules.Current.Prison ? Bowel : Urgency) / NeedsRules.UrgencyMax;
             NextStoolKind = StoolRules.Roll(RoleRegistry.IsSaboteur(GetComponent<Movement>()), urgency01,
-                IsOutOfControl || InEndurance, Comfort, UnityEngine.Random.value, Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.LooseBonus : 0);
+                IsOutOfControl || InEndurance, Comfort, UnityEngine.Random.value, Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.LooseBonus + (outside ? .4f : 0) : outside ? .4f : 0);
         }
 
         /// <summary>Peers show the authority's values.</summary>
@@ -211,12 +250,12 @@ namespace NatureCalls.Player
             Unwiped = unwiped;
             HandsDirty = handsDirty;
             PaperRequired = System.Math.Max(0, paperRequired);
-            Bladder = urgency; Bowel = 0; Composure = Mathf.Clamp(NeedsRules.ComposureMax - disgust, 0, NeedsRules.ComposureMax);
+            Bowel = urgency; Composure = Mathf.Clamp(NeedsRules.ComposureMax - disgust, 0, NeedsRules.ComposureMax);
         }
-        public void ApplyVersusShared(float bladder, float bowel, float composure, bool endurance, bool vomiting, float vomitProgress, float comfortBoost, float comfort = 0, bool outOfControl = false)
-        { Bladder = bladder; Bowel = bowel; Urgency = NeedsRules.Highest(bladder, bowel); Composure = composure; InEndurance = endurance; Vomiting = vomiting; VomitProgress = vomitProgress; ComfortBoostRemaining = comfortBoost; Comfort = comfort; IsOutOfControl = outOfControl; }
+        public void ApplyVersusShared(float composure, bool endurance, bool vomiting, float vomitProgress, float comfortBoost, float comfort = 0, bool outOfControl = false)
+        { Composure = composure; InEndurance = endurance; Vomiting = vomiting; VomitProgress = vomitProgress; ComfortBoostRemaining = comfortBoost; Comfort = comfort; IsOutOfControl = outOfControl; }
 
-        private float enduranceRemaining, earlyBowelScale = 1f, earlyScaleRemaining, comfortWindowRemaining, stunRemaining, lossControlElapsed, twistTimer, twistDuration, twistAngle;
+        private float comfortWindowRemaining, lossControlElapsed, twistTimer, twistDuration, twistAngle;
         private Toilet lossTarget;
         private readonly Dictionary<IDirtSource, float> seenDirt = new();
         private float visionElapsed;
@@ -224,14 +263,14 @@ namespace NatureCalls.Player
         public float CleaningSpeedMultiplier => InEndurance ? 1.4f : 1f;
         public MovementModifier GetModifier(Movement player)
         {
-            if (Map.MapRules.Current.Palace || GetComponent<Map.SpacePracticeNeeds>() != null) return new MovementModifier(1,0,false,false);
-            float high = NeedsRules.Highest(Bladder, Bowel);
-            return new MovementModifier((NeedsRules.BlocksRun(high) ? .8f : 1f) * (InEndurance ? 1.25f : 1f) * (ComfortBoostRemaining > 0 ? 1.2f : 1f), 0, false, NeedsRules.BlocksJump(high));
+            float scale = Transit.Pain ? .15f : Transit.Slowed ? .6f : 1f;
+            if (Toileting && NextStoolKind != StoolKind.Loose) scale *= .4f;
+            return new MovementModifier(scale, 0, false, false);
         }
         public bool AppliesTo(Movement player) => player == GetComponent<Movement>();
         public bool ModifyInput(Movement player, ref Vector2 input)
         {
-            if (Map.MapRules.Current.Palace || GetComponent<Map.SpacePracticeNeeds>() != null) return false;
+            if (!NeedsAuthority && IsOutOfControl) lossTarget = Nearest(player);
             bool changed = false;
             if (IsOutOfControl && lossTarget != null)
             {
@@ -245,28 +284,44 @@ namespace NatureCalls.Player
                 if (twistDuration <= 0 && twistTimer >= UnityEngine.Random.Range(2f, 4f)) { twistAngle = UnityEngine.Random.Range(-20f, 20f); twistDuration = .5f; twistTimer = 0; }
                 if (twistDuration > 0) { twistDuration -= Time.deltaTime; float radians = twistAngle * Mathf.Deg2Rad; input = new Vector2(input.x * Mathf.Cos(radians) - input.y * Mathf.Sin(radians), input.x * Mathf.Sin(radians) + input.y * Mathf.Cos(radians)); changed = true; }
             }
+            if (input.sqrMagnitude > 0)
+            {
+                var author = StoolOutput.AuthorOf(player);
+                Vector3 direction = player.transform.TransformDirection(new Vector3(input.x, 0, input.y));
+                foreach (var source in DirtField.Sources)
+                {
+                    if (source is not Mess mess || !mess || !mess.Excludes(author, player.transform.position)) continue;
+                    Vector3 away = Vector3.ProjectOnPlane(player.transform.position - mess.transform.position, Vector3.up).normalized;
+                    float toward = Vector3.Dot(direction, away);
+                    if (toward >= 0) continue;
+                    direction -= toward * away;
+                    changed = true;
+                }
+                var local = player.transform.InverseTransformDirection(direction);
+                input = new Vector2(local.x, local.z);
+            }
             return changed;
         }
-        private void BeginLossOfControl()
+        private Toilet Nearest(Movement player)
         {
-            var movement = GetComponent<Movement>(); var toilets = FindObjectsByType<Toilet>(FindObjectsSortMode.None);
-            lossTarget = null; float nearest = float.MaxValue;
-            foreach (var toilet in toilets) if (toilet.IsAvailable) { float d = Vector3.Distance(movement.transform.position, toilet.TargetCenter); if (d < nearest) { nearest = d; lossTarget = toilet; } }
-            float p = lossTarget == null ? 1f : NeedsRules.LossOfControlProbability(Mathf.Clamp01(nearest / 20f), movement.Profile.Control);
-            bool local = Map.MapRules.Current.Prison || UnityEngine.Random.value < p || lossTarget == null;
-            IsOutOfControl = true; lossControlElapsed = 0;
-            if (local) lossTarget = null;
+            if (fixtures.Length == 0) fixtures = FindObjectsByType<Toilet>(FindObjectsSortMode.InstanceID);
+            Toilet result = null;
+            float best = 3f;
+            foreach (var candidate in fixtures)
+            {
+                if (!candidate || !candidate.IsAvailable) continue;
+                float d = Vector3.Distance(player.transform.position, candidate.TargetCenter);
+                if (d < best) { best = d; result = candidate; }
+            }
+            return result;
         }
         private void TickLossOfControl(float seconds)
         {
             lossControlElapsed += seconds;
-            if (lossTarget != null)
-            {
-                if (Vector3.Distance(transform.position, lossTarget.TargetCenter) < 1.2f) { IsOutOfControl = false; AutoToiletRequested?.Invoke(lossTarget); lossTarget = null; return; }
-                if (lossControlElapsed < NeedsRules.LossOfControlTimeout) return;
-            }
-            IsOutOfControl = false; lossTarget = null; GetComponent<Movement>().Immobile = true; stunRemaining = 3f;
-            TriggerAccident(Bowel >= Bladder ? MessKind.Accident : MessKind.Puddle);
+            if (lossTarget && Vector3.Distance(transform.position, lossTarget.TargetCenter) >= 1.2f &&
+                lossControlElapsed < 1.5f) return;
+            IsOutOfControl = false;
+            lossTarget = null;
         }
         private void TickVision(float seconds)
         {
@@ -292,12 +347,21 @@ namespace NatureCalls.Player
             if (local > 0) loss += NeedsRules.GroundComposureRate * interval;
             if (visible.Count == 0 && local <= 0) AddComposure(interval); else AddDisgust(loss);
         }
+        // A map with its own physics can consume an accident instead of creating a floor deposit.
+        internal Func<StoolKind, bool> AccidentOutput { get; set; }
         private void TriggerAccident(MessKind kind)
         {
-            if (kind == MessKind.Accident) { Bowel = 30; earlyBowelScale = RoleRegistry.IsSaboteur(GetComponent<Movement>()) ? 1.3f : 1f; earlyScaleRemaining = 60f; }
-            else Bladder = 30;
-            Urgency = NeedsRules.Highest(Bladder, Bowel);
-            MessSinkRegistry.Current?.AddMess(kind == MessKind.Accident ? MessKind.Accident : MessKind.Puddle, transform.position, -1, GetComponent<Movement>());
+            if (kind != MessKind.Accident || transit.Releasing) return;
+            var sync = GetComponent<Network.ToiletingSync>();
+            if (sync && sync.IsSpawned) sync.Interrupt();
+            else GetComponent<Input.PlayerInput>()?.AbortSquat();
+            if (!Reserve()) return;
+            var stool = NextStoolKind;
+            var output = AccidentOutput;
+            if (!Settle(output?.Invoke(stool) ?? true)) return;
+            if (output == null) StoolOutput.Floor(GetComponent<Movement>(), transform.position, stool);
+            MarkUnwiped(null);
+            SetPaperRequired(4);
             OnAccident?.Invoke(kind);
         }
         private void TickVomit(float seconds)
@@ -308,7 +372,7 @@ namespace NatureCalls.Player
             MessSinkRegistry.Current?.AddMess(MessKind.Vomit, transform.position, -1, GetComponent<Movement>());
             foreach (var player in FindObjectsByType<Movement>(FindObjectsSortMode.None)) if (player != GetComponent<Movement>() && Vector3.Distance(player.transform.position, transform.position) <= 1.5f) BodyEvents.Splash(player, BodyEvents.SplashKind.Vomit);
         }
-        private void OnEnable() { BodyEvents.Splashed += OnSplash; BodyEvents.Knocked += OnKnock; }
+        private void OnEnable() { MovementEffectRegistry.Register(this); BodyEvents.Splashed += OnSplash; BodyEvents.Knocked += OnKnock; }
         private void OnDisable() { BodyEvents.Splashed -= OnSplash; BodyEvents.Knocked -= OnKnock; MovementEffectRegistry.Unregister(this); }
         private void OnSplash(Movement target, BodyEvents.SplashKind kind) { if (target != GetComponent<Movement>()) return; AddDisgust(kind == BodyEvents.SplashKind.OwnRebound ? 15 : 35); }
         private void OnKnock(Movement target) { if (target == GetComponent<Movement>()) Comfort = Mathf.Clamp01(Comfort - .02f); }

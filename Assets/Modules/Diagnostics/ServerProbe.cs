@@ -28,6 +28,7 @@ namespace NatureCalls.Network
         private string directory;
         private bool finished;
         private bool RemoteMode => HasArgument("-probe-remote");
+        private bool FullRound => RemoteMode && HasArgument("-probe-full-round");
         private bool LanMode => HasArgument("-probe-lan") || HasArgument("-probe-lan-host");
         private int MapIndex => int.TryParse(Argument("-probe-map"), out var index) ? index : 0;
         private string Marker(string name) => Path.Combine(directory, name + ".marker");
@@ -201,6 +202,8 @@ namespace NatureCalls.Network
             // Enable real timed C handling; input has no physical keys in this explicit probe.
             input.CaptureMouse = false;
             input.enabled = true;
+            yield return Await(() => movement.GetComponent<Player.PlayerNeeds>().CanRelease, "urge threshold", 35);
+            if (finished) yield break;
             yield return Step("seat", leader, () => input.TryToilet(), () => toilet.IsOccupied);
             if (finished) yield break;
             if (leader)
@@ -318,6 +321,43 @@ namespace NatureCalls.Network
             Mark("remote-" + report.role + "-verified");
             yield return Await(() => Marked("remote-leader-verified") && Marked("remote-follower-verified"), "peer verification", 20);
             if (finished) yield break;
+            if (FullRound)
+            {
+                bool palace = MapRules.Current.Palace;
+                yield return Await(() => palace ? PalaceRound.Current && PalaceRound.Current.Elapsed > 0 :
+                    Prison.Current && Prison.Current.State.Elapsed > 0, "authoritative clock", 30);
+                if (finished) yield break;
+                report.facilities = Facilities.Current && Facilities.Current.IsSpawned;
+                float nextSample = 0;
+                yield return Await(() =>
+                {
+                    if (!room) return false;
+                    if (Time.realtimeSinceStartup >= nextSample)
+                    {
+                        nextSample = Time.realtimeSinceStartup + 20;
+                        Debug.Log($"ROUND_SAMPLE|time={Time.realtimeSinceStartup:F1}|server={room.VersusElapsed.Value:F1}" +
+                            $"|phase={room.VersusPhase.Value}|palace={PalaceRound.Current?.Elapsed:F1}|frozen={Match.Frozen}|results={room.Results.Count}");
+                    }
+                    return Match.Frozen && room.Results.Count == 2;
+                }, "both standings", 780);
+                if (finished) yield break;
+                Mark("results-" + report.role);
+                yield return Await(() => Marked("results-leader") && Marked("results-follower"), "both results", 25);
+                if (finished) yield break;
+                if (!leader)
+                {
+                    if (palace) room.ReturnFromPalace();
+                    else room.ReturnFromPrisonRpc();
+                }
+                yield return Await(() => room && room.Phase.Value == LobbyPhase.Waiting &&
+                    Match.Mode == MatchMode.None && !Facilities.Current && room.Members.Count == 2 &&
+                    FindFirstObjectByType<LobbyController>() != null, "return to shared room", 45);
+                if (finished) yield break;
+                report.returned = true;
+                Mark("returned-" + report.role);
+                yield return Await(() => Marked("returned-leader") && Marked("returned-follower"), "both returned", 25);
+                if (finished) yield break;
+            }
             var leaving = Session.Instance.LeaveAsync();
             yield return Await(() => leaving.IsCompleted, "client leave", 20);
             if (!finished) Finish("");
@@ -420,7 +460,7 @@ namespace NatureCalls.Network
         }
         private void Update()
         {
-            if (!finished && Time.realtimeSinceStartup > 150) Finish("Probe timeout.");
+            if (!finished && Time.realtimeSinceStartup > (FullRound ? 900 : 150)) Finish("Probe timeout.");
         }
         private void Finish(string error)
         {

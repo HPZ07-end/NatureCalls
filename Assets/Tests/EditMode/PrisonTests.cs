@@ -78,14 +78,14 @@ namespace NatureCalls.Tests
             state.Dirt = 0;
             Assert.IsTrue(state.Clean(true));
         }
-        [TestCase(PlayerBodyType.Swift,1.4f,2,1.2f,1,1,.8f,1,.7f)]
-        [TestCase(PlayerBodyType.Balanced,1,3,1,1.5f,.8f,1,1,1)]
-        [TestCase(PlayerBodyType.Tall,.7f,5,1,1,1,1.5f,1.3f,1.5f)]
-        public void Body(PlayerBodyType type,float crawl,int cap,float bladder,float endurance,float balance,float dig,float load,float push)
+        [TestCase(PlayerBodyType.Swift,1.4f,2,1,1,.8f,1,.7f)]
+        [TestCase(PlayerBodyType.Balanced,1,3,1.5f,.8f,1,1,1)]
+        [TestCase(PlayerBodyType.Tall,.7f,5,1,1,1.5f,1.3f,1.5f)]
+        public void Body(PlayerBodyType type,float crawl,int cap,float endurance,float balance,float dig,float load,float push)
         {
             var b = cfg.Body(type);
-            CollectionAssert.AreEqual(new[]{crawl,cap,bladder,endurance,balance,dig,load,push},
-                new[]{b.Crawl,b.Capacity,b.Bladder,b.Endurance,b.Imbalance,b.Dig,b.Load,b.Push});
+            CollectionAssert.AreEqual(new[]{crawl,cap,endurance,balance,dig,load,push},
+                new[]{b.Crawl,b.Capacity,b.Endurance,b.Imbalance,b.Dig,b.Load,b.Push});
         }
         [TestCase(480,0,Escape.Failed)]
         [TestCase(480,1,Escape.Partial)]

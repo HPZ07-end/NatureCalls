@@ -21,6 +21,8 @@ namespace NatureCalls.UI
             ? LobbyRoom.Current != null ? LobbyRoom.Current.RoundRemaining : -1
             : Match.OfflineRemaining;
 
+        private void Start() { if (label) label.color = HudTheme.Current.Paper; }
+
         private void Update()
         {
             if (!Hud.Visible<MatchClock>()) { label.enabled = false; return; }

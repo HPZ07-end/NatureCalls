@@ -55,7 +55,7 @@ namespace NatureCalls.Facility
             }
             var mess = MessSinkRegistry.Current;
             var heavy = System.Array.Find(FindObjectsByType<Mess>(FindObjectsSortMode.None), value =>
-                (value.Kind == MessKind.Accident || value.Kind == MessKind.Vomit || value.Kind == MessKind.Dropping) &&
+                !value.Portion.Present && (value.Kind == MessKind.Accident || value.Kind == MessKind.Vomit || value.Kind == MessKind.Dropping) &&
                 (value.transform.position - point).sqrMagnitude <= .55f * .55f);
             if (heavy != null)
             {

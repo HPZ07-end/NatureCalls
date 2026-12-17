@@ -27,6 +27,8 @@ namespace NatureCalls.UI
             World = world;
             if (Core.RuntimeMode.Dedicated || !Application.isEditor && Application.isBatchMode) return;
             foreach (var install in installers.Values) install(world);
+            if (MapRules.Current.Prison || MapRules.Current.Space)
+                MatchExit.Ensure(world);
         }
 
         internal static void Detach(Playground world)

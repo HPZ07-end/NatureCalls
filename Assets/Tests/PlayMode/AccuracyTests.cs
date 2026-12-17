@@ -86,6 +86,7 @@ namespace NatureCalls.Tests
                 Assert.That(toilet.SeatReady, Is.True, $"front={front}, bowl={toilet.TargetCenter}, player={player.transform.position}, in stall={toilet.Contains(player)}");
                 player.GetComponent<PlayerAppearance>().LowerPants();
                 yield return new WaitForSeconds(.8f);
+                Transit.Ready(player);
                 Keys(Key.C);
                 yield return null;
                 Keys();
@@ -130,6 +131,7 @@ namespace NatureCalls.Tests
             var toilet = Object.FindFirstObjectByType<Toilet>();
             var alignedPosition = toilet.Anchor.position - toilet.Anchor.forward * .15f;
             Place(alignedPosition, toilet.Anchor.forward);
+            Transit.Ready(player);
             Assert.That(input.TryToilet(), Is.True);
             Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Squatting));
             Assert.That(player.Seat, Is.Not.Null);
@@ -138,37 +140,39 @@ namespace NatureCalls.Tests
             Assert.That(player.transform.position, Is.EqualTo(alignedPosition), "No anchor snap.");
             return toilet;
         }
-        private void Score(float insideSeconds, float duration)
+        private void Release()
         {
-            var delta = input.TargetCenter - input.CurrentLanding;
-            if (input.Phase == PlayerInput.Stage.Urinating)
-            {
-                if (insideSeconds > 0) input.TickAim(insideSeconds, new Vector2(delta.x, delta.z));
-                if (insideSeconds < duration) input.TickAim(duration - insideSeconds, new Vector2(5, 5));
-                return;
-            }
-            // Squat: the result is decided where the stool lands at release — opening, rim, or past the bowl.
-            var aim = new Vector2(delta.x, delta.z);
-            input.TickAim(.01f, insideSeconds >= duration ? aim : insideSeconds > 0 ? aim + new Vector2(input.TargetRadius * 1.3f, 0) : new Vector2(5, 5));
-            if (input.Phase == PlayerInput.Stage.Aiming || input.Phase == PlayerInput.Stage.Squatting) input.TryToilet();
+            input.TickLanding(.01f);
+            Assert.That(input.TryToilet(), Is.True);
         }
-        [TestCase(5f, MessKind.None)] [TestCase(2f, MessKind.DirtyToilet)] [TestCase(0f, MessKind.Dropping)]
-        public void AlignHoldAndSettleThreeAccuracyBands(float inside, MessKind expected)
+
+        [TestCase(0f)] [TestCase(55f)]
+        public void ReservedBowlReceivesStoolRegardlessOfView(float pitch)
         {
-            var toilet = Align(); var before = player.transform.position;
-            Score(inside, 5);
+            var toilet = Align();
+            player.SetPitch(pitch);
+            input.RefreshAimPhase();
+            player.transform.Rotate(Vector3.up,90);
+            Release();
             Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.None));
             Assert.That(player.GetComponent<Posture>().IsSquatting, Is.False);
-            Assert.That(player.transform.position, Is.EqualTo(before)); Assert.That(toilet.IsOccupied, Is.False);
-            Assert.That(needs.Urgency, Is.Zero); Assert.That(input.Unwiped, Is.True);
-            if (expected == MessKind.None) Assert.That(world.Messes.Where(m => m != null), Is.Empty);
-            else Assert.That(world.Messes.Where(m => m != null).Select(m => m.Kind), Is.EquivalentTo(new[] { expected }));
-            if (expected == MessKind.DirtyToilet)
-            {
-                PlayerInput.ApplyResult(player, toilet, null, 1, before, PlayerInput.ToiletIndex(toilet));
-                Assert.That(needs.Disgust, Is.EqualTo(10));
-            }
+            Assert.That(toilet.IsOccupied, Is.False);
+            Assert.That(needs.Urgency, Is.Zero);
+            Assert.That(input.Unwiped, Is.True);
+            Assert.That(world.Messes.Where(m => m != null), Is.Empty);
+            Assert.That(toilet.BowlStools, Is.EqualTo(1));
+            Assert.That(input.LastDropPoint, Is.EqualTo(toilet.TargetCenter));
         }
+
+        [Test] public void ExistingDirtyToiletStillAddsDisgust()
+        {
+            var toilet = Align();
+            world.AddMess(MessKind.DirtyToilet,toilet.TargetCenter,PlayerInput.ToiletIndex(toilet));
+            float previous = needs.Disgust;
+            Release();
+            Assert.That(needs.Disgust - previous, Is.EqualTo(NeedsRules.DirtyToiletDisgust));
+        }
+
         [UnityTest] public IEnumerator ToiletingHudShowsPromptTargetAndUnwipedWarning()
         {
             var hud = Object.FindFirstObjectByType<UI.ToiletingHud>();
@@ -183,7 +187,7 @@ namespace NatureCalls.Tests
             Assert.That(Find("AccuracyLabel").activeSelf, Is.False, "Defecation is blind: no live accuracy (GLOSSARY 统一如厕过程).");
             Assert.That(Find("TargetOverlay").activeSelf, Is.False, "No target circle while holding; only the timed look-down marker.");
             Assert.That(Find("LandingMarker").activeSelf, Is.False);
-            Score(5, 5);
+            Release();
             yield return null;
             Assert.That(Find("PhaseLabel").GetComponent<UnityEngine.UI.Text>().text, Does.Not.Contain("用力中"), "The toileting prompt hides when the toileting ends.");
             Assert.That(Find("PhaseLabel").GetComponent<UnityEngine.UI.Text>().text, Does.Contain("F  用手擦拭"), "Unwiped without paper, the F wipe prompt is offered.");
@@ -191,26 +195,15 @@ namespace NatureCalls.Tests
             Assert.That(Find("TargetOverlay").activeSelf, Is.False);
             Assert.That(Find("UnwipedWarning").activeSelf, Is.True, "After defecating the player is warned to wipe.");
         }
-        [Test] public void UrinalOccupancyHalvingAndPuddle()
+        [Test] public void NoVoluntaryReleaseBeforeArrival()
         {
-            Assert.That(Object.FindObjectsByType<Urinal>(FindObjectsSortMode.None).Length, Is.EqualTo(3));
-            var urinal = Object.FindFirstObjectByType<Urinal>();
-            Place(urinal.FrontPosition, Vector3.forward); needs.BeginRound(1);
-            Assert.That(input.AcceptsWalking, Is.True, "WASD walks outside toileting (regression: only squatting could move).");
-            Assert.That(input.TryUrinate(), Is.True); Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Urinating));
-            Assert.That(input.AcceptsWalking, Is.False, "No walking while aiming the stream.");
-            Assert.That(input.UrineFlowing, Is.False, "V only aims."); Assert.That(input.TryUrinate(), Is.True); Assert.That(input.UrineFlowing, Is.True, "A second V starts the stream.");
-            var other = new GameObject("other").AddComponent<Movement>();
-            try { other.transform.position = urinal.FrontPosition; Assert.That(urinal.Occupy(other), Is.False); }
-            finally { Object.DestroyImmediate(other.gameObject); }
-            Assert.That(player.GetComponent<Posture>().IsSquatting, Is.False);
-            Score(0, 3);
-            Assert.That(urinal.IsOccupied, Is.False); Assert.That(needs.Urgency, Is.EqualTo(20));
-            Assert.That(world.Messes.Count(m => m != null && m.Kind == MessKind.Puddle), Is.EqualTo(1));
+            Assert.That(input.TryToilet(), Is.False);
+            Assert.That(needs.Reserve(), Is.False);
+            Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.None));
         }
         [Test] public void UnwipedCanPickupThenWipeThreeTimesAndConsumeRoll()
         {
-            var toilet = Align(); Score(5, 5);
+            var toilet = Align(); Release();
             var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None)
                 .First(roll => roll.gameObject.scene == world.gameObject.scene && roll.RemainingUses == NeedsRules.PaperRollUnits);
             Assert.That(paper.RemainingUses, Is.EqualTo(6));
@@ -221,7 +214,8 @@ namespace NatureCalls.Tests
             Assert.That(input.HeldItem, Is.SameAs(paper), focusInfo);
             for (int i = 5; i >= 3; i--)
             {
-                if (i != 5) PlayerInput.ApplyResult(player, toilet, null, 1, toilet.TargetCenter, PlayerInput.ToiletIndex(toilet));
+                if (i != 5) Transit.Reserve(player);
+                if (i != 5) PlayerInput.ApplyResult(player, toilet, 1, toilet.TargetCenter, PlayerInput.ToiletIndex(toilet));
                 Assert.That(input.TryAction(), Is.True); Assert.That(input.Unwiped, Is.False);
                 Assert.That(paper.RemainingUses, Is.EqualTo(i));
             }
@@ -229,7 +223,7 @@ namespace NatureCalls.Tests
         }
         [UnityTest] public IEnumerator UnwipedDoorAndWalkingOutChargeOnceEach()
         {
-            var toilet = Align(); Score(5, 5); var stall = toilet.GetComponentInParent<StallDoor>();
+            var toilet = Align(); Release(); var stall = toilet.GetComponentInParent<StallDoor>();
             // Stand far enough inside to look at the door panel (pitch is clamped, so not from right at the hinge).
             Place(stall.DoorColliderPivot.position + stall.transform.forward * .6f, stall.transform.forward);
             TestAim.AimAt(player, stall); Assert.That(input.TryInteract(), Is.True, "E operates the door.");
@@ -239,7 +233,7 @@ namespace NatureCalls.Tests
             yield return null; Assert.That(needs.Disgust, Is.EqualTo(15));
         }
 
-        [Test] public void BackflowDefecationBecomesOutsideMessWithoutPaper()
+        [Test] public void BackflowDefecationBecomesOutsideMess()
         {
             var toilet = Align();
             var pipe = toilet.ConnectedPipe;
@@ -248,8 +242,9 @@ namespace NatureCalls.Tests
             var before = pipe.Accumulation;
             var landing = toilet.TargetCenter + Vector3.forward;
             var beforeDroppingCount = world.Messes.Count(m => m != null && m.Kind == MessKind.Dropping);
-            PlayerInput.ApplyResult(player, toilet, null, 1, landing, PlayerInput.ToiletIndex(toilet));
-            Assert.That(needs.Unwiped, Is.False);
+            Transit.Reserve(player);
+            PlayerInput.ApplyResult(player, toilet, 1, landing, PlayerInput.ToiletIndex(toilet));
+            Assert.That(needs.Unwiped, Is.True);
             Assert.That(needs.Disgust, Is.EqualTo(NeedsRules.OutsideStallDisgust));
             Assert.That(pipe.Accumulation, Is.EqualTo(before));
             var dropping = world.Messes.Where(m => m != null && m.Kind == MessKind.Dropping).ToArray();
@@ -259,7 +254,7 @@ namespace NatureCalls.Tests
 
         [Test] public void PaperShortageKeepsUnwipedState()
         {
-            var toilet = Align(); Score(5, 5);
+            var toilet = Align(); Release();
             var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).First();
             paper.ApplyUses(2); needs.SetPaperRequired(3);
             paper.transform.position = player.transform.position + player.transform.forward * .7f + Vector3.up * .6f; Physics.SyncTransforms();
@@ -277,11 +272,14 @@ namespace NatureCalls.Tests
             paper.transform.position = player.transform.position;
             Assert.That(paper.Pickup(player), Is.True);
             var index = PlayerInput.ToiletIndex(toilet);
-            PlayerInput.ApplyResult(player, toilet, null, 1f, toilet.TargetCenter, index);
+            Transit.Reserve(player);
+            PlayerInput.ApplyResult(player, toilet, 1f, toilet.TargetCenter, index);
             Assert.That(needs.PaperRequired, Is.EqualTo(1)); Assert.That(input.TryAction(), Is.True); Assert.That(paper.RemainingUses, Is.EqualTo(5));
-            PlayerInput.ApplyResult(player, toilet, null, .5f, toilet.TargetCenter, index);
+            Transit.Reserve(player);
+            PlayerInput.ApplyResult(player, toilet, .5f, toilet.TargetCenter, index);
             Assert.That(needs.PaperRequired, Is.EqualTo(2)); Assert.That(input.TryAction(), Is.True); Assert.That(paper.RemainingUses, Is.EqualTo(3));
-            PlayerInput.ApplyResult(player, toilet, null, 0f, toilet.TargetCenter + Vector3.forward, index);
+            Transit.Reserve(player);
+            PlayerInput.ApplyResult(player, toilet, 0f, toilet.TargetCenter + Vector3.forward, index);
             Assert.That(needs.PaperRequired, Is.EqualTo(3)); Assert.That(input.TryAction(), Is.True); Assert.That(paper.RemainingUses, Is.EqualTo(0));
         }
 
@@ -319,8 +317,10 @@ namespace NatureCalls.Tests
             Assert.That(input.BeginCleaning(mess), Is.True); input.ContinueCleaning(true, NeedsRules.CleaningSeconds);
             Assert.That(toilet.IsBackflow, Is.False); Assert.That(world.Messes.Count(m => m != null && m.Kind == MessKind.Backflow && m.ToiletIndex == toiletIndex), Is.Zero);
             var before = pipe.Accumulation;
-            PlayerInput.ApplyResult(player, toilet, null, 1f, toilet.TargetCenter, toiletIndex);
-            Assert.That(pipe.Accumulation, Is.EqualTo(before + PlumbingRules.StoolContribution));
+            Transit.Reserve(player);
+            PlayerInput.ApplyResult(player, toilet, 1f, toilet.TargetCenter, toiletIndex);
+            Assert.That(pipe.Accumulation, Is.EqualTo(before));
+            Assert.That(toilet.BowlStools, Is.EqualTo(1));
             Assert.That(needs.PaperRequired, Is.EqualTo(1));
         }
 
@@ -371,76 +371,6 @@ namespace NatureCalls.Tests
             Assert.That(before - needs.Composure, Is.EqualTo(NeedsRules.PuddleDisgustPerSecond).Within(.02f));
             Place(player.transform.position + Vector3.right * 3, Vector3.forward); before = needs.Composure;
             yield return new WaitForSeconds(.3f); Assert.That(needs.Composure, Is.GreaterThanOrEqualTo(before), "Outside the puddle there is no puddle deduction.");
-        }
-        [UnityTest] public IEnumerator HostOutsidePeeIsUrineAndASecondVDuringTheGrantStartsTheStream()
-        {
-            // Regression: online V in the open used the squat request, so the host settled it as a stool on the floor.
-            var session = Object.FindFirstObjectByType<Session>(); Assert.That(session.StartDirect(true), Is.True);
-            float deadline = Time.time + 5;
-            while (session.Manager.LocalClient.PlayerObject == null && Time.time < deadline) yield return null;
-            player = session.Manager.LocalClient.PlayerObject.GetComponent<Movement>();
-            input = player.GetComponent<PlayerInput>(); input.enabled = false;
-            needs = player.GetComponent<PlayerNeeds>(); needs.BeginRound(1); needs.SetVersusState(80, 80);
-            Assert.That(StallDoor.Containing(player), Is.Null, "The host spawns in the open.");
-            Assert.That(input.TryUrinate(), Is.True, "First V asks the host.");
-            Assert.That(input.TryUrinate(), Is.True, "Second V before the grant is remembered.");
-            deadline = Time.time + 2;
-            while (input.Phase != PlayerInput.Stage.Urinating && Time.time < deadline) yield return null;
-            Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Urinating));
-            Assert.That(input.UrineFlowing, Is.True, "The remembered second V starts the stream on grant.");
-            yield return new WaitForSeconds(NeedsRules.UrinatingSeconds);
-            input.TickAim(NeedsRules.UrinatingSeconds, Vector2.zero);
-            deadline = Time.time + 2;
-            while (needs.Bladder > 60 && Time.time < deadline) yield return null;
-            Assert.That(needs.Bladder, Is.LessThan(60), "Settled as urine (outside versus a pee halves the urge).");
-            Assert.That(needs.Bowel, Is.GreaterThan(50), "The bowel is untouched.");
-            bool stool = false; foreach (var m in Facilities.Current.SharedMesses) stool |= m.Kind == MessKind.Dropping || m.Kind == MessKind.LooseStool;
-            Assert.That(stool, Is.False, "No stool on the floor.");
-        }
-        [UnityTest] public IEnumerator HostValidatesUrinalResultBeforeApplyingIt()
-        {
-            var session = Object.FindFirstObjectByType<Session>(); Assert.That(session.StartDirect(true), Is.True);
-            float deadline = Time.time + 5;
-            while (session.Manager.LocalClient.PlayerObject == null && Time.time < deadline) yield return null;
-            player = session.Manager.LocalClient.PlayerObject.GetComponent<Movement>();
-            input = player.GetComponent<PlayerInput>(); input.enabled = false;
-            needs = player.GetComponent<PlayerNeeds>(); needs.BeginRound(1);
-            var sync = player.GetComponent<DoorSync>(); var urinal = Object.FindFirstObjectByType<Urinal>();
-            Place(urinal.FrontPosition, Vector3.forward);
-            Assert.That(input.TryUrinate(), Is.True); yield return null;
-            Assert.That(urinal.Occupant, Is.SameAs(player));
-            float initial = needs.Urgency;
-            sync.GetComponent<ToiletingSync>().ReportResult(0, player.transform.position); yield return null;
-            Assert.That(needs.Urgency, Is.EqualTo(initial).Within(1.5f), "Early completion is rejected while aiming urgency continues to tick.");
-            yield return new WaitForSeconds(NeedsRules.UrinatingSeconds);
-            sync.GetComponent<ToiletingSync>().ReportResult(float.NaN, player.transform.position); yield return null;
-            Assert.That(needs.Urgency, Is.EqualTo(initial).Within(10f), "Non-finite accuracy is rejected.");
-            sync.GetComponent<ToiletingSync>().ReportResult(0, player.transform.position + Vector3.right * 50); yield return null;
-            Assert.That(needs.Urgency, Is.EqualTo(initial).Within(10f), "Remote result position is rejected.");
-            Assert.That(input.TryUrinate(), Is.True, "A second V starts the stream.");
-            player.LookAt(player.transform.position + player.transform.right * 2f); input.TickAim(3, Vector2.zero); // looking away misses yield return null;
-            Assert.That(urinal.IsOccupied, Is.False);
-            Assert.That(needs.Urgency, Is.LessThan(initial), "Urination relieves the current urgency after aim-time growth.");
-            Assert.That(Facilities.Current.SharedMesses.Count, Is.EqualTo(1));
-            Assert.That(Facilities.Current.SharedMesses[0].Kind, Is.EqualTo(MessKind.Puddle));
-            float after = needs.Urgency; sync.GetComponent<ToiletingSync>().ReportResult(0, player.transform.position); yield return null;
-            Assert.That(needs.Urgency, Is.GreaterThanOrEqualTo(after), "A repeated completion cannot halve twice.");
-        }
-        [UnityTest] public IEnumerator HostUrinationOnToiletUsesUrineSettlement()
-        {
-            var session = Object.FindFirstObjectByType<Session>(); Assert.That(session.StartDirect(true), Is.True);
-            float deadline = Time.time + 5;
-            while (session.Manager.LocalClient.PlayerObject == null && Time.time < deadline) yield return null;
-            player = session.Manager.LocalClient.PlayerObject.GetComponent<Movement>(); input = player.GetComponent<PlayerInput>(); input.enabled = false;
-            needs = player.GetComponent<PlayerNeeds>(); needs.BeginRound(1);
-            var toilet = Object.FindFirstObjectByType<Toilet>(); var stall = toilet.GetComponentInParent<StallDoor>();
-            stall.ApplySharedState(StallDoorState.Open);
-            Place(toilet.Anchor.position - toilet.Anchor.forward * .2f, toilet.Anchor.forward);
-            Assert.That(input.TryUrinate(), Is.True); Assert.That(input.TryUrinate(), Is.True); yield return new WaitForSeconds(NeedsRules.UrinatingSeconds + .1f);
-            Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Urinating));
-            input.TickAim(NeedsRules.UrinatingSeconds, Vector2.zero); yield return null;
-            Assert.That(toilet.IsOccupied, Is.False);
-            Assert.That(needs.Bowel, Is.EqualTo(0));
         }
         [UnityTest] public IEnumerator HostPublishesMopMessAndCleaning()
         {

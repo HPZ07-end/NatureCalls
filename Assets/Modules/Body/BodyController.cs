@@ -55,17 +55,17 @@ namespace NatureCalls.Input
                     if (intent.HoldUse && owner.HeldItem is SpaceVacuum) owner.vacuumFrame = Time.frameCount;
                     if (owner.SpacePractice != null)
                     {
-                        if (intent.Toilet) owner.SpacePractice.Relieve(false);
-                        if (intent.Urinate) owner.SpacePractice.Relieve(true);
+                        if (intent.Toilet) owner.SpacePractice.Relieve();
+                        if (intent.SpaceUrinate) owner.SpacePractice.Urinate();
                         owner.interactionController.Tick(intent);
                     }
                     else
                     {
-                        if (intent.Toilet || intent.Urinate)
+                        if (intent.Toilet || intent.SpaceUrinate)
                         {
                             var sync = owner.GetComponent<NeedsSync>();
                             if (intent.Toilet) sync.RequestSpaceRelief(false);
-                            if (intent.Urinate) sync.RequestSpaceRelief(true);
+                            if (intent.SpaceUrinate) sync.RequestSpaceRelief(true);
                         }
                         var tools = owner.GetComponent<ItemSync>();
                         var wall = owner.Focus as SpaceWallRepair;
@@ -94,9 +94,7 @@ namespace NatureCalls.Input
                 bool canStayStepping = !owner.movement.IsTraversing && !owner.movement.Immobile && !owner.movement.Airborne &&
                     (owner.posture.State == PostureState.Standing || owner.posture.IsCrawling || owner.posture.IsSquatting && owner.movement.Seat==null || owner.IsToileting);
                 if (!canStayStepping) owner.controls.CancelStep();
-                owner.HoldingUrine = intent.HoldUrine && !(owner.IsToileting && owner.urineMode);
-                owner.HoldingBowel = intent.HoldBowel && !(owner.IsToileting && !owner.urineMode);
-                owner.SetHolding((byte)((owner.HoldingUrine ? 1 : 0) | (owner.HoldingBowel ? 2 : 0)));
+                owner.HoldingBowel = intent.HoldBowel && !owner.IsToileting;
                 bool usingHands = intent.Pointer && (intent.Left.Held || intent.Right.Held ||
                     intent.Left.Released || intent.Right.Released);
                 owner.Focus = null;
@@ -107,15 +105,14 @@ namespace NatureCalls.Input
                     else owner.movement.Look(delta);
                 }
                 if (intent.Toilet && !(MapRules.Current.Prison && Prison.Current.Driving(owner.movement))) owner.TryToilet();
-                if (intent.Urinate && !(MapRules.Current.Prison && Prison.Current.Driving(owner.movement))) owner.TryUrinate();
                 var displacement = owner.controls.Step(intent.Move, owner.movement.transform.forward, owner.movement.transform.right, Time.timeAsDouble, canStayStepping, Time.deltaTime);
                 if (owner.IsToileting)
                 {
                     if (!owner.posture.IsResting)
                         owner.Shuffle(new Vector2(Vector3.Dot(displacement, owner.movement.transform.right),
                             Vector3.Dot(displacement, owner.movement.transform.forward)), 1);
-                    if (Map.MapRules.Current.Full && owner.urinal == null) owner.TickFullToileting(Time.deltaTime);
-                    else owner.TickAim(Time.deltaTime, Vector2.zero);
+                    if (Map.MapRules.Current.Full) owner.TickFullToileting(Time.deltaTime);
+                    else owner.TickLanding(Time.deltaTime);
                 }
                 else owner.movement.MoveStep(displacement, Time.deltaTime);
                 owner.gait.PlayStepSound(owner.controls.GaitSample);

@@ -5,11 +5,11 @@ namespace NatureCalls.Core
     [Serializable]
     public sealed class PrisonBody
     {
-        public float Crawl, Bladder, Endurance, Imbalance, Dig, Load, Push;
+        public float Crawl, Endurance, Imbalance, Dig, Load, Push;
         public int Capacity;
-        public PrisonBody(float crawl, int capacity, float bladder, float endurance, float imbalance, float dig, float load, float push)
+        public PrisonBody(float crawl, int capacity, float endurance, float imbalance, float dig, float load, float push)
         {
-            Crawl = crawl; Capacity = capacity; Bladder = bladder; Endurance = endurance;
+            Crawl = crawl; Capacity = capacity; Endurance = endurance;
             Imbalance = imbalance; Dig = dig; Load = load; Push = push;
         }
     }
@@ -17,16 +17,17 @@ namespace NatureCalls.Core
     [Serializable]
     public sealed class PrisonSettings
     {
+        public float WalkSpeedScale = 1.2f;
         public int Duration = 480, Interval = 70, Grace = 10, Limit = 100;
         public int Absent = 20, CellMess = 5, Poster = 25, Backflow = 10, PublicMess = 3;
         public int Wall = 40, Main = 30, RubbleEvery = 5, Dirty = 8;
         public float Hit = 1.2f, Brush = 6, Mop = 2, StoneLoad = 30, StoolLoad = 25;
-        public float BowelSeconds = 30, BladderSeconds = 25, LooseBonus = .4f;
+        public float BowelSeconds = 30, LooseBonus = .4f;
         public float Wet = 1.5f, Cart = 1.5f, Impact = 32, PushDistance = .25f, PushCooldown = .4f;
         public float Reach = 1.35f, LineRadius = .56f, DrainRadius = .45f, Kick = .45f;
-        public PrisonBody Swift = new(1.4f,2,1.2f,1,1,.8f,1,.7f);
-        public PrisonBody Balanced = new(1,3,1,1.5f,.8f,1,1,1);
-        public PrisonBody Tall = new(.7f,5,1,1,1,1.5f,1.3f,1.5f);
+        public PrisonBody Swift = new(1.4f,2,1,1,.8f,1,.7f);
+        public PrisonBody Balanced = new(1,3,1.5f,.8f,1,1,1);
+        public PrisonBody Tall = new(.7f,5,1,1,1.5f,1.3f,1.5f);
         public PrisonBody Body(PlayerBodyType type) => type switch
         {
             PlayerBodyType.Swift => Swift, PlayerBodyType.Tall => Tall, _ => Balanced

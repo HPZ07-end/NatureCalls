@@ -21,6 +21,32 @@ namespace NatureCalls.Facility
         private MeshRenderer meshRenderer;
         private GameObject extra;
         private bool registered;
+        // Renderer.SetPropertyBlock copies its argument. Reuse one buffer without
+        // mutating the shared material or retaining a native block per pooled piece.
+        private static MaterialPropertyBlock pigment;
+        internal static void Paint(Renderer target, Color identity)
+        {
+            pigment ??= new MaterialPropertyBlock();
+            var clay = Color.Lerp(new Color(.42f,.20f,.08f),identity,.83f);
+            pigment.SetColor("_BaseColor",clay);
+            pigment.SetColor("_Color",clay);
+            target.SetPropertyBlock(pigment);
+        }
+        internal void Tint(Portion portion)
+        {
+            if (RuntimeMode.Dedicated || !meshRenderer) return;
+            if (!portion.Present)
+            {
+                meshRenderer.SetPropertyBlock(null);
+                if (extra) extra.GetComponent<MeshRenderer>().SetPropertyBlock(null);
+                GetComponent<Renderer>().SetPropertyBlock(null);
+                return;
+            }
+            var identity = LobbyPalette.ForAuthor(portion.Author);
+            Paint(meshRenderer,identity);
+            if (extra && extra.activeSelf) Paint(extra.GetComponent<MeshRenderer>(),identity);
+            if (!filter.sharedMesh) Paint(GetComponent<Renderer>(),identity);
+        }
 
         /// <summary>Hook for Mess.Configure: dresses the pooled object for its kind at <paramref name="position"/>.</summary>
         public static void Apply(Component mess, MessKind kind, Vector3 position)
@@ -33,6 +59,7 @@ namespace NatureCalls.Facility
 
         private void Show(MessKind kind, Vector3 position)
         {
+            Tint(default);
             Kind = kind;
             if (Look == null)
             {
@@ -44,7 +71,7 @@ namespace NatureCalls.Facility
             Look.SetActive(isActiveAndEnabled);
             float seed = Hash(position);
             var yaw = Quaternion.Euler(0, seed * 360f, 0);
-            SlipRadius = kind is MessKind.LooseStool or MessKind.Accident ? .35f * (kind == MessKind.Accident ? 1.3f : 1f) : kind == MessKind.Puddle ? .45f : 0f; // urine on the floor is a wet, slippery patch
+            SlipRadius = kind is MessKind.LooseStool or MessKind.Accident ? .35f * (kind == MessKind.Accident ? 1.3f : 1f) : kind == MessKind.Puddle ? .45f : 0f; // water on the floor is a wet, slippery patch
             OdorWeight = StoolRules.Odor(kind);
             var art = MessArt.Current;
             if (extra != null) extra.SetActive(false);

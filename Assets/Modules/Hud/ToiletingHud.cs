@@ -32,6 +32,11 @@ namespace NatureCalls.UI
 
         private void Awake()
         {
+            var theme=HudTheme.For(gameObject.scene.name);
+            if (statusPanel.TryGetComponent<Image>(out var plate)) theme.Frame(plate);
+            phaseLabel.color=theme.Paper;
+            itemLabel.color=theme.Paper;
+            progressFill.color=theme.Accent;
             ringDot.gameObject.SetActive(false);
             for (int index = 0; index < RingDots; index++)
             {
@@ -52,6 +57,12 @@ namespace NatureCalls.UI
             var phase = input.Phase;
             var focusPrompt = input.FocusPrompt;
             var actionPrompt = input.FPrompt;
+            if (phase == PlayerInput.Stage.None && focusPrompt.Length == 0)
+            {
+                var toilet = StallDoor.Containing(target)?.Toilet;
+                if (toilet && (toilet.Blocked || toilet.IsBackflow || toilet.BowlStools > 0))
+                    focusPrompt = toilet.Status + (actionPrompt.Length == 0 ? "" : " · " + actionPrompt);
+            }
             statusPanel.SetActive(phase != PlayerInput.Stage.None || focusPrompt.Length > 0 || actionPrompt.Length > 0);
             if (phase == PlayerInput.Stage.None && (focusPrompt.Length > 0 || actionPrompt.Length > 0))
             {
@@ -61,9 +72,8 @@ namespace NatureCalls.UI
             }
             if (phase != PlayerInput.Stage.None)
             {
-                phaseLabel.text = phase == PlayerInput.Stage.Urinating && input.UrineFlowing ? "尿中……（要尿完）"
-                    : input.Releasing ? "正在拉……往下看两腿之间 · WASD 可挪动" : Prompt(phase);
-                bool timed = phase == PlayerInput.Stage.Urinating && input.Duration > 0;
+                phaseLabel.text = input.Releasing ? "正在排便" : Prompt(phase);
+                bool timed = phase == PlayerInput.Stage.Cleaning || input.Releasing;
                 progressFill.transform.parent.gameObject.SetActive(timed);
                 progressFill.fillAmount = phase == PlayerInput.Stage.Cleaning ? input.CleaningProgress
                     : timed ? Mathf.Clamp01(input.Elapsed / input.Duration) : 0;
@@ -82,9 +92,7 @@ namespace NatureCalls.UI
 
         private static string Prompt(PlayerInput.Stage phase) => phase switch
         {
-            PlayerInput.Stage.Squatting => "已半蹲，注意瞄准！\n鼠标往下看两腿之间 · WASD 挪动　再按 C 开拉 · V 先尿　Esc 站起",
-            PlayerInput.Stage.Aiming => "看着两腿之间，再按 C 开拉 · V 先尿　Esc 站起",
-            PlayerInput.Stage.Urinating => "进入瞄准模式！\n准星对准位置 · WASD 挪动　再按 V 开尿（开始后要尿完）　Esc 退出",
+            PlayerInput.Stage.Squatting or PlayerInput.Stage.Aiming => "再按 C 开拉　Esc 站起",
             PlayerInput.Stage.Cleaning => "清理中：按住 F",
             _ => ""
         };
@@ -92,7 +100,6 @@ namespace NatureCalls.UI
         // Green / yellow / red against the thresholds that decide the outcome.
         private static Color AccuracyColor(PlayerInput.Stage phase, float accuracy)
         {
-            if (phase == PlayerInput.Stage.Urinating) return accuracy >= NeedsRules.UrinalAccuracy ? Good : Bad;
             return accuracy >= NeedsRules.PerfectAccuracy ? Good : accuracy >= NeedsRules.FloorAccuracy ? Fair : Bad;
         }
 

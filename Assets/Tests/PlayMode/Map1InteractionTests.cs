@@ -137,7 +137,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator PaperToiletUrinalAndMopUseExistingSettlement()
+        public IEnumerator PaperToiletAndMopUseExistingSettlement()
         {
             var rolls = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None);
             Assert.That(rolls, Has.Length.EqualTo(3));
@@ -154,11 +154,12 @@ namespace NatureCalls.Tests
             var standing = toilet.TargetCenter - door.transform.forward * NeedsRules.ButtOffset;
             standing.y = .015f;
             Place(standing, -door.transform.forward);
+            Transit.Ready(player);
             Assert.That(input.TryToilet(), Is.True);
             Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Squatting));
             player.SetPitch(55); input.RefreshAimPhase();
             Assert.That(toilet.Occupant, Is.SameAs(player));
-            input.TickAim(.1f, Vector2.zero); input.TryToilet();
+            input.TickLanding(.1f); input.TryToilet();
             Assert.That(toilet.IsOccupied, Is.False);
             Assert.That(input.Unwiped, Is.True);
             Assert.That(input.TryAction(), Is.True, "F wipes with the held paper roll in the unified interaction flow.");
@@ -169,20 +170,7 @@ namespace NatureCalls.Tests
             Assert.That(backup.GetComponent<Rigidbody>().isKinematic, Is.False);
             Assert.That(input.HeldItem, Is.Null);
 
-            var urinals = Object.FindObjectsByType<Urinal>(FindObjectsSortMode.None);
-            Assert.That(urinals, Has.Length.EqualTo(2));
-            foreach (var urinal in urinals)
-            {
-                Place(urinal.FrontPosition, urinal.TargetCenter - urinal.FrontPosition);
-                Assert.That(input.TryUrinate(), Is.True);
-                Assert.That(input.Phase, Is.EqualTo(PlayerInput.Stage.Urinating));
-                Assert.That(urinal.Occupant, Is.SameAs(player));
-                Assert.That(input.TryUrinate(), Is.True, "A second V starts the stream.");
-                player.LookAt(player.transform.position + player.transform.right * 2f); // aim off the urinal: the stream follows the view
-                input.TickAim(NeedsRules.UrinatingSeconds, Vector2.zero);
-                Assert.That(urinal.IsOccupied, Is.False);
-            }
-            Assert.That(world.Messes.Count(mess => mess != null && mess.Kind == MessKind.Puddle), Is.EqualTo(2));
+            world.AddMess(MessKind.Puddle, world.Spawns[0].position);
 
             var box = Object.FindFirstObjectByType<Toolbox>();
             Assert.That(box.Mop.Stored, Is.True);

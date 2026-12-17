@@ -16,7 +16,7 @@ namespace NatureCalls.UI
     public sealed class Crosshair : MonoBehaviour
     {
         public static readonly Color Idle = new(1f, 1f, 1f, .9f);
-        public static readonly Color Ready = new(1f, .86f, .3f, 1f);
+        public static Color Ready => HudTheme.Current.Accent;
         private Playground world;
         private Canvas canvas;
         private RectTransform plus;
@@ -68,10 +68,9 @@ namespace NatureCalls.UI
             var player = world != null && world.Camera != null ? world.Camera.Target : null;
             var input = player != null ? player.GetComponent<PlayerInput>() : null;
             var posture = player != null ? player.GetComponent<Posture>() : null;
-            bool urineAim = input != null && input.Phase == PlayerInput.Stage.Urinating; // the stream goes where you look
             bool show = input != null && player.Controlled && !player.IsTraversing && (input.Captured || !input.CaptureMouse) &&
-                        (urineAim || (!player.Aiming && player.Seat == null && !input.IsToileting &&
-                                      (posture == null || posture.State == PostureState.Standing)));
+                        (!player.Aiming && player.Seat == null && !input.IsToileting &&
+                                      (posture == null || posture.State == PostureState.Standing));
             canvas.enabled = show;
             if (!show) { OnTarget = false; return; }
             OnTarget = input.Focus != null;

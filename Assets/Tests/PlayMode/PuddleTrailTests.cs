@@ -10,8 +10,8 @@ using Object = UnityEngine.Object;
 
 namespace NatureCalls.Tests
 {
-    /// <summary>Close urine puddles are drawn as one continuous trail instead of overlapping translucent patches.</summary>
-    public sealed class UrineTrailTests
+    /// <summary>Close water puddles are drawn as one continuous trail instead of overlapping translucent patches.</summary>
+    public sealed class PuddleTrailTests
     {
         private Map.Playground world;
 
@@ -32,7 +32,7 @@ namespace NatureCalls.Tests
 
         [UnityTest] public IEnumerator ClosePuddlesJoinIntoOneTrailAndALonePuddleKeepsItsPatch()
         {
-            var trails = Object.FindFirstObjectByType<UrineTrails>();
+            var trails = Object.FindFirstObjectByType<PuddleTrails>();
             Assert.That(trails, Is.Not.Null, "Installed on maps with a Playground.");
             var player = world.OfflinePlayer;
             var start = player.transform.position + player.transform.forward * 1.2f;
@@ -47,7 +47,7 @@ namespace NatureCalls.Tests
             Assert.That(PatchVisible(world.Messes[lone]), Is.True, "A lone puddle keeps its patch.");
             Assert.That(world.PuddleTrail(b), Is.EquivalentTo(new[] { a, b, c }), "Wiping any part of a trail takes the whole trail.");
             Assert.That(world.PuddleTrail(lone), Is.EquivalentTo(new[] { lone }));
-            Capture(player, start + side * .3f, "urine-trail.png");
+            Capture(player, start + side * .3f, "puddle-trail.png");
             world.RemoveMess(b); world.RemoveMess(c); yield return null; yield return null;
             Assert.That(trails.TrailCount, Is.EqualTo(0), "Cleaning breaks the trail apart.");
             Assert.That(PatchVisible(world.Messes[a]), Is.True);

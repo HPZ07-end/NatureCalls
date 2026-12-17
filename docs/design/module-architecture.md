@@ -100,7 +100,7 @@ A1 已由 MapCatalog 加载 MapRules。A3 按物品、设施、如厕、用水�
 | B3 | 身体状态 | `PlayerNeeds`、`NeedsRules` | 急迫值、忍耐与失控、镇定值与呕吐、舒爽度、角色参数。增长速度可由地图覆盖 |
 | B4 | 衣物 | `Clothing` | 脱裤、穿回等玩法状态（与外观换装分开） |
 | B5 | 如厕 | `ToiletingView`、`ToiletingController`、`PlayerInput.Seat`、`Toilet.Seat`、`Toilet.Water`、`StoolOutput` | 入座或蹲下、对准、排出（粪便种类）、擦拭（卷纸）、冲水。两套合一 |
-| B6 | 污物与清洁 | `Mess`、`MessLook`、拖把、`UrineTrails` | 粪便、尿迹、呕吐物；清洁工具；对干净值或崩坏值的影响 |
+| B6 | 污物与清洁 | `Mess`、`MessLook`、拖把、`PuddleTrails` | 粪便、积水、呕吐物；清洁工具；对干净值或崩坏值的影响 |
 | B7 | 管路与水 | `Pipe`、`PipeNode`、`PlumbingSystem`、`PlumbingNetwork` | 三套合一：供排水、水量账本、堵塞、倒灌、阀门、水桶 |
 | B8 | 设施与物品 | `Door`、`StallDoor`、`HingedContainer`、`Item` | 门、柜、开关、拾取、单件携带、丢掷 |
 | B9 | 维修 | `RepairPoint`、`Map2Repair`、`Breakable` | 以 `RepairPoint` 为准，迁入 Map2 五步维修 |
