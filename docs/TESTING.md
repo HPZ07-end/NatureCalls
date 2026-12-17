@@ -18,6 +18,8 @@ python scripts/room_e2e.py <player> --broker <host:port> --scene Prison --full-r
 
 手动打包和脚本打包都会运行 `ScenePipelineBuildCheck`。准备房和宫殿通过 `LobbyLighting` 在运行时切换管线。若构建提示遗漏场景引用的 URP 资产，执行 Unity 菜单 `NatureCalls/Rendering/Include Scene Pipelines`，核对 Build Settings 中已启用的场景，再打包。构建日志应同时列出 `PlaygroundPipeline` 和 `PalacePipeline`，并包含 `ScreenSpaceAmbientOcclusion.shader`。
 
+Unity 6000.3.26f1 的场景依赖收集可以保留 SSAO 资源，但仍可能裁掉 Forward+ 灯光变体。请在 Project Settings > Quality 保留目标平台可用的 Palace 画质档并绑定 PalacePipeline，默认 Standalone 仍为 Ultra。构建检查同时核对管线收集和画质引用。验证时用相同机位、分辨率与相机离屏渲染对照编辑器，检查宫殿楼梯、壁灯和准备房墙面照明。分别追加 `-force-d3d11` 和 `-force-d3d12` 可对照图形后端。
+
 在 Windows 上用新包分别运行以下参数，将 `<scene>` 替换为 `DressingRoom` 和 `Palace`，输出文件使用不同的绝对路径。
 
 ```text
