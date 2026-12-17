@@ -1,3 +1,31 @@
+## 宫殿、监狱与房间回归
+
+使用同一份 Development Build。Windows 的 `<player>` 为 NatureCalls.exe 绝对路径。Unity Editor 串行运行，构建使用 `--no-deploy`，公网测试使用现有课程服务器。
+
+```text
+python scripts/unity.py test-playmode --test-filter "Palace;Prison;DressingRoomTests;ToiletingViewTests;HandFreedomTests;OverviewCollisionTests" --timeout 2400
+python scripts/multiplayer.py <player> --palace
+python scripts/multiplayer.py <player> --prison
+python scripts/room_e2e.py <player> --broker <host:port> --scene Palace --full-round
+python scripts/room_e2e.py <player> --broker <host:port> --scene Prison --full-round
+```
+
+本机宫殿双端检查五项任务分配和计时后，由主机推进至结算，客机请求回房。公网模式从 MapCatalog 读取场景编号，等待真实时钟、双方排名、客机请求返回、两人同处原房间、退出与空房回收。省略 `--full-round` 仅验证进图、外观与退出。遇到超时对照两端日志中的 `ROUND_SAMPLE` 和对应阶段的 marker，不能把进图成功记作整局通过。
+
+宫殿与监狱离屏截图可追加 `-map-shot-tour`，复核出生点、俯视和卷纸支架。检查镜头靠墙收回、转角与离墙恢复，工具初始位置、投掷落地、任务恢复和卷纸移走后的纸架。隔间测试用输入事件按 E 和点击，另查 `compartment-entry.png`、`compartment-room-overlay.png` 和 `toilet-lobby-room-page.png`。
+
+## 客户端渲染管线与启动检查
+
+手动打包和脚本打包都会运行 `ScenePipelineBuildCheck`。准备房和宫殿通过 `LobbyLighting` 在运行时切换管线。若构建提示遗漏场景引用的 URP 资产，执行 Unity 菜单 `NatureCalls/Rendering/Include Scene Pipelines`，核对 Build Settings 中已启用的场景，再打包。构建日志应同时列出 `PlaygroundPipeline` 和 `PalacePipeline`，并包含 `ScreenSpaceAmbientOcclusion.shader`。
+
+在 Windows 上用新包分别运行以下参数，将 `<scene>` 替换为 `DressingRoom` 和 `Palace`，输出文件使用不同的绝对路径。
+
+```text
+-map-shot Assets/Scenes/<scene>.unity -map-shot-out <png> -map-shot-offscreen -logFile <log>
+```
+
+确认进程正常退出、PNG 已生成、日志有 `MAP_SHOT_OFFSCREEN` 且无 SSAO 资源缺失或异常。隐藏窗口可能跳过绘制，仅启动进程不足以验证渲染。
+
 ## 共用操作与太空例外
 
 用 `python3 scripts/unity.py test-playmode --test-filter 'HandFreedomTests;PalaceRoundTests.PalaceWasd;PalaceRoundTests.PalaceRelief;SpaceMapV2FlightTests;SpaceMapV2CapsuleTests;SpaceEngineeringTests'` 联测左右手、WASD、如厕门槛、太空 V 键和制氧。太空回收量只来自尿液，排便和吸取漂浮粪便不能增加制氧资源。宫殿按 V 不应改变如厕状态。

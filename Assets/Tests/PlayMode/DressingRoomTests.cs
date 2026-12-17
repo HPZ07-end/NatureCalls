@@ -35,6 +35,96 @@ namespace NatureCalls.Tests
         private float savedRoundSeconds;
         private int timedMapIndex;
 
+        [UnityTest]
+        public IEnumerator CompartmentEntryPointerTargets()
+        {
+            LobbyController.RequestCompartmentPanel();
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Assert.That(view.CodeInput.gameObject.activeInHierarchy, Is.True);
+            foreach (var button in new[] { view.OfflineButton, view.CreateButton, view.CreateServerButton, view.JoinButton, view.CloseButton })
+            {
+                Assert.That(button.IsInteractable(), Is.True, button.name);
+                var rect = (RectTransform)button.transform;
+                var point = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+                Assert.That(new Rect(0, 0, Screen.width, Screen.height).Contains(point), Is.True, button.name);
+                var data = new PointerEventData(EventSystem.current) { position = point };
+                var hits = new System.Collections.Generic.List<RaycastResult>();
+                EventSystem.current.RaycastAll(data, hits);
+                Assert.That(hits, Is.Not.Empty, button.name);
+                Assert.That(hits[0].gameObject.GetComponentInParent<Button>(), Is.SameAs(button), button.name);
+            }
+            var canvas = view.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = world.Camera.Output;
+            canvas.planeDistance = .6f;
+            yield return null;
+            CaptureRoom(world.Camera.Output, "compartment-entry.png");
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        }
+
+        private sealed class LobbyMouse : BaseInput
+        {
+            public Vector2 Position;
+            public int PressFrame;
+            public override bool mousePresent => true;
+            public override Vector2 mousePosition => Position;
+            public override bool GetMouseButtonDown(int button) => button == 0 && Time.frameCount == PressFrame;
+            public override bool GetMouseButtonUp(int button) => button == 0 && Time.frameCount == PressFrame + 1;
+            public override bool GetMouseButton(int button) => GetMouseButtonDown(button);
+        }
+
+        [UnityTest]
+        public IEnumerator CompartmentCreateOpensRoom()
+        {
+            var input = world.OfflinePlayer.GetComponent<NatureCalls.Input.PlayerInput>();
+            input.enabled = true;
+            input.CaptureMouse = false;
+            var panel = Object.FindObjectsByType<LobbyCompartmentPanel>(FindObjectsSortMode.None).Single(p => p.Slot == 0);
+            var player = world.OfflinePlayer;
+            var spawn = LobbySpawnPoint.ForSlot(0);
+            player.SetControl(false);
+            player.transform.SetPositionAndRotation(spawn.transform.position, spawn.transform.rotation);
+            player.SetPitch(0);
+            player.SetControl(true);
+            Physics.SyncTransforms();
+            yield return null;
+            input.RefreshFocus();
+            Assert.That(input.Focus, Is.SameAs(panel), input.FocusPrompt);
+            var settings = UnityEngine.InputSystem.InputSystem.settings;
+            var prior = settings.editorInputBehaviorInPlayMode;
+            var background = settings.backgroundBehavior;
+            settings.editorInputBehaviorInPlayMode = UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+            try
+            {
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,
+                    new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.E));
+                yield return null;
+                yield return null;
+            }
+            finally
+            {
+                UnityEngine.InputSystem.InputSystem.RemoveDevice(keyboard);
+                settings.editorInputBehaviorInPlayMode = prior;
+                settings.backgroundBehavior = background;
+            }
+            Assert.That(lobby.IsLobbyOpen, Is.True, $"Focus={input.FocusPrompt} controlled={player.Controlled} rules={MapRules.Current.Round}");
+            var module = EventSystem.current.GetComponent<StandaloneInputModule>();
+            var mouse = module.gameObject.AddComponent<LobbyMouse>();
+            module.inputOverride = mouse;
+            lobby.PreferLan = true;
+            var rect = (RectTransform)view.CreateButton.transform;
+            mouse.Position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+            mouse.PressFrame = Time.frameCount + 2;
+            for (var i = 0; i < 20; i++) yield return null;
+            Assert.That(LobbyRoom.Current, Is.Not.Null, view.Status.text);
+            Assert.That(view.RoomGroup.activeInHierarchy, Is.True);
+            Assert.That(view.RoomCode.text, Does.Contain("房间号："));
+            Assert.That(view.Slots.Any(s => s.text.Contains("你")), Is.True);
+        }
+
         [UnitySetUp]
         public IEnumerator Load()
         {
@@ -461,10 +551,38 @@ namespace NatureCalls.Tests
             Assert.That(lobby.PreferLan, Is.True);
             Assert.That(LobbyRoom.Current.Members.Count, Is.EqualTo(1));
             Assert.That(LobbyRoom.Current.CanStart, Is.False);
+            yield return new WaitForSecondsRealtime(1.2f);
+            Assert.That(room.Focused, Is.True);
+            Assert.That(world.Camera.Brain.enabled, Is.False);
+            Assert.That(FloatingTarget(view.LeaveButton, world.Camera.Output).target, Is.SameAs(view.LeaveButton));
             CaptureRoom(world.Camera.Output, "toilet-lobby-room-page.png");
             lobby.CloseLobby(); yield return new WaitForSecondsRealtime(1);
             Assert.That(room.Focused, Is.False); Assert.That(world.OfflinePlayer.Controlled, Is.True);
             Assert.That(Session.Instance.Active, Is.True, "Closing the view retains the room; LeaveRoom disconnects explicitly.");
+            var walker = NetworkManager.Singleton.LocalClient.PlayerObject.GetComponent<Movement>();
+            Assert.That(walker.Controlled, Is.True);
+            walker.SetPitch(0);
+            var input = walker.GetComponent<NatureCalls.Input.PlayerInput>();
+            input.RefreshFocus();
+            Assert.That(input.Focus, Is.TypeOf<LobbyCompartmentPanel>());
+            Assert.That(input.TryInteract(), Is.True);
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            Assert.That(view.LobbyPanel.transform.parent, Is.SameAs(view.transform));
+            Assert.That(view.RoomGroup.activeInHierarchy, Is.True);
+            Assert.That(walker.Controlled, Is.False);
+            var rect = (RectTransform)view.LeaveButton.transform;
+            var pointer = new PointerEventData(EventSystem.current) { position = rect.TransformPoint(rect.rect.center) };
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            Assert.That(hits.First().gameObject.GetComponentInParent<Button>(), Is.SameAs(view.LeaveButton));
+            var canvas = view.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = world.Camera.Output;
+            canvas.planeDistance = .6f;
+            yield return null;
+            CaptureRoom(world.Camera.Output, "compartment-room-overlay.png");
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         }
 
         // A Session whose broker is a closed local port: requests fail fast and never reach the course server.
@@ -1316,15 +1434,24 @@ namespace NatureCalls.Tests
                 while(Time.time<gaitUntil){sync.GetComponent<GaitSync>().ReportGait(-1,true,false);yield return null;}
                 var gait=movement.GetComponent<Gait>();Assert.That(gait.Falling,Is.False,"Long hold alone never falls.");
                 sync.GetComponent<GaitSync>().ReportGait(0,true,true);yield return new WaitForSeconds(.8f);
-                for(int step=0;step<7;step++)
+                // Keep the intended 0.30 / 0.70 s cadence when rendering takes longer than a press.
+                var originalStep = Time.captureDeltaTime;
+                Time.captureDeltaTime = .02f;
+                try
                 {
-                    int side=step%2==0?1:-1;
-                    sync.GetComponent<GaitSync>().ReportGait(side,true,false);yield return new WaitForSeconds(.06f);
-                    sync.GetComponent<GaitSync>().ReportGait(side*2,true,false);yield return new WaitForSeconds(.14f);
-                    float until=Time.time+(step%2==0?.1f:.5f);
-                    while(Time.time<until){sync.GetComponent<GaitSync>().ReportGait(0,true,true);yield return null;}
+                    for(int step=0;step<7;step++)
+                    {
+                        int side=step%2==0?1:-1;
+                        var sender = sync.GetComponent<GaitSync>();
+                        for (int frame = 0; frame < (step % 2 == 0 ? 15 : 35); frame++)
+                        {
+                            sender.ReportGait(frame < 3 ? side : frame < 10 ? side * 2 : 0, true, frame >= 10);
+                            yield return null;
+                        }
+                    }
                 }
-                Assert.That(gait.Falling,Is.True,"Server clock detects unequal start intervals.");
+                finally { Time.captureDeltaTime = originalStep; }
+                Assert.That(gait.Falling,Is.True,$"Server clock detects unequal start intervals. Balance={gait.Balance}, steps={gait.Steps}, eligible={gait.Eligible}");
                 Assert.That(Mathf.Abs(gait.FallSide),Is.EqualTo(1));
                 Assert.That(sync.RequestInteract(seat),Is.True);yield return null;Assert.That(seat.Occupant,Is.Null,"Authority refuses interaction while down.");
                 float recoverUntil=Time.time+3;

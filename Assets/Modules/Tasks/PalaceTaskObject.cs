@@ -206,8 +206,8 @@ namespace NatureCalls.Tasks
             {
                 var player = context.Player;
                 var point = player != null
-                    ? player.transform.position + Vector3.ProjectOnPlane(player.transform.right, Vector3.up).normalized * .55f + Vector3.up * .05f
-                    : transform.position + Vector3.up * .05f;
+                    ? player.transform.position + Vector3.ProjectOnPlane(player.transform.right, Vector3.up).normalized * .55f
+                    : transform.position;
                 released.ReleaseTo(point);
             }
             RefreshVisuals();

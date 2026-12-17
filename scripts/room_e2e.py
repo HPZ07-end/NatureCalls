@@ -2,7 +2,7 @@
 """Repeatable local/public broker room and LAN client probes.
 
 With --local this starts a localhost broker and fake-systemctl launcher. Without it,
---broker is treated as an already deployed broker. This checkout uses only --local.
+--broker is treated as an already deployed broker.
 """
 import argparse
 from datetime import datetime, timezone
@@ -24,8 +24,17 @@ ROOT = Path(__file__).resolve().parents[1]
 def request(url, method="GET", data=None):
     body = None if data is None else json.dumps(data).encode()
     req = urllib.request.Request(url, method=method, data=body, headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=5) as response:
-        return response.status, json.loads(response.read())
+    # Retry dropped reads only. Never replay a room creation or treat a network error as expiry.
+    for attempt in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=5) as response:
+                return response.status, json.loads(response.read())
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, ConnectionError, TimeoutError):
+            if method != "GET" or attempt == 2:
+                raise
+            time.sleep(1 + attempt)
 
 
 def endpoint(value):
@@ -94,9 +103,14 @@ def start_client(player, directory, role, broker, extra, remote=True):
     return subprocess.Popen(args, cwd=ROOT, stdout=log, stderr=subprocess.STDOUT), log
 
 
-def run_remote(player, broker, directory, close_timeout=60):
+def run_remote(player, broker, directory, close_timeout=60, scene="Palace", full_round=False):
+    catalog = (ROOT / "Assets/Resources/MapCatalog.asset").read_text(encoding="utf-8")
+    scenes = [line.split("ScenePath:", 1)[1].strip() for line in catalog.splitlines() if "ScenePath:" in line]
+    selection = ["-probe-map", str(scenes.index(f"Assets/Scenes/{scene}.unity"))]
+    if full_round:
+        selection.append("-probe-full-round")
     leader, leader_log = start_client(player, directory, "leader", broker,
-                                      ["-probe-create-server-room", "-probe-confirm-map"])
+                                      ["-probe-create-server-room", "-probe-confirm-map"] + selection)
     code_path = directory / "room-code.txt"
     deadline = time.monotonic() + 60
     while not code_path.exists() and leader.poll() is None and time.monotonic() < deadline:
@@ -104,10 +118,12 @@ def run_remote(player, broker, directory, close_timeout=60):
     if not code_path.exists(): raise RuntimeError("leader did not publish room-code.txt")
     code = code_path.read_text().strip()
     follower, follower_log = start_client(player, directory, "follower", broker,
-                                          ["-probe-join", code, "-probe-confirm-map"])
+                                          ["-probe-join", code, "-probe-confirm-map"] + selection)
     try:
-        leader_report = wait_report(directory / "leader.json", leader)
+        leader_report = wait_report(directory / "leader.json", leader, 920 if full_round else 120)
         follower_report = wait_report(directory / "follower.json", follower)
+        if full_round and not all(report["returned"] and report["facilities"] for report in (leader_report, follower_report)):
+            raise RuntimeError("Both clients must verify the full round and return to the room.")
         _, health = request(f"http://{broker[0]}:{broker[1]}/health")
         deadline = time.monotonic() + close_timeout
         while time.monotonic() < deadline:
@@ -117,7 +133,7 @@ def run_remote(player, broker, directory, close_timeout=60):
                 raise
             time.sleep(1)
         else: raise RuntimeError(f"room code was not removed within {close_timeout:.0f} seconds")
-        summary = {"status": "passed", "mode": "remote-room", "code": int(code),
+        summary = {"status": "passed", "mode": "remote-room", "scene": scene, "code": int(code),
                    "leader": leader_report, "follower": follower_report, "health": health}
         (directory / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(json.dumps(summary, indent=2))
@@ -152,10 +168,14 @@ def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("player", type=executable, help="macOS .app or Player executable")
     parser.add_argument("--broker", type=endpoint, required=True, help="broker host:port")
+    parser.add_argument("--scene", choices=["Palace", "Prison", "SpaceMapV2Prototype"], default="Palace")
+    parser.add_argument("--full-round", action="store_true", help="Wait for Palace or Prison standings and return")
     parser.add_argument("--local", action="store_true", help="start local broker and fake systemctl server launcher")
     parser.add_argument("--lan", action="store_true", help="run the direct Host + LAN-list click probe")
     parser.add_argument("--close-timeout", type=float, help="seconds to wait for the room code to expire (default 60 local, 360 remote: rooms idle-exit after 300 s)")
     args = parser.parse_args(argv)
+    if args.full_round and (args.lan or args.scene == "SpaceMapV2Prototype"):
+        parser.error("--full-round requires a Palace or Prison broker room")
     directory = ROOT / "Artifacts" / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6] + "-room-e2e")
     directory.mkdir(parents=True); (directory / "logs").mkdir()
     broker_process = None
@@ -174,7 +194,7 @@ def main(argv=None):
                 except OSError: time.sleep(.1)
             else: raise RuntimeError("local broker did not start")
         if args.lan: run_lan(args.player, directory)
-        else: run_remote(args.player, args.broker, directory, args.close_timeout or (60 if args.local else 360))
+        else: run_remote(args.player, args.broker, directory, args.close_timeout or (60 if args.local else 360), args.scene, args.full_round)
         print(f"Artifacts: {directory}")
         return 0
     except Exception as error:

@@ -655,6 +655,17 @@ namespace NatureCalls.Network
                 report.palaceTasks.SequenceEqual(assignment.Tasks.Select(task => task.Definition.TaskId)) &&
                 report.palaceTasks.SequenceEqual(view.Rows.Select(row => row.TaskId)));
             if (finished) yield break;
+            var room = LobbyRoom.Current;
+            if (host) round.Advance(Map.PalaceRound.Duration);
+            yield return FacilityStep("palace-results", false, null, () =>
+                round.Ended && Map.Match.Frozen && room.Results.Count == 2);
+            if (finished) yield break;
+            if (!host) room.ReturnFromPalace();
+            yield return FacilityStep("palace-return", false, null, () =>
+                room && room.Phase.Value == LobbyPhase.Waiting && !Facilities.Current &&
+                !Map.PalaceRound.Current && Map.Match.Mode == Map.MatchMode.None);
+            if (finished) yield break;
+            report.cleanup = true;
             if (host) yield return new WaitForSeconds(.5f);
             Finish(null);
         }
@@ -780,7 +791,7 @@ namespace NatureCalls.Network
                 if (!request()) { Finish("Facility request rejected locally: " + label); yield break; }
                 File.WriteAllText(Marker(label + "-issued"), "issued");
             }
-            float deadline = Time.realtimeSinceStartup + (label.EndsWith("-portion") ? 45 : 8);
+            float deadline = Time.realtimeSinceStartup + (label.EndsWith("-portion") || label.StartsWith("palace-") ? 45 : 8);
             while (Time.realtimeSinceStartup < deadline &&
                 ((request != null && !File.Exists(Marker(label + "-issued"))) || !observed())) yield return null;
             if (!observed() || (request != null && !File.Exists(Marker(label + "-issued"))))

@@ -68,14 +68,17 @@ def can_check_lock_holders() -> bool:
 
 
 def windows_lock_holders(lockfile: Path) -> list[str]:
-    import ctypes as ct
-    from ctypes import wintypes as wt
-
     # Be conservative on Windows: any running Unity Editor blocks stale-lock recovery.
     editors = subprocess.run(["tasklist.exe", "/FI", "IMAGENAME eq Unity.exe", "/FO", "CSV", "/NH"],
                              capture_output=True, check=True, timeout=20)
     if b'"unity.exe"' in editors.stdout.lower():
         return ["Unity Editor is running"]
+    return windows_file_holders(lockfile)
+
+
+def windows_file_holders(lockfile: Path) -> list[str]:
+    import ctypes as ct
+    from ctypes import wintypes as wt
 
     manager = ct.WinDLL("Rstrtmgr")
     manager.RmStartSession.argtypes = (ct.POINTER(wt.DWORD), wt.DWORD, wt.LPWSTR)
@@ -96,7 +99,7 @@ def windows_lock_holders(lockfile: Path) -> list[str]:
         needed, count, reasons = wt.UINT(), wt.UINT(), wt.DWORD()
         error = manager.RmGetList(session, ct.byref(needed), ct.byref(count), None, ct.byref(reasons))
         if error == 234 or needed.value or count.value or reasons.value:
-            return ["Windows reports an application using the lock file"]
+            return [f"Windows reports an application using {lockfile.name}"]
         if error:
             raise RuntimeError(f"Cannot enumerate Unity lock holders (Restart Manager error {error}).")
         return []
@@ -221,6 +224,29 @@ def use_nographics(platform=None, environment=None):
 
 
 KEEP_BUILDS = 3
+
+
+def prune_client_builds(build):
+    """Keep the verified client, even if the local clock moved backwards."""
+    platform = {"NatureCalls.exe": "Windows", "NatureCalls.app": "macOS"}[build.name]
+    directory = ROOT / "Builds" / platform
+    if build.parent.parent != directory or directory.resolve() != directory.absolute() or not build.exists():
+        raise RuntimeError("Unexpected client build path, skipping cleanup.")
+    removed = []
+    for item in directory.iterdir():
+        if item == build.parent or not re.fullmatch(r"\d{8}T\d{6}Z-[0-9a-f]{6}", item.name):
+            continue
+        if item.resolve() != item or not (item / build.name).exists():
+            continue
+        try:
+            if sys.platform == "win32" and windows_file_holders(item / build.name):
+                print(f"Old client {item.name} is running. Deferring removal to the next build.", file=sys.stderr)
+                continue
+            shutil.rmtree(item)
+            removed.append(item)
+        except (OSError, RuntimeError) as error:
+            print(f"Could not remove old client {item.name}: {error}", file=sys.stderr)
+    return removed
 
 
 def prune_builds(directory, keep=KEEP_BUILDS):
@@ -382,7 +408,10 @@ def run(action, timeout, test_filter=None):
         finally:
             (directory / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(json.dumps(summary, indent=2))
-        if summary["status"] == "passed" and action.startswith("build-"):
+        if summary["status"] == "passed" and action in ("build-windows", "build-macos"):
+            for old in prune_client_builds(build):
+                print(f"Removed old client {old.relative_to(ROOT)}")
+        elif summary["status"] == "passed" and action == "build-server":
             removed = prune_builds(build.parent.parent)  # Builds/<platform>/<stamp>/<player>
             if removed:
                 print(f"Removed {len(removed)} older build(s) from {build.parent.parent.relative_to(ROOT)}; kept the newest {KEEP_BUILDS}.")

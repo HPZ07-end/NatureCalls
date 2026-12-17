@@ -42,6 +42,39 @@ namespace NatureCalls.Map
             Debug.Log($"MAP_SHOT_WORLD|playground={(world != null)}|player={(world != null && world.OfflinePlayer != null)}|rig={(world != null && world.Camera != null)}|output={(world != null && world.Camera != null && world.Camera.Output != null ? world.Camera.Output.name + ":" + world.Camera.Output.enabled : "none")}|brain={(world != null && world.Camera != null && world.Camera.Brain != null && world.Camera.Brain.enabled)}|bound={(world != null && world.Camera != null && world.Camera.Target != null)}");
             if (world != null && world.OfflinePlayer != null)
                 Debug.Log($"MAP_SHOT_PLAYER|pos={world.OfflinePlayer.transform.position}|spawns={string.Join(";", world.Spawns.Select(t => t.position.ToString()))}|grounded={world.OfflinePlayer.GetComponent<CharacterController>().isGrounded}");
+            void Capture(string file)
+            {
+                if (!args.Contains("-map-shot-offscreen") || !world || !world.Camera.Output)
+                {
+                    ScreenCapture.CaptureScreenshot(file);
+                    return;
+                }
+                // Hidden windows may skip presenting their backbuffer.
+                Canvas.ForceUpdateCanvases();
+                var camera = world.Camera.Output;
+                var previous = camera.targetTexture;
+                var active = RenderTexture.active;
+                var target = RenderTexture.GetTemporary(1280, 720, 24);
+                var image = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+                try
+                {
+                    camera.targetTexture = target;
+                    camera.Render();
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                    image.Apply();
+                    System.IO.File.WriteAllBytes(file, image.EncodeToPNG());
+                    Debug.Log("MAP_SHOT_OFFSCREEN|" + file);
+                }
+                finally
+                {
+                    camera.targetTexture = previous;
+                    RenderTexture.active = active;
+                    RenderTexture.ReleaseTemporary(target);
+                    Destroy(image);
+                }
+            }
+
             if (args.Contains("-map-shot-tour") && world != null && world.OfflinePlayer != null)
             {
                 // A short walk through the map with the real Player camera: each spawn, the ceiling, a toilet, a mirror.
@@ -54,13 +87,26 @@ namespace NatureCalls.Map
                     for (float t = 0; t < .6f; t += Time.unscaledDeltaTime) yield return null;
                     yield return new WaitForEndOfFrame();
                     var file = output.Replace(".png", $"-{shot++:00}-{label}.png");
-                    ScreenCapture.CaptureScreenshot(file);
+                    Capture(file);
                     Debug.Log($"MAP_SHOT_VIEW|{label}|{file}|pos={player.transform.position}|grounded={controller.isGrounded}");
                     yield return null; yield return null;
                 }
                 Vector3 Floor(Vector3 p) => new Vector3(p.x, world.Spawns[0].position.y, p.z);
                 foreach (var spawn in world.Spawns) yield return Shoot(spawn.position, spawn.position + spawn.forward * 4f + Vector3.up * .8f, "spawn");
                 var first = world.Spawns[0].position;
+                if (MapRules.Current.Palace || MapRules.Current.Prison)
+                {
+                    foreach (var roll in FindObjectsByType<Facility.PaperRoll>(FindObjectsSortMode.None)
+                        .Where(r => r.transform.parent && r.transform.parent.Find("Paper stand")).Take(2))
+                    {
+                        var toiletForRoll = roll.GetComponentInParent<Facility.Toilet>();
+                        var at = toiletForRoll ? toiletForRoll.Anchor.position : roll.transform.position +
+                            new Vector3(-.9f, 0, 0);
+                        at.y = roll.transform.parent.Find("Paper stand").position.y + .025f;
+                        yield return Shoot(at, roll.transform.position, "paper");
+                    }
+                    yield return Shoot(first, first + world.Spawns[0].forward * .25f, "overview");
+                }
                 yield return Shoot(first, first + Vector3.up * 5f + world.Spawns[0].forward * 1.5f, "ceiling");
                 var toilet = FindObjectsByType<Facility.Toilet>(FindObjectsSortMode.None).Where(t => !t.name.Contains("_M_") && (t.GetComponentInParent<Facility.StallDoor>() == null || t.GetComponentInParent<Facility.StallDoor>().State != Facility.StallDoorState.Locked)).OrderBy(t => Vector3.Distance(t.transform.position, first)).FirstOrDefault();
                 if (toilet != null)
@@ -68,7 +114,9 @@ namespace NatureCalls.Map
                     var front = Vector3.ProjectOnPlane(toilet.Anchor.position - toilet.TargetCenter, Vector3.up).normalized;
                     var door = toilet.GetComponentInParent<Facility.StallDoor>(); if (door != null) door.ApplySharedState(Facility.StallDoorState.Open);
                     // Inside the open stall, between the toilet and the door, looking at the bowl and then the flush button.
-                    var standAt = Floor(toilet.Anchor.position + toilet.Anchor.forward * .45f);
+                    var standAt = MapRules.Current.Palace
+                        ? toilet.Anchor.position + toilet.Anchor.forward * .85f
+                        : Floor(toilet.Anchor.position + toilet.Anchor.forward * .45f);
                     yield return Shoot(standAt, toilet.TargetCenter, "toilet");
                     var button = toilet.GetComponentInChildren<Facility.ToiletFlushButton>(true);
                     if (button != null)
@@ -85,7 +133,13 @@ namespace NatureCalls.Map
                 if (mirror != null && mirror.Surface != null)
                 {
                     var glass = mirror.Surface.bounds.center; var room = mirror.transform.position;
-                    yield return Shoot(Floor(Vector3.Lerp(glass, room, .6f)), glass, "mirror");
+                    var at = Floor(Vector3.Lerp(glass, room, .6f));
+                    if (MapRules.Current.Palace)
+                    {
+                        at = room + mirror.transform.forward * 1.1f;
+                        at.y = FindFirstObjectByType<Facility.Toilet>().Anchor.position.y;
+                    }
+                    yield return Shoot(at, glass, "mirror");
                 }
                 var portal = FindObjectsByType<Portal>(FindObjectsSortMode.None).FirstOrDefault(p => p.name == "Portal_Forward");
                 if (portal != null)
@@ -102,20 +156,7 @@ namespace NatureCalls.Map
             else
             {
                 yield return new WaitForEndOfFrame();
-                if(args.Contains("-map-shot-offscreen") && world!=null && world.Camera.Output!=null)
-                {
-                    // Hidden Windows players may skip presenting their backbuffer. Render an explicit
-                    // target so unattended validation can distinguish that from a broken map camera.
-                    Canvas.ForceUpdateCanvases();
-                    var camera=world.Camera.Output;var previous=camera.targetTexture;var active=RenderTexture.active;
-                    var target=RenderTexture.GetTemporary(1280,720,24);
-                    camera.targetTexture=target;camera.Render();RenderTexture.active=target;
-                    var image=new Texture2D(1280,720,TextureFormat.RGB24,false);
-                    image.ReadPixels(new Rect(0,0,1280,720),0,0);image.Apply();System.IO.File.WriteAllBytes(output,image.EncodeToPNG());
-                    camera.targetTexture=previous;RenderTexture.active=active;RenderTexture.ReleaseTemporary(target);Destroy(image);
-                    Debug.Log("MAP_SHOT_OFFSCREEN|"+output);
-                }
-                else ScreenCapture.CaptureScreenshot(output);
+                Capture(output);
             }
             for (int i = 0; i < 10; i++) yield return null;
             Application.Quit();
