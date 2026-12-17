@@ -1,3 +1,5 @@
+using NatureCalls.Core;
+using NatureCalls.Player;
 using System.Collections;
 using System.Linq;
 using UnityEngine;
@@ -26,6 +28,46 @@ namespace NatureCalls.Map
         {
             int index = System.Array.IndexOf(args, key);
             return index >= 0 && index + 1 < args.Length ? args[index + 1] : "";
+        }
+
+        public static void CaptureOutfit(PlayerAppearance appearance, string file)
+        {
+            var cam=new GameObject("Outfit preview").AddComponent<UnityEngine.Camera>();
+            cam.enabled=false;
+            var rt=new RenderTexture(480,600,24);
+            var old=RenderTexture.active;
+            int armsLayer=appearance.Arms ? appearance.Arms.gameObject.layer : 0;
+            if(appearance.Arms)appearance.Arms.gameObject.layer=appearance.OutfitRenderer.gameObject.layer;
+            var image=new Texture2D(480,600,TextureFormat.RGB24,false);
+            try
+            {
+                var t=appearance.transform;
+                var head=PlayerAppearance.FindBone(appearance.ActiveAnimator,HumanBodyBones.Head);
+                var hips=PlayerAppearance.FindBone(appearance.ActiveAnimator,HumanBodyBones.Hips);
+                var target=Vector3.Lerp(hips.position,head.position,.58f);
+                cam.transform.SetPositionAndRotation(target+t.forward*1.7f,Quaternion.LookRotation(-t.forward));
+                cam.targetTexture=rt;
+                cam.nearClipPlane=.04f;
+                cam.fieldOfView=57;
+                cam.cullingMask=1<<appearance.OutfitRenderer.gameObject.layer;
+                cam.clearFlags=CameraClearFlags.SolidColor;
+                cam.backgroundColor=new Color(.36f,.4f,.42f);
+                cam.Render();
+                RenderTexture.active=rt;
+                image.ReadPixels(new Rect(0,0,480,600),0,0);
+                image.Apply();
+                System.IO.File.WriteAllBytes(file,image.EncodeToPNG());
+            }
+            finally
+            {
+                if(appearance.Arms)appearance.Arms.gameObject.layer=armsLayer;
+                RenderTexture.active=old;
+                cam.targetTexture=null;
+                rt.Release();
+                Object.Destroy(rt);
+                Object.Destroy(image);
+                Object.Destroy(cam.gameObject);
+            }
         }
 
         private string scene, output;
@@ -75,7 +117,24 @@ namespace NatureCalls.Map
                 }
             }
 
-            if (args.Contains("-map-shot-tour") && world != null && world.OfflinePlayer != null)
+            if (args.Contains("-map-shot-outfits") && world && world.OfflinePlayer)
+            {
+                var player = world.OfflinePlayer;
+                player.GetComponent<Input.PlayerInput>().enabled = false;
+                var appearance = player.GetComponent<PlayerAppearance>();
+                foreach (var type in new[] { PlayerBodyType.Swift, PlayerBodyType.Balanced, PlayerBodyType.Tall })
+                {
+                    appearance.SetBodyType(type);
+                    for (int i = 0; i < appearance.Catalog.Count; i++)
+                    {
+                        appearance.ApplyOutfit(i);
+                        yield return null;
+                        yield return null;
+                        CaptureOutfit(appearance, output.Replace(".png", $"-{type}-{i}.png"));
+                    }
+                }
+            }
+            else if (args.Contains("-map-shot-tour") && world != null && world.OfflinePlayer != null)
             {
                 // A short walk through the map with the real Player camera: each spawn, the ceiling, a toilet, a mirror.
                 var player = world.OfflinePlayer; var controller = player.GetComponent<CharacterController>();

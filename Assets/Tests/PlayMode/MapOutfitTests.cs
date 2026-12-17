@@ -46,6 +46,7 @@ namespace NatureCalls.Tests
             yield return SceneManager.UnloadSceneAsync(scene);
         }
 
+        [UnityTest] public IEnumerator DailyColors() => Check("DressingRoom","Daily");
         [UnityTest] public IEnumerator PalaceColors() => Check("Palace","Palace");
         [UnityTest] public IEnumerator SpaceColors() => Check("SpaceMapV2Prototype","Space");
         [UnityTest] public IEnumerator PrisonColors() => Check("Prison",null);
@@ -53,6 +54,11 @@ namespace NatureCalls.Tests
         private static void AssertTint(Renderer renderer,Color expected)
         {
             var block=new MaterialPropertyBlock();
+            var paint = renderer.sharedMaterials[0];
+            Assert.That(paint.mainTexture, Is.Not.Null, renderer.name);
+            Assert.That(paint.mainTexture.isDataSRGB, Is.True, "Blender paint must be encoded as sRGB");
+            renderer.GetPropertyBlock(block, 0);
+            Assert.That(block.HasColor("_BaseColor"), Is.False, "Outfit tint leaked onto skin");
             renderer.GetPropertyBlock(block,1);
             Assert.That(block.GetColor("_BaseColor"),Is.EqualTo(expected),renderer.name);
         }
@@ -64,7 +70,8 @@ namespace NatureCalls.Tests
             player.GetComponent<PlayerInput>().enabled=false;
             var appearance=player.GetComponent<PlayerAppearance>();
             Assert.That(appearance.OutfitIndex,Is.EqualTo(1));
-            Assert.That(Object.FindObjectsByType<DressingMirror>(FindObjectsSortMode.None),Is.Empty);
+            if(theme!="Daily") Assert.That(Object.FindObjectsByType<DressingMirror>(FindObjectsSortMode.None),Is.Empty);
+            Directory.CreateDirectory("Artifacts/OutfitPreview");
             foreach(var type in new[]{ PlayerBodyType.Swift,PlayerBodyType.Balanced,PlayerBodyType.Tall })
             {
                 appearance.SetBodyType(type);
@@ -87,49 +94,9 @@ namespace NatureCalls.Tests
                         Assert.That(skin.sharedMesh.bindposes.Length,Is.EqualTo(skin.bones.Length));
                         Assert.That(skin.gameObject.activeInHierarchy,Is.True,scene);
                     }
-                    if(i==1) Capture(appearance,scene+"-"+type);
+                    if (theme == "Daily") Assert.That(appearance.Trousers, Is.Null);
+                    PlayerMapShot.CaptureOutfit(appearance,$"Artifacts/OutfitPreview/{scene}-{type}-{i}.png");
                 }
-            }
-        }
-
-        private static void Capture(PlayerAppearance appearance,string name)
-        {
-            var cam=new GameObject("Outfit preview").AddComponent<UnityEngine.Camera>();
-            cam.enabled=false;
-            var rt=new RenderTexture(480,600,24);
-            var old=RenderTexture.active;
-            int armsLayer=appearance.Arms ? appearance.Arms.gameObject.layer : 0;
-            if(appearance.Arms)appearance.Arms.gameObject.layer=appearance.OutfitRenderer.gameObject.layer;
-            var image=new Texture2D(480,600,TextureFormat.RGB24,false);
-            try
-            {
-                var t=appearance.transform;
-                var head=PlayerAppearance.FindBone(appearance.ActiveAnimator,HumanBodyBones.Head);
-                var hips=PlayerAppearance.FindBone(appearance.ActiveAnimator,HumanBodyBones.Hips);
-                var target=Vector3.Lerp(hips.position,head.position,.58f);
-                cam.transform.SetPositionAndRotation(target+t.forward*1.7f,Quaternion.LookRotation(-t.forward));
-                cam.targetTexture=rt;
-                cam.nearClipPlane=.04f;
-                cam.fieldOfView=57;
-                cam.cullingMask=1<<appearance.OutfitRenderer.gameObject.layer;
-                cam.clearFlags=CameraClearFlags.SolidColor;
-                cam.backgroundColor=new Color(.36f,.4f,.42f);
-                cam.Render();
-                RenderTexture.active=rt;
-                image.ReadPixels(new Rect(0,0,480,600),0,0);
-                image.Apply();
-                Directory.CreateDirectory("Artifacts/OutfitPreview");
-                File.WriteAllBytes("Artifacts/OutfitPreview/"+name+".png",image.EncodeToPNG());
-            }
-            finally
-            {
-                if(appearance.Arms)appearance.Arms.gameObject.layer=armsLayer;
-                RenderTexture.active=old;
-                cam.targetTexture=null;
-                rt.Release();
-                Object.Destroy(rt);
-                Object.Destroy(image);
-                Object.Destroy(cam.gameObject);
             }
         }
 

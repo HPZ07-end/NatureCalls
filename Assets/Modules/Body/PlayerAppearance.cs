@@ -196,7 +196,9 @@ namespace NatureCalls.Player
             if (usesGait)
             {
                 var skin = OutfitRenderer as SkinnedMeshRenderer;
-                if (clothing.Legs == null || skin != clothing.Legs.transform.parent.GetComponent<SkinnedMeshRenderer>())
+                // Keep the original painted trousers on maps without removable clothing.
+                if (Map.MapRules.Current.Clothing &&
+                    (clothing.Legs == null || skin != clothing.Legs.transform.parent.GetComponent<SkinnedMeshRenderer>()))
                 {
                     armMeshes.Clear();
                     clothing.Bind(skin, leftLeg.Upper, rightLeg.Upper, leftLeg.End, rightLeg.End);

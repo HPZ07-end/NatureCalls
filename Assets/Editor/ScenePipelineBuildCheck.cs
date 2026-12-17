@@ -20,6 +20,10 @@ namespace NatureCalls.Editor
             if (report.summary.platformGroup == BuildTargetGroup.Standalone &&
                 EditorUserBuildSettings.standaloneBuildSubtarget == StandaloneBuildSubtarget.Server) return;
 
+            var paint = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Models/Characters/Clay/Clay.mat");
+            if (!paint || !paint.mainTexture || !paint.mainTexture.isDataSRGB)
+                throw new BuildFailedException("Missing or linear character palette. Reimport via ClayImport.Import with sRGB pigments.");
+
             var pipelines = new List<UniversalRenderPipelineAsset>();
             if (!report.summary.platform.TryGetRenderPipelineAssets(pipelines))
                 throw new BuildFailedException("No URP assets found for the player build.");
