@@ -1,5 +1,12 @@
 # 当前开发状态
 
+## 2026-12-17 Palace 任务真实模型与纯左右手交互
+
+基于 origin/dev b0f0cc9 新建 `feat/palace-task-models`。移除 PalaceTaskSetup 的全部方块/占位几何与任务占位材质、任务 ID 标签及任务底座，43 个任务对象、74 个工具、6 个可搬运物体全部改用工程现有 Palace/Gallery/Models 真实模型，底部/墙面定位并仅保留隐藏 trigger 碰撞。任务对象与工具不再显示 E 选项，`PlayerInput` 将任务对象/工具/可搬运物体从 E 焦点排除；任务动作仍通过左右手接触执行（保留手部 IHoldInteractable 接触判定与拾取/放置）。观展人清理、五项随机任务栏等原有功能保留。
+
+验证：`palace-tasks` 生成通过；`PalaceTask` 49/49、`Palace` 97/97、EditMode 140/140 通过。PlayMode 全量 311 项中 307 通过、3 项既有忽略；`PuddleAddsDisgustOnlyNearby` 在批量运行中时序抖动失败，单独重跑 1/1 通过（`Artifacts/20261217T140847Z-1927a7-test-playmode`）。未做真人与美术人工验收。Semantic-Diff: changed（任务道具表现与交互方式改为模型+左右手操作；未改 Glossary）。
+
+
 ## 2026-12-17 角色色板与换装镜
 
 基于 dev aa3f3b1、main e43122a。Semantic-Diff: none。ClayImport 将 Blender 线性颜色编码为 sRGB，已有 35 色通过 Unity API 迁移，保留 GUID。客户端构建检查 Clay 的主贴图。换装镜增加局部补光，未启用 Clothing 的地图保留原模型裤腿。服装目录、房间身份色、HUD 和全局色彩空间保持原值。

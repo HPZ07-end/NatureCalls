@@ -66,13 +66,14 @@ namespace NatureCalls.Tests
             Assert.That(tools.Length, Is.EqualTo(74));
             foreach (var tool in tools)
             {
-                var mesh = tool.GetComponent<MeshRenderer>();
-                Assert.That(mesh.bounds.min.y, Is.EqualTo(tool.FloorY).Within(.002f), tool.name);
+                float Bottom() => tool.GetComponentsInChildren<MeshRenderer>(true).Min(mesh => mesh.bounds.min.y);
+                Assert.That(tool.GetComponentsInChildren<MeshRenderer>(true).Length, Is.GreaterThan(0), tool.name);
+                Assert.That(Bottom(), Is.EqualTo(tool.FloorY).Within(.002f), tool.name);
                 tool.ApplySharedPickup(player);
                 tool.ReleaseTo(tool.HomePosition + Vector3.right);
-                Assert.That(mesh.bounds.min.y, Is.EqualTo(tool.FloorY).Within(.002f), tool.name);
+                Assert.That(Bottom(), Is.EqualTo(tool.FloorY).Within(.002f), tool.name);
                 tool.ResetToHome();
-                Assert.That(mesh.bounds.min.y, Is.EqualTo(tool.FloorY).Within(.002f), tool.name);
+                Assert.That(Bottom(), Is.EqualTo(tool.FloorY).Within(.002f), tool.name);
             }
         }
 
@@ -84,27 +85,23 @@ namespace NatureCalls.Tests
             tool.ApplySharedPickup(player);
             Assert.That(tool.Drop(player, tool.HomePosition + Vector3.up * .6f), Is.True);
             yield return new WaitForSeconds(1);
-            Assert.That(tool.GetComponent<MeshRenderer>().bounds.min.y, Is.EqualTo(tool.FloorY).Within(.025f));
+            Assert.That(tool.GetComponentsInChildren<MeshRenderer>(true).Min(mesh => mesh.bounds.min.y), Is.EqualTo(tool.FloorY).Within(.025f));
             tool.ResetToHome();
             Assert.That(tool.GetComponent<Collider>().isTrigger, Is.True);
         }
 
         [Test]
-        public void PalaceStationBasesReachFloor()
+        public void PalaceStationFixturesUseModelVisualsInsteadOfBlocks()
         {
             var fixtures = UnityEngine.Object.FindObjectsByType<PalaceTaskObject>(FindObjectsSortMode.None);
             Assert.That(fixtures, Is.Not.Empty);
             foreach (var fixture in fixtures)
             {
-                var floor = fixture.GetComponentInParent<PalaceTaskStation>().FloorY;
-                var bottom = fixture.GetComponent<MeshRenderer>().bounds.min.y;
-                if (bottom <= floor + .002f) continue;
-                var support = fixture.transform.Find("Station base");
-                Assert.That(support, Is.Not.Null, fixture.ObjectId);
-                var bounds = support.GetComponent<MeshRenderer>().bounds;
-                Assert.That(bounds.min.y, Is.EqualTo(floor).Within(.002f), fixture.ObjectId);
-                Assert.That(bounds.max.y, Is.EqualTo(bottom).Within(.002f), fixture.ObjectId);
-                Assert.That(support.GetComponent<Collider>(), Is.Null);
+                Assert.That(fixture.transform.Find("Station base"), Is.Null, fixture.ObjectId + " must not use a primitive support block");
+                var meshes = fixture.GetComponentsInChildren<MeshFilter>(true);
+                Assert.That(meshes.Length, Is.GreaterThan(0), fixture.ObjectId + " needs a real model mesh");
+                Assert.That(meshes.All(mesh => mesh.sharedMesh == null || mesh.sharedMesh.name != "Cube"), Is.True, fixture.ObjectId + " uses a primitive cube");
+                Assert.That(fixture.GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.enabled), Is.True, fixture.ObjectId + " has no visible renderer");
             }
         }
 
@@ -440,7 +437,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator PalaceTaskBA01CanBeDrivenThroughExistingPlayerInputAndInteractionRegistry()
+        public IEnumerator PalaceTaskBA01UsesHandHeldToolsAndRejectsOptionInteract()
         {
             const string taskId = "BA-01";
             AssignFiveIncluding(taskId);
@@ -448,27 +445,33 @@ namespace NatureCalls.Tests
             var toilet = (PalaceTaskObject)manager.GetObject("ba01_toilet");
             PalaceTaskTool Find(string toolId) => UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None)
                 .First(value => value.ToolId == toolId && value.OwnedBy(taskId) && !value.Installed);
-            void Use(Component target)
-            {
-                StandAtStationAndLook(taskId, target);
-                input.RefreshFocus();
-                Assert.That(input.Focus, Is.SameAs(target), "Existing crosshair should target " + target.name);
-                Assert.That(input.TryInteract(), Is.True, "Existing PlayerInput interaction failed for " + target.name);
-            }
+
+            // Task objects and task tools are not E options; they are targeted and used by the hands.
+            StandAtStationAndLook(taskId, toilet);
+            input.RefreshFocus();
+            Assert.That(input.Focus is PalaceTaskObject || input.Focus is PalaceTaskTool || input.Focus is PalaceTaskMovable, Is.False,
+                "Task objects must not appear as E interaction options.");
 
             var detergent = Find("detergent");
-            Use(detergent);
+            PlaceNear(detergent);
+            input.RefreshFocus();
+            Assert.That(input.Focus is PalaceTaskTool, Is.False, "Task tools must not appear as E pickup options.");
+            Assert.That(detergent.Pickup(player), Is.True);
             Assert.That(Item.FindCarriedBy(player), Is.SameAs(detergent));
-            Use(toilet);
+            PlaceNear(toilet);
+            Assert.That(toilet.Perform(Context), Is.True);
             Assert.That(toilet.Value("AgentApplied"), Is.EqualTo(1));
             ReleaseHeld();
 
             var brush = Find("toilet_brush");
-            Use(brush);
-            for (int i = 0; i < 3; i++) Use(toilet);
+            PlaceNear(brush);
+            Assert.That(brush.Pickup(player), Is.True);
+            PlaceNear(toilet);
+            for (int i = 0; i < 3; i++) Assert.That(toilet.Perform(Context), Is.True);
             Assert.That(toilet.Value("DirtLevel"), Is.EqualTo(0));
             ReleaseHeld();
-            Use(toilet);
+            PlaceNear(toilet);
+            Assert.That(toilet.Perform(Context), Is.True);
             Assert.That(toilet.Value("FlushSucceeded"), Is.EqualTo(1));
             manager.Refresh();
             Assert.That(manager.GetTask(taskId).Completed, Is.True);

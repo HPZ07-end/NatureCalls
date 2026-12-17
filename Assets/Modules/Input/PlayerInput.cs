@@ -6,6 +6,7 @@ using NatureCalls.Player;
 using NatureCalls.Facility;
 using NatureCalls.Map;
 using NatureCalls.Network;
+using NatureCalls.Tasks;
 
 namespace NatureCalls.Input
 {
@@ -304,6 +305,7 @@ namespace NatureCalls.Input
             if (hand.Target == null) return hand == carryingHand && trialItem != null && trialItem.PickedUpBy == movement
                 ? trialItem is PlaceableItem { FloorOnly: true } or StepStool ? "短点放置" : "短点放下 · 挥手松开投掷" : posture.IsResting ? GetComponent<FurniturePose>()?.ExitPrompt ?? "短点起身" : "";
             string prompt = hand.Target.Prompt(Context()).Trim();
+            if (prompt.Length == 0) return "";
             if (prompt.StartsWith("E ")) prompt = prompt.Substring(1).TrimStart();
             if (hand.Target is FurnitureSeat seat && seat.Occupant==movement)return prompt;
             if (hand.Target is ToiletFlushButton || hand.Target is Sink && HeldItem is Bucket || hand.Target is Toilet && HeldItem is Bucket or Plunger) return prompt;
@@ -365,6 +367,7 @@ namespace NatureCalls.Input
                     (cabinet == Facilities.Current.Vacuum?.PickupContainer || cabinet == Facilities.Current.AED?.PickupContainer)) &&
                 !(Focus is Door door && (SpacePracticeNeeds.IsCapsuleDoor(door) || Facilities.Current && door == Facilities.Current.ShelterDoor)))
                 Focus = null;
+            if (Focus is PalaceTaskObject || Focus is PalaceTaskTool || Focus is PalaceTaskMovable) Focus = null;
             FocusPrompt = Focus == null || (MapRules.Current.Palace && Focus is Item) ? "" : Focus.Prompt(context);
         }
 

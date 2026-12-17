@@ -35,6 +35,9 @@ namespace NatureCalls.Tasks
             return !Installed && base.CanPickup(player);
         }
 
+        // Picked up and used only through the left/right hand; no E option prompt.
+        public override string Prompt(InteractionContext context) => "";
+
         public bool InstallInto(Transform slot)
         {
             if (Installed) return false;
@@ -56,8 +59,8 @@ namespace NatureCalls.Tasks
         public void ReleaseTo(Vector3 position)
         {
             if (Installed) return;
-            // All task tool meshes are centred primitives, released upright.
-            position.y = FloorY + GetComponent<MeshRenderer>().localBounds.extents.y * Mathf.Abs(transform.lossyScale.y);
+            // Tool root pivot is on the floor and the model child is bottom-anchored.
+            position.y = FloorY;
             ApplySharedRest(position, Quaternion.Euler(0, transform.eulerAngles.y, 0));
             Settle();
         }

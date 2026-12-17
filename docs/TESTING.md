@@ -1,3 +1,7 @@
+## Palace 任务真实模型与纯手部交互测试（2026-12-17）
+
+`PalaceTask` 过滤 49/49：37 项任务逐项验收、五项随机任务/同时验收/任务栏动画、手部-only BA-01（E 焦点排除任务对象与工具）、工具/站点落地、真实模型视觉与 URP 材质检查、无占位材质/无 CreatePrimitive。`Palace` 过滤 97/97、EditMode 140/140 通过。任务对象、工具和可搬运物均改用现有 Palace/Gallery/Models 模型，去除全部方块与底座；交互只通过左右手拿取/接触。PlayMode 全量 311 项中 307 通过、3 项既有忽略，`PuddleAddsDisgustOnlyNearby` 单独重跑通过（`Artifacts/20261217T140847Z-1927a7-test-playmode`）。
+
 ## 宫殿、监狱与房间回归
 
 使用同一份 Development Build。Windows 的 `<player>` 为 NatureCalls.exe 绝对路径。Unity Editor 串行运行，构建使用 `--no-deploy`，公网测试使用现有课程服务器。

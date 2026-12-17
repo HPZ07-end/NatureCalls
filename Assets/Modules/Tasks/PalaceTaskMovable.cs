@@ -49,6 +49,9 @@ namespace NatureCalls.Tasks
             if (string.IsNullOrEmpty(PromptLabel)) PromptLabel = "搬起" + DisplayName;
         }
 
+        // Carried only through the left/right hand; no E option prompt.
+        public override string Prompt(InteractionContext context) => "";
+
         public bool OwnedBy(string taskId)
         {
             if (OwnerTaskIds == null) return false;
