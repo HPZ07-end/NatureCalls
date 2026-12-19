@@ -250,10 +250,10 @@ namespace NatureCalls.Player
             }
             else if (armMeshes.Arms != null) armMeshes.Clear();
             if (usesGait) { if (Map.MapRules.Current.Clothing) AnimatePants(dt); AnimateGait(); }
-            AnimateFeedback(dt);
+            AnimateFeedback(dt, localGait);
         }
 
-        private void AnimateFeedback(float dt)
+        private void AnimateFeedback(float dt, bool firstPersonArms)
         {
             bool stunned = GetComponent<Network.Avatar>()?.IsStunned == true;
             stunAmount = Mathf.MoveTowards(stunAmount, stunned ? 1f : 0f, dt / (stunned ? .12f : .32f));
@@ -268,8 +268,18 @@ namespace NatureCalls.Player
                 if (leftArm.Valid && rightArm.Valid)
                 {
                     float stagger = Mathf.Sin(time * 10f);
-                    PoseHand(leftArm, leftArm.Upper.position + Vector3.up * (.19f + stagger * .06f) + transform.forward * .14f - transform.right * .04f, -1);
-                    PoseHand(rightArm, rightArm.Upper.position + Vector3.up * (.19f - stagger * .06f) + transform.forward * .14f + transform.right * .04f, 1);
+                    if (firstPersonArms)
+                    {
+                        // The extracted first-person arms sit beside the camera. Keep their stagger small so feedback
+                        // cannot cover the crosshair or the item that was just thrown.
+                        PoseHand(leftArm, leftArm.End.position + transform.right * (.025f * stagger) - transform.up * (.05f * sway) + transform.forward * (.03f * sway), -1);
+                        PoseHand(rightArm, rightArm.End.position - transform.right * (.025f * stagger) - transform.up * (.05f * sway) + transform.forward * (.03f * sway), 1);
+                    }
+                    else
+                    {
+                        PoseHand(leftArm, leftArm.Upper.position + Vector3.up * (.19f + stagger * .06f) + transform.forward * .14f - transform.right * .04f, -1);
+                        PoseHand(rightArm, rightArm.Upper.position + Vector3.up * (.19f - stagger * .06f) + transform.forward * .14f + transform.right * .04f, 1);
+                    }
                 }
                 return;
             }
@@ -281,8 +291,38 @@ namespace NatureCalls.Player
             var arm = left ? leftArm : rightArm;
             if (!arm.Valid) return;
             Vector3 shoulder = arm.Upper.position;
+            Vector3 firstPersonRest = arm.End.position;
             Vector3 target;
-            switch (gesture)
+            if (firstPersonArms)
+            {
+                // Local first-person arms animate close to the camera. Use compact offsets around their resting hand
+                // instead of the full third-person reach, preserving distinct gestures without occluding the throw.
+                switch (gesture)
+                {
+                    case HandAnimation.Pickup:
+                        target = firstPersonRest + transform.forward * (.10f * amount) - Vector3.up * (.11f * amount) + transform.right * side * (.02f * amount);
+                        feedbackRotation = Quaternion.Euler(2f * amount, 0f, 0f);
+                        break;
+                    case HandAnimation.Place:
+                        target = firstPersonRest + transform.forward * (.14f * amount) - Vector3.up * (.075f * amount) + transform.right * side * (.025f * amount);
+                        feedbackRotation = Quaternion.Euler(3f * amount, 0f, 0f);
+                        break;
+                    case HandAnimation.Throw:
+                        float firstSweep = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.28f, .72f, progress));
+                        target = firstPersonRest + transform.forward * (Mathf.Lerp(-.05f, .15f, firstSweep) * amount) + transform.up * (.035f * amount) + transform.right * side * (.02f * amount);
+                        feedbackRotation = Quaternion.Euler(-1.5f * Mathf.Sin(firstSweep * Mathf.PI), 0f, 0f);
+                        break;
+                    case HandAnimation.Open:
+                        target = firstPersonRest + transform.forward * (.13f * amount) + transform.up * (.035f * amount) + transform.right * side * (.02f * amount);
+                        feedbackRotation = Quaternion.identity;
+                        break;
+                    default:
+                        target = firstPersonRest + transform.forward * (.10f * amount) + transform.up * (.025f * amount);
+                        feedbackRotation = Quaternion.identity;
+                        break;
+                }
+            }
+            else switch (gesture)
             {
                 case HandAnimation.Pickup:
                     target = shoulder + transform.forward * (.34f + .08f * amount) - Vector3.up * (.30f * amount) + transform.right * side * .05f;
@@ -312,7 +352,10 @@ namespace NatureCalls.Player
             if (gesture == HandAnimation.Throw && otherArmValid(left))
             {
                 var other = left ? rightArm : leftArm;
-                PoseHand(other, other.Upper.position - transform.forward * (.12f * amount) + Vector3.up * .04f, -side);
+                if (firstPersonArms)
+                    PoseHand(other, other.End.position - transform.forward * (.035f * amount) + Vector3.up * (.015f * amount), -side);
+                else
+                    PoseHand(other, other.Upper.position - transform.forward * (.12f * amount) + Vector3.up * .04f, -side);
             }
         }
 

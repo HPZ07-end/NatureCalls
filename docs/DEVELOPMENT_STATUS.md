@@ -4,6 +4,8 @@
 
 修复分支 `fix/palace-interaction-controls` 从 `dev`/`origin/dev` `84729a4` 切出。修复下蹲 E 提示与操作、打开柜门后的关门/取物、任务下一步可执行提示和 Canvas 标记映射、厨房与柜顶花器贴合，并新增受击眩晕、恢复反馈和开门/拿取/放置/投掷手部姿态区分。沿用现有交互、任务、`Avatar`、`PlayerAppearance` 和 `Movement`，没有换模型或新建动画系统。新增 PlayMode 7/7、Windows 双进程本地 NGO 双向眩晕同步通过；完整 PlayMode 的余下 8 项失败在未修改 HEAD 上同样存在。详见[本次记录](records/palace-interaction-stun-2026-12-19.md)。
 
+追加修复：投出物本身一直存在，遮挡来自本机第一人称投掷手臂过大；已将本机手臂限制为紧凑位移，第三人称/远端保留完整姿态，新增真实长按 E 投掷后渲染/落点可见断言，专项 PlayMode 8/8 通过。
+
 Semantic-Diff: changed。用户本轮明确要求新增人物被物体砸晕与分动作肢体反馈；未改写 GLOSSARY 权威树，合回 dev 前仍需 Review 与语义审批。
 
 ## 2026-12-19 Palace 探索式收纳与任务手记

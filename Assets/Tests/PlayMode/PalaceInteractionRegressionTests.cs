@@ -281,6 +281,7 @@ namespace NatureCalls.Tests
                 Assert.That(appearance.ActiveAnimation, Is.EqualTo(animations[i]));
                 positions[i] = arm.position;
                 Assert.That(Vector3.Distance(positions[i], baseline), Is.GreaterThan(.025f), animations[i] + " should visibly move the arm.");
+                Assert.That(Vector3.Distance(positions[i], baseline), Is.LessThan(.20f), animations[i] + " must stay a compact first-person motion instead of filling the camera.");
                 yield return new WaitForSeconds(.40f);
                 Assert.That(appearance.ActiveAnimation, Is.EqualTo(HandAnimation.Reach), animations[i] + " expires without sticking.");
                 Assert.That(Vector3.Distance(arm.position, baseline), Is.LessThan(.03f), animations[i] + " returns the rig to rest.");
@@ -288,6 +289,46 @@ namespace NatureCalls.Tests
             for (int a = 0; a < positions.Length; a++)
                 for (int b = a + 1; b < positions.Length; b++)
                     Assert.That(Vector3.Distance(positions[a], positions[b]), Is.GreaterThan(.018f), animations[a] + " and " + animations[b] + " must not reuse one arm pose.");
+        }
+
+        [UnityTest]
+        public IEnumerator ActivelyThrownItemStaysVisibleAfterLanding()
+        {
+            var item = Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None)
+                .First(i => i.name == "Flowers" && i.transform.parent != null && i.transform.parent.name == "Central salon" && i.transform.position.y < 2.5f);
+            var near = item.transform.position - Vector3.forward * .75f;
+            near.y = 1.84f;
+            Place(player, near, item.AimPoint);
+            yield return null;
+            input.enabled = true;
+            Keys(Key.E);
+            yield return null;
+            Keys();
+            yield return null;
+            Assert.That(item.PickedUpBy, Is.SameAs(player));
+            Keys(Key.E);
+            yield return new WaitForSeconds(input.ThrowAimHoldSeconds + .20f);
+            Assert.That(input.AimingThrow, Is.True, "Holding E enters the existing throw aim.");
+            Assert.That(item.GetComponentsInChildren<Renderer>(true).All(r => !r.enabled), Is.True, "The original renderer is hidden only while carried.");
+            Keys();
+            yield return null;
+            yield return null;
+            Assert.That(item.PickedUpBy, Is.Null);
+            var renderers = item.GetComponentsInChildren<Renderer>(true);
+            Assert.That(renderers.Length, Is.GreaterThan(0));
+            Assert.That(renderers.All(r => r.enabled && r.gameObject.activeInHierarchy && !r.forceRenderingOff), Is.True, "Throw must restore the original visuals.");
+            Assert.That(item.gameObject.activeInHierarchy, Is.True);
+            Assert.That(item.Stored, Is.False);
+            Assert.That(item.IsFollowing, Is.False);
+            Assert.That(renderers.All(r => ((world.Camera.Output.cullingMask & (1 << r.gameObject.layer)) != 0)), Is.True, "The thrown renderer must stay on a camera-visible layer.");
+            var start = item.transform.position;
+            yield return new WaitForSeconds(.35f);
+            Assert.That((item.transform.position - start).sqrMagnitude, Is.GreaterThan(.01f), "The thrown item leaves the hand and travels.");
+            yield return new WaitForSeconds(1.2f);
+            Assert.That(float.IsFinite(item.transform.position.x + item.transform.position.y + item.transform.position.z), Is.True);
+            Assert.That(item.transform.position.y, Is.GreaterThan(0f), "The thrown item lands in the map rather than falling out of the world.");
+            Assert.That(renderers.All(r => r.enabled && r.gameObject.activeInHierarchy && !r.forceRenderingOff), Is.True, "The landed item remains visible.");
+            input.enabled = false;
         }
 
         [UnityTest]
