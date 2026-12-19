@@ -1,0 +1,358 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Linq;
+using NatureCalls.Facility;
+using NatureCalls.Map;
+using NatureCalls.Network;
+using NatureCalls.Player;
+using NatureCalls.Tasks;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using PlayerInput = NatureCalls.Input.PlayerInput;
+using Avatar = NatureCalls.Network.Avatar;
+
+namespace NatureCalls.Tests
+{
+    public sealed class PalaceInteractionRegressionTests
+    {
+        private Playground world;
+        private Movement player;
+        private PlayerInput input;
+        private Keyboard keyboard;
+        private InputSettings settings;
+        private InputSettings.UpdateMode updateMode;
+        private InputSettings.BackgroundBehavior background;
+        private InputSettings.EditorInputBehaviorInPlayMode editorMode;
+        private GameObject dummy;
+
+        [UnitySetUp]
+        public IEnumerator Load()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/Palace.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            world = Object.FindFirstObjectByType<Playground>();
+            player = world.OfflinePlayer;
+            input = player.GetComponent<PlayerInput>();
+            input.enabled = false;
+            input.CaptureMouse = false;
+            keyboard = InputSystem.AddDevice<Keyboard>();
+            settings = InputSystem.settings;
+            updateMode = settings.updateMode;
+            background = settings.backgroundBehavior;
+            editorMode = settings.editorInputBehaviorInPlayMode;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+        }
+
+        [UnityTearDown]
+        public IEnumerator Cleanup()
+        {
+            if (dummy != null) Object.Destroy(dummy);
+            input.enabled = false;
+            if (keyboard != null) InputSystem.RemoveDevice(keyboard);
+            if (settings != null)
+            {
+                settings.updateMode = updateMode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editorMode;
+            }
+            Match.End();
+            yield return null;
+        }
+
+        private void Keys(params Key[] keys)
+        {
+            InputSystem.Update();
+            InputState.Change(keyboard, new KeyboardState(keys));
+            keyboard.MakeCurrent();
+        }
+
+        private void Place(Movement target, Vector3 position, Vector3 aim)
+        {
+            var controller = target.GetComponent<CharacterController>();
+            controller.enabled = false;
+            target.transform.position = position;
+            target.LookAt(aim);
+            controller.enabled = true;
+            Physics.SyncTransforms();
+        }
+
+        [UnityTest]
+        public IEnumerator CrouchedEmptyHandShowsEOpenPromptAndRealEClosesOpenCabinet()
+        {
+            var cabinet = Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None).First(c => c.transform.parent.name == "Wardrobe");
+            cabinet.ApplyShared(0, new SharedFacilityValue(0));
+            var at = cabinet.transform.TransformPoint(new Vector3(0, 0, 1.05f));
+            at.y = cabinet.Shape.bounds.min.y + .04f;
+            Place(player, at, cabinet.AimPoint);
+            yield return null;
+            input.enabled = true;
+            Keys(Key.LeftCtrl);
+            yield return null;
+            yield return null;
+            Assert.That(player.IsCrouching, Is.True);
+            player.LookAt(cabinet.AimPoint);
+            Keys(Key.LeftCtrl, Key.E);
+            yield return null;
+            Assert.That(cabinet.IsOpen, Is.True, "Crouched empty-handed E opens the cabinet.");
+            Assert.That(input.HandHint, Does.Contain("E").And.Contain("开柜门"), "Crouch must show the same actionable E prompt as standing.");
+            Keys();
+            yield return new WaitForSeconds(.65f);
+            var panel = cabinet.Hinges[0].GetComponentInChildren<Renderer>();
+            player.LookAt(panel.bounds.center);
+            yield return null;
+            Assert.That(input.HandHint, Does.Contain("关柜门"), "The opened door panel remains aimable.");
+            Keys(Key.E);
+            yield return null;
+            Assert.That(cabinet.IsOpen, Is.False, "E on the opened panel closes the cabinet again.");
+            Keys();
+            input.enabled = false;
+        }
+
+        [UnityTest]
+        public IEnumerator OpenCabinetRevealsPickupPromptAndItemsArePickableByRealE()
+        {
+            var cabinet = Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None).First(c => c.transform.parent.name == "Bathroom");
+            var wrench = Object.FindObjectsByType<Wrench>(FindObjectsSortMode.None).First();
+            Assert.That(wrench.PickupContainer, Is.SameAs(cabinet));
+            cabinet.ApplyShared(0, new SharedFacilityValue(0));
+            var at = cabinet.transform.TransformPoint(new Vector3(0, 0, 1.05f));
+            at.y = cabinet.Shape.bounds.min.y + .04f;
+            Place(player, at, cabinet.AimPoint);
+            yield return null;
+            input.enabled = true;
+            Keys(Key.E);
+            yield return null;
+            Keys();
+            yield return new WaitForSeconds(.65f);
+            Assert.That(cabinet.IsOpen, Is.True);
+            player.LookAt(wrench.AimPoint);
+            yield return null;
+            HandPlacement.Trace(player, player.ViewRay, input.HandReach, out var traced, out _);
+            Assert.That(traced, Is.SameAs(wrench), "The cabinet shell must not intercept tracing after opening.");
+            Assert.That(input.HandHint, Does.Contain("E 拾取"));
+            Keys(Key.E);
+            yield return null;
+            Keys();
+            yield return null;
+            Assert.That(wrench.PickedUpBy, Is.SameAs(player), "Real E short press picks the wrench through the open cabinet.");
+            Assert.That(cabinet.IsOpen, Is.True);
+            input.enabled = false;
+        }
+
+        [UnityTest]
+        public IEnumerator StandingDoorAndLoosePropShowHintsAndRespondToRealE()
+        {
+            var door = Object.FindObjectsByType<Door>(FindObjectsSortMode.None).First(d => d.name == "Bath WC door");
+            door.SetOpen(false);
+            var target = door.Panel.bounds.center;
+            target.y = door.transform.position.y + Movement.StandingEyeHeight;
+            var at = target + door.Leaf.forward * .65f - Vector3.up * Movement.StandingEyeHeight;
+            Place(player, at, target);
+            yield return null;
+            input.enabled = true;
+            Keys(Key.E);
+            yield return null;
+            Assert.That(input.HandHint, Does.Contain("E").And.Contain("开门"));
+            Assert.That(door.IsOpen, Is.True, "Real E opens a room door.");
+            Keys();
+            yield return null;
+            var flower = Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None)
+                .First(p => p.name == "Flowers" && p.transform.parent != null && p.transform.parent.name == "Central salon" && p.transform.position.y < 2.5f);
+            var near = flower.transform.position - Vector3.forward * .75f;
+            near.y = 1.84f;
+            Place(player, near, flower.AimPoint);
+            yield return null;
+            Assert.That(input.HandHint, Does.Contain("E 拾取"));
+            Keys(Key.E);
+            yield return null;
+            Keys();
+            yield return null;
+            Assert.That(flower.PickedUpBy, Is.SameAs(player), "Real E picks a loose prop and keeps the existing hand slot rule.");
+            input.enabled = false;
+        }
+
+        [UnityTest]
+        public IEnumerator TaskJournalShowsActionClueAndCollapsibleSteps()
+        {
+            var view = Object.FindFirstObjectByType<PalaceTaskView>();
+            var manager = PalaceTaskManager.Current;
+            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, new[] { "BA-01", "KI-02", "KI-03", "DI-03", "BE-02" }, 123);
+            yield return null;
+            view.Refresh();
+            Assert.That(view.SelectedId, Is.Null);
+            float foldedHeight = view.PanelRect.sizeDelta.y;
+            view.SelectRow(0);
+            yield return null;
+            Assert.That(view.SelectedId, Is.EqualTo("BA-01"));
+            Assert.That(view.SelectedHint, Does.StartWith("下一步：").And.Contain("按住 E").And.Contain("线索："));
+            Assert.That(view.SelectedHint, Does.Not.Contain("detergent"), "The clue tells where to search without revealing the internal answer id.");
+            Assert.That(view.PanelRect.sizeDelta.y, Is.GreaterThan(foldedHeight + 20f), "Selecting a large task expands its steps and current action.");
+            view.TogglePanel();
+            yield return null;
+            Assert.That(view.Folded, Is.True);
+            Assert.That(view.SelectedHint, Is.Empty);
+            view.TogglePanel();
+            yield return null;
+            Assert.That(view.Folded, Is.False);
+            view.SelectRow(0);
+            yield return null;
+            Assert.That(view.SelectedId, Is.Null);
+            view.SelectRow(1);
+            yield return null;
+            Assert.That(view.SelectedHint, Does.Contain("下一步：").And.Contain("E").And.Contain("线索："));
+            view.SelectRow(3);
+            yield return null;
+            Assert.That(view.SelectedHint, Does.Contain("短按 E").And.Contain("旧印"));
+        }
+
+        [UnityTest]
+        public IEnumerator KitchenCabinetsRestToolsAndFixturesOnRealSupports()
+        {
+            var manager = PalaceTaskManager.Current;
+            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, new[] { "KI-01", "KI-02", "KI-03", "KI-04", "KI-06" }, 321);
+            yield return null;
+            yield return null;
+            foreach (var tool in Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None).Where(t => t.gameObject.activeInHierarchy && !t.Stored && !t.Installed))
+            {
+                var renderer = tool.GetComponent<Renderer>();
+                Assert.That(renderer, Is.Not.Null, tool.name);
+                var bounds = renderer.bounds;
+                Assert.That(bounds.min.y, Is.GreaterThanOrEqualTo(1.795f), tool.name + " is embedded below the Palace floor.");
+                var support = supportedTop(bounds);
+                Assert.That(support, Is.Not.Null, "No support found under " + tool.name);
+                Assert.That(bounds.min.y, Is.InRange(support.Value - .006f, support.Value + .03f), tool.name + " should rest on, not sink into, its support.");
+            }
+            var pot = Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None).First(t => t.ToolId == "pot");
+            var stove = (PalaceTaskObject)manager.GetObject("ki02_stove");
+            var stoveBounds = stove.GetComponent<Collider>().bounds;
+            var potBounds = pot.GetComponent<Renderer>().bounds;
+            Assert.That(potBounds.min.y, Is.InRange(stoveBounds.max.y - .008f, stoveBounds.max.y + .025f), "The pot starts on its stove top.");
+            Assert.That(potBounds.center.x, Is.InRange(stoveBounds.min.x, stoveBounds.max.x));
+            Assert.That(potBounds.center.z, Is.InRange(stoveBounds.min.z, stoveBounds.max.z));
+            var sinkRepair = manager.GetObject("ki04_sink") as PalaceTaskObject;
+            Assert.That(sinkRepair, Is.Not.Null);
+            Assert.That(sinkRepair.GetComponent<Collider>().bounds.min.y, Is.GreaterThanOrEqualTo(1.798f), "The kitchen sink cabinet is no longer buried below the floor.");
+            foreach (var flowers in Object.FindObjectsByType<Item>(FindObjectsInactive.Include, FindObjectsSortMode.None)
+                         .Where(i => i.name == "Flowers" && i is not IPalaceTaskObject))
+            {
+                var renderers = flowers.GetComponentsInChildren<Renderer>(true);
+                Assert.That(renderers.Length, Is.GreaterThan(0), "Decor flowers have rendered parts.");
+                var b = renderers[0].bounds;
+                for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
+                var top = supportedTop(b);
+                Assert.That(top, Is.Not.Null, "No support under " + flowers.transform.parent.name + " flowers");
+                Assert.That(b.min.y, Is.InRange(top.Value - .008f, top.Value + .022f), flowers.transform.parent.name + " flowers should sit on the cabinet, not sink into it.");
+            }
+        }
+
+        private static float? supportedTop(Bounds bounds)
+        {
+            float origin = bounds.max.y + .6f;
+            float top = float.NegativeInfinity;
+            foreach (var hit in Physics.RaycastAll(new Ray(new Vector3(bounds.center.x, origin, bounds.center.z), Vector3.down),
+                         origin - (bounds.min.y - .35f), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            {
+                if (hit.collider == null || hit.normal.y < .9f || hit.point.y > bounds.min.y + .32f || hit.point.y < bounds.min.y - .35f) continue;
+                top = Mathf.Max(top, hit.point.y);
+            }
+            return float.IsNegativeInfinity(top) ? null : top;
+        }
+
+        [UnityTest]
+        public IEnumerator WorkingHandAnimationsDifferAndNeverStick()
+        {
+            var appearance = player.GetComponent<PlayerAppearance>();
+            var arm = appearance.GetHandBone(false);
+            Vector3 baseline = arm.position;
+            var positions = new Vector3[4];
+            var animations = new[] { HandAnimation.Open, HandAnimation.Pickup, HandAnimation.Place, HandAnimation.Throw };
+            for (int i = 0; i < animations.Length; i++)
+            {
+                appearance.PlayGesture(animations[i], HandSide.Right);
+                yield return new WaitForSeconds(.10f);
+                Assert.That(appearance.ActiveAnimation, Is.EqualTo(animations[i]));
+                positions[i] = arm.position;
+                Assert.That(Vector3.Distance(positions[i], baseline), Is.GreaterThan(.025f), animations[i] + " should visibly move the arm.");
+                yield return new WaitForSeconds(.40f);
+                Assert.That(appearance.ActiveAnimation, Is.EqualTo(HandAnimation.Reach), animations[i] + " expires without sticking.");
+                Assert.That(Vector3.Distance(arm.position, baseline), Is.LessThan(.03f), animations[i] + " returns the rig to rest.");
+            }
+            for (int a = 0; a < positions.Length; a++)
+                for (int b = a + 1; b < positions.Length; b++)
+                    Assert.That(Vector3.Distance(positions[a], positions[b]), Is.GreaterThan(.018f), animations[a] + " and " + animations[b] + " must not reuse one arm pose.");
+        }
+
+        [UnityTest]
+        public IEnumerator ThrownItemStunsRecoversBlocksMotionAndDeduplicates()
+        {
+            var item = Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None)
+                .First(i => i.name == "Flowers" && i.transform.parent != null && i.transform.parent.name == "Central salon" && i.transform.position.y < 2.5f);
+            var nearItem = item.transform.position - Vector3.forward * .75f;
+            nearItem.y = 1.84f;
+            Place(player, nearItem, item.AimPoint);
+            item.ThrowSpeed = 6f;
+            item.ThrowUpwardSpeed = 0f;
+            Assert.That(item.Pickup(player, HandSide.Right), Is.True);
+            Place(player, new Vector3(0f, 1.84f, 11f), new Vector3(0f, 1.84f, 13.7f));
+            dummy = Object.Instantiate(world.PlayerPrefab, new Vector3(0f, 1.84f, 13.65f), Quaternion.LookRotation(Vector3.back));
+            var dummyInput = dummy.GetComponent<PlayerInput>();
+            dummyInput.enabled = false;
+            dummyInput.CaptureMouse = false;
+            var dummyMovement = dummy.GetComponent<Movement>();
+            dummyMovement.SetControl(true);
+            dummyInput.enabled = true;
+            var dummyAppearance = dummy.GetComponent<PlayerAppearance>();
+            var avatar = dummy.GetComponent<Avatar>();
+            Assert.That(item.Throw(player, Vector3.forward), Is.True);
+            for (int frame = 0; frame < 180 && !avatar.IsStunned; frame++)
+            {
+                yield return null;
+                dummyMovement.Move(Vector2.zero, Time.deltaTime);
+            }
+            Assert.That(avatar.IsStunned, Is.True, $"A thrown item must stun the hit player. item={item.transform.position}, dummy={dummy.transform.position}, speed={item.CurrentVelocity}");
+            Assert.That(avatar.StunEvents, Is.EqualTo(1));
+            Assert.That(avatar.StunFeedbackPlays, Is.EqualTo(1), "Stun starts with one audible cue.");
+            Assert.That(dummyMovement.Stunned, Is.True);
+            Assert.That(dummyAppearance.StunAmount, Is.GreaterThan(0f));
+            yield return new WaitForSeconds(.20f);
+            Assert.That(dummyAppearance.StunAmount, Is.GreaterThan(.6f), "The body wobble and raised arms blend in.");
+            Assert.That(avatar.StunRemaining, Is.GreaterThan(0f));
+            avatar.ReportImpact(8f);
+            Assert.That(avatar.StunEvents, Is.EqualTo(1), "A second hit while stunned cannot restart or stack the stun.");
+            var start = dummy.transform.position;
+            Keys(Key.W);
+            yield return new WaitForSeconds(.15f);
+            Keys();
+            yield return null;
+            Assert.That(Vector3.ProjectOnPlane(dummy.transform.position - start, Vector3.up).magnitude, Is.LessThan(.01f), "Real movement input is blocked while stunned.");
+            float duration = avatar.LastStunDuration;
+            Assert.That(duration, Is.InRange(Avatar.MinStunSeconds, Avatar.MaxStunSeconds));
+            yield return new WaitForSeconds(Mathf.Max(0f, duration - .15f));
+            Assert.That(avatar.IsStunned, Is.False);
+            Assert.That(dummyMovement.Stunned, Is.False);
+            Assert.That(avatar.StunEvents, Is.EqualTo(1));
+            avatar.ReportImpact(6f);
+            Assert.That(avatar.StunEvents, Is.EqualTo(1), "Immediate post-recovery contact stays inside the deduplication grace window.");
+            yield return new WaitForSeconds(Avatar.StunGraceSeconds + .3f);
+            Assert.That(dummyAppearance.StunAmount, Is.Zero, "The stun animation fully returns to rest.");
+            start = dummy.transform.position;
+            Keys(Key.W);
+            yield return new WaitForSeconds(.25f);
+            Keys();
+            yield return null;
+            Assert.That(Vector3.ProjectOnPlane(dummy.transform.position - start, Vector3.up).magnitude, Is.GreaterThan(.05f), "Real movement resumes after recovery.");
+            avatar.ReportImpact(6f);
+            Assert.That(avatar.StunEvents, Is.EqualTo(2), "A later valid hit can stun again after the grace window.");
+            Assert.That(avatar.IsStunned, Is.True);
+        }
+    }
+}
+#endif

@@ -157,6 +157,12 @@ namespace NatureCalls.Input
                 return;
             }
             if (NatureCalls.Map.Match.Frozen) { CancelInput(); return; }
+            if (GetComponent<Network.Avatar>()?.IsStunned == true)
+            {
+                CancelInput();
+                movement.Move(Vector2.zero, Time.deltaTime);
+                return;
+            }
             if (requested >= 0 && Time.time > requested + 2) requested = -1;
             RefreshAimPhase();
             if (Map.MapRules.Current.Gait && gait.Falling)
@@ -413,7 +419,7 @@ namespace NatureCalls.Input
             var rest=movement.GetComponent<FurniturePose>();
             if(rest!=null && rest.Seat!=null){Focus=rest.Seat;FocusPrompt=rest.Seat.Prompt(context);return;}
             // First person: the crosshair (view ray). Seated, squatting, crawling or aiming: nearest by proximity.
-            Ray? view = (posture.State == PostureState.Standing || IsToileting) && !movement.IsCrawling
+            Ray? view = (posture.State == PostureState.Standing || movement.IsCrouching || IsToileting) && !movement.IsCrawling
                 ? movement.ViewRay : null;
             if (MapRules.Current.Space && Online && view.HasValue)
             {
@@ -482,6 +488,7 @@ namespace NatureCalls.Input
         /// <summary>E performs the facility selected by the crosshair (first person) or by proximity (seated, squatting, crawling, aiming).</summary>
         public bool TryInteract()
         {
+            if (GetComponent<Network.Avatar>()?.IsStunned == true) return false;
             if (SpacePractice != null && SpacePractice.Incapacitated) return false;
             if(NatureCalls.Map.Match.Frozen)return false;
             if (movement.IsTraversing) return false;
@@ -509,9 +516,10 @@ namespace NatureCalls.Input
 
         private void PlayFacilityReach()
         {
-            GetComponent<PlayerAppearance>()?.PlayReach();
+            var animation = Focus is Door || Focus is HingedContainer ? HandAnimation.Open : HandAnimation.Reach;
+            GetComponent<PlayerAppearance>()?.PlayGesture(animation, ActiveHand);
             var avatar = GetComponent<Network.Avatar>();
-            if (avatar != null && avatar.IsSpawned && avatar.IsOwner) avatar.PlayReachRpc();
+            if (avatar != null && avatar.IsSpawned && avatar.IsOwner) avatar.PlayHandAnimationRpc(animation, ActiveHand);
         }
 
         public bool TryAction()
@@ -589,8 +597,15 @@ namespace NatureCalls.Input
                 return released;
             }
             if (carried is IPlaceableItem placeable) return Online ? facilities.GetComponent<ItemSync>().RequestPlaceItem(carried) : placeable.Place(movement);
-            return carried != null && (facilities != null && facilities.IsSpawned
+            bool thrown = carried != null && (facilities != null && facilities.IsSpawned
                 ? facilities.GetComponent<ItemSync>().RequestThrow(carried, movement.transform.forward) : carried.Throw(movement, movement.transform.forward));
+            if (thrown)
+            {
+                GetComponent<PlayerAppearance>()?.PlayGesture(HandAnimation.Throw, ActiveHand);
+                var avatar = GetComponent<Network.Avatar>();
+                if (avatar != null && avatar.IsSpawned && avatar.IsOwner) avatar.PlayHandAnimationRpc(HandAnimation.Throw, ActiveHand);
+            }
+            return thrown;
         }
     }
 }

@@ -118,6 +118,17 @@ namespace NatureCalls.Facility
                         .ThenBy(item=>item.Priority).FirstOrDefault();
                     if (target != null) return target;
                 }
+                // Open cabinet panels rotate away from the closed body box. Intersect their real renderer bounds
+                // as a fallback only after physical targets, so opened doors stay closeable without blocking contents.
+                IInteractable door = null;
+                float nearestDoor = float.MaxValue;
+                foreach (var value in candidates.OfType<HingedContainer>())
+                    if (value.OpenDoorIntersects(ray, out var hit) && hit < nearestDoor)
+                    {
+                        nearestDoor = hit;
+                        door = value;
+                    }
+                if (door != null) return door;
                 // Crosshair tolerance: about 6 degrees around the view ray, and only for targets already in reach
                 // (candidates passed CanInteract). Nothing off to the side or behind the player is picked any more.
                 const float cone = .9945f;

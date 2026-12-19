@@ -1,5 +1,11 @@
 # 当前开发状态
 
+## 2026-12-19 Palace 交互、任务指引、摆放与眩晕修复
+
+修复分支 `fix/palace-interaction-controls` 从 `dev`/`origin/dev` `84729a4` 切出。修复下蹲 E 提示与操作、打开柜门后的关门/取物、任务下一步可执行提示和 Canvas 标记映射、厨房与柜顶花器贴合，并新增受击眩晕、恢复反馈和开门/拿取/放置/投掷手部姿态区分。沿用现有交互、任务、`Avatar`、`PlayerAppearance` 和 `Movement`，没有换模型或新建动画系统。新增 PlayMode 7/7、Windows 双进程本地 NGO 双向眩晕同步通过；完整 PlayMode 的余下 8 项失败在未修改 HEAD 上同样存在。详见[本次记录](records/palace-interaction-stun-2026-12-19.md)。
+
+Semantic-Diff: changed。用户本轮明确要求新增人物被物体砸晕与分动作肢体反馈；未改写 GLOSSARY 权威树，合回 dev 前仍需 Review 与语义审批。
+
 ## 2026-12-19 Palace 探索式收纳与任务手记
 
 [物品盘点与逐项结果](records/palace-task-coverage.md#地点提示走查)。沿用 PalaceTask 和原任务步骤，仅显示本地五项相关陈设。复用马桶、水槽、镜子、浴缸、床、衣柜、水桶、扳手、疏通器、拖把、锅具与席面餐具。消耗品保留独立库存，没有新增场景物件。任务手记按 37 项任务分成 114 个子目标，J 或标题收放，数字或任务名查阅，L 手动定位。步骤划线不新增完成事件。

@@ -378,6 +378,7 @@ namespace NatureCalls.Network
             {
                 var item = host.items[index];
                 if (!IsOwnedByServer) item.ApplySharedThrow(position, rotation, velocity, true);
+                item.GraceImpactFrom(movement);
                 host.TrackFallingItem(item);
             }
             else if (carried && IsOwnedByServer) host.items[index].ApplySharedPickup(movement, hand);

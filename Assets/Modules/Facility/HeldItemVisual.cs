@@ -29,7 +29,8 @@ namespace NatureCalls.Facility
             if (!trial) left = item.HeldSide == HandSide.Left;
             bool space = !trial && player.Controlled && player.gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity" &&
                 (item is SpaceRepairItem || item is SpaceAED) && player.GetComponent<NatureCalls.Map.SpacePracticeNeeds>() != null;
-            if (!trial && appearance != null && appearance.ActiveAnimator != null)
+            if (!trial && appearance != null && appearance.ActiveAnimator != null &&
+                appearance.ActiveAnimation == HandAnimation.Reach && appearance.StunAmount <= 0f)
             {
                 var avatar = player.GetComponent<NatureCalls.Network.Avatar>();
                 bool aiming = avatar != null && avatar.IsSpawned && avatar.SharedThrowAim.Value == (left ? 1 : 2);

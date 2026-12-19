@@ -157,7 +157,8 @@ namespace NatureCalls.Input
                 var movement = owner.movement;
                 if (Map.Match.Frozen || owner.needs != null && owner.needs.Vomiting) return false;
                 if (movement == null || !movement.Controlled || movement.IsTraversing || movement.Seat != null || movement.GaitFalling) return false;
-                if (owner.IsToileting || owner.posture.State != PostureState.Standing) return false;
+                // A walking crouch is still first-person hand control. Resting, crawling and toileting squats are not.
+                if (owner.IsToileting || owner.posture.State != PostureState.Standing && !movement.IsCrouching) return false;
                 if (owner.SpacePractice != null || Map.MapRules.Current.Space) return false;
                 return true;
             }
@@ -205,10 +206,11 @@ namespace NatureCalls.Input
                     return;
                 }
                 bool places = TargetType is CrosshairTargetType.PlaceableSurface or CrosshairTargetType.Both or CrosshairTargetType.None;
-                if (active != null && FacilityPriority())
+                if (FacilityPriority())
                 {
-                    Hint = owner.Focus is NatureCalls.Tasks.PalaceTaskObject
-                        ? owner.FocusPrompt : "短按 E 操作设施 · 长按 E 投掷";
+                    var prompt = string.IsNullOrEmpty(owner.FocusPrompt) ? "E 操作设施" : owner.FocusPrompt;
+                    Hint = active == null || owner.Focus is NatureCalls.Tasks.PalaceTaskObject
+                        ? prompt : prompt + " · 长按 E 投掷";
                     return;
                 }
                 if (active != null && places)
@@ -282,15 +284,15 @@ namespace NatureCalls.Input
                 bool ok = owner.Online
                     ? owner.facilities.GetComponent<ItemSync>().RequestPickup(pickable, hand)
                     : pickable.Pickup(owner.movement, hand);
-                if (ok) { feedback = ""; feedbackUntil = 0; PlayHandReach(); }
+                if (ok) { feedback = ""; feedbackUntil = 0; PlayHandReach(HandAnimation.Pickup); }
                 return ok;
             }
 
-            private void PlayHandReach()
+            private void PlayHandReach(HandAnimation animation)
             {
-                owner.GetComponent<PlayerAppearance>()?.PlayHandReach(owner.ActiveHand);
+                owner.GetComponent<PlayerAppearance>()?.PlayGesture(animation, owner.ActiveHand);
                 var avatar = owner.GetComponent<Network.Avatar>();
-                if (avatar != null && avatar.IsSpawned && avatar.IsOwner) avatar.PlayHandReachRpc(owner.ActiveHand);
+                if (avatar != null && avatar.IsSpawned && avatar.IsOwner) avatar.PlayHandAnimationRpc(animation, owner.ActiveHand);
             }
 
             private void PlaceActive(Item item)
@@ -313,7 +315,7 @@ namespace NatureCalls.Input
                 if (!ok) { Feedback("服务器拒绝了这次放置，请重试"); return; }
                 feedback = "";
                 feedbackUntil = 0;
-                PlayHandReach();
+                PlayHandReach(HandAnimation.Place);
             }
 
             private void BeginThrowAim(Item item)
@@ -395,7 +397,7 @@ namespace NatureCalls.Input
                     ? owner.facilities.GetComponent<ItemSync>().RequestThrowWithVelocity(item, origin, velocity)
                     : item.ThrowWithVelocity(owner.movement, origin, velocity);
                 EndAim();
-                if (ok) { feedback = ""; feedbackUntil = 0; PlayHandReach(); }
+                if (ok) { feedback = ""; feedbackUntil = 0; PlayHandReach(HandAnimation.Throw); }
                 else Feedback("无法投出该物品");
             }
 

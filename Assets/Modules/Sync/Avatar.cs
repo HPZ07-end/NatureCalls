@@ -21,16 +21,36 @@ namespace NatureCalls.Network
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public NetworkVariable<byte> SharedThrowAim = new(0,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        /// <summary>Server-owned hit-stun countdown in seconds; zero is the fully recovered state.</summary>
+        public NetworkVariable<float> SharedStunRemaining = new(0f,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        public const float MinImpactSpeed = 2.6f, MaxImpactSpeed = 8f;
+        public const float MinStunSeconds = 1.35f, MaxStunSeconds = 3f, StunGraceSeconds = .35f;
+        private float localStunRemaining, stunGraceUntil, nextStunPublish;
+        private int stunEvents;
+        private AudioSource stunAudio;
+        private static AudioClip stunClip;
+        public bool IsStunned => localStunRemaining > 0f;
+        public float StunRemaining => Mathf.Max(0f, localStunRemaining);
+        public float LastStunDuration { get; private set; }
+        public int StunEvents => stunEvents;
+        public int StunFeedbackPlays { get; private set; }
         private Movement movement;
         private Posture posture;
         private PlayerAppearance appearance;
         private Map.Playground world;
 
-        public override void OnNetworkSpawn()
+        private void Awake() => CacheComponents();
+        private void CacheComponents()
         {
             movement = GetComponent<Movement>();
             posture = GetComponent<Posture>();
             appearance = GetComponent<PlayerAppearance>();
+        }
+
+        public override void OnNetworkSpawn()
+        {
+            CacheComponents();
             world = FindFirstObjectByType<Map.Playground>();
             SharedPosture.OnValueChanged += PostureChanged;
             posture.Set(SharedPosture.Value);
@@ -38,6 +58,7 @@ namespace NatureCalls.Network
             SharedAirborne.OnValueChanged += AirborneChanged;
             appearance.SetRemoteAirborne(SharedAirborne.Value);
             SharedActiveHand.OnValueChanged += ActiveHandChanged;
+            SharedStunRemaining.OnValueChanged += StunChanged;
             movement.ActiveHand = SharedActiveHand.Value == (byte)HandSide.Left ? HandSide.Left : HandSide.Right;
             if (IsOwner) SharedActiveHand.Value = (byte)movement.ActiveHand;
             movement.SetControl(IsOwner);
@@ -45,6 +66,7 @@ namespace NatureCalls.Network
             playerInput.enabled = IsOwner;
             if (IsOwner) playerInput.CaptureMouse = true;
             if (IsOwner) world.Camera.Bind(movement);
+            SetStunRemaining(SharedStunRemaining.Value);
         }
 
         private void PublishPosture(PostureState value)
@@ -71,6 +93,126 @@ namespace NatureCalls.Network
         [Rpc(SendTo.NotOwner, InvokePermission = RpcInvokePermission.Owner)]
         public void PlayHandReachRpc(HandSide side) => appearance.PlayHandReach(side);
 
+        [Rpc(SendTo.NotOwner, InvokePermission = RpcInvokePermission.Owner)]
+        public void PlayHandAnimationRpc(HandAnimation animation, HandSide side) => appearance.PlayGesture(animation, side);
+
+        /// <summary>Owner observes its own capsule contact; the server validates/clamps and broadcasts the resulting stun.</summary>
+        public void ReportImpact(float speed)
+        {
+            if (!float.IsFinite(speed) || speed < MinImpactSpeed || NatureCalls.Map.Match.Frozen) return;
+            if (IsSpawned)
+            {
+                if (!IsOwner) return;
+                if (IsServer) TryStunAuthority(speed);
+                else ReportImpactRpc(Mathf.Min(speed, 20f));
+            }
+            else TryStunAuthority(speed);
+        }
+
+        /// <summary>Called by the client simulating a moving item against a possibly remote avatar's synced pose.</summary>
+        public void ReportIncomingImpact(float speed)
+        {
+            if (!float.IsFinite(speed) || speed < MinImpactSpeed || NatureCalls.Map.Match.Frozen) return;
+            if (IsSpawned && !IsServer) ReportExternalImpactRpc(Mathf.Min(speed, 20f));
+            else TryStunAuthority(speed);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        private void ReportExternalImpactRpc(float speed)
+        {
+            if (!IsSpawned || NatureCalls.Map.Match.Frozen || !float.IsFinite(speed) || speed < MinImpactSpeed) return;
+            TryStunAuthority(Mathf.Min(speed, 20f));
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void ReportImpactRpc(float speed)
+        {
+            if (!IsSpawned || NatureCalls.Map.Match.Frozen || !float.IsFinite(speed) || speed < MinImpactSpeed) return;
+            TryStunAuthority(Mathf.Min(speed, 20f));
+        }
+
+        private bool TryStunAuthority(float speed)
+        {
+            if (IsSpawned && !IsServer) return false;
+            if (localStunRemaining > 0f || Time.time < stunGraceUntil || GetComponent<Gait>()?.Falling == true) return false;
+            float duration = Mathf.Lerp(MinStunSeconds, MaxStunSeconds, Mathf.InverseLerp(MinImpactSpeed, MaxImpactSpeed, speed));
+            LastStunDuration = duration;
+            SetStunRemaining(duration);
+            if (IsSpawned)
+            {
+                nextStunPublish = Time.time + .1f;
+                SharedStunRemaining.Value = localStunRemaining;
+            }
+            return true;
+        }
+
+        private void StunChanged(float previous, float current) => SetStunRemaining(current);
+
+        private void SetStunRemaining(float remaining)
+        {
+            remaining = float.IsFinite(remaining) ? Mathf.Max(0f, remaining) : 0f;
+            bool wasStunned = localStunRemaining > 0f;
+            localStunRemaining = remaining;
+            bool stunned = localStunRemaining > 0f;
+            if (wasStunned == stunned) return;
+            if (movement != null) movement.Stunned = stunned;
+            if (appearance != null) appearance.SetStunned(stunned);
+            if (stunned)
+            {
+                stunEvents++;
+                PlayStunFeedback();
+            }
+            else stunGraceUntil = Time.time + StunGraceSeconds;
+        }
+
+        private void PlayStunFeedback()
+        {
+            if (NatureCalls.Core.RuntimeMode.Dedicated) return;
+            StunFeedbackPlays++;
+            if (stunClip == null)
+            {
+                const int rate = 22050;
+                const float duration = .55f;
+                var data = new float[Mathf.CeilToInt(rate * duration)];
+                float low = 0f, peak = .001f;
+                for (int i = 0; i < data.Length; i++)
+                {
+                    float t = i / (float)rate, u = t / duration;
+                    float phase = 2f * Mathf.PI * (360f * t + 160f * t * t);
+                    low = Mathf.Lerp(low, Mathf.Sin(t * 83f), .09f);
+                    float sample = ((Mathf.Sin(phase) + .35f * Mathf.Sin(phase * 2.02f)) * .62f + low * .28f) * Mathf.Pow(1f - u, 1.4f);
+                    data[i] = sample;
+                    peak = Mathf.Max(peak, Mathf.Abs(sample));
+                }
+                for (int i = 0; i < data.Length; i++) data[i] = data[i] / peak * .72f;
+                stunClip = AudioClip.Create("NatureCalls stun chirp", data.Length, 1, rate, false);
+                stunClip.SetData(data, 0);
+            }
+            if (stunAudio == null)
+            {
+                stunAudio = gameObject.AddComponent<AudioSource>();
+                stunAudio.playOnAwake = false;
+                stunAudio.spatialBlend = 1f;
+                stunAudio.rolloffMode = AudioRolloffMode.Linear;
+                stunAudio.minDistance = 1f;
+                stunAudio.maxDistance = 14f;
+                stunAudio.volume = .58f;
+            }
+            stunAudio.PlayOneShot(stunClip);
+        }
+
+        private void Update()
+        {
+            if (IsSpawned && !IsServer) return;
+            if (localStunRemaining <= 0f) return;
+            SetStunRemaining(localStunRemaining - Time.deltaTime);
+            if (IsSpawned && (localStunRemaining <= 0f || Time.time >= nextStunPublish))
+            {
+                nextStunPublish = Time.time + .1f;
+                SharedStunRemaining.Value = localStunRemaining;
+            }
+        }
+
         private void LateUpdate()
         {
             if (IsSpawned && IsOwner && SharedAirborne.Value != movement.Airborne)
@@ -82,7 +224,14 @@ namespace NatureCalls.Network
             SharedPosture.OnValueChanged -= PostureChanged;
             SharedAirborne.OnValueChanged -= AirborneChanged;
             SharedActiveHand.OnValueChanged -= ActiveHandChanged;
+            SharedStunRemaining.OnValueChanged -= StunChanged;
             if (posture != null) posture.Changed -= PublishPosture;
+            if (localStunRemaining > 0f)
+            {
+                localStunRemaining = 0f;
+                if (movement != null) movement.Stunned = false;
+                if (appearance != null) appearance.SetStunned(false);
+            }
             if (movement != null) movement.SetControl(false);
             GetComponent<PlayerInput>().enabled = false;
             if (world != null && world.Camera.Target == movement) world.Camera.Unbind();

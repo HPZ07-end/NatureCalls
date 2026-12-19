@@ -28,6 +28,19 @@ namespace NatureCalls.UI
                 title = new GUIStyle(GUI.skin.label) { font = font, fontSize = 15 };
             }
             var theme = HudTheme.Current;
+            var avatar = player.GetComponent<NatureCalls.Network.Avatar>();
+            if (avatar != null && avatar.IsStunned)
+            {
+                if (hint == null)
+                {
+                    hint = new GUIStyle(GUI.skin.label) { font = HandwritingFont.Shared, fontSize = 26, wordWrap = true, alignment = TextAnchor.MiddleCenter };
+                }
+                var stunRect = new Rect(Screen.width * .5f - 230f, 54f, 460f, 54f);
+                theme.Box(stunRect);
+                hint.normal.textColor = theme.Accent;
+                GUI.Label(new Rect(stunRect.x + 10f, stunRect.y + 7f, stunRect.width - 20f, stunRect.height - 14f),
+                    $"被砸晕了  ·  {avatar.StunRemaining:0.0} 秒后恢复", hint);
+            }
             const float width = 150f, height = 70f, x = 18f;
             float y = Screen.height - height - 18f;
             title.normal.textColor = theme.Paper;

@@ -61,6 +61,7 @@ namespace NatureCalls.Tasks
         public IReadOnlyList<PalaceTaskRow> Rows => rows;
         public int RowCount => rows.Count;
         public bool HasAssignment => Manager != null && Manager.LocalAssignment != null;
+        public string SelectedHint => clue != null && clue.gameObject.activeSelf ? clue.text : "";
 
         private readonly List<PalaceTaskRow> rows = new List<PalaceTaskRow>();
         private Text header;
@@ -216,6 +217,7 @@ namespace NatureCalls.Tasks
             clue.rectTransform.anchorMin = clue.rectTransform.anchorMax = clue.rectTransform.pivot = Vector2.up;
             clue.rectTransform.sizeDelta = new Vector2(264,42);
             clue.horizontalOverflow = HorizontalWrapMode.Wrap;
+            clue.verticalOverflow = VerticalWrapMode.Overflow;
             clue.gameObject.SetActive(false);
         }
 
@@ -290,9 +292,10 @@ namespace NatureCalls.Tasks
             var active = Item.FindInSlot(player, player.ActiveHand);
             var other = Item.FindInSlot(player, player.ActiveHand == HandSide.Left ? HandSide.Right : HandSide.Left);
             clue.text = PalaceTaskHint.Describe(Manager,task,next,active,other,out var point);
+            clue.rectTransform.sizeDelta = new Vector2(264,56);
             clue.rectTransform.anchoredPosition = new Vector2(30,top-height-2);
             if (Locating && Canvas.worldCamera != null) Locate(row,point,player);
-            return height+45;
+            return height+61;
         }
 
         private void Locate(PalaceTaskRow row, Vector3 point, Movement player)
@@ -304,8 +307,10 @@ namespace NatureCalls.Tasks
             string direction = local.z < 0 ? "身后" : local.x < -local.z*.25f ? "左前" : local.x > local.z*.25f ? "右前" : "前方";
             row.AreaText.text += $"  ·  {direction} {distance:0.0} m";
             var screen = camera.WorldToScreenPoint(point);
-            if (screen.z <= 0 || !RectTransformUtility.ScreenPointToLocalPointInRectangle(root,screen,camera,out var pos)
-                || !root.rect.Contains(pos)) return;
+            // Canvas is ScreenSpaceCamera: map the screen point in the canvas' own scaled rect instead of waiting
+            // for its render transform to be updated after this camera moved.
+            var pos = new Vector2(screen.x - Screen.width * .5f, screen.y - Screen.height * .5f) / Mathf.Max(.0001f, Canvas.scaleFactor);
+            if (screen.z <= 0 || !root.rect.Contains(pos)) return;
             pin.enabled = true;
             pin.rectTransform.anchoredPosition = pos + Vector2.up * 12;
             instruction.enabled = true;
