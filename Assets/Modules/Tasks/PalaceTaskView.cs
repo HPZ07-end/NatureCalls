@@ -1,9 +1,12 @@
 using System.Collections.Generic;
 using System.Linq;
 using NatureCalls.Core;
+using NatureCalls.Facility;
+using NatureCalls.Player;
 using NatureCalls.UI;
 using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine.InputSystem;
 
 namespace NatureCalls.Tasks
 {
@@ -19,6 +22,7 @@ namespace NatureCalls.Tasks
         public float StrikethroughWidth => StrikeImage != null ? StrikeImage.rectTransform.sizeDelta.x : 0f;
         public int AnimationPlays => Runtime != null ? Runtime.CompletionAnimationPlays : 0;
         internal PalaceTaskRuntime Runtime;
+        internal (int End,string Goal)[] Goals;
         internal GameObject Root;
         internal RectTransform NameRect;
         internal RectTransform StrikeRect;
@@ -60,11 +64,39 @@ namespace NatureCalls.Tasks
 
         private readonly List<PalaceTaskRow> rows = new List<PalaceTaskRow>();
         private Text header;
+        private Image pin;
+        private Sprite paper;
+        private readonly Text[] entries = new Text[4];
+        private readonly Image[] strokes = new Image[4];
+        private Text clue;
+        public bool Folded { get; private set; }
+        public void TogglePanel()
+        {
+            Folded = !Folded;
+            if (Folded) Locating = false;
+        }
+        private Text instruction;
+        private PalaceTaskRuntime selected;
+        public bool Locating { get; private set; }
+        public string SelectedId => selected?.TaskId;
+
+        public void SelectRow(int index)
+        {
+            var next = index >= 0 && index < rows.Count ? rows[index].Runtime : null;
+            if (next != null && Folded) { Folded = false; selected = null; }
+            selected = next == selected ? null : next;
+            Locating = false;
+        }
+
+        public void ToggleLocation()
+        {
+            Locating = selected != null && !selected.Completed && !Locating;
+        }
         private Sprite boxSprite;
         private Sprite checkSprite;
-        private Color boxColor = new Color(.88f, .83f, .70f, .95f);
-        private Color checkColor = new Color(1f, .82f, .35f, 1f);
-        private Color lineColor = new Color(.96f, .94f, .85f, .92f);
+        private readonly Color boxColor = new(.40f,.26f,.13f,.90f);
+        private readonly Color checkColor = new(.52f,.16f,.09f);
+        private readonly Color lineColor = new(.19f,.12f,.07f);
 
         private void Start()
         {
@@ -97,22 +129,190 @@ namespace NatureCalls.Tasks
             PanelRect = panel.GetComponent<RectTransform>();
             PanelRect.anchorMin = PanelRect.anchorMax = new Vector2(0, 1);
             PanelRect.pivot = new Vector2(0, 1);
-            PanelRect.anchoredPosition = new Vector2(12f, -12f);
+            PanelRect.anchoredPosition = new Vector2(12f, -66f);
             PanelRect.sizeDelta = new Vector2(PanelWidth, PanelHeight);
             var background = panel.AddComponent<Image>();
-            HudTheme.For("Palace").Frame(background);
+            paper = Paper();
+            background.sprite = paper;
+            background.type = Image.Type.Sliced;
+            panel.AddComponent<Shadow>().effectDistance = new Vector2(2,-3);
             background.raycastTarget = false;
 
             boxSprite = CreateBoxSprite(20);
             checkSprite = CreateCheckSprite(20);
 
-            header = CreateText(panel.transform, "Header", "PALACE DUTIES", 17, HudTheme.For("Palace").Accent);
+            header = CreateText(panel.transform, "Header", HeaderText, 16, checkColor);
+            Click(header,TogglePanel);
             var headerRect = header.rectTransform;
             headerRect.anchorMin = headerRect.anchorMax = new Vector2(0, 1);
             headerRect.pivot = new Vector2(0, 1);
             headerRect.anchoredPosition = new Vector2(16f, -8f);
             headerRect.sizeDelta = new Vector2(PanelWidth - 32f, 24f);
             header.alignment = TextAnchor.MiddleLeft;
+
+            BuildDetails();
+            pin = new GameObject("Task destination",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
+            pin.transform.SetParent(Canvas.transform,false);
+            pin.rectTransform.sizeDelta = new Vector2(9,9);
+            pin.rectTransform.localRotation = Quaternion.Euler(0,0,45);
+            pin.color = new Color(1,.82f,.35f);
+            pin.raycastTarget = false;
+            pin.enabled = false;
+            instruction = CreateText(Canvas.transform, "Task instruction", "", 17, Color.white);
+            instruction.alignment = TextAnchor.MiddleCenter;
+            instruction.rectTransform.sizeDelta = new Vector2(320,48);
+            instruction.gameObject.AddComponent<Outline>().effectColor = Color.black;
+            instruction.enabled = false;
+        }
+
+        private Sprite Paper()
+        {
+            const int w = 192, h = 192;
+            var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color[w*h];
+            var random = new System.Random(37);
+            for (int y = 0; y < h; y++)
+            for (int x = 0; x < w; x++)
+            {
+                int edge = Mathf.Min(Mathf.Min(x,w-1-x),Mathf.Min(y,h-1-y));
+                float grain = (float)random.NextDouble() * .045f + .018f * Mathf.PerlinNoise(x*.07f,y*.6f);
+                var color = Color.Lerp(new Color(.75f,.54f,.30f),new Color(1f,.953f,.81f),Mathf.Clamp01(edge/12f));
+                color *= 1f - grain;
+                if (edge == 5 || edge == 7) color = new Color(.68f,.47f,.24f);
+                color.a = edge == 0 ? 0 : .97f;
+                pixels[y*w+x] = color;
+            }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture,new Rect(0,0,w,h),Vector2.one*.5f,100,0,SpriteMeshType.FullRect,
+                new Vector4(10,10,10,10));
+        }
+
+        private static void Click(Text label, UnityEngine.Events.UnityAction action)
+        {
+            label.raycastTarget = true;
+            var button = label.gameObject.AddComponent<Button>();
+            button.transition = Selectable.Transition.None;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            button.onClick.AddListener(action);
+        }
+
+        private void BuildDetails()
+        {
+            for (int i = 0; i < entries.Length; i++)
+            {
+                var entry = entries[i] = CreateText(PanelRect,"Goal " + i,"",15,lineColor);
+                entry.rectTransform.anchorMin = entry.rectTransform.anchorMax = entry.rectTransform.pivot = Vector2.up;
+                entry.rectTransform.sizeDelta = new Vector2(265,22);
+                var stroke = strokes[i] = new GameObject("Done", typeof(RectTransform),typeof(Image)).GetComponent<Image>();
+                stroke.transform.SetParent(entry.transform,false);
+                stroke.raycastTarget = false;
+                stroke.color = checkColor;
+                stroke.rectTransform.anchorMin = stroke.rectTransform.anchorMax = stroke.rectTransform.pivot = Vector2.up;
+                stroke.rectTransform.anchoredPosition = new Vector2(18,-10);
+                entry.gameObject.SetActive(false);
+            }
+            clue = CreateText(PanelRect,"Clue","",14,new Color(.41f,.21f,.10f));
+            clue.rectTransform.anchorMin = clue.rectTransform.anchorMax = clue.rectTransform.pivot = Vector2.up;
+            clue.rectTransform.sizeDelta = new Vector2(264,42);
+            clue.horizontalOverflow = HorizontalWrapMode.Wrap;
+            clue.gameObject.SetActive(false);
+        }
+
+        private void LateUpdate()
+        {
+            if (instruction == null) return;
+            instruction.enabled = false;
+            pin.enabled = false;
+            var player = Manager != null ? Manager.LocalAssignment?.Owner : null;
+            var keys = Keyboard.current;
+            if (keys != null && player != null && player.Controlled && !NatureCalls.Map.Match.Frozen)
+            {
+                if (keys.jKey.wasPressedThisFrame) TogglePanel();
+                for (int i = 0; i < rows.Count; i++)
+                    if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) SelectRow(i);
+                if (keys.lKey.wasPressedThisFrame && !Folded) ToggleLocation();
+                if (keys.backspaceKey.wasPressedThisFrame) SelectRow(-1);
+            }
+            if (selected?.Completed == true) Locating = false;
+            header.text = Folded ? "侍从手记    J 展开" : selected == null ? "侍从手记    1–5 查阅    J 收起" :
+                Locating ? "侍从手记    L 停止定位    J 收起" : "侍从手记    L 定位    J 收起";
+            int extra = 0;
+            foreach (var row in rows)
+            {
+                row.Root.SetActive(!Folded);
+                if (Folded) continue;
+                var rect = (RectTransform)row.Root.transform;
+                rect.anchoredPosition = new Vector2(0,-(RowStartY + rows.IndexOf(row)*RowHeight + extra));
+                bool chosen = row.Runtime == selected;
+                row.NameText.color = chosen ? checkColor : lineColor;
+                row.NameText.fontStyle = chosen ? FontStyle.Bold : FontStyle.Normal;
+                row.AreaText.text = row.TaskArea;
+                if (chosen && player != null)
+                    extra = Details(row,player,rect.anchoredPosition.y - RowHeight);
+            }
+            if (extra == 0)
+            {
+                foreach (var entry in entries) entry.gameObject.SetActive(false);
+                clue.gameObject.SetActive(false);
+            }
+            PanelRect.sizeDelta = Folded ? new Vector2(191,41) : new Vector2(PanelWidth,PanelHeight+extra);
+        }
+
+        private int Details(PalaceTaskRow row, Movement player, float top)
+        {
+            var task = row.Runtime.Definition;
+            var steps = task.Steps;
+            int start = 0, next = -1, count = 0;
+            for (int n = 0; n < entries.Length; n++)
+            {
+                var entry = entries[n];
+                entry.gameObject.SetActive(n < row.Goals.Length);
+                if (n >= row.Goals.Length) continue;
+                var (end,goal) = row.Goals[n];
+                int done = 0;
+                for (int i = start; i < end && i < steps.Length; i++)
+                    if (row.Runtime.Completed || PalaceTaskHint.Done(Manager,steps,i)) done++;
+                    else if (next < 0) next = i;
+                bool complete = row.Runtime.Completed || (done == end-start && end < steps.Length);
+                if (complete) count++;
+                entry.rectTransform.anchoredPosition = new Vector2(42,top-n*21);
+                entry.text = (complete ? "✓  " : "·   ") + goal + (!complete && end-start>1 ? $"   {done}/{end-start}" : "");
+                entry.color = complete ? checkColor : lineColor;
+                strokes[n].enabled = complete;
+                if (complete) strokes[n].rectTransform.sizeDelta = new Vector2(Mathf.Max(10,entry.preferredWidth-16),1.5f);
+                start = end;
+            }
+            row.AreaText.text = $"{row.TaskArea}  ·  {count}/{row.Goals.Length}";
+            int height = row.Goals.Length * 21;
+            clue.gameObject.SetActive(next >= 0);
+            if (next < 0) return height+6;
+            var active = Item.FindInSlot(player, player.ActiveHand);
+            var other = Item.FindInSlot(player, player.ActiveHand == HandSide.Left ? HandSide.Right : HandSide.Left);
+            clue.text = PalaceTaskHint.Describe(Manager,task,next,active,other,out var point);
+            clue.rectTransform.anchoredPosition = new Vector2(30,top-height-2);
+            if (Locating && Canvas.worldCamera != null) Locate(row,point,player);
+            return height+45;
+        }
+
+        private void Locate(PalaceTaskRow row, Vector3 point, Movement player)
+        {
+            var camera = Canvas.worldCamera;
+            var root = (RectTransform)Canvas.transform;
+            var local = camera.transform.InverseTransformPoint(point);
+            float distance = Vector3.Distance(player.transform.position, point);
+            string direction = local.z < 0 ? "身后" : local.x < -local.z*.25f ? "左前" : local.x > local.z*.25f ? "右前" : "前方";
+            row.AreaText.text += $"  ·  {direction} {distance:0.0} m";
+            var screen = camera.WorldToScreenPoint(point);
+            if (screen.z <= 0 || !RectTransformUtility.ScreenPointToLocalPointInRectangle(root,screen,camera,out var pos)
+                || !root.rect.Contains(pos)) return;
+            pin.enabled = true;
+            pin.rectTransform.anchoredPosition = pos + Vector2.up * 12;
+            instruction.enabled = true;
+            instruction.text = $"<color=#FFDA85>{row.TaskName} · {distance:0.0} m</color>";
+            var half = root.rect.size*.5f;
+            instruction.rectTransform.anchoredPosition = new Vector2(Mathf.Clamp(pos.x,160-half.x,half.x-160),
+                pos.y > half.y-70 ? pos.y-32 : pos.y+38);
         }
 
         private Text CreateText(Transform parent, string name, string content, int size, Color color)
@@ -210,6 +410,7 @@ namespace NatureCalls.Tasks
 
         private void ClearRows()
         {
+            SelectRow(-1);
             foreach (var row in rows)
                 if (row.Root != null) Destroy(row.Root);
             rows.Clear();
@@ -232,6 +433,7 @@ namespace NatureCalls.Tasks
 
         private void BuildRows(PalaceTaskAssignment assignment)
         {
+            if (selected != null && !assignment.Tasks.Contains(selected)) SelectRow(-1);
             foreach (var row in rows)
                 if (row.Root != null) Destroy(row.Root);
             rows.Clear();
@@ -260,6 +462,7 @@ namespace NatureCalls.Tasks
             var row = new PalaceTaskRow
             {
                 Runtime = runtime,
+                Goals = PalaceTaskHint.Goals(definition.TaskId),
                 TaskId = definition.TaskId,
                 TaskName = definition.TaskName,
                 TaskArea = definition.Area,
@@ -291,13 +494,14 @@ namespace NatureCalls.Tasks
             row.CheckImage.enabled = false;
             row.CheckImage.raycastTarget = false;
 
-            row.NameText = CreateText(rowObject.transform, "Name", definition.TaskName, 18, new Color(.96f, .94f, .85f));
+            row.NameText = CreateText(rowObject.transform, "Name", $"{index + 1}  {definition.TaskName}", 18, lineColor);
+            Click(row.NameText, () => SelectRow(index));
             row.NameRect = row.NameText.rectTransform;
             row.NameRect.anchorMin = row.NameRect.anchorMax = new Vector2(0, 1);
             row.NameRect.pivot = new Vector2(0, 1);
             row.NameRect.anchoredPosition = new Vector2(44f, -2f);
             row.NameRect.sizeDelta = new Vector2(260f, 22f);
-            row.AreaText = CreateText(rowObject.transform, "Area", definition.Area, 12, new Color(.95f,.79f,.58f));
+            row.AreaText = CreateText(rowObject.transform, "Area", definition.Area, 12, boxColor);
             var areaRect = row.AreaText.rectTransform;
             areaRect.anchorMin = areaRect.anchorMax = new Vector2(0, 1);
             areaRect.pivot = new Vector2(0, 1);
@@ -420,6 +624,7 @@ namespace NatureCalls.Tasks
 
         private void OnDestroy()
         {
+            if (paper != null) { Destroy(paper.texture); Destroy(paper); }
             if (boxSprite != null)
             {
                 if (boxSprite.texture != null) Destroy(boxSprite.texture);

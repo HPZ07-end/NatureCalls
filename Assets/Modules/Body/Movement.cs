@@ -4,6 +4,8 @@ using UnityEngine;
 
 namespace NatureCalls.Player
 {
+    public enum HandSide : byte { Left = 0, Right = 1 }
+
     [RequireComponent(typeof(CharacterController), typeof(Posture))]
     public sealed class Movement : MonoBehaviour
     {
@@ -20,6 +22,8 @@ namespace NatureCalls.Player
         public bool Airborne { get; private set; }
         public bool Aiming { get; set; }
         public bool Immobile { get; set; }
+        /// <summary>The active hand slot. Shared through Avatar so item rules can prefer the active hand.</summary>
+        public HandSide ActiveHand { get; set; } = HandSide.Right;
         public bool GaitFalling => GetComponent<Gait>()?.Falling == true;
         public float LastInputMagnitude { get; private set; }
         public Vector2 LastMoveInput { get; private set; }

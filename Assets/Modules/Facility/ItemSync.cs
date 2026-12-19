@@ -16,16 +16,17 @@ namespace NatureCalls.Network
         public int Uses;
         public byte Mode; // OnMap (untouched), Carried, Flying (simulated by Simulator), Landed (at rest after a throw)
         public ulong Carrier;
+        public byte Hand; // 0 = left, 1 = right; meaningful while Carried
         // Client id + 1 of the player whose machine simulates a flying roll; 0 when no one does.
         public ulong Simulator;
         public Vector3 Position;
         public Quaternion Rotation;
         public Vector3 Velocity;
 
-        public bool Equals(ItemSnapshot other) => Uses == other.Uses && Mode == other.Mode && Carrier == other.Carrier && Simulator == other.Simulator &&
+        public bool Equals(ItemSnapshot other) => Uses == other.Uses && Mode == other.Mode && Carrier == other.Carrier && Hand == other.Hand && Simulator == other.Simulator &&
             Position == other.Position && Rotation == other.Rotation && Velocity == other.Velocity;
         public override bool Equals(object obj) => obj is ItemSnapshot other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(Mode, Carrier, Simulator, Position, Rotation, Velocity);
+        public override int GetHashCode() => HashCode.Combine(Mode, Carrier, Hand, Simulator, Position, Rotation, Velocity);
     }
     public sealed class ItemSync : PlayerSync
     {
@@ -163,24 +164,60 @@ namespace NatureCalls.Network
                 ServerFacilities()?.ProduceSpaceOxygen(movement);
         }
 
-        public bool RequestPickup(Item roll)
+        // One in-flight operation per slot. The sequence also disambiguates late responses.
+        private readonly Dictionary<HandSide, (uint id, int index, float until)> pending = new();
+        private uint sequence;
+        private bool BeginRequest(int index, HandSide hand, out uint id)
         {
-            if (!IsSpawned || !IsOwner || items == null) return false;
-            var index = Array.IndexOf(items, roll);
-            if (index < 0) return false;
-            PickupItemRpc(index);
+            id = 0;
+            if (index < 0 || pending.ContainsKey(hand)) return false;
+            foreach (var request in pending.Values) if (request.index == index) return false;
+            id = ++sequence;
+            pending[hand] = (id, index, Time.unscaledTime + 4f);
             return true;
         }
 
-        // A thrown roll belongs to the thrower until it lands: the thrower's machine simulates it right away
-        // (no round trip), streams its motion through the host, and hands it back once it comes to rest.
+        private void FinishRequest(HandSide hand, uint id, string error)
+        {
+            if (!pending.TryGetValue(hand, out var current) || current.id != id) return;
+            pending.Remove(hand);
+            if (string.IsNullOrEmpty(error)) return;
+            Facilities.Current?.ApplyAllFacilityState();
+            GetComponent<NatureCalls.Input.PlayerInput>()?.HandRejected(error);
+        }
+
+        private void CheckTimeout(HandSide hand)
+        {
+            if (pending.TryGetValue(hand, out var current) && Time.unscaledTime >= current.until)
+                FinishRequest(hand, current.id, "手部操作超时，已恢复同步状态");
+        }
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        private void HandResultRpc(HandSide hand, uint id, string error) => FinishRequest(hand, id, error);
+
+        public bool RequestPickup(Item roll) => RequestPickup(roll, movement.ActiveHand);
+        public bool RequestPickup(Item roll, HandSide hand)
+        {
+            if (!IsSpawned || !IsOwner || items == null || !roll || roll.IsPickedUp || Item.FindInSlot(movement, hand)) return false;
+            if (roll is NatureCalls.Tasks.IPalaceTaskObject) return roll.Pickup(movement, hand);
+            int index = Array.IndexOf(items, roll);
+            if (!BeginRequest(index, hand, out var id)) return false;
+            PickupItemRpc(index, hand, id);
+            return true;
+        }
+
+        // The owner starts prediction immediately. Server physics publishes flight and landing.
         public bool RequestThrow(Item roll, Vector3 direction)
         {
             if (roll is IPlaceableItem) return RequestPlaceItem(roll);
             if (!IsSpawned || !IsOwner || items == null) return false;
             var index = Array.IndexOf(items, roll);
-            if (index < 0 || !roll.Throw(movement, direction)) return false;
-            ReportItemRelease(index, roll);
+            if (roll.PickedUpBy != movement) return false;
+            if (roll is NatureCalls.Tasks.IPalaceTaskObject) return roll.Throw(movement, direction);
+            var hand = roll.HeldSide;
+            if (!BeginRequest(index, hand, out var id)) return false;
+            if (!roll.Throw(movement, direction)) { pending.Remove(hand); return false; }
+            ReportItemRelease(index, roll, hand, id);
             return true;
         }
 
@@ -188,23 +225,89 @@ namespace NatureCalls.Network
         {
             if (!IsSpawned || !IsOwner || items == null || !Map.MapRules.Current.Gait) return false;
             int index = Array.IndexOf(items, item);
-            if (index < 0 || !item.Drop(movement, position, velocity)) return false;
-            ReportItemRelease(index, item);
+            if (item.PickedUpBy != movement) return false;
+            if (item is NatureCalls.Tasks.IPalaceTaskObject) return item.Drop(movement, position, velocity);
+            var hand = item.HeldSide;
+            if (!BeginRequest(index, hand, out var id)) return false;
+            if (!item.Drop(movement, position, velocity)) { pending.Remove(hand); return false; }
+            ReportItemRelease(index, item, hand, id);
             return true;
         }
 
-        private void ReportItemRelease(int index, Item item)
+        private void ReportItemRelease(int index, Item item, HandSide hand, uint id)
         {
             var body = item.GetComponent<Rigidbody>();
-            ThrowItemRpc(index, item.transform.position, item.transform.rotation, body != null ? body.linearVelocity : Vector3.zero);
+            ThrowItemRpc(index, hand, id, item.transform.position, item.transform.rotation, body != null ? body.linearVelocity : Vector3.zero);
         }
 
         public bool RequestPlaceItem(Item item)
         {
             if (!IsSpawned || !IsOwner || items == null || item.PickedUpBy != movement || item is not IPlaceableItem) return false;
+            if (item is NatureCalls.Tasks.PalaceTaskMovable movable) return movable.Place(movement);
             var index = Array.IndexOf(items, item);
             if (index < 0) return false;
             PlaceItemRpc(index);
+            return true;
+        }
+
+        /// <summary>Active-hand placement: the client only sends a preview target; the server re-validates and commits it.</summary>
+        public bool RequestPlaceItemAt(Item item, Vector3 direction, Vector3 position, Quaternion rotation)
+        {
+            if (!IsSpawned || !IsOwner || items == null || item == null || item.PickedUpBy != movement) return false;
+            int index = Array.IndexOf(items, item);
+            if (!HandPlacement.Validate(item, movement, position, rotation, out _)) return false;
+            if (item is NatureCalls.Tasks.IPalaceTaskObject)
+            {
+                item.ReleaseAt(position, rotation);
+                return true;
+            }
+            if (index < 0) return false;
+            if (!BeginRequest(index, item.HeldSide, out var id)) return false;
+            PlaceItemAtRpc(index, item.HeldSide, id, direction, position, rotation);
+            return true;
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void PlaceItemAtRpc(int index, HandSide hand, uint id, Vector3 direction, Vector3 position, Quaternion rotation)
+        {
+            var host = ServerFacilities();
+            string error = "放置目标已变化，请重新瞄准";
+            if (OwnsSlot(host, index, hand) && Mathf.Abs(direction.sqrMagnitude - 1) < .001f &&
+                Vector3.Dot(direction, movement.transform.forward) >= -.15f)
+            {
+                var item = host.items[index];
+                var ray = new Ray(movement.ViewOrigin, direction);
+                HandPlacement.Trace(movement, ray, GetComponent<NatureCalls.Input.PlayerInput>().HandReach, out var pick, out var surface);
+                if (pick != null && !surface.HasValue) error = "准星已指向可拾取物，请重新瞄准";
+                else if (!HandPlacement.TryCompute(item, movement, ray, surface, out var point, out var pose, out var reason))
+                    error = reason;
+                else if (Vector3.Distance(position, point) <= .25f && Quaternion.Angle(rotation, pose) <= 12f)
+                {
+                    item.ReleaseAt(point, pose);
+                    Physics.SyncTransforms();
+                    error = "";
+                }
+            }
+            HandResultRpc(hand, id, error);
+        }
+
+        private bool OwnsSlot(Facilities host, int index, HandSide hand)
+        {
+            if (!host || index < 0 || index >= host.items.Length || index >= host.SharedItems.Count) return false;
+            var state = host.SharedItems[index];
+            return state.Mode == ItemSnapshot.Carried && state.Carrier == OwnerClientId && state.Hand == (byte)hand;
+        }
+
+        public bool RequestThrowWithVelocity(Item item, Vector3 position, Vector3 velocity)
+        {
+            if (!IsSpawned || !IsOwner || items == null || item == null || item.PickedUpBy != movement) return false;
+            if (velocity.sqrMagnitude > 400f || (position - movement.ViewOrigin).sqrMagnitude > 9f) return false;
+            if (item is NatureCalls.Tasks.IPalaceTaskObject) return item.ThrowWithVelocity(movement, position, velocity);
+            int index = Array.IndexOf(items, item);
+            var hand = item.HeldSide;
+            if (!BeginRequest(index, hand, out var id)) return false;
+            if (!item.ThrowWithVelocity(movement, position, velocity)) { pending.Remove(hand); return false; }
+            ReportItemRelease(index, item, hand, id);
             return true;
         }
 
@@ -216,7 +319,7 @@ namespace NatureCalls.Network
                 index >= host.items.Length || index >= host.SharedItems.Count || host.items[index] is not IPlaceableItem placeable) return;
             var state = host.SharedItems[index];
             if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId || !placeable.Place(movement)) return;
-            host.SharedItems[index] = Facilities.Snapshot(host.items[index], ItemSnapshot.Landed, 0);
+            host.TrackFallingItem(host.items[index]);
         }
 
         /// <summary>A walker's machine kicks a resting hard stool: it simulates the flight like a throw and the host relays it.</summary>
@@ -244,35 +347,44 @@ namespace NatureCalls.Network
             host.SharedItems[index] = flying;
         }
 
-        [Rpc(SendTo.Server)]
-        private void PickupItemRpc(int index, RpcParams rpc = default)
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void PickupItemRpc(int index, HandSide hand, uint id)
         {
             var host = ServerFacilities();
-            if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.items.Length ||
-                index >= host.SharedItems.Count) return;
-            var roll = host.items[index];
-            if (Map.MapRules.Current.Space && ((roll is not SpaceRepairItem && roll is not SpaceAED) || GetComponent<NeedsSync>().SpaceHealth <= 0)) return;
-            if (!roll.Pickup(movement)) return;
-            host.SharedItems[index] = Facilities.Snapshot(roll, 1, OwnerClientId);
+            bool accepted = false;
+            if (host && index >= 0 && index < host.items.Length && index < host.SharedItems.Count &&
+                hand is HandSide.Left or HandSide.Right)
+            {
+                var item = host.items[index];
+                if ((!Map.MapRules.Current.Space || (item is SpaceRepairItem or SpaceAED && GetComponent<NeedsSync>().SpaceHealth > 0)) &&
+                    item.Pickup(movement, hand))
+                {
+                    host.SharedItems[index] = Facilities.Snapshot(item, ItemSnapshot.Carried, OwnerClientId);
+                    accepted = true;
+                }
+            }
+            HandResultRpc(hand, id, accepted ? "" : "无法拾取，物品已被拿走、超距或手已占用");
         }
 
-        [Rpc(SendTo.Server)]
-        private void ThrowItemRpc(int index, Vector3 position, Quaternion rotation, Vector3 velocity, RpcParams rpc = default)
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void ThrowItemRpc(int index, HandSide hand, uint id, Vector3 position, Quaternion rotation, Vector3 velocity)
         {
             var host = ServerFacilities();
-            if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.items.Length ||
-                index >= host.SharedItems.Count) return;
-            var state = host.SharedItems[index];
-            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId) return;
-            var roll = host.items[index];
-            if (Map.MapRules.Current.Space) return;
-            if (!IsOwnedByServer) roll.FollowShared(position, rotation, velocity);
-            var flying = Moving(ItemSnapshot.Flying, OwnerClientId + 1, position, rotation, velocity);
-            flying.Uses = state.Uses;
-            host.SharedItems[index] = flying;
+            bool carried = OwnsSlot(host, index, hand);
+            bool accepted = carried && !Map.MapRules.Current.Space && velocity.sqrMagnitude <= 400f &&
+                (position - movement.ViewOrigin).sqrMagnitude <= 9f &&
+                Mathf.Abs(Quaternion.Dot(rotation, rotation) - 1f) < .001f;
+            if (accepted)
+            {
+                var item = host.items[index];
+                if (!IsOwnedByServer) item.ApplySharedThrow(position, rotation, velocity, true);
+                host.TrackFallingItem(item);
+            }
+            else if (carried && IsOwnedByServer) host.items[index].ApplySharedPickup(movement, hand);
+            HandResultRpc(hand, id, accepted ? "" : "投掷被拒绝，已恢复同步状态");
         }
 
-        // The simulating player reports the flight; the host relays it to everyone else.
+        // Only legacy kicks have a client simulator. Throws use TrackFallingItem.
         [Rpc(SendTo.Server)]
         private void ItemMotionRpc(int index, Vector3 position, Quaternion rotation, Vector3 velocity, bool landed, RpcParams rpc = default)
         {
@@ -342,9 +454,11 @@ namespace NatureCalls.Network
             if (!IsSpawned) return;
             if (IsServer && repairing && Time.time - lastRepair > .4f) CancelSpaceRepair();
             ReportFlights();
+            if (IsOwner) { CheckTimeout(HandSide.Left); CheckTimeout(HandSide.Right); }
         }
         public override void OnNetworkDespawn()
         {
+            pending.Clear();
             if (IsServer) CancelSpaceRepair();
             // Detach carried objects before NGO destroys this avatar, including on receiving peers.
             var shared = Facilities.Current;

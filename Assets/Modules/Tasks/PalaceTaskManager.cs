@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using NatureCalls.Map;
+using NatureCalls.Facility;
 using NatureCalls.Player;
 using UnityEngine;
 
@@ -86,9 +87,47 @@ namespace NatureCalls.Tasks
         public PalaceTaskRuntime GetTask(string taskId) => LocalAssignment != null ? LocalAssignment.GetTask(taskId) : null;
         public IPalaceTaskObject GetObject(string objectId) => objectId != null && objects.TryGetValue(objectId, out var value) ? value : null;
 
+        private PalaceTaskTool[] supplies;
+        private Item[] mapItems;
+
+        public Item Supply(string taskId, string toolId)
+        {
+            var source = supplies.FirstOrDefault(t => t != null && t.OwnedBy(taskId) && t.ToolId == toolId && !t.Installed);
+            if (source == null) return null;
+            var existing = mapItems.Where(item => item != null && !item.Stored && item.isActiveAndEnabled &&
+                    PalaceTaskObject.Matches(toolId, item) && (!item.IsPickedUp || item.PickedUpBy == LocalAssignment?.Owner))
+                .OrderBy(item => (item.transform.position - source.HomePosition).sqrMagnitude).FirstOrDefault();
+            return existing != null ? existing : source;
+        }
+
+        private void PresentLocalTasks()
+        {
+            var local = LocalAssignment;
+            if (local == null) return;
+            foreach (var value in objects.Values)
+            {
+                bool assigned = local.Tasks.Any(task => value.OwnedBy(task.TaskId));
+                if (value is PalaceTaskObject fixture) fixture.Present(assigned);
+                else if (!assigned && value is PalaceTaskMovable prop && !prop.Stored) prop.Store(prop.HomePosition);
+            }
+            foreach (var tool in supplies)
+            {
+                if (tool == null || tool.Installed || tool.IsPickedUp || tool.Stored) continue;
+                var task = local.Tasks.FirstOrDefault(t => tool.OwnedBy(t.TaskId));
+                // Shared items may leave with another client. Keep a local spare only online.
+                if (task == null || (NatureCalls.Network.Facilities.Current == null &&
+                        Supply(task.TaskId, tool.ToolId) is Item original && original is not PalaceTaskTool))
+                    tool.Store(tool.HomePosition);
+            }
+        }
+
         private void Awake()
         {
             Current = this;
+            supplies = GetComponentsInChildren<PalaceTaskTool>(true);
+            mapItems = FindObjectsByType<Item>(FindObjectsSortMode.None)
+                .Where(item => item.gameObject.scene == gameObject.scene && item is not IPalaceTaskObject).ToArray();
+            PalaceTaskStation.ApplyModels(this);
             BuildRegistry();
         }
 
@@ -306,6 +345,7 @@ namespace NatureCalls.Tasks
             }
             assignments.Add(assignment);
             byPlayer[playerId] = assignment;
+            if (playerId == LocalPlayerId) PresentLocalTasks();
             return assignment;
         }
 
@@ -408,12 +448,16 @@ namespace NatureCalls.Tasks
             var reset = new HashSet<IPalaceTaskObject>();
             foreach (var value in objects.Values)
                 if (reset.Add(value)) value.ResetTaskState();
+            // Consumables can share a ToolId and have no registry ObjectId.
+            foreach (var tool in FindObjectsByType<PalaceTaskTool>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (tool.gameObject.scene == gameObject.scene && reset.Add(tool)) tool.ResetTaskState();
         }
 
         public void ResetAllState()
         {
             BuildRegistry();
             ResetAllTaskObjects();
+            PresentLocalTasks();
             foreach (var assignment in assignments)
                 foreach (var runtime in assignment.Tasks)
                 {
@@ -427,6 +471,7 @@ namespace NatureCalls.Tasks
         {
             BuildRegistry();
             ResetAllTaskObjects();
+            PresentLocalTasks();
             foreach (var assignment in assignments)
                 foreach (var runtime in assignment.Tasks)
                 {
@@ -454,6 +499,7 @@ namespace NatureCalls.Tasks
             foreach (var component in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 if (component is IPalaceTaskObject value && value.OwnedBy(taskId)) reset.Add(value);
             foreach (var value in reset) value.ResetTaskState();
+            PresentLocalTasks();
             runtime.Completed = false;
             runtime.CompletionAnimationPlayed = false;
             runtime.CompletionAnimationPlays = 0;
@@ -506,6 +552,8 @@ namespace NatureCalls.Tasks
             foreach (var condition in conditions)
             {
                 if (condition == null) return false;
+                if (condition.Field == "Distance" && GetObject(condition.ObjectId) is PalaceTaskMovable movable && !movable.Resting)
+                    return false;
                 if (!TryRead(condition.ObjectId, condition.Field, out var actual)) return false;
                 if (!TaskCompareOps.Test(actual, condition.Compare, condition.Value)) return false;
             }

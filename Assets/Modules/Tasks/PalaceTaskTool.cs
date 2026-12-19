@@ -15,6 +15,29 @@ namespace NatureCalls.Tasks
         public Quaternion HomeRotation = Quaternion.identity;
         public bool HasHome;
         public bool Installed { get; private set; }
+        private bool insideBin;
+        internal void RevealBag()
+        {
+            insideBin = false;
+            GetComponent<MeshRenderer>().forceRenderingOff = false;
+        }
+
+        private PlaceableItem support;
+        private Vector3 supportOrigin;
+
+        internal void RestOn(PlaceableItem table)
+        {
+            support = table;
+            supportOrigin = table.transform.position;
+        }
+
+        // Task pickups use triggers, so PlaceableItem.ReleaseContents cannot see them.
+        private void LateUpdate()
+        {
+            if (support == null || Installed || Stored || IsPickedUp || transform.position != HomePosition) return;
+            if (!support.IsPickedUp && (support.transform.position-supportOrigin).sqrMagnitude < .0001f) return;
+            ReleaseAt(transform.position,transform.rotation);
+        }
 
         string IPalaceTaskObject.ObjectId => ObjectId;
 
@@ -33,6 +56,11 @@ namespace NatureCalls.Tasks
         public override bool CanPickup(NatureCalls.Player.Movement player)
         {
             return !Installed && base.CanPickup(player);
+        }
+
+        public override bool CanPickupForHand(NatureCalls.Player.Movement player)
+        {
+            return !insideBin && !Installed && base.CanPickupForHand(player);
         }
 
         public bool InstallInto(Transform slot)
@@ -56,8 +84,7 @@ namespace NatureCalls.Tasks
         public void ReleaseTo(Vector3 position)
         {
             if (Installed) return;
-            // All task tool meshes are centred primitives, released upright.
-            position.y = FloorY + GetComponent<MeshRenderer>().localBounds.extents.y * Mathf.Abs(transform.lossyScale.y);
+            position.y = FloorY - GetComponent<MeshRenderer>().localBounds.min.y * Mathf.Abs(transform.lossyScale.y);
             ApplySharedRest(position, Quaternion.Euler(0, transform.eulerAngles.y, 0));
             Settle();
         }
@@ -65,6 +92,8 @@ namespace NatureCalls.Tasks
         public void ResetToHome()
         {
             Installed = false;
+            insideBin = ToolId == "bag_full";
+            GetComponent<MeshRenderer>().forceRenderingOff = insideBin;
             if (!HasHome)
             {
                 HomePosition = transform.position;

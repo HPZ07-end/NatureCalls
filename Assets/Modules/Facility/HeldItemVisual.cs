@@ -26,17 +26,17 @@ namespace NatureCalls.Facility
             Vector3 handPoint = default;
             bool left = false;
             bool trial = input != null && input.TryGetHeldItem(item, out handPoint, out left);
+            if (!trial) left = item.HeldSide == HandSide.Left;
             bool space = !trial && player.Controlled && player.gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity" &&
                 (item is SpaceRepairItem || item is SpaceAED) && player.GetComponent<NatureCalls.Map.SpacePracticeNeeds>() != null;
-            var handBone = left ? HumanBodyBones.LeftHand : HumanBodyBones.RightHand;
             if (!trial && appearance != null && appearance.ActiveAnimator != null)
             {
-                var animator=appearance.ActiveAnimator;
-                Bend(animator, HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, player.transform.forward * .6f - Vector3.up * .15f);
-                Bend(animator, HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, player.transform.forward + Vector3.up * .2f);
+                var avatar = player.GetComponent<NatureCalls.Network.Avatar>();
+                bool aiming = avatar != null && avatar.IsSpawned && avatar.SharedThrowAim.Value == (left ? 1 : 2);
+                appearance.BendArm(left, player.transform.forward * .6f + Vector3.up * (aiming ? .28f : -.15f),
+                    player.transform.forward + Vector3.up * (aiming ? .65f : .2f));
             }
-            var next = trial ? appearance?.GetHandBone(left) :
-                appearance != null && appearance.ActiveAnimator != null ? PlayerAppearance.FindBone(appearance.ActiveAnimator, handBone) : player.transform;
+            var next = appearance != null ? appearance.GetHandBone(left) : player.transform;
             if (next == null) next = player.transform;
             if (visual != null && hand == next && firstPerson == trial && spaceView == space)
             {
@@ -146,8 +146,6 @@ namespace NatureCalls.Facility
             }
             visual.transform.localRotation=Quaternion.identity;
         }
-        private static void Bend(Animator animator,HumanBodyBones from,HumanBodyBones to,Vector3 direction)
-        {var a=PlayerAppearance.FindBone(animator,from);var b=PlayerAppearance.FindBone(animator,to);if(a!=null && b!=null)a.rotation=Quaternion.FromToRotation(b.position-a.position,direction)*a.rotation;}
         private void Clear(){if(visual!=null)Destroy(visual);visual=null;hand=null;}
         private void OnDestroy()=>Clear();
         private void OnDisable()=>Clear();

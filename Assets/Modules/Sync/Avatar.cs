@@ -17,6 +17,10 @@ namespace NatureCalls.Network
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         public NetworkVariable<bool> SharedAirborne = new(false,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        public NetworkVariable<byte> SharedActiveHand = new((byte)HandSide.Right,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        public NetworkVariable<byte> SharedThrowAim = new(0,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private Movement movement;
         private Posture posture;
         private PlayerAppearance appearance;
@@ -33,6 +37,9 @@ namespace NatureCalls.Network
             posture.Changed += PublishPosture;
             SharedAirborne.OnValueChanged += AirborneChanged;
             appearance.SetRemoteAirborne(SharedAirborne.Value);
+            SharedActiveHand.OnValueChanged += ActiveHandChanged;
+            movement.ActiveHand = SharedActiveHand.Value == (byte)HandSide.Left ? HandSide.Left : HandSide.Right;
+            if (IsOwner) SharedActiveHand.Value = (byte)movement.ActiveHand;
             movement.SetControl(IsOwner);
             var playerInput = GetComponent<PlayerInput>();
             playerInput.enabled = IsOwner;
@@ -47,9 +54,22 @@ namespace NatureCalls.Network
 
         private void PostureChanged(PostureState previous, PostureState current) => posture.Set(current);
         private void AirborneChanged(bool previous, bool current) => appearance.SetRemoteAirborne(current);
+        private void ActiveHandChanged(byte previous, byte current) =>
+            movement.ActiveHand = current == (byte)HandSide.Left ? HandSide.Left : HandSide.Right;
+        public void PublishActiveHand(HandSide hand)
+        {
+            if (IsSpawned && IsOwner) SharedActiveHand.Value = (byte)hand;
+        }
+        public void PublishThrowAim(bool aiming, HandSide hand)
+        {
+            if (IsSpawned && IsOwner) SharedThrowAim.Value = (byte)(aiming ? hand == HandSide.Left ? 1 : 2 : 0);
+        }
 
         [Rpc(SendTo.NotOwner, InvokePermission = RpcInvokePermission.Owner)]
         public void PlayReachRpc() => appearance.PlayReach();
+
+        [Rpc(SendTo.NotOwner, InvokePermission = RpcInvokePermission.Owner)]
+        public void PlayHandReachRpc(HandSide side) => appearance.PlayHandReach(side);
 
         private void LateUpdate()
         {
@@ -61,6 +81,7 @@ namespace NatureCalls.Network
         {
             SharedPosture.OnValueChanged -= PostureChanged;
             SharedAirborne.OnValueChanged -= AirborneChanged;
+            SharedActiveHand.OnValueChanged -= ActiveHandChanged;
             if (posture != null) posture.Changed -= PublishPosture;
             if (movement != null) movement.SetControl(false);
             GetComponent<PlayerInput>().enabled = false;

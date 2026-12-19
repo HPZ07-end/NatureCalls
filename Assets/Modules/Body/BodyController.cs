@@ -95,8 +95,7 @@ namespace NatureCalls.Input
                     (owner.posture.State == PostureState.Standing || owner.posture.IsCrawling || owner.posture.IsSquatting && owner.movement.Seat==null || owner.IsToileting);
                 if (!canStayStepping) owner.controls.CancelStep();
                 owner.HoldingBowel = intent.HoldBowel && !owner.IsToileting;
-                bool usingHands = intent.Pointer && (intent.Left.Held || intent.Right.Held ||
-                    intent.Left.Released || intent.Right.Released);
+                bool usingHands = intent.Pointer && intent.Left.Held && intent.Right.Held;
                 owner.Focus = null;
                 owner.FocusPrompt = "";
                 if (!usingHands)

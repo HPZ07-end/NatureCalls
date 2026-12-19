@@ -27,13 +27,13 @@ namespace NatureCalls.Input
         {
             StopWipeRequest();autoWipeElapsed=0;autoWipeLatched=false;autoWipePaper=null;
         }
-        private bool HandlePaper(GaitControls.Hand hand,Button button,PaperRoll paper)
+        private bool HandlePaper(GaitControls.Hand hand,bool held,PaperRoll paper)
         {
             if(!Unwiped && !autoWipeLatched)return false;
             // A hand still holding paper can reach for, open and use other things; wiping resumes when it
             // points at no other target.
             if(hand.Target!=null && hand.Target is not PaperRoll){CancelWipe();return false;}
-            if(!button.Held){CancelWipe();return true;}
+            if(!held){CancelWipe();return true;}
             if(!Unwiped || !CanAutoWipe(movement))
             {StopWipeRequest();autoWipeElapsed=0;return true;}
             if(autoWipePaper!=paper){CancelWipe();autoWipePaper=paper;waterController.Cancel();}

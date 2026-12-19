@@ -11,12 +11,14 @@ namespace NatureCalls.Facility
         public readonly Movement Player;
         public readonly ulong ClientId;
         public readonly bool Online;
+        /// <summary>Hand slot that requested an item action; legacy callers default to the right hand.</summary>
+        public readonly HandSide Hand;
         /// <summary>Online: the local player's request channel to the server (implemented by Network/DoorSync).</summary>
         public readonly IFacilityRequests Requests;
         /// <summary>The player is mid-toileting or cleaning. Doors, pickups and the toolbox still work; traversal and busy-gated stations do not.</summary>
         public readonly bool Busy;
-        public InteractionContext(Movement player, ulong clientId, bool online, IFacilityRequests requests, bool busy = false)
-        { Player = player; ClientId = clientId; Online = online; Requests = requests; Busy = busy; }
+        public InteractionContext(Movement player, ulong clientId, bool online, IFacilityRequests requests, bool busy = false, HandSide hand = HandSide.Right)
+        { Player = player; ClientId = clientId; Online = online; Requests = requests; Busy = busy; Hand = hand; }
     }
 
     /// <summary>
@@ -26,8 +28,9 @@ namespace NatureCalls.Facility
     public interface IFacilityRequests
     {
         bool RequestPickup(Item item);
+        bool RequestPickup(Item item, HandSide hand);
         bool RequestDoor(StallDoor door);
-        bool RequestToolbox(Toolbox toolbox);
+        bool RequestToolbox(Toolbox toolbox, HandSide hand);
         bool RequestTraversal(ITraversalFacility access);
         bool RequestInteract(IInteractable interactable);
     }

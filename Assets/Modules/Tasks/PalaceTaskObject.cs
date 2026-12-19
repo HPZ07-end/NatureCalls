@@ -33,6 +33,9 @@ namespace NatureCalls.Tasks
         private Dictionary<string, float> values = new Dictionary<string, float>();
         private Dictionary<string, TaskField> bounds = new Dictionary<string, TaskField>();
         private bool initialized;
+        // Hints only. Completion still depends exclusively on the world state.
+        private readonly Dictionary<TaskRule, int> uses = new();
+        public int Uses(TaskRule rule) => uses.TryGetValue(rule, out var count) ? count : 0;
 
         public string ObjectIdValue => ObjectId;
         string IPalaceTaskObject.ObjectId => ObjectId;
@@ -77,6 +80,7 @@ namespace NatureCalls.Tasks
 
         public void ResetTaskState()
         {
+            uses.Clear();
             EnsureInitialized();
             values.Clear();
             if (Fields != null)
@@ -93,9 +97,38 @@ namespace NatureCalls.Tasks
             return false;
         }
 
+        private bool presented = true;
+        private Transform original;
+        private Vector3 offset;
+
+        internal void Reuse(Transform source, Vector3 point, Vector3 size)
+        {
+            if (source == null) return;
+            original = source;
+            offset = point - source.position;
+            transform.position = point;
+            if (TryGetComponent<BoxCollider>(out var box))
+                box.size = Vector3.Scale(size, new Vector3(1 / transform.lossyScale.x, 1 / transform.lossyScale.y, 1 / transform.lossyScale.z));
+        }
+
+        internal void Present(bool visible)
+        {
+            presented = visible;
+            bool hide = !visible || original != null;
+            foreach (var part in GetComponentsInChildren<Renderer>(true)) part.forceRenderingOff = hide || ObjectId.EndsWith("_floor");
+            foreach (var visual in Visuals)
+                if (visual.Target != null) visual.Target.GetComponent<Renderer>().forceRenderingOff = hide;
+            GetComponent<Collider>().enabled = visible;
+        }
+
         public override bool CanInteract(InteractionContext context)
         {
-            return context.Player != null && !context.Busy && InReach(context);
+            if (!presented || context.Player == null || context.Busy || !InReach(context)) return false;
+            // Keep the original seat, cabinet and plumbing controls usable outside a task action.
+            if (original == null) return true;
+            if (original.TryGetComponent<Item>(out var item) && (item.Stored || item.IsPickedUp)) return false;
+            if (OwnerTaskIds.Length == 1 && PalaceTaskManager.Current?.GetTask(OwnerTaskIds[0])?.Completed == true) return false;
+            return AvailableRule(Item.FindInSlot(context.Player, context.Player.ActiveHand)) != null;
         }
 
         private bool InReach(InteractionContext context)
@@ -107,65 +140,82 @@ namespace NatureCalls.Tasks
             return Vector3.Distance(origin, point) <= InteractionDistance;
         }
 
-        private static string ToolLabel(string tool)
+        internal static bool Matches(string required, Item held)
         {
-            if (string.IsNullOrEmpty(tool) || tool == "hand") return "空手";
-            if (tool == "*") return "手持物品";
-            return tool;
+            if (string.IsNullOrEmpty(required) || required == "hand") return held == null;
+            if (required == "*") return held != null;
+            if (held is PalaceTaskTool tool) return !tool.Installed && !tool.Stored && tool.ToolId == required;
+            return required switch
+            {
+                "mop" => held is Mop,
+                "wrench" => held is Wrench,
+                "plunger" or "drain_auger" => held is Plunger,
+                "pot" => held is PlaceableItem && held.name == "Cookware",
+                "crockery" or "tableware_set" => held is PlaceableItem && held.name == "Service",
+                _ => false
+            };
         }
 
-        private static bool ToolMatches(TaskRule rule, Item held)
+        private static bool ToolMatches(TaskRule rule, Item held) =>
+            (!rule.ConsumeTool || held is PalaceTaskTool) && Matches(rule.RequiredToolId, held);
+
+        private bool Ready(TaskRule rule)
         {
-            var required = string.IsNullOrEmpty(rule.RequiredToolId) ? "hand" : rule.RequiredToolId;
-            if (required == "hand") return held == null;
-            if (required == "*") return held != null;
-            return held is PalaceTaskTool tool && !tool.Installed && tool.ToolId == required;
+            // The only full bag must still be available for removal at the bin.
+            if (ObjectId == "ba08_disposal" && rule.RuleId == "deposit_bag" &&
+                (!TryReadReferenced("ba08_bin", "BagRemoved", out var removed) || removed < 1)) return false;
+            return RequirementsMet(rule.Requirements);
+        }
+
+        private TaskRule AvailableRule(Item held)
+        {
+            TaskRule best = null;
+            foreach (var rule in Rules)
+            {
+                if (rule == null || !ToolMatches(rule, held) || !Ready(rule)) continue;
+                // Prefer a gated finishing action over a generic reopen/remove action.
+                // Equal specificity keeps the authored order.
+                if (best == null || (rule.Requirements?.Length ?? 0) > (best.Requirements?.Length ?? 0))
+                    best = rule;
+            }
+            return best;
         }
 
         public override string Prompt(InteractionContext context)
         {
-            var held = Item.FindCarriedBy(context.Player);
-            foreach (var rule in Rules)
-            {
-                if (rule == null || !ToolMatches(rule, held)) continue;
-                return "E  " + rule.Prompt;
-            }
-            if (Rules != null && Rules.Length > 0 && Rules[0] != null)
-                return "E  " + DisplayName + "（需要 " + ToolLabel(Rules[0].RequiredToolId) + "）";
-            return "E  " + DisplayName;
+            if (context.Player == null) return DisplayName;
+            var held = Item.FindInSlot(context.Player, context.Player.ActiveHand);
+            if (AvailableRule(held) != null) return DisplayName + " · 按住 E";
+            return DisplayName + " · " + (held == null ? "还缺些准备" : "手中物件似乎不合适");
         }
 
         public override bool Perform(InteractionContext context)
         {
             if (!CanInteract(context)) return false;
-            var held = Item.FindCarriedBy(context.Player);
-            foreach (var rule in Rules)
-            {
-                if (rule == null || !ToolMatches(rule, held)) continue;
-                if (!RequirementsMet(rule.Requirements)) continue;
-                Apply(rule, held, context);
-                return true;
-            }
-            return false;
+            var held = Item.FindInSlot(context.Player, context.Player.ActiveHand);
+            var rule = AvailableRule(held);
+            if (rule == null) return false;
+            Apply(rule, held, context);
+            return true;
         }
 
         /// <summary>Explicit rule execution used by scripted validation and tests. The rule still validates reach, tool and prerequisites.</summary>
         public bool TryRule(string ruleId, InteractionContext context)
         {
             if (!CanInteract(context)) return false;
-            var held = Item.FindCarriedBy(context.Player);
+            var held = Item.FindInSlot(context.Player, context.Player.ActiveHand);
             foreach (var rule in Rules)
             {
                 if (rule == null || rule.RuleId != ruleId) continue;
                 if (!ToolMatches(rule, held)) return false;
-                if (!RequirementsMet(rule.Requirements)) return false;
+                if (!Ready(rule)) return false;
                 Apply(rule, held, context);
                 return true;
             }
             return false;
         }
 
-        private bool RequirementsMet(TaskRequirement[] requirements)
+        internal bool RequirementsMet(TaskRequirement[] requirements)
         {
             if (requirements == null) return true;
             foreach (var requirement in requirements)
@@ -189,6 +239,7 @@ namespace NatureCalls.Tasks
 
         private void Apply(TaskRule rule, Item held, InteractionContext context)
         {
+            uses[rule] = Uses(rule) + 1;
             if (rule.Changes != null)
             {
                 foreach (var change in rule.Changes)
@@ -201,14 +252,19 @@ namespace NatureCalls.Tasks
                     values[change.Field] = next;
                 }
             }
+            if (ObjectId == "ba08_bin" && rule.RuleId == "open_bin" &&
+                PalaceTaskManager.Current?.Supply("BA-08", "bag_full") is PalaceTaskTool bag)
+                bag.RevealBag();
             if (rule.ConsumeTool && held is PalaceTaskTool consumed) consumed.InstallInto(transform);
-            else if (rule.ReleaseHeld && held is PalaceTaskTool released)
+            else if (rule.ReleaseHeld && held != null)
             {
                 var player = context.Player;
                 var point = player != null
                     ? player.transform.position + Vector3.ProjectOnPlane(player.transform.right, Vector3.up).normalized * .55f
                     : transform.position;
-                released.ReleaseTo(point);
+                if (held is PalaceTaskTool released) released.ReleaseTo(point);
+                else if (!context.Online) held.Drop(player, point + Vector3.up * .75f);
+                else player.GetComponent<NatureCalls.Network.ItemSync>()?.RequestDrop(held, point + Vector3.up * .75f);
             }
             RefreshVisuals();
             PalaceTaskManager.Current?.OnWorldChanged();
@@ -232,7 +288,16 @@ namespace NatureCalls.Tasks
                 if (auto == null || string.IsNullOrEmpty(auto.Field)) continue;
                 if (!RequirementsMet(auto.While)) continue;
                 float current = Value(auto.Field);
-                float next = Mathf.Clamp(current + auto.RatePerSecond * seconds, auto.Min, auto.Max);
+                // Filling has no reverse action. Stop at the authored upper limit,
+                // but still require the player to close the tap.
+                float limit = auto.Max;
+                if (auto.RatePerSecond > 0 && OwnerTaskIds.Length == 1 &&
+                    PalaceTaskManager.Current?.GetDefinition(OwnerTaskIds[0]) is { } task)
+                    foreach (var condition in task.Conditions)
+                        if (condition.ObjectId == ObjectId && condition.Field == auto.Field &&
+                            condition.Compare == TaskCompare.LessOrEqual)
+                            limit = Mathf.Min(limit, condition.Value);
+                float next = Mathf.Clamp(current + auto.RatePerSecond * seconds, auto.Min, limit);
                 if (Mathf.Abs(next - current) > .00001f)
                 {
                     values[auto.Field] = next;
@@ -242,7 +307,11 @@ namespace NatureCalls.Tasks
             return changed;
         }
 
-        private void LateUpdate() => RefreshVisuals();
+        private void LateUpdate()
+        {
+            if (original != null && presented) transform.position = original.position + offset;
+            RefreshVisuals();
+        }
 
         private void RefreshVisuals()
         {

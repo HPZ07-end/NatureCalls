@@ -1,0 +1,1436 @@
+--- a/Assets/Modules/Audio/InteractionAudio.cs
++++ b/Assets/Modules/Audio/InteractionAudio.cs
+@@ -10,13 +10,13 @@
+     /// <summary>Sound follows committed shared state. Repeated snapshots and initial state are silent.</summary>
+     public sealed class InteractionAudio : MonoBehaviour
+     {
+-        public enum Cue { Cabinet, Flush, Pickup, Door, Release, Throw, Feedback }
++        public enum Cue { Cabinet, Flush, Pickup, Door }
+         private readonly Dictionary<HingedContainer,bool> cabinets=new();
+         private readonly Dictionary<Door,bool> doors=new();
+         private readonly Dictionary<Toilet,int> toilets=new();
+         private readonly Dictionary<Item,Movement> items=new();
+         private readonly Dictionary<Cue,AudioClip> clips=new();
+-        private readonly int[] counts=new int[System.Enum.GetValues(typeof(Cue)).Length];
++        private readonly int[] counts=new int[4];
+         private HingedContainer[] cabinetKeys=System.Array.Empty<HingedContainer>();
+         private Door[] doorKeys=System.Array.Empty<Door>();
+         private Toilet[] toiletKeys=System.Array.Empty<Toilet>();
+@@ -40,19 +40,8 @@
+             foreach(var c in cabinetKeys)if(c!=null && cabinets[c]!=c.IsOpen){cabinets[c]=c.IsOpen;Play(Cue.Cabinet,c.transform.position);}
+             foreach(var d in doorKeys)if(d!=null && doors[d]!=d.IsOpen){doors[d]=d.IsOpen;Play(Cue.Door,d.transform.position);}
+             foreach(var t in toiletKeys)if(t!=null && toilets[t]!=t.FlushCount){toilets[t]=t.FlushCount;Play(Cue.Flush,t.transform.position);}
+-            foreach (var item in itemKeys)
+-            {
+-                if (item == null || items[item] == item.PickedUpBy) continue;
+-                items[item] = item.PickedUpBy;
+-                if (item.PickedUpBy != null) Play(Cue.Pickup, item.PickedUpBy.transform.position);
+-                else if (!item.Stored)
+-                {
+-                    bool flying = item.IsFollowing || item.TryGetComponent<Rigidbody>(out var body) && !body.isKinematic;
+-                    Play(flying ? Cue.Throw : Cue.Release, item.transform.position);
+-                }
+-            }
++            foreach(var item in itemKeys)if(item!=null && items[item]!=item.PickedUpBy){items[item]=item.PickedUpBy;if(item.PickedUpBy!=null)Play(Cue.Pickup,item.PickedUpBy.transform.position);}
+         }
+-        public void PlayFeedback(Vector3 at) => Play(Cue.Feedback, at);
+         private void Play(Cue cue,Vector3 at)
+         {
+             if(!MapRules.Current.InteractionAudio || Core.RuntimeMode.Dedicated)return;
+@@ -73,9 +62,6 @@
+                 seed=unchecked(seed*1664525+1013904223);float noise=(seed&65535)/32768f-1;low=Mathf.Lerp(low,noise,.075f);
+                 float sample=cue switch{
+                     Cue.Flush => (low*1.8f+noise*.11f+Mathf.Sin(t*91+Mathf.Sin(t*17)*3)*.12f)*Mathf.Sin(Mathf.PI*u)*(.75f+.25f*Mathf.Sin(t*6)),
+-                    Cue.Throw => low * Mathf.Sin(Mathf.PI*u) * (1-u),
+-                    Cue.Release => (low + noise*.15f) * Mathf.Exp(-t*21),
+-                    Cue.Feedback => noise * Mathf.Exp(-t*65),
+                     Cue.Pickup => (Mathf.Sin(t*2800)+.4f*Mathf.Sin(t*4370)+noise*.2f)*Mathf.Exp(-t*26),
+                     _ => (Mathf.Sin(t*(650+Mathf.Sin(t*21)*70))*.18f+low*.8f+noise*.08f)*Mathf.Sin(Mathf.PI*u)+noise*.5f*Mathf.Exp(-t*65)};
+                 data[i]=sample;peak=Mathf.Max(peak,Mathf.Abs(sample));
+--- a/Assets/Modules/Body/HandsController.cs
++++ b/Assets/Modules/Body/HandsController.cs
+@@ -46,15 +46,16 @@
+             {
+                 bool left = hand.Side < 0;
+                 var heldHere = owner.ItemInHand(left);
++                var held = owner.HeldItem;
+                 bool active = owner.needs == null || !owner.needs.Vomiting;
+                 var context = owner.Context(left ? HandSide.Left : HandSide.Right);
+                 bool tap = owner.controls.UpdateHand(hand, button, delta, context, heldHere,
+-                    active && heldHere == null && !owner.AimingThrow && Time.unscaledTime >= owner.pickupPendingUntil[(int)context.Hand], out var throwVelocity);
++                    active && held == null && !owner.AimingThrow && Time.unscaledTime >= owner.pickupPendingUntil, out var throwVelocity);
+                 // The roll mounted behind the seat cannot intersect a forward hand cast.
+                 // Keep direct targets first and leave the other hand free to stand.
+-                if (MapRules.Current.Prison && hand == owner.controls.Right && active && heldHere == null &&
++                if (MapRules.Current.Prison && hand == owner.controls.Right && active && held == null &&
+                     owner.Unwiped && !owner.IsToileting && hand.Target == null && hand.Rail == null &&
+-                    hand.Grip == null && Time.unscaledTime >= owner.pickupPendingUntil[(int)context.Hand] &&
++                    hand.Grip == null && Time.unscaledTime >= owner.pickupPendingUntil &&
+                     owner.GetComponent<FurniturePose>() is { Settled: true, Toilet: { } seat } &&
+                     seat.GetComponentInChildren<PaperRoll>() is { } roll && roll.CanInteract(context))
+                     hand.Target = roll;
+@@ -135,7 +136,7 @@
+                     activate = hand.ContactSeconds >= hold.HoldSeconds;
+                 }
+                 var heldBefore = owner.HeldItem;
+-                if (!activate || owner.AimingThrow) return;
++                if (!activate) return;
+                 var touch=MapRules.Current.Palace ? PalaceTouch.Measure(target,hand.SurfacePoint,hand.ApproachSpeed,
+                     Time.unscaledTime-hand.PressedAt) : default;
+                 if (!target.Perform(context)) return;
+@@ -144,8 +145,8 @@
+                 owner.PlayFacilityReach();
+                 var item = target as Item ?? (heldBefore == null ? owner.HeldItem : null);
+                 if (item == null) return;
+-                owner.SetActiveHand(context.Hand);
+-                owner.pickupPendingUntil[(int)context.Hand] = Time.unscaledTime + .2f;
++                owner.SetActiveHand(item.HeldSide);
++                owner.pickupPendingUntil = Time.unscaledTime + .2f;
+                 hand.Target = null;
+             }
+         }
+--- a/Assets/Modules/Body/PlayerAppearance.cs
++++ b/Assets/Modules/Body/PlayerAppearance.cs
+@@ -160,15 +160,6 @@
+         public void LowerPants() => SetPants(true);
+         public void SetPants(bool lowered) => PantsLowered = lowered;
+ 
+-        private float handReachUntil;
+-        private HandSide reaching;
+-        public void PlayHandReach(HandSide hand)
+-        {
+-            reaching = hand;
+-            handReachUntil = Time.time + .28f;
+-            PlayReach();
+-        }
+-
+         public void PlayReach()
+         {
+             if (ActiveAnimator != null && posture.State == PostureState.Standing)
+@@ -222,13 +213,6 @@
+                 AnimateStep(dt);
+             }
+             else if (armMeshes.Arms != null) armMeshes.Clear();
+-            if (Time.time < handReachUntil && posture.State == PostureState.Standing)
+-            {
+-                int side = reaching == HandSide.Left ? -1 : 1;
+-                var arm = side < 0 ? leftArm : rightArm;
+-                float amount = Mathf.Sin(Mathf.PI * (handReachUntil - Time.time) / .28f);
+-                if (arm.Valid) PoseHand(arm, arm.End.position + transform.forward * (.12f * amount), side);
+-            }
+             if (usesGait) { if (Map.MapRules.Current.Clothing) AnimatePants(dt); AnimateGait(); }
+         }
+ 
+--- a/Assets/Modules/Facility/DoorSync.cs
++++ b/Assets/Modules/Facility/DoorSync.cs
+@@ -88,22 +88,22 @@
+             GetComponent<PlayerNeeds>().LeaveUnwiped();
+         }
+ 
+-        public bool RequestToolbox(Toolbox toolbox) => RequestToolbox(toolbox, movement.ActiveHand);
+-        public bool RequestToolbox(Toolbox toolbox, HandSide hand)
++        public bool RequestToolbox(Toolbox toolbox)
+         {
+             if (!IsSpawned || !IsOwner || Facilities.Current == null) return false;
+             int index = Array.IndexOf(Facilities.Current.toolboxes, toolbox);
+             if (index < 0) return false;
+-            ToolboxRpc(index, hand); return true;
++            ToolboxRpc(index); return true;
+         }
+         [Rpc(SendTo.Server)]
+-        private void ToolboxRpc(int index, HandSide hand, RpcParams rpc = default)
++        private void ToolboxRpc(int index, RpcParams rpc = default)
+         {
+             var host = ServerFacilities();
+             if (host == null || rpc.Receive.SenderClientId != OwnerClientId || index < 0 || index >= host.toolboxes.Length) return;
+             var box = host.toolboxes[index];
+-            if (hand is not (HandSide.Left or HandSide.Right) || !box.Interact(movement, hand)) return;
+-            host.PublishItemTransfers();
++            if (!box.Interact(movement)) return;
++            int item = Array.IndexOf(host.items, box.Mop);
++            if (item >= 0) host.SharedItems[item] = Facilities.Snapshot(box.Mop, box.Mop.Stored ? ItemSnapshot.Stored : ItemSnapshot.Carried, OwnerClientId);
+         }
+     }
+ }
+--- a/Assets/Modules/Facility/HandPlacement.cs
++++ b/Assets/Modules/Facility/HandPlacement.cs
+@@ -24,21 +24,10 @@
+             }
+             foreach (var shape in item.GetComponentsInChildren<Collider>(true))
+             {
+-                // Disabled colliders have empty world bounds while carried. Use their local geometry.
+-                Bounds b;
+-                if (shape is BoxCollider box) b = new Bounds(box.center, box.size);
+-                else if (shape is SphereCollider sphere) b = new Bounds(sphere.center, Vector3.one * (2 * sphere.radius));
+-                else if (shape is CapsuleCollider capsule)
+-                {
+-                    var size = Vector3.one * (2 * capsule.radius);
+-                    size[capsule.direction] = Mathf.Max(size[capsule.direction], capsule.height);
+-                    b = new Bounds(capsule.center, size);
+-                }
+-                else if (shape is MeshCollider mesh && mesh.sharedMesh != null) b = mesh.sharedMesh.bounds;
+-                else continue;
++                var b = shape.bounds;
++                if (b.size.sqrMagnitude <= .000001f) continue;
+                 for (int i = 0; i < 8; i++)
+-                    Include(shape.transform.TransformPoint(new Vector3(i % 2 == 0 ? b.min.x : b.max.x,
+-                        i / 2 % 2 == 0 ? b.min.y : b.max.y, i / 4 == 0 ? b.min.z : b.max.z)));
++                    Include(new Vector3(i % 2 == 0 ? b.min.x : b.max.x, i / 2 % 2 == 0 ? b.min.y : b.max.y, i / 4 == 0 ? b.min.z : b.max.z));
+             }
+             if (first)
+                 foreach (var filter in item.GetComponentsInChildren<MeshFilter>(true))
+@@ -50,42 +39,6 @@
+                 }
+             if (first) local = new Bounds(Vector3.zero, Vector3.one * .16f);
+             return local;
+-        }
+-
+-        public static void Trace(Movement player, Ray ray, float reach, out Item pickable, out RaycastHit? surfaceHit)
+-        {
+-            pickable = null;
+-            surfaceHit = null;
+-            var rayHits = Physics.RaycastAll(ray, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+-            System.Array.Sort(rayHits, (a, b) => a.distance.CompareTo(b.distance));
+-            Collider front = null;
+-            foreach (var hit in rayHits)
+-            {
+-                if (hit.collider == null || hit.transform.IsChildOf(player.transform)) continue;
+-                var item = hit.collider.GetComponentInParent<Item>();
+-                if (item != null)
+-                {
+-                    if (item.PickedUpBy != null) continue;
+-                    if (pickable == null)
+-                    {
+-                        if (!item.CanPickupForHand(player)) break;
+-                        pickable = item;
+-                        front = hit.collider;
+-                        continue;
+-                    }
+-                    continue;
+-                }
+-                if (hit.collider.isTrigger) continue;
+-                if (hit.collider.GetComponentInParent<InteractableComponent>() != null) break;
+-                if (pickable == null) surfaceHit = hit;
+-                else
+-                {
+-                    // Measure the gap behind the object, independent of its thickness.
+-                    var nearest = front is MeshCollider { convex: false } ? front.bounds.ClosestPoint(hit.point) : front.ClosestPoint(hit.point);
+-                    if ((nearest - hit.point).sqrMagnitude <= .06f * .06f) surfaceHit = hit;
+-                }
+-                break;
+-            }
+         }
+ 
+         /// <summary>Snap to the hit point when a surface exists, otherwise use a fixed distance in front of the crosshair.</summary>
+--- a/Assets/Modules/Facility/HeldItemVisual.cs
++++ b/Assets/Modules/Facility/HeldItemVisual.cs
+@@ -33,11 +33,9 @@
+             if (!trial && appearance != null && appearance.ActiveAnimator != null)
+             {
+                 var animator=appearance.ActiveAnimator;
+-                var avatar = player.GetComponent<NatureCalls.Network.Avatar>();
+-                bool aiming = avatar != null && avatar.IsSpawned && avatar.SharedThrowAim.Value == (left ? 1 : 2);
+                 Bend(animator, left ? HumanBodyBones.LeftUpperArm : HumanBodyBones.RightUpperArm,
+-                    left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm, player.transform.forward * .6f + Vector3.up * (aiming ? .28f : -.15f));
+-                Bend(animator, left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm, handBone, player.transform.forward + Vector3.up * (aiming ? .65f : .2f));
++                    left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm, player.transform.forward * .6f - Vector3.up * .15f);
++                Bend(animator, left ? HumanBodyBones.LeftLowerArm : HumanBodyBones.RightLowerArm, handBone, player.transform.forward + Vector3.up * .2f);
+             }
+             var next = trial ? appearance?.GetHandBone(left) :
+                 appearance != null && appearance.ActiveAnimator != null ? PlayerAppearance.FindBone(appearance.ActiveAnimator, handBone) : player.transform;
+--- a/Assets/Modules/Facility/Item.cs
++++ b/Assets/Modules/Facility/Item.cs
+@@ -15,7 +15,7 @@
+             if (mapScene.IsValid() && mapScene.isLoaded && gameObject.scene != mapScene)
+                 SceneManager.MoveGameObjectToScene(gameObject, mapScene);
+         }
+-        public const int CarryCapacityPerPlayer = 2;
++        public const int CarryCapacityPerPlayer = 1;
+         public virtual int RemainingUses => -1;
+         public bool Stored { get; private set; }
+         public void Store(Vector3 position)
+@@ -25,13 +25,7 @@
+             foreach (var renderer in GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
+             foreach (var collider in GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+         }
+-        public void Take(Movement player)
+-        {
+-            if (player == null) return;
+-            var hand = player.ActiveHand;
+-            if (FindInSlot(player, hand) != null) hand = hand == HandSide.Left ? HandSide.Right : HandSide.Left;
+-            if (FindInSlot(player, hand) == null) Take(player, hand);
+-        }
++        public void Take(Movement player) => Take(player, player == null ? HandSide.Right : player.ActiveHand);
+         public void Take(Movement player, HandSide hand) { Stored = false; ApplySharedPickup(player, hand); }
+ 
+         [Min(.1f)] public float InteractionDistance = 1.5f;
+@@ -102,7 +96,7 @@
+         }
+ 
+         public override float Distance => InteractionDistance;
+-        public override bool CanInteract(InteractionContext context) => CanPickup(context.Player) && FindInSlot(context.Player, context.Hand) == null;
++        public override bool CanInteract(InteractionContext context) => CanPickup(context.Player);
+         public override string Prompt(InteractionContext context) => string.IsNullOrEmpty(PromptLabel) ? (this is PaperRoll ? "E  拾取卷纸" : "E  拾取") : "E  " + PromptLabel;
+         public override bool Perform(InteractionContext context) => context.Online ? context.Requests != null && context.Requests.RequestPickup(this, context.Hand) : Pickup(context.Player, context.Hand);
+ 
+@@ -110,7 +104,16 @@
+ 
+         public bool Pickup(Movement player, HandSide hand)
+         {
+-            if (!CanPickup(player) || FindInSlot(player, hand) != null) return false;
++            if (!CanPickup(player)) return false;
++            ApplySharedPickup(player, hand);
++            GameplayLog.Pickup(this, player);
++            return true;
++        }
++
++        /// <summary>The active-hand E slot rule: one item per hand, no global single-item cap.</summary>
++        public bool PickupForSlot(Movement player, HandSide hand)
++        {
++            if (!CanPickupForHand(player) || FindInSlot(player, hand) != null) return false;
+             ApplySharedPickup(player, hand);
+             GameplayLog.Pickup(this, player);
+             return true;
+--- a/Assets/Modules/Facility/ItemSync.cs
++++ b/Assets/Modules/Facility/ItemSync.cs
+@@ -164,58 +164,27 @@
+                 ServerFacilities()?.ProduceSpaceOxygen(movement);
+         }
+ 
+-        // One in-flight operation per slot. The sequence also disambiguates late responses.
+-        private readonly Dictionary<HandSide, (uint id, int index, float until)> pending = new();
+-        private uint sequence;
+-        private bool BeginRequest(int index, HandSide hand, out uint id)
+-        {
+-            id = 0;
+-            if (index < 0 || pending.ContainsKey(hand)) return false;
+-            foreach (var request in pending.Values) if (request.index == index) return false;
+-            id = ++sequence;
+-            pending[hand] = (id, index, Time.unscaledTime + 4f);
+-            return true;
+-        }
+-
+-        private void FinishRequest(HandSide hand, uint id, string error)
+-        {
+-            if (!pending.TryGetValue(hand, out var current) || current.id != id) return;
+-            pending.Remove(hand);
+-            if (string.IsNullOrEmpty(error)) return;
+-            Facilities.Current?.ApplyAllFacilityState();
+-            GetComponent<NatureCalls.Input.PlayerInput>()?.HandRejected(error);
+-        }
+-
+-        private void CheckTimeout(HandSide hand)
+-        {
+-            if (pending.TryGetValue(hand, out var current) && Time.unscaledTime >= current.until)
+-                FinishRequest(hand, current.id, "手部操作超时，已恢复同步状态");
+-        }
+-
+-        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+-        private void HandResultRpc(HandSide hand, uint id, string error) => FinishRequest(hand, id, error);
+-
+-        public bool RequestPickup(Item roll) => RequestPickup(roll, movement.ActiveHand);
+-        public bool RequestPickup(Item roll, HandSide hand)
+-        {
+-            if (!IsSpawned || !IsOwner || items == null || !roll || roll.IsPickedUp || Item.FindInSlot(movement, hand)) return false;
+-            int index = Array.IndexOf(items, roll);
+-            if (!BeginRequest(index, hand, out var id)) return false;
+-            PickupItemRpc(index, hand, id);
+-            return true;
+-        }
+-
+-        // The owner starts prediction immediately. Server physics publishes flight and landing.
++        public bool RequestPickup(Item roll) => RequestPickup(roll, HandSide.Right, false);
++        public bool RequestPickup(Item roll, HandSide hand) => RequestPickup(roll, hand, false);
++        public bool RequestPickupToSlot(Item roll, HandSide hand) => RequestPickup(roll, hand, true);
++        private bool RequestPickup(Item roll, HandSide hand, bool perSlot)
++        {
++            if (!IsSpawned || !IsOwner || items == null) return false;
++            var index = Array.IndexOf(items, roll);
++            if (index < 0) return false;
++            PickupItemRpc(index, (byte)hand, perSlot);
++            return true;
++        }
++
++        // A thrown roll belongs to the thrower until it lands: the thrower's machine simulates it right away
++        // (no round trip), streams its motion through the host, and hands it back once it comes to rest.
+         public bool RequestThrow(Item roll, Vector3 direction)
+         {
+             if (roll is IPlaceableItem) return RequestPlaceItem(roll);
+             if (!IsSpawned || !IsOwner || items == null) return false;
+             var index = Array.IndexOf(items, roll);
+-            if (roll.PickedUpBy != movement) return false;
+-            var hand = roll.HeldSide;
+-            if (!BeginRequest(index, hand, out var id)) return false;
+-            if (!roll.Throw(movement, direction)) { pending.Remove(hand); return false; }
+-            ReportItemRelease(index, roll, hand, id);
++            if (index < 0 || !roll.Throw(movement, direction)) return false;
++            ReportItemRelease(index, roll);
+             return true;
+         }
+ 
+@@ -223,18 +192,15 @@
+         {
+             if (!IsSpawned || !IsOwner || items == null || !Map.MapRules.Current.Gait) return false;
+             int index = Array.IndexOf(items, item);
+-            if (item.PickedUpBy != movement) return false;
+-            var hand = item.HeldSide;
+-            if (!BeginRequest(index, hand, out var id)) return false;
+-            if (!item.Drop(movement, position, velocity)) { pending.Remove(hand); return false; }
+-            ReportItemRelease(index, item, hand, id);
+-            return true;
+-        }
+-
+-        private void ReportItemRelease(int index, Item item, HandSide hand, uint id)
++            if (index < 0 || !item.Drop(movement, position, velocity)) return false;
++            ReportItemRelease(index, item);
++            return true;
++        }
++
++        private void ReportItemRelease(int index, Item item)
+         {
+             var body = item.GetComponent<Rigidbody>();
+-            ThrowItemRpc(index, hand, id, item.transform.position, item.transform.rotation, body != null ? body.linearVelocity : Vector3.zero);
++            ThrowItemRpc(index, item.transform.position, item.transform.rotation, body != null ? body.linearVelocity : Vector3.zero);
+         }
+ 
+         public bool RequestPlaceItem(Item item)
+@@ -247,57 +213,37 @@
+         }
+ 
+         /// <summary>Active-hand placement: the client only sends a preview target; the server re-validates and commits it.</summary>
+-        public bool RequestPlaceItemAt(Item item, Vector3 direction, Vector3 position, Quaternion rotation)
++        public bool RequestPlaceItemAt(Item item, Vector3 position, Quaternion rotation)
+         {
+             if (!IsSpawned || !IsOwner || items == null || item == null || item.PickedUpBy != movement) return false;
+             int index = Array.IndexOf(items, item);
+             if (index < 0 || !HandPlacement.Validate(item, movement, position, rotation, out _)) return false;
+-            if (!BeginRequest(index, item.HeldSide, out var id)) return false;
+-            PlaceItemAtRpc(index, item.HeldSide, id, direction, position, rotation);
++            PlaceItemAtRpc(index, position, rotation);
+             return true;
+         }
+ 
+         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+-        private void PlaceItemAtRpc(int index, HandSide hand, uint id, Vector3 direction, Vector3 position, Quaternion rotation)
+-        {
+-            var host = ServerFacilities();
+-            string error = "放置目标已变化，请重新瞄准";
+-            if (OwnsSlot(host, index, hand) && Mathf.Abs(direction.sqrMagnitude - 1) < .001f &&
+-                Vector3.Dot(direction, movement.transform.forward) >= -.15f)
+-            {
+-                var item = host.items[index];
+-                var ray = new Ray(movement.ViewOrigin, direction);
+-                HandPlacement.Trace(movement, ray, GetComponent<NatureCalls.Input.PlayerInput>().HandReach, out var pick, out var surface);
+-                if (pick != null && !surface.HasValue) error = "准星已指向可拾取物，请重新瞄准";
+-                else if (!HandPlacement.TryCompute(item, movement, ray, surface, out var point, out var pose, out var reason))
+-                    error = reason;
+-                else if (Vector3.Distance(position, point) <= .25f && Quaternion.Angle(rotation, pose) <= 12f)
+-                {
+-                    item.ApplySharedRest(point, pose);
+-                    Physics.SyncTransforms();
+-                    host.SharedItems[index] = Facilities.Snapshot(item, ItemSnapshot.Landed, 0);
+-                    error = "";
+-                }
+-            }
+-            HandResultRpc(hand, id, error);
+-        }
+-
+-        private bool OwnsSlot(Facilities host, int index, HandSide hand)
+-        {
+-            if (!host || index < 0 || index >= host.items.Length || index >= host.SharedItems.Count) return false;
++        private void PlaceItemAtRpc(int index, Vector3 position, Quaternion rotation)
++        {
++            var host = ServerFacilities();
++            if (host == null || index < 0 || index >= host.items.Length || index >= host.SharedItems.Count) return;
+             var state = host.SharedItems[index];
+-            return state.Mode == ItemSnapshot.Carried && state.Carrier == OwnerClientId && state.Hand == (byte)hand;
+-        }
+-
++            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId) return;
++            var item = host.items[index];
++            if (!HandPlacement.Validate(item, movement, position, rotation, out _)) return;
++            item.ApplySharedRest(position, rotation);
++            Physics.SyncTransforms();
++            host.SharedItems[index] = Facilities.Snapshot(item, ItemSnapshot.Landed, 0);
++        }
++
++        /// <summary>Active-hand throw: the owner predicts the flight locally, then streams it to the authority.</summary>
+         public bool RequestThrowWithVelocity(Item item, Vector3 position, Vector3 velocity)
+         {
+             if (!IsSpawned || !IsOwner || items == null || item == null || item.PickedUpBy != movement) return false;
+             if (velocity.sqrMagnitude > 400f || (position - movement.ViewOrigin).sqrMagnitude > 9f) return false;
+             int index = Array.IndexOf(items, item);
+-            var hand = item.HeldSide;
+-            if (!BeginRequest(index, hand, out var id)) return false;
+-            if (!item.ThrowWithVelocity(movement, position, velocity)) { pending.Remove(hand); return false; }
+-            ReportItemRelease(index, item, hand, id);
++            if (index < 0 || !item.ThrowWithVelocity(movement, position, velocity)) return false;
++            ReportItemRelease(index, item);
+             return true;
+         }
+ 
+@@ -337,44 +283,38 @@
+             host.SharedItems[index] = flying;
+         }
+ 
+-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+-        private void PickupItemRpc(int index, HandSide hand, uint id)
+-        {
+-            var host = ServerFacilities();
+-            bool accepted = false;
+-            if (host && index >= 0 && index < host.items.Length && index < host.SharedItems.Count &&
+-                hand is HandSide.Left or HandSide.Right)
+-            {
+-                var item = host.items[index];
+-                if ((!Map.MapRules.Current.Space || (item is SpaceRepairItem or SpaceAED && GetComponent<NeedsSync>().SpaceHealth > 0)) &&
+-                    item.Pickup(movement, hand))
+-                {
+-                    host.SharedItems[index] = Facilities.Snapshot(item, ItemSnapshot.Carried, OwnerClientId);
+-                    accepted = true;
+-                }
+-            }
+-            HandResultRpc(hand, id, accepted ? "" : "无法拾取，物品已被拿走、超距或手已占用");
+-        }
+-
+-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+-        private void ThrowItemRpc(int index, HandSide hand, uint id, Vector3 position, Quaternion rotation, Vector3 velocity)
+-        {
+-            var host = ServerFacilities();
+-            bool carried = OwnsSlot(host, index, hand);
+-            bool accepted = carried && !Map.MapRules.Current.Space && velocity.sqrMagnitude <= 400f &&
+-                (position - movement.ViewOrigin).sqrMagnitude <= 9f &&
+-                Mathf.Abs(Quaternion.Dot(rotation, rotation) - 1f) < .001f;
+-            if (accepted)
+-            {
+-                var item = host.items[index];
+-                if (!IsOwnedByServer) item.ApplySharedThrow(position, rotation, velocity, true);
+-                host.TrackFallingItem(item);
+-            }
+-            else if (carried && IsOwnedByServer) host.items[index].ApplySharedPickup(movement, hand);
+-            HandResultRpc(hand, id, accepted ? "" : "投掷被拒绝，已恢复同步状态");
+-        }
+-
+-        // Only legacy kicks have a client simulator. Throws use TrackFallingItem.
++        [Rpc(SendTo.Server)]
++        private void PickupItemRpc(int index, byte hand, bool perSlot, RpcParams rpc = default)
++        {
++            var host = ServerFacilities();
++            if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.items.Length ||
++                index >= host.SharedItems.Count) return;
++            var roll = host.items[index];
++            if (Map.MapRules.Current.Space && ((roll is not SpaceRepairItem && roll is not SpaceAED) || GetComponent<NeedsSync>().SpaceHealth <= 0)) return;
++            var side = hand == (byte)HandSide.Left ? HandSide.Left : HandSide.Right;
++            if (perSlot ? !roll.PickupForSlot(movement, side) : !roll.Pickup(movement, side)) return;
++            host.SharedItems[index] = Facilities.Snapshot(roll, 1, OwnerClientId);
++        }
++
++        [Rpc(SendTo.Server)]
++        private void ThrowItemRpc(int index, Vector3 position, Quaternion rotation, Vector3 velocity, RpcParams rpc = default)
++        {
++            var host = ServerFacilities();
++            if (rpc.Receive.SenderClientId != OwnerClientId || host == null || index < 0 || index >= host.items.Length ||
++                index >= host.SharedItems.Count) return;
++            var state = host.SharedItems[index];
++            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId) return;
++            var roll = host.items[index];
++            if (Map.MapRules.Current.Space) return;
++            if (!float.IsFinite(velocity.x) || !float.IsFinite(velocity.y) || !float.IsFinite(velocity.z) ||
++                velocity.sqrMagnitude > 400f || (position - movement.ViewOrigin).sqrMagnitude > 16f) return;
++            if (!IsOwnedByServer) roll.FollowShared(position, rotation, velocity);
++            var flying = Moving(ItemSnapshot.Flying, OwnerClientId + 1, position, rotation, velocity);
++            flying.Uses = state.Uses;
++            host.SharedItems[index] = flying;
++        }
++
++        // The simulating player reports the flight; the host relays it to everyone else.
+         [Rpc(SendTo.Server)]
+         private void ItemMotionRpc(int index, Vector3 position, Quaternion rotation, Vector3 velocity, bool landed, RpcParams rpc = default)
+         {
+@@ -444,11 +384,9 @@
+             if (!IsSpawned) return;
+             if (IsServer && repairing && Time.time - lastRepair > .4f) CancelSpaceRepair();
+             ReportFlights();
+-            if (IsOwner) { CheckTimeout(HandSide.Left); CheckTimeout(HandSide.Right); }
+         }
+         public override void OnNetworkDespawn()
+         {
+-            pending.Clear();
+             if (IsServer) CancelSpaceRepair();
+             // Detach carried objects before NGO destroys this avatar, including on receiving peers.
+             var shared = Facilities.Current;
+--- a/Assets/Modules/Facility/Toolbox.cs
++++ b/Assets/Modules/Facility/Toolbox.cs
+@@ -27,18 +27,17 @@
+             if (Wrench != null && !Wrench.IsPickedUp) Wrench.Store(transform.position);
+             if (Plunger != null && !Plunger.IsPickedUp) Plunger.Store(transform.position);
+         }
+-        public bool CanInteract(Movement player) => player != null && CanInteract(player, player.ActiveHand);
+-        private bool CanInteract(Movement player, HandSide hand)
++        public bool CanInteract(Movement player)
+         {
+             if (player == null || Vector3.Distance(player.transform.position, transform.position) > NeedsRules.InteractionDistance) return false;
+-            var carried = Item.FindInSlot(player, hand);
++            var carried = Item.FindCarriedBy(player);
+             if (Wrench == null && Plunger == null) return Mop != null && (carried == Mop || (carried == null && Mop.Stored));
+             if (carried == null && FindObjectsByType<Item>(FindObjectsSortMode.None).Any(item => !item.Stored && item.CanPickup(player) &&
+                 Vector3.Distance(item.transform.position, player.transform.position) < .4f)) return false;
+-            return (carried != null && (carried == Mop || carried == Wrench || carried == Plunger)) || (carried == null && ((Mop != null && Mop.Stored) || (Wrench != null && Wrench.Stored) || (Plunger != null && Plunger.Stored)));
++            return carried == Mop || carried == Wrench || carried == Plunger || (carried == null && ((Mop != null && Mop.Stored) || (Wrench != null && Wrench.Stored) || (Plunger != null && Plunger.Stored)));
+         }
+         public override float Distance => NeedsRules.InteractionDistance;
+-        public override bool CanInteract(InteractionContext context) => CanInteract(context.Player, context.Hand);
++        public override bool CanInteract(InteractionContext context) => CanInteract(context.Player);
+         public bool IsTargetedBy(Movement player)
+         {
+             if (player == null) return false;
+@@ -51,23 +50,21 @@
+         }
+         public override string Prompt(InteractionContext context)
+         {
+-            var carried = Item.FindInSlot(context.Player, context.Hand);
++            var carried = Item.FindCarriedBy(context.Player);
+             if (carried != null) return carried == Mop ? "E  放回拖把" : "E  放回工具";
+             Item next = Mop != null && Mop.Stored ? Mop : Wrench != null && Wrench.Stored ? Wrench : Plunger != null && Plunger.Stored ? Plunger : null;
+             return next is Mop ? "E  拿取拖把" : next is Wrench ? "E  拿取扳手" : next is Plunger ? "E  拿取疏通器" : "工具箱为空";
+         }
+-        public override bool Perform(InteractionContext context) => context.Online ? context.Requests != null && context.Requests.RequestToolbox(this, context.Hand) : Interact(context.Player, context.Hand);
++        public override bool Perform(InteractionContext context) => context.Online ? context.Requests != null && context.Requests.RequestToolbox(this) : Interact(context.Player);
+ 
+-        public bool Interact(Movement player) => player != null && Interact(player, player.ActiveHand);
+-
+-        public bool Interact(Movement player, HandSide hand)
++        public bool Interact(Movement player)
+         {
+-            if (!CanInteract(player, hand)) return false;
+-            var carried = Item.FindInSlot(player, hand);
++            if (!CanInteract(player)) return false;
++            var carried = Item.FindCarriedBy(player);
+             if (carried != null) { carried.Store(transform.position); return true; }
+             Item next = Mop != null && Mop.Stored ? Mop : Wrench != null && Wrench.Stored ? Wrench : Plunger != null && Plunger.Stored ? Plunger : null;
+             if (next == null) return false;
+-            next.Take(player, hand);
++            next.Take(player);
+             return true;
+         }
+     }
+--- a/Assets/Modules/Input/ActiveHandController.cs
++++ b/Assets/Modules/Input/ActiveHandController.cs
+@@ -8,16 +8,6 @@
+ {
+     public sealed partial class PlayerInput
+     {
+-        internal static Vector3 AimDirection(Quaternion view, float pitch, float yaw) =>
+-            view * Quaternion.Euler(-pitch, yaw, 0f) * Vector3.forward;
+-
+-        internal static bool ReachedThrowThreshold(float elapsed, float threshold) => elapsed >= threshold;
+-
+-        public static Vector3 TrajectoryPoint(Vector3 origin, Vector3 velocity, float seconds) =>
+-            origin + velocity * seconds + .5f * Physics.gravity * seconds * seconds;
+-
+-        internal void HandRejected(string reason) => activeHandController?.Feedback(reason);
+-
+         /// <summary>
+         /// One shared E state machine for both hands. The hands are only slots; all item actions act on the
+         /// active slot. Existing mouse-hand facility controls stay untouched and take E priority when their
+@@ -26,31 +16,7 @@
+         private sealed class ActiveHandController
+         {
+             private readonly PlayerInput owner;
+-            private bool eHeld, facilityPress;
+-            internal bool ReplayFacility { get; private set; }
+-            private Item highlighted;
+-            private readonly Dictionary<Renderer, MaterialPropertyBlock> savedColors = new();
+-
+-            private void HighlightItem(Item item)
+-            {
+-                if (highlighted == item && (item != null || savedColors.Count == 0)) return;
+-                foreach (var pair in savedColors)
+-                    if (pair.Key != null) pair.Key.SetPropertyBlock(pair.Value.isEmpty ? null : pair.Value);
+-                savedColors.Clear();
+-                highlighted = item;
+-                if (item == null) return;
+-                foreach (var renderer in item.GetComponentsInChildren<MeshRenderer>())
+-                {
+-                    var previous = new MaterialPropertyBlock();
+-                    renderer.GetPropertyBlock(previous);
+-                    savedColors.Add(renderer, previous);
+-                    var tint = new MaterialPropertyBlock();
+-                    renderer.GetPropertyBlock(tint);
+-                    tint.SetColor("_BaseColor", Color.yellow);
+-                    tint.SetColor("_Color", Color.yellow);
+-                    renderer.SetPropertyBlock(tint);
+-                }
+-            }
++            private bool eHeld;
+             private float ePressedAt;
+             private Item aimItem;
+             private float aimPitch, aimYaw;
+@@ -64,6 +30,7 @@
+             private LineRenderer trajectory;
+             private GameObject trajectoryRoot;
+             private Material trajectoryMaterial;
++            private Vector3 throwVelocity;
+ 
+             internal bool AimingThrow { get; private set; }
+             internal HandSide ThrowHand { get; private set; } = HandSide.Right;
+@@ -74,6 +41,7 @@
+             internal bool OwnsThrow { get; private set; }
+             internal bool GestureHeld => eHeld || AimingThrow;
+             internal Vector3 ThrowLandingPoint { get; private set; }
++            internal Vector3 ThrowVelocity => throwVelocity;
+ 
+             internal ActiveHandController(PlayerInput owner) => this.owner = owner;
+ 
+@@ -91,7 +59,6 @@
+ 
+             internal void Tick(Intent intent, Vector2 delta)
+             {
+-                ReplayFacility = false;
+                 OwnsInteract = false;
+                 OwnsThrow = false;
+                 if (!AimingThrow && owner.movement.Controlled && !owner.movement.IsTraversing && !owner.IsToileting)
+@@ -113,8 +80,7 @@
+                 {
+                     bool hasTarget = TargetType != CrosshairTargetType.None;
+                     bool held = ActiveItem != null;
+-                    facilityPress = FacilityPriority();
+-                    if (held || (hasTarget && !facilityPress))
++                    if (CanUseHands() && !FacilityPriority() && (hasTarget || held))
+                     {
+                         eHeld = true;
+                         ePressedAt = Time.unscaledTime;
+@@ -126,7 +92,7 @@
+                 OwnsInteract = true;
+                 float heldFor = Time.unscaledTime - ePressedAt;
+                 var activeItem = ActiveItem;
+-                if (activeItem != null && ReachedThrowThreshold(heldFor, owner.ThrowAimHoldSeconds))
++                if (activeItem != null && heldFor >= owner.ThrowAimHoldSeconds)
+                 {
+                     BeginThrowAim(activeItem);
+                     AimTick(intent, delta);
+@@ -134,11 +100,7 @@
+                 }
+                 if (intent.InteractionReleased || !intent.HoldInteraction)
+                 {
+-                    if (!ReachedThrowThreshold(heldFor, owner.ThrowAimHoldSeconds))
+-                    {
+-                        if (facilityPress && FacilityPriority()) ReplayFacility = true;
+-                        else ShortInteract();
+-                    }
++                    if (heldFor < owner.ThrowAimHoldSeconds) ShortInteract();
+                     eHeld = false;
+                 }
+             }
+@@ -148,7 +110,6 @@
+             private bool CanUseHands()
+             {
+                 var movement = owner.movement;
+-                if (Map.Match.Frozen || owner.needs != null && owner.needs.Vomiting) return false;
+                 if (movement == null || !movement.Controlled || movement.IsTraversing || movement.Seat != null || movement.GaitFalling) return false;
+                 if (owner.IsToileting || owner.posture.State != PostureState.Standing) return false;
+                 if (owner.SpacePractice != null || Map.MapRules.Current.Space) return false;
+@@ -174,13 +135,36 @@
+                 if (!CanUseHands())
+                 {
+                     preview?.Hide();
+-                    HighlightItem(null);
+                     Hint = "";
+                     return;
+                 }
+                 var ray = owner.movement.ViewRay;
+-                HandPlacement.Trace(owner.movement, ray, owner.HandReach, out pickable, out surfaceHit);
+-                HighlightItem(AimingThrow ? null : pickable);
++                var rayHits = Physics.RaycastAll(ray, owner.HandReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
++                System.Array.Sort(rayHits, (a, b) => a.distance.CompareTo(b.distance));
++                float pickableDistance = 0;
++                foreach (var hit in rayHits)
++                {
++                    if (hit.collider == null || hit.transform.IsChildOf(owner.transform)) continue;
++                    var item = hit.collider.GetComponentInParent<Item>();
++                    if (item != null)
++                    {
++                        if (item.PickedUpBy != null) continue;
++                        if (pickable == null)
++                        {
++                            if (!item.CanPickupForHand(owner.movement)) break;
++                            pickable = item;
++                            pickableDistance = hit.distance;
++                            continue;
++                        }
++                        if (item != pickable) continue;
++                        continue;
++                    }
++                    if (hit.collider.isTrigger) continue;
++                    if (hit.collider.GetComponentInParent<InteractableComponent>() != null) break;
++                    if (pickable == null) surfaceHit = hit;
++                    else if (hit.distance - pickableDistance <= .06f) surfaceHit = hit;
++                    break;
++                }
+                 bool both = pickable != null && surfaceHit.HasValue;
+                 TargetType = both ? CrosshairTargetType.Both :
+                     pickable != null ? CrosshairTargetType.Pickable :
+@@ -201,12 +185,6 @@
+                     return;
+                 }
+                 bool places = TargetType is CrosshairTargetType.PlaceableSurface or CrosshairTargetType.Both or CrosshairTargetType.None;
+-                if (active != null && FacilityPriority())
+-                {
+-                    preview?.Hide();
+-                    Hint = "短按 E 操作设施 · 长按 E 投掷";
+-                    return;
+-                }
+                 if (active != null && places)
+                 {
+                     previewValid = HandPlacement.TryCompute(active, owner.movement, ray, surfaceHit,
+@@ -254,7 +232,7 @@
+                 }
+                 if (TargetType == CrosshairTargetType.Pickable)
+                 {
+-                    if (active == null) { if (!PickupInto(left)) Feedback("无法拾取，请检查距离和手部状态"); }
++                    if (active == null) PickupInto(left);
+                     else if (owner.ItemInHand(!left) == null)
+                     {
+                         var other = !left;
+@@ -283,17 +261,10 @@
+                 var hand = left ? HandSide.Left : HandSide.Right;
+                 if (Item.FindInSlot(owner.movement, hand) != null) return false;
+                 bool ok = owner.Online
+-                    ? owner.facilities.GetComponent<ItemSync>().RequestPickup(pickable, hand)
+-                    : pickable.Pickup(owner.movement, hand);
+-                if (ok) { feedback = ""; feedbackUntil = 0; PlayHandReach(); }
++                    ? owner.facilities.GetComponent<ItemSync>().RequestPickupToSlot(pickable, hand)
++                    : pickable.PickupForSlot(owner.movement, hand);
++                if (ok) { feedback = ""; feedbackUntil = 0; owner.PlayFacilityReach(); }
+                 return ok;
+-            }
+-
+-            private void PlayHandReach()
+-            {
+-                owner.GetComponent<PlayerAppearance>()?.PlayHandReach(owner.ActiveHand);
+-                var avatar = owner.GetComponent<Network.Avatar>();
+-                if (avatar != null && avatar.IsSpawned && avatar.IsOwner) avatar.PlayHandReachRpc(owner.ActiveHand);
+             }
+ 
+             private void PlaceActive(Item item)
+@@ -306,7 +277,7 @@
+                 }
+                 bool ok;
+                 if (owner.Online)
+-                    ok = owner.facilities.GetComponent<ItemSync>().RequestPlaceItemAt(item, ray.direction, position, rotation);
++                    ok = owner.facilities.GetComponent<ItemSync>().RequestPlaceItemAt(item, position, rotation);
+                 else
+                 {
+                     item.ApplySharedRest(position, rotation);
+@@ -317,7 +288,7 @@
+                 if (!ok) { Feedback("服务器拒绝了这次放置，请重试"); return; }
+                 feedback = "";
+                 feedbackUntil = 0;
+-                PlayHandReach();
++                owner.PlayFacilityReach();
+             }
+ 
+             private void BeginThrowAim(Item item)
+@@ -348,21 +319,21 @@
+                 if (intent.InteractionReleased || !intent.HoldInteraction || confirm) ThrowAimed();
+             }
+ 
+-            private readonly List<Vector3> points = new(65);
+-
+             private void UpdateTrajectory(Item item)
+             {
+                 EnsureTrajectory();
+                 if (trajectory == null) return;
+                 ComputeThrow(item, out var origin, out var velocity);
+-                points.Clear();
++                throwVelocity = velocity;
++                var points = new List<Vector3>(64);
+                 var position = origin;
+-                const float dt = .03f;
++                var step = velocity * .03f;
+                 points.Add(position);
+                 ThrowLandingPoint = position;
+                 for (int i = 0; i < 64; i++)
+                 {
+-                    var next = TrajectoryPoint(origin, velocity, (i + 1) * dt);
++                    var next = position + step;
++                    step += Physics.gravity * .03f;
+                     if (Physics.Linecast(position, next, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) &&
+                         !hit.transform.IsChildOf(owner.transform))
+                     {
+@@ -383,7 +354,7 @@
+             {
+                 origin = owner.movement.ViewOrigin + owner.movement.ViewRotation * new Vector3(ThrowHand == HandSide.Left ? -.25f : .25f, -.16f, .55f);
+                 if (owner.TryGetActiveHandPoint(out var handPoint)) origin = handPoint;
+-                var direction = AimDirection(owner.movement.ViewRotation, aimPitch, aimYaw);
++                var direction = Quaternion.Euler(-aimPitch, aimYaw, 0f) * owner.movement.ViewRotation * Vector3.forward;
+                 velocity = direction * Mathf.Max(.1f, item.ThrowSpeed) + Vector3.up * item.ThrowUpwardSpeed;
+             }
+ 
+@@ -400,7 +371,7 @@
+                     ? owner.facilities.GetComponent<ItemSync>().RequestThrowWithVelocity(item, origin, velocity)
+                     : item.ThrowWithVelocity(owner.movement, origin, velocity);
+                 EndAim();
+-                if (ok) { feedback = ""; feedbackUntil = 0; PlayHandReach(); }
++                if (ok) { feedback = ""; feedbackUntil = 0; owner.PlayFacilityReach(); }
+                 else Feedback("无法投出该物品");
+             }
+ 
+@@ -421,16 +392,11 @@
+                 if (avatar != null && avatar.IsSpawned && avatar.IsOwner) avatar.PublishThrowAim(aiming, hand);
+             }
+ 
+-            internal void CancelThrowAim()
++            internal void CancelThrowAim() => EndAim();
++
++            internal void Cancel()
+             {
+                 EndAim();
+-                Feedback("已取消投掷，物品仍在手中");
+-            }
+-
+-            internal void Cancel()
+-            {
+-                EndAim();
+-                HighlightItem(null);
+                 eHeld = false;
+                 preview?.Hide();
+                 if (trajectory != null) trajectory.enabled = false;
+@@ -439,7 +405,6 @@
+                 Highlight = false;
+                 feedback = "";
+                 feedbackUntil = 0;
+-                ReplayFacility = false;
+                 OwnsInteract = false;
+                 OwnsThrow = false;
+             }
+@@ -479,10 +444,8 @@
+                 trajectoryMaterial = null;
+             }
+ 
+-            internal void Feedback(string value)
+-            {
+-                if (Map.MapRules.Current.InteractionAudio)
+-                    UnityEngine.Object.FindFirstObjectByType<Audio.InteractionAudio>()?.PlayFeedback(owner.transform.position);
++            private void Feedback(string value)
++            {
+                 feedback = value ?? "";
+                 feedbackUntil = Time.unscaledTime + 1.5f;
+             }
+@@ -495,7 +458,6 @@
+                 private readonly PlayerInput owner;
+                 private GameObject root;
+                 private Item source;
+-                private LineRenderer guide;
+ 
+                 internal PlacementPreview(PlayerInput owner) => this.owner = owner;
+ 
+@@ -505,13 +467,6 @@
+                     {
+                         root = new GameObject("Hand placement preview");
+                         root.transform.SetParent(owner.transform, false);
+-                        guide = root.AddComponent<LineRenderer>();
+-                        guide.widthMultiplier = .006f;
+-                        guide.positionCount = 2;
+-                        guide.useWorldSpace = true;
+-                        owner.activeHandController.EnsureTrajectory();
+-                        guide.sharedMaterial = owner.activeHandController.trajectoryMaterial;
+-                        guide.startColor = guide.endColor = Color.green;
+                     }
+                     if (source != item)
+                     {
+@@ -521,9 +476,6 @@
+                         Build(item);
+                     }
+                     root.SetActive(true);
+-                    guide.enabled = owner.TryGetActiveHandPoint(out var start);
+-                    guide.SetPosition(0, start);
+-                    guide.SetPosition(1, position);
+                     root.transform.SetPositionAndRotation(position, rotation);
+                     root.transform.localScale = item.transform.lossyScale;
+                 }
+--- a/Assets/Modules/Input/PlayerInput.cs
++++ b/Assets/Modules/Input/PlayerInput.cs
+@@ -30,7 +30,7 @@
+         private SpaceRepairItem spaceThrowItem;
+         private readonly GaitControls controls = new();
+         private Gait gait;
+-        private readonly float[] pickupPendingUntil = new float[2];
++        private float pickupPendingUntil;
+         [Header("Active hand interaction")]
+         [Min(.05f)] public float ThrowAimHoldSeconds = .35f;
+         [Min(1f)] public float HandReach = 2.5f;
+@@ -205,7 +205,7 @@
+                 if (CaptureMouse && !wasCaptured) delta = Vector2.zero;
+                 if (Map.MapRules.Current.Gait)
+                 {
+-                    if (!bodyController.Tick(intent, AimingThrow ? Vector2.zero : delta)) return;
++                    if (!bodyController.Tick(intent, delta)) return;
+                     activeHandController.Tick(intent, delta);
+                     var facilityIntent = FacilityIntent(intent);
+                     if (MapRules.Current.Prison && !IsToileting)
+@@ -230,7 +230,7 @@
+                 // compat: Classic bindings for older configurations. All shipped maps use Gait.
+                 keys = intent.Move;
+                 RefreshFocus();
+-                if (!IsToileting) { if (!AimingThrow) movement.Look(delta); }
++                if (!IsToileting) movement.Look(delta);
+                 else
+                 {
+                     // Toileting: the mouse always moves the first-person view (squatting or seated bodies ignore
+@@ -284,7 +284,6 @@
+             if (activeHandController != null)
+             {
+                 if (activeHandController.OwnsInteract) { intent.Interact = false; intent.HoldInteraction = false; }
+-                if (activeHandController.ReplayFacility) intent.Interact = true;
+                 if (activeHandController.OwnsThrow) intent.Throw = false;
+             }
+             return intent;
+@@ -517,8 +516,8 @@
+             cleaning = null; cleanElapsed = 0; Phase = Stage.None;
+         }
+ 
+-        private InteractionContext Context(HandSide? hand = null) =>
+-            new InteractionContext(movement, Online ? facilities.OwnerClientId : 0, Online, facilities, Phase != Stage.None || posture.IsResting, hand ?? ActiveHand);
++        private InteractionContext Context(HandSide hand = HandSide.Right) =>
++            new InteractionContext(movement, Online ? facilities.OwnerClientId : 0, Online, facilities, Phase != Stage.None || posture.IsResting, hand);
+ 
+         /// <summary>E performs the facility selected by the crosshair (first person) or by proximity (seated, squatting, crawling, aiming).</summary>
+         public bool TryInteract()
+--- a/Assets/Modules/Interaction/Interaction.cs
++++ b/Assets/Modules/Interaction/Interaction.cs
+@@ -30,7 +30,7 @@
+         bool RequestPickup(Item item);
+         bool RequestPickup(Item item, HandSide hand);
+         bool RequestDoor(StallDoor door);
+-        bool RequestToolbox(Toolbox toolbox, HandSide hand);
++        bool RequestToolbox(Toolbox toolbox);
+         bool RequestTraversal(ITraversalFacility access);
+         bool RequestInteract(IInteractable interactable);
+     }
+--- a/Assets/Modules/Sync/Avatar.cs
++++ b/Assets/Modules/Sync/Avatar.cs
+@@ -68,9 +68,6 @@
+         [Rpc(SendTo.NotOwner, InvokePermission = RpcInvokePermission.Owner)]
+         public void PlayReachRpc() => appearance.PlayReach();
+ 
+-        [Rpc(SendTo.NotOwner, InvokePermission = RpcInvokePermission.Owner)]
+-        public void PlayHandReachRpc(HandSide side) => appearance.PlayHandReach(side);
+-
+         private void LateUpdate()
+         {
+             if (IsSpawned && IsOwner && SharedAirborne.Value != movement.Airborne)
+--- a/Assets/Modules/Sync/Facilities.cs
++++ b/Assets/Modules/Sync/Facilities.cs
+@@ -193,7 +193,7 @@
+         }
+ 
+         // A station can take or hand back an item, for example the curtain tie or a dispenser.
+-        internal void PublishItemTransfers()
++        private void PublishItemTransfers()
+         {
+             if (items == null) return;
+             for (int i = 0; i < items.Length; i++)
+--- a/Assets/Tests/PlayMode/ActiveHandTests.cs
++++ b/Assets/Tests/PlayMode/ActiveHandTests.cs
+@@ -86,19 +86,6 @@
+             while (!condition() && Time.realtimeSinceStartup < until) yield return null;
+         }
+ 
+-        [Test]
+-        public void ThrowUsesElapsedSeconds()
+-        {
+-            Assert.That(PlayerInput.ReachedThrowThreshold(.349f, .35f), Is.False);
+-            Assert.That(PlayerInput.ReachedThrowThreshold(.35f, .35f), Is.True);
+-            var view = Quaternion.Euler(0, 90, 0);
+-            Assert.That(PlayerInput.AimDirection(view, 20, 0).y, Is.GreaterThan(.3f));
+-            Assert.That(PlayerInput.AimDirection(view, 0, 20).z, Is.LessThan(-.3f));
+-            var velocity = new Vector3(2, 3, 4);
+-            var point = PlayerInput.TrajectoryPoint(Vector3.zero, velocity, .5f);
+-            Assert.That(Vector3.Distance(point, velocity * .5f + Physics.gravity * .125f), Is.LessThan(.0001f));
+-        }
+-
+         [UnityTest]
+         public IEnumerator SlotsAreIndependentAndTabAndWheelSwitchTheActiveHand()
+         {
+@@ -159,14 +146,10 @@
+             Place(new Vector3(0f, 1.84f, 12f), new Vector3(0f, 2.4f, 16f));
+             float sensitivity = player.Sensitivity;
+             player.Sensitivity = 0f;
+-            // Scene enumeration order can pick overlapping furniture instead of three small props.
+-            var items = Enumerable.Range(0, 3).Select(i =>
+-            {
+-                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+-                go.name = $"Slot test {i}";
+-                go.transform.localScale = Vector3.one * .14f;
+-                return go.AddComponent<PlaceableItem>();
+-            }).ToArray();
++            var items = Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None)
++                .Where(item => item.GetComponent<PalaceShelf>() == null && item.RemainingUses != 0)
++                .Take(3).ToArray();
++            Assert.That(items.Length, Is.EqualTo(3), "Three simple Palace items are needed for the slot scenarios.");
+             var forward = player.transform.forward;
+             var right = player.transform.right;
+             var origin = player.transform.position + Vector3.up * 1.45f + forward * 1f;
+@@ -209,16 +192,7 @@
+                 Assert.That(input.CrosshairTarget, Is.EqualTo(CrosshairTargetType.Pickable),
+                     $"view={player.ViewRay} item={items[0].transform.position} hint={input.HandHint} item={items[0].PickedUpBy}/{items[0].Stored}");
+                 yield return TapE();
+-                Assert.That(items[0].PickedUpBy, Is.SameAs(player), $"target={input.CrosshairTarget}, held={input.HeldItem}, hint={input.HandHint}");
+-                var left = new InteractionContext(player, 0, false, null, false, HandSide.Left);
+-                Assert.That(items[0].Perform(left), Is.False);
+-                Assert.That(items[1].Pickup(player, HandSide.Right), Is.False);
+-                Assert.That(items[1].CanInteract(left), Is.True);
+-                var near = items[1].transform.position;
+-                items[1].transform.position += Vector3.forward * 20;
+-                Assert.That(items[1].Perform(left), Is.False);
+-                items[1].transform.position = near;
+-                Physics.SyncTransforms();
++                Assert.That(items[0].PickedUpBy, Is.SameAs(player));
+                 Assert.That(input.ItemInHand(false), Is.SameAs(items[0]), "The empty right active slot receives the item.");
+                 Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Right));
+ 
+@@ -240,8 +214,6 @@
+                 yield return WaitUntil(() => input.AimingThrow, 2f);
+                 Assert.That(input.AimingThrow, Is.True);
+                 Assert.That(input.ThrowHand, Is.EqualTo(HandSide.Left));
+-                Assert.That(input.ToggleActiveHand(), Is.False);
+-                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Left));
+                 Keys(Key.E, Key.Escape);
+                 yield return WaitUntil(() => !input.AimingThrow);
+                 Keys();
+@@ -267,76 +239,6 @@
+                 InputSystem.RemoveDevice(mouse);
+                 RestoreInput();
+                 player.Sensitivity = sensitivity;
+-                foreach (var item in items) if (item != null) Object.Destroy(item.gameObject);
+-            }
+-        }
+-
+-        [UnityTest]
+-        public IEnumerator BothNeverPicksAndShortPressReleasesOnlyTheActiveSlot()
+-        {
+-            Place(new Vector3(0, 1.84f, 12), new Vector3(0, 3.49f, 16));
+-            player.Sensitivity = 0;
+-            var keyboard = InputSystem.AddDevice<Keyboard>();
+-            var mouse = InputSystem.AddDevice<Mouse>();
+-            InputState.Change(mouse, new MouseState());
+-            mouse.MakeCurrent();
+-            ManualInput();
+-            input.ThrowAimHoldSeconds = 10;
+-            var target = GameObject.CreatePrimitive(PrimitiveType.Cube);
+-            var platform = GameObject.CreatePrimitive(PrimitiveType.Cube);
+-            var held = GameObject.CreatePrimitive(PrimitiveType.Cube);
+-            IEnumerator Tap()
+-            {
+-                InputSystem.Update();
+-                InputState.Change(keyboard, new KeyboardState(Key.E));
+-                keyboard.MakeCurrent();
+-                yield return WaitUntil(() => input.HandGestureHeld);
+-                Assert.That(input.HandGestureHeld, Is.True);
+-                InputSystem.Update();
+-                InputState.Change(keyboard, new KeyboardState());
+-                yield return WaitUntil(() => !input.HandGestureHeld);
+-                yield return null;
+-            }
+-            try
+-            {
+-                var ray = player.ViewRay;
+-                target.transform.position = ray.GetPoint(1);
+-                target.transform.localScale = Vector3.one * .3f;
+-                platform.transform.position = ray.GetPoint(1.21f);
+-                platform.transform.localScale = new Vector3(.9f, .9f, .1f);
+-                var pick = target.AddComponent<PlaceableItem>();
+-                pick.PickupHeightOffset = 1.65f;
+-                held.transform.localScale = Vector3.one * .12f;
+-                var item = held.AddComponent<PlaceableItem>();
+-                item.ApplySharedPickup(player, HandSide.Left);
+-                Physics.SyncTransforms();
+-                yield return null;
+-                Assert.That(input.CrosshairTarget, Is.EqualTo(CrosshairTargetType.Both));
+-                yield return Tap();
+-                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Right));
+-                Assert.That(pick.IsPickedUp, Is.False);
+-                Assert.That(input.HandHint, Does.Contain("调整准星"));
+-                input.SetActiveHand(HandSide.Left);
+-                yield return Tap();
+-                Assert.That(pick.IsPickedUp, Is.False);
+-                Assert.That(item.IsPickedUp, Is.True);
+-                Assert.That(input.HandHint, Does.Contain("阻挡"));
+-                target.SetActive(false);
+-                Physics.SyncTransforms();
+-                yield return Tap();
+-                Assert.That(item.IsPickedUp, Is.False);
+-                Assert.That(input.HandState(true), Is.EqualTo(HandSlotState.Empty));
+-                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Left));
+-                Assert.That(item.GetComponent<Collider>().enabled, Is.True);
+-            }
+-            finally
+-            {
+-                Object.Destroy(target);
+-                Object.Destroy(platform);
+-                Object.Destroy(held);
+-                InputSystem.RemoveDevice(keyboard);
+-                InputSystem.RemoveDevice(mouse);
+-                RestoreInput();
+             }
+         }
+ 
+--- a/Assets/Tests/PlayMode/DressingRoomTests.cs
++++ b/Assets/Tests/PlayMode/DressingRoomTests.cs
+@@ -1468,15 +1468,10 @@
+                 Assert.That(flower.PickedUpBy,Is.SameAs(movement));Assert.That(flower.GetComponent<HeldItemVisual>().Visual,Is.Not.Null);
+                 yield return Teleport(movement,new Vector3(0,1.84f,12));
+                 movement.LookAt(new Vector3(0,2.4f,16));
+-                var handSync = sync.GetComponent<ItemSync>();
+-                Assert.That(handSync.RequestPickup(flower), Is.False, "Already carried");
+-                Assert.That(handSync.RequestDrop(flower, movement.ViewOrigin + Vector3.forward * 5f, Vector3.zero), Is.True);
+-                yield return null;
+-                Assert.That(flower.PickedUpBy, Is.SameAs(movement), "Server rejection restores prediction");
+                 Assert.That(sync.GetComponent<ItemSync>().RequestDrop(flower,movement.transform.position+Vector3.up+Vector3.forward*.6f,Vector3.forward*2+Vector3.up),Is.True);
+                 yield return null;yield return null;
+                 Assert.That(flower.IsPickedUp,Is.False);
+-                Assert.That(Enumerable.Range(0,Facilities.Current.SharedItems.Count).Any(i=>Facilities.Current.SharedItems[i].Mode==ItemSnapshot.Flying && Facilities.Current.SharedItems[i].Simulator==0),Is.True,"Hand-release flight is published by the authority.");
++                Assert.That(Enumerable.Range(0,Facilities.Current.SharedItems.Count).Any(i=>Facilities.Current.SharedItems[i].Mode==ItemSnapshot.Flying && Facilities.Current.SharedItems[i].Simulator==avatar.OwnerClientId+1),Is.True,"Hand-release flight is published by the authority.");
+                 var bucket=Object.FindFirstObjectByType<Bucket>();
+                 point=bucket.transform.position+Vector3.forward*.6f;point.y=1.84f;
+                 yield return Teleport(movement,point);
+--- a/Assets/Tests/PlayMode/PalaceInteractionFeedbackTests.cs
++++ b/Assets/Tests/PlayMode/PalaceInteractionFeedbackTests.cs
+@@ -77,20 +77,7 @@
+             Assert.That(audio.Count(InteractionAudio.Cue.Cabinet),Is.EqualTo(count+1));
+             var item=Object.FindFirstObjectByType<Wrench>();count=audio.Count(InteractionAudio.Cue.Pickup);item.Take(p);audio.Poll();item.ApplySharedPickup(p);audio.Poll();Assert.That(audio.Count(InteractionAudio.Cue.Pickup),Is.EqualTo(count+1));
+             var toilet=Object.FindFirstObjectByType<Toilet>();count=audio.Count(InteractionAudio.Cue.Flush);Assert.That(toilet.Flush(.6f),Is.True);audio.Poll();audio.Poll();Assert.That(audio.Count(InteractionAudio.Cue.Flush),Is.EqualTo(count+1));
+-            count = audio.Count(InteractionAudio.Cue.Release);
+-            item.ApplySharedRest(p.transform.position + Vector3.right, Quaternion.identity);
+-            audio.Poll(); audio.Poll();
+-            Assert.That(audio.Count(InteractionAudio.Cue.Release), Is.EqualTo(count + 1));
+-            item.Take(p);
+-            audio.Poll();
+-            count = audio.Count(InteractionAudio.Cue.Throw);
+-            Assert.That(item.Throw(p, Vector3.forward), Is.True);
+-            audio.Poll(); audio.Poll();
+-            Assert.That(audio.Count(InteractionAudio.Cue.Throw), Is.EqualTo(count + 1));
+-            count = audio.Count(InteractionAudio.Cue.Feedback);
+-            audio.PlayFeedback(p.transform.position);
+-            Assert.That(audio.Count(InteractionAudio.Cue.Feedback), Is.EqualTo(count + 1));
+-            foreach(InteractionAudio.Cue cue in System.Enum.GetValues(typeof(InteractionAudio.Cue)))
++            foreach(var cue in new[]{InteractionAudio.Cue.Cabinet,InteractionAudio.Cue.Flush,InteractionAudio.Cue.Pickup,InteractionAudio.Cue.Door})
+             {var clip=audio.Clip(cue);var data=new float[clip.samples];clip.GetData(data,0);Assert.That(data.Sum(v=>(double)v*v)/data.Length,Is.GreaterThan(.0001),cue+" contains audible PCM.");}
+         }
+     }
+--- a/Assets/Tests/PlayMode/PalaceTaskAssignmentTests.cs
++++ b/Assets/Tests/PlayMode/PalaceTaskAssignmentTests.cs
+@@ -374,7 +374,7 @@
+             Assert.That(components.All(component => component != null), Is.True, "Palace scene contains no missing scripts/components");
+             Assert.That(AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Palace/ObserverEye.mat"), Is.Null);
+             Assert.That(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Materials/Palace/ObserverEye.shader"), Is.Null);
+-            Assert.That(Enum.GetNames(typeof(InteractionAudio.Cue)), Is.EqualTo(new[] { "Cabinet", "Flush", "Pickup", "Door", "Release", "Throw", "Feedback" }));
++            Assert.That(Enum.GetNames(typeof(InteractionAudio.Cue)), Is.EqualTo(new[] { "Cabinet", "Flush", "Pickup", "Door" }));
+             var round = PalaceRound.Current;
+             Assert.That(round, Is.Not.Null);
+             round.Advance(100);
+--- a/Assets/Tests/PlayMode/PlaygroundTests.cs
++++ b/Assets/Tests/PlayMode/PlaygroundTests.cs
+@@ -133,9 +133,9 @@
+             deadline = Time.time + 2;
+             while (rolls[0].IsPickedUp && Time.time < deadline) yield return null;
+             Assert.That(rolls[0].IsPickedUp, Is.False);
+-            // Server physics takes over the predicted flight and publishes its final pose.
++            // The thrower's machine simulates the flight and reports it; the roll is handed back once it rests.
+             var thrown = Enumerable.Range(0, NatureCalls.Network.Facilities.Current.SharedItems.Count).First(i => NatureCalls.Network.Facilities.Current.SharedItems[i].Mode == NatureCalls.Network.ItemSnapshot.Flying);
+-            Assert.That(NatureCalls.Network.Facilities.Current.SharedItems[thrown].Simulator, Is.Zero, "Server physics owns the flight.");
++            Assert.That(NatureCalls.Network.Facilities.Current.SharedItems[thrown].Simulator, Is.EqualTo(avatar.OwnerClientId + 1), "The thrower simulates its own throw.");
+             Assert.That(rolls.Any(roll => !roll.IsPickedUp && !roll.GetComponent<Rigidbody>().isKinematic), Is.True, "The thrown roll is simulated here, not followed.");
+             deadline = Time.time + 6;
+             while (NatureCalls.Network.Facilities.Current.SharedItems[thrown].Mode == NatureCalls.Network.ItemSnapshot.Flying && Time.time < deadline) yield return null;
+--- a/docs/design/character-controls.md
++++ b/docs/design/character-controls.md
+@@ -2,12 +2,12 @@
+ 
+ > 2026-12-16 结合[跨地图排便玩法](../records/toileting-2026-12-16.md)和共用 WASD、双手操作修订。
+ 
+-## 2026-12-18 激活手与双手容量
++## 2026-12-17 激活手 E 状态机（实现，待验证）
+ 
+-- 每个玩家保留一个激活手，初始右手；左右手是物品槽位，E 操作只作用于激活手。鼠标左右键分别操作对应手，与 E 共用每手一件的容量。
+-- E 短按：Both 优先放置，Pickable 按激活手/空手规则拾取，PlaceableSurface 放置，None 时持物在准星前方放置。持物达到 0.35 秒进入投掷瞄准，松开 E 或按 R 投出，Esc/失焦取消并保留物品。
++- 每个玩家保留一个激活手，初始右手；左右手是物品槽位，E 操作只作用于激活手。鼠标左右键的既有设施伸手交互保留。
++- E 短按：Both 优先放置，Pickable 按激活手/空手规则拾取，PlaceableSurface 放置，None 时持物在准星前方放置。持物达到 0.35 秒进入投掷瞄准，松开 E/R 投出，Esc/失焦取消并保留物品。
+ - 滚轮或 Tab 切换激活手；原设施多选项的滚轮选择保持不变。HUD 显示左右槽位与 Empty/Holding，准星命中物品为黄色，持物时显示放置预览，不能操作时显示原因。
+-- 实现位于 `ActiveHandController`、`HandPlacement`、`HandHud`；同步字段与未验证项见 [记录](../records/hand-active-e.md)。
++- 编辑中实现位于 `ActiveHandController`、`HandPlacement`、`HandHud`；同步字段与未验证项见 [记录](../records/hand-active-e.md)。
+ 
+ 点击画面取得鼠标控制，低头拉远俯视。Palace、Map3 与 Prison 使用衣物和完整如厕，简易流程在便意达标后按 C 蹲下、再按 C 排便。对抗地图保留 E 交互、F 使用和 R 投掷。
+ 
+--- a/docs/DEVELOPMENT_STATUS.md
++++ b/docs/DEVELOPMENT_STATUS.md
+@@ -1,8 +1,8 @@
+ # 当前开发状态
+ 
+-## 2026-12-18 激活手与双手容量
+-
+-分支 `feat/hand-active-e`，HEAD 与 origin/dev 均为 `b0f0cc9`，origin/main 为 `e43122a`。用户确认每手一件，E 与鼠标共用容量。已更新 GLOSSARY、激活手和工具箱请求、投掷预测与服务器物理、放置复核、提示和反馈。定向 PlayMode 26 通过、1 Relay 忽略。最终全量 PlayMode 312 通过、3 忽略，EditMode 140/140 通过，均无失败。独立客户端联机与真人键鼠未验收。Semantic-Diff: changed，见[记录](records/hand-active-e.md)。
++## 2026-12-18 激活手 E 状态机（实现，部分验证）
++
++基于 `feat/hand-active-e` `b0f0cc9`，保留工作区 `Item.cs`/`PalaceTaskTool.cs` 未提交改动。按用户要求增加激活手、左右物品槽位、E 短按拾取/放置、0.35 秒长按投掷瞄准、滚轮/Tab 切换、准星 Pickable/PlaceableSurface/Both 判定、放置吸附预览、HUD 槽位与激活手高亮，并沿用 `ItemSnapshot`/`ItemSync`/`Avatar` 同步。鼠标左右手设施交互、既有 `TryInteract`/`TryPickup` 和太空独立控制保留。Validate 通过；最终 `ActiveHandTests` 3/3 通过；交互式 Editor 全量 PlayMode 为 308/313 通过、2 失败、3 忽略（1 项为本任务定向测试时序、修复后单独通过；另 1 项为无关的污渍计时容差，批处理全量通过）。Semantic Diff: proposed change（GLOSSARY Item 单件持物规则尚未更新）。多人同步未验证。详见 [记录](records/hand-active-e.md)。
+ 
+ ## 2026-12-17 角色色板与换装镜
+ 
+--- a/docs/records/hand-active-e.md
++++ b/docs/records/hand-active-e.md
+@@ -10,36 +10,21 @@
+ - 放置由 `HandPlacement` 统一计算：准星命中表面时按实际 Collider 尺寸与法线吸附，否则在准星前方固定距离放置；本地预览与服务器复核共用该计算。保留 `PlaceableItem.FloorOnly`/`StepStool` 只能平放地面的既有规则。
+ - 本地新增 `HandHud`（左右槽位、Empty/Holding、激活手边框、拾取/放置/不可操作原因）和激活手线圈高亮；投掷轨迹与放置预览是本地表现。
+ 
+-## 容量与兼容
++## 兼容约定
+ 
+-- 2026-12-18 用户确认左右手各一件。鼠标通过 InteractionContext.Hand 选择槽位，E 使用激活手，仅在拾取且另一手空闲时自动换手。两者共用 Item.Pickup 和 FindInSlot，移除并行的 PickupForSlot、RequestPickupToSlot 及 perSlot 参数。
+-- 对已有 E 设施，持物短按在松开时交还设施，长按进入投掷。太空保留失重专用操作。放置时只读禁用碰撞体的本地几何，对复合碰撞体采用包围盒近似。
+-- 黄色准星及目标着色、双槽 HUD、手至放置预览的指示线和瞄准轨迹均在本机绘制。按地图音效配置播放拾取、放置、投掷与取消或受阻反馈。
++- 原有左右鼠标手交互（设施、扶手、擦拭等）保留；鼠标拾取仍沿用全局单件容量，E 激活手槽位允许左右各一件。
++- E 命中既有非物品设施时继续由 `InteractionController` 处理；因此持物时瞄准设施会优先执行原设施交互，而不是进入投掷瞄准。
++- 太空地图的独立失重控制、E/R/F 和 `RequestSpaceRepair` 不改。
+ 
+ ## 同步
+ 
+ - `Avatar.SharedActiveHand`：激活手（0 左 / 1 右）。
+ - `Avatar.SharedThrowAim`：投掷瞄准与投掷手（0 无 / 1 左手 / 2 右手）。
+ - `ItemSnapshot.Hand`：携带物品所在手侧；`Facilities`/`ItemSync` 原有服务器快照与请求链路复用。
+-- `ItemSync.PlaceItemAtRpc` 从服务器眼位按上报方向重新追踪并重新计算位置与旋转。投掷从本地预测开始，服务器校验后由 `Facilities.TrackFallingItem` 接管物理、以原有 0.1 秒间隔发布快照，休眠时发布最终落点。踢动物体保留原有客户端模拟。客户端与服务器须使用同一版本。
+-- 每只手最多有一个待确认请求，同一物品不能重复提交。拒绝或超过 4 秒未收到回执时重新应用共享状态。回执按手和序号匹配，过期回执不覆盖新请求。
++- `ItemSync.PlaceItemAtRpc` 由服务器校验位置、旋转、物品归属后再提交；`RequestThrowWithVelocity` 由所有者本地预测飞行并由服务器校验速度/位置后发布。
+ - `crosshairTargetType`、`crosshairHighlight`、HUD、放置预览和投掷轨迹不联网。
+ 
+-## 2026-12-18 本轮验证
+-
+-Windows Unity 6000.3.26f1。下表各行独立统计，目录相对于 Artifacts，核对了 summary.json 与 results.xml。
+-
+-| 范围 | 通过 | 失败 | 忽略 | 目录 |
+-|---|---:|---:|---:|---|
+-| 最终定向 PlayMode | 26 | 0 | 1 | 20261218T081544Z-f73fdf-test-playmode |
+-| 全量 PlayMode | 312 | 0 | 3 | 20261218T081746Z-43c13c-test-playmode |
+-| 全量 EditMode | 140 | 0 | 0 | 20261218T082928Z-652b3e-test-editmode |
+-
+-- 中间轮次一次拾取测试未拿到期望物品，改为固定尺寸与间距的三件测试物品。首次全量 PlayMode 唯一失败是 PalaceTaskAssignmentTests 的旧音效列表。已更新完整枚举预期，并在 PalaceInteractionFeedbackTests 中检查各音效数据及单次触发。最终回归覆盖上述修订。
+-- ActiveHandTests 5/5。覆盖输入切换、满手与自动换手、重复和越距拒绝、Both 与阻挡、实际放置释放、倾斜面与默认位置、阈值及方向、取消和投出。Host 用例覆盖拒绝异常投放后的持物恢复、服务器飞行和落地。
+-- 忽略项为 CaptureTheLobbyFromThePlayersScreen、ProbeWorldTextRecipes 和 RelayHostConnectsOverWebSockets，各自需要额外环境配置。未执行双客户端及独立服务器、网络延迟或丢包、真人手感、复杂曲面贴合与动画穿模检查。抛物线预览采用点轨迹和射线，实际刚体体积及碰撞反弹可能导致偏差。
+-
+-## 早期验证记录（双手容量统一之前）
++## 验证状态
+ 
+ 新增 `Assets/Tests/PlayMode/ActiveHandTests.cs`（槽位/滚轮/Tab、短按拾取与双手已满、长按瞄准/取消/投掷、表面吸附与默认距离放置）。
+ 
+@@ -48,33 +33,4 @@
+ - 通过用户已启动的 Unity Editor 全量 PlayMode（2026-12-18 13:54:18，`TestResults.xml`）：313 项中 308 通过、2 失败、3 忽略。两项失败分别是新增 `ActiveHandTests.ShortPressPicksIntoTheActiveSlotLongPressAimsAndThrowOrCancelReleasesCorrectly` 的输入隔离问题，以及 `ToiletingTests.PuddleAddsDisgustOnlyNearby` 的计时容差（2.0236 vs 2.0±0.02）。前一项已通过虚拟鼠标、关闭测试视角鼠标灵敏度和轮询手势状态修复，随后 `ActiveHandTests` 3/3 通过（2026-12-18 13:55:28）；后一项与本任务无关，在同一进程的交互式 Editor 中因帧时序超出容差，批处理全量中通过。最终测试修复后未再跑一次全量。
+ - 未验证：多人同步、双客户端物品归属和真人键鼠手感；UnityLockfile/Editor 进程由用户管理，DSH 未启动或清理锁。
+ 
+-## 本轮语义记录
+-
+-```text
+-Semantic-Diff: changed
+-
+-Added:
+-- none
+-
+-Changed:
+-- NatureCalls/Gameplay/Facility/Item
+-- NatureCalls/Gameplay/Facility/Toolbox
+-- NatureCalls/Gameplay/Facility/PaperRoll
+-- NatureCalls/Gameplay/Facility/PaperVendingMachine
+-- NatureCalls/Gameplay/Facility/RepairPoint
+-- NatureCalls/Infrastructure/Input
+-- NatureCalls/Content/Map/Palace
+-
+-Removed:
+-- none
+-
+-Reason:
+-- 单件总容量改为每手一件，E 和鼠标共享槽位。
+-
+-Human Approval:
+-- 2026-12-18 本任务用户明确指示“确认左右手各允许持有一件物品，统一 E 键和鼠标的持物容量规则，同步更新 GLOSSARY.md”。
+-```
+-
+-## 回滚
+-
+-本轮以工作区原始内容为基线，包含当时尚未跟踪的文件。使用本机 work/hand-followup-1218/rollback.patch，先运行 git apply --check，再对同一补丁执行 git apply。若检查失败，按冲突片段人工核对，保留后续修改。不要对整个工作区执行还原。
++Semantic Diff: proposed change。现有 `GLOSSARY.md` 的 Item 条目仍写“同时最多手持一件物品”，本次按用户要求实现左右手各一件，需人工确认后更新权威语义。
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -3,10 +3,6 @@
+ 本文件是项目唯一规范性语义来源。人类与 Agent 共同遵守；概念的增加、删除、重命名或语义变化须经人类团队讨论和批准。子树负责人由团队指定，未指定时不得由 Agent 自行认领。技术模块不必与概念树同构。
+ 
+ 初始 Semantic Baseline：人类在「Repository & Semantic Governance v1」任务中明确提供（2026-10-19）。以下树保留该基线，不补全未确定机制。
+-
+-### 2026-12-18 双手持物修订
+-
+-用户明确批准左右手各持一件，E 与鼠标共用相同容量。每名玩家最多持有两件物品，每只手只能占用一个槽位。下文历史单件容量限制由本条替换，包含工具箱、卷纸、售纸机和 Palace 道具。激活手默认右手，Tab 或滚轮切换（设施多选时保留滚轮选项）。鼠标使用对应手，短按 E 拾取时若激活手已满则切至空手，双手已满时拒绝。准星同时指向物品与支撑面时优先放置，空手提示调整准星。持物长按 E 瞄准并锁手，松开投掷，Esc 取消。保留太空失重专用操作。
+ 
+ ### 2026-12-17 监狱操作与如厕修订
+ 
+@@ -74,7 +70,7 @@
+     - **Comfort（舒爽度）**（2026-11-26 批准，尚未实现，数值暂定）：如厕时隐式累积、不显示数值，只以叹气声、画面变暖、放松动作等表现反馈。增加：大便时低头看着排出（同时帮助对准，不易拉到外面）、安静不乱动、用纸擦、冲水、洗手；减少：被敲门、被打断、在脏马桶上拉。作用：推迟下一次便意（暂时降低便意增长，最多约 30%）并延长下一次极限忍耐。成功在马桶或小便池中如厕后另有约 15 秒的显式舒爽增益：移动加快、不会滑倒、镇定值恢复加快；随地如厕没有舒爽。
+     - **CharacterProfile（角色参数）**（2026-11-25 批准，参数待定）：每类角色（如小孩、大人）在运行时由一份角色参数描述，角色模型只负责外观，玩法能力都从角色参数读取。已讨论的差异：小孩跑得快、小便更准、憋不了太久（急迫值涨得快）、洗手困难、够不到高处的物品（如放在高处的清洁剂）；大人反之。参数有哪几类、各类数值由负责角色的队友确定；确定前所有角色使用同一份默认参数，与 M1 行为一致。
+   - **Facility — 设施**
+-    - **Item（手持物品）**（2026-12-03 用户批准）：玩家左右手各可持一件物品；拾取后手部显示该物品模型，镜中能看到人物手上的物品。放下或丢掷后释放手持状态、恢复场景中的模型和碰撞。Palace 的小物件可拾取，大型桌架可搬起并在有空间的可达地面放置，仍占一个手持位置。2026-12-03 用户修订：Palace 维修工具分开放在地图柜子内，开柜后取用，沿用每手一件、放置/丢掷和联机共享规则；本轮摆放为浴室柜内扳手、更衣室柜内疏通器、书房柜内螺丝刀，不再集中放在厕所外地面。
++    - **Item（手持物品）**（2026-12-03 用户批准）：玩家同时最多手持一件物品；拾取后手部显示该物品模型，镜中能看到人物手上的物品。放下或丢掷后释放手持状态、恢复场景中的模型和碰撞。Palace 的小物件可拾取，大型桌架可搬起并在有空间的可达地面放置，仍占一个手持位置。2026-12-03 用户修订：Palace 维修工具分开放在地图柜子内，开柜后取用，沿用单件持物、放置/丢掷和联机共享规则；本轮摆放为浴室柜内扳手、更衣室柜内疏通器、书房柜内螺丝刀，不再集中放在厕所外地面。
+     - **RepairPoint（维修点）**（2026-12-03 用户批准）：一个设施对象可含多个独立维修点，各自采用 Normal（正常）→ Broken（损坏，包括堵塞、漏水等故障）→ Repairing（维修中）→ Normal；没有永久 Repaired 状态。配置给出维修动作、所需工具、时间及安装/清理/替换方式。玩家靠近并对准按 E，工具匹配后开始维修，显示进度；完成后恢复该点功能和正常表现，关闭故障效果，并向团队维修进度报告一次完成。联机由服务器计时、校验、独占同一个维修点并共享状态；断线或中断后回到 Broken。本轮操作约定：离开触及范围、失去工具、开始如厕或呕吐也中断并清零本次进度。示例数值用于首轮配置：扳手修水龙头/把手 5 秒、疏通器清堵 8 秒、螺丝刀换灯泡 6 秒；完成计数按本场景累计成功次数，不引入胜负或任务目标。
+       - **宫殿道具分类**（2026-12-03 用户提供）：I 表示可拾取、使用、开关、移动、放置或操作；D 表示可故障并维修；S 表示仅装饰且没有交互或损坏。I 与 D 独立可重叠；下列“仅 D”对象的正常态不提供操作，维修仍通过维修点进行。分类不自动决定每件物品的具体动作；未明确动作不得自行设计。类别声明覆盖图鉴，缺失模型不等于已制作或已接入运行时。
+         - 入口大厅：I+D 主入口双开门、门锁、花瓶/花束、壁灯、吊灯、长凳、挂画/画框；仅 I 迎宾桌、盆栽；仅 D 人物雕像、雕塑底座、楼梯扶手、柱子/壁柱；S 地毯、墙面装饰。
+@@ -92,20 +88,20 @@
+       - **冲水与堵塞**（2026-11-24 批准，尚未实现）：如厕后可以冲水，管路正常时正常排走。往马桶里丢的纸太多或拉得太多会使所在管路的堵塞累积值增加，达到阈值后管路堵塞（各项增加量与阈值待定）。堵塞期间马桶不能正常排走，对堵塞的马桶冲水会触发倒灌（见 Backflow）。马桶倒灌后须先用拖把清洁才能使用；不清洁就在上面大便，等同于随地大便（留下污物并增加恶心值）。
+       - M1 提供占位设施和姿态对齐入口。使用哪个马桶由玩家所在的隔间决定（隔间内的位置判定，不按距离选择），不会误选相邻隔间的马桶。马桶同一时间只能由一名玩家使用，坐下后占用，站起时释放；联机时由房主判定。坐下的位置由玩家对位决定（见 Squatting）。大便准度 ≥ 80%：完美；40%–80%：弄脏马桶，马桶变为「脏」，直到被拖把清理；< 40%：拉到地上，马桶旁留下黑色小球。三种情况急迫值都清零。不实现排队或冲水规则。
+     - **Urinal（小便池）**：公共区域的小便设施，同一时间只能由一名玩家使用。M1：在小便池前按 C 小便 3 秒（见 Squatting），急迫值减半；准度（落点在目标区内的时间比例）≥ 70% 时无其它后果，< 70% 时地上留下一摊积水。 新的瞄准、反弹与溅射规则见 Squatting 的统一如厕过程（2026-11-25 补充）；小便池同样有进水和出水，管路堵塞时可能倒灌（见 Backflow）。
+-    - **Toolbox（工具箱）**：存放清洁与维修工具，工具被取走后其他玩家需寻找或等待。M1 只放一把**拖把（Mop）**，全场 1 把：准星对准工具箱按 E 取出或放回。持有拖把时另一只空手可拿卷纸。拖把可以像卷纸一样按 R 丢掷，地上的拖把在准星对准时按 E 拾取。持拖把对着一处污物（黑色小球、积水或脏马桶）长按 F 3 秒将其清除，中途松开或走开即中断。 维修步骤可以要求手持特定工具（首先是疏通需要的疏通器），工具存放在工具箱，沿用每手只拿一件物品的限制；水桶在洗手台接水后配合拖把清洁（2026-11-24 批准，尚未实现）。
++    - **Toolbox（工具箱）**：存放清洁与维修工具，工具被取走后其他玩家需寻找或等待。M1 只放一把**拖把（Mop）**，全场 1 把：准星对准工具箱按 E 取出或放回。持有拖把时不能再拿卷纸（每名玩家手上同时只拿一件物品）。拖把可以像卷纸一样按 R 丢掷，地上的拖把在准星对准时按 E 拾取。持拖把对着一处污物（黑色小球、积水或脏马桶）长按 F 3 秒将其清除，中途松开或走开即中断。 维修步骤可以要求手持特定工具（首先是疏通需要的疏通器），工具存放在工具箱，沿用手上只拿一件物品的限制；水桶在洗手台接水后配合拖把清洁（2026-11-24 批准，尚未实现）。
+     - **Pipe（水管）**：疏通时可以排走对应马桶的粪便，被水闸控制。Map2 的 A 支路按观察上游堵塞、关闭水闸、在检修口用疏通器清堵、重新打开水闸、观察回流的顺序完成维修。维修进度在本局中由玩家共享。 维修完成后管路不再堵塞、可以正常冲水，堵塞累积值从初始值重新开始累积，之后仍可能再次堵塞（2026-11-24 批准，尚未实现）。维修步骤按每条管路配置，Map1 地下维修区使用同一套流程。
+     - **Door（隔间门）**：可开关，开关状态下都可能损坏，可以被修理或彻底拆除。M1 Playground 中，玩家在门附近、准星对准门时按 E 交互（坐在马桶上时按距离选择，仍可关门、上锁和开门）：门打开时关闭；门关闭时，隔间外玩家打开、隔间内玩家上锁；门锁住时隔间外玩家不能操作，隔间内玩家按 E 解锁并打开。
+       - Map2 隔间状态牌：隔间内有玩家时显示红色，无玩家时显示绿色；门的开关及玩家是否开始如厕不改变该判断（用户 2026-11-26 批准）。
+       - **Palace 统一供排水修订**（2026-12-10 用户批准）：仅 Palace，马桶、洗手台、浴缸接入独立清水供水网与排污网；设备局部管→房间支管→公共主管。局部故障仅影响对应功能，进水故障不禁用坐姿、既存水和排水；支管和主管故障按连接范围影响。关阀不清空储水，补水不疏通，疏通不删除存水或清理地面。堵塞值 0–59 正常、60–99 排水 40%、100 全堵；马桶保留既有轻冲/正常冲和四次压拔，强冲只降低局部堵塞 60，不能解除下游堵塞。洗手台含杂物排放加 10，浴缸使用后的脏水排放加 20；污物正常/强冲流经支管加 10、主管加 5，轻冲减半，同份回流不重复计算。滤网清理 2 秒，支管疏通 8 秒、主管 12 秒；检修盖外侧扳手打开 4 秒，内部 1 秒。水量转移和溢出守恒，按连接与溢出口高度处理倒灌；清水阀不喷污物，排污检修盖满堵时开盖最多释放管内 0.5 L。此规则替换 Palace 的旧阀门喷粪和重复堵塞维修，其他地图保留。
+       - **Palace 水量与供水故障**（同次批准）：水箱 6 L、补水 0.5 L/s、碗内额外 4 L、水桶 3 L 和接倒水 1 L/s 保留；洗手台盆 2 L、浴缸 20 L，龙头各 1 L/s，房间供水最多 3 L/s、总供水最多 4 L/s，超额按比例分配。健康排水：马桶 4、洗手台 1.2、浴缸 2、支管 6、主管 8 L/s；公共汇合段暂存 8 L。接头漏水 0.2 L/s，关局部阀后扳手修 5 秒；浮球卡住只停补水；调节器故障令对应供水能力为 40%，关支路后扳手修 5 秒。维修后玩家手动恢复阀门并复查。倒灌仍需 1 L 预洗和拖把 4 秒；普通积水 1.5 秒、一般污物 3 秒。
+-      - **Palace 检修路线**（同次批准）：2026-12-10 截图反馈修订：检修区为楼板下的封闭夹层，只保留厕所旁的一块可开合墙面入口板；更衣室、走廊地面入口取消，其他方向由实体墙、顶板和地板封闭。先伸手短点开板，再选扶手进入/返回，回到厕所后关板。矮人通过低矮、双向可退的检修通道接近内部检修口、调整浮球 2 秒；高人从外侧扳手开盖 4 秒后调整 2 秒。高人直接够到约 2.10 m 的控制点，矮人与均衡型使用固定检修梯，不恢复跳跃；每种体型均有独立完成维修的路径。每件占一个手持位置，通道需匹配实际碰撞与模型净空；同一管段内外检修口共享维修占用、进度和结果。短点开始后计时，离开范围、失去工具、如厕/呕吐、断线中断，保留已关阀和已打开盖板。服务器判定共享状态。
++      - **Palace 检修路线**（同次批准）：2026-12-10 截图反馈修订：检修区为楼板下的封闭夹层，只保留厕所旁的一块可开合墙面入口板；更衣室、走廊地面入口取消，其他方向由实体墙、顶板和地板封闭。先伸手短点开板，再选扶手进入/返回，回到厕所后关板。矮人通过低矮、双向可退的检修通道接近内部检修口、调整浮球 2 秒；高人从外侧扳手开盖 4 秒后调整 2 秒。高人直接够到约 2.10 m 的控制点，矮人与均衡型使用固定检修梯，不恢复跳跃；每种体型均有独立完成维修的路径。一个手持位置不变，通道需匹配实际碰撞与模型净空；同一管段内外检修口共享维修占用、进度和结果。短点开始后计时，离开范围、失去工具、如厕/呕吐、断线中断，保留已关阀和已打开盖板。服务器判定共享状态。
+     - **WaterValve（水闸）**：控制具体马桶的供水，以及水管的连接。 管路仍然堵塞时打开关闭的水闸，阀门处会倒灌喷出粪便（见 Backflow）（2026-11-24 批准，尚未实现）。
+     - **Sink（洗手台）**（2026-11-24 批准，尚未实现）：与所在管路的马桶相连，管路堵塞期间可能倒灌。Palace 的洗手台先打开水龙头再接水或洗手，龙头损坏时停止出水，修好后可重新开启。用途：给水桶接水，配合拖把等清洁；洗手：大便后可以不用纸直接用手擦，之后到洗手台洗手（用手擦后未洗手的后果待定）。
+     - **Bucket（水桶）**（2026-12-02 Gallery 道具原型）：占一个手持位置。空桶可摆放或在有正常供水和排水的洗手台接水，满桶可倒回洗手台或在有可达地面的位置倒水。脏物可先冲成积水，再用拖把清理。
+     - **Curtain（帷幕）**（2026-12-02 Gallery 道具原型）：宫廷房换装间入口的布面屏风沿门口左右拉开或合拢，打开后留出中央通路。拉开时可用布条固定，固定后需空手解开并取回布条。
+     - **ClothStrip（布条）**（2026-12-02 Gallery 道具原型）：可从补给架拿取，摆在适当表面，也可绑在宫廷房帷幕挂点上固定帷幕。布条绑在挂点时不占玩家的手。
+-    - **PaperVendingMachine（售纸机）**：Map2 中可在地面拾取金币（Coin），每枚金币可换取一卷纸。金币在本局中只能被一名玩家取得，购买时沿用每手只拿一件物品的限制。
+-    - **PaperRoll（卷纸）**：用于如厕后擦屁股，可以在进入隔间时被携带。会被打湿。M1 Playground 中，玩家在附近、准星对准卷纸时按 E 拾取；拾取后卷纸由该玩家携带并从场景可见物中隐藏，每只手最多携带 1 个卷纸。携带时按 R 将卷纸向角色前方丢掷，卷纸恢复可见、碰撞和物理运动。**擦拭**：在马桶上大便结束站起后，玩家处于「未擦拭」状态；此时手上有卷纸按 F 用卷纸擦，每卷可擦 3 次，用完即消失（**将改为纸量耐久**，2026-11-25 批准，尚未实现：每卷有固定纸量，每次擦拭按本次大便的情况消耗不同纸量，如落进马桶、弄脏马桶、溅到屁股用量依次增加；具体用量待定。Agent 暂定、待确认：纸量不够擦完时这卷用完消失，玩家仍处于未擦拭状态）；没有卷纸按 F 用手擦（手变脏，之后需洗手，见 Sink；后果待定）。按 E 开门、拾取卷纸等操作不影响未擦拭状态；未擦拭就走出隔间时该玩家恶心值增加，并结束未擦拭状态。卷纸与拖把均占各自所在手的一个槽位。
++    - **PaperVendingMachine（售纸机）**：Map2 中可在地面拾取金币（Coin），每枚金币可换取一卷纸。金币在本局中只能被一名玩家取得，购买时沿用手上只拿一件物品的限制。
++    - **PaperRoll（卷纸）**：用于如厕后擦屁股，可以在进入隔间时被携带。会被打湿。M1 Playground 中，玩家在附近、准星对准卷纸时按 E 拾取；拾取后卷纸由该玩家携带并从场景可见物中隐藏，每名玩家同时最多携带 1 个卷纸。携带时按 R 将卷纸向角色前方丢掷，卷纸恢复可见、碰撞和物理运动。**擦拭**：在马桶上大便结束站起后，玩家处于「未擦拭」状态；此时手上有卷纸按 F 用卷纸擦，每卷可擦 3 次，用完即消失（**将改为纸量耐久**，2026-11-25 批准，尚未实现：每卷有固定纸量，每次擦拭按本次大便的情况消耗不同纸量，如落进马桶、弄脏马桶、溅到屁股用量依次增加；具体用量待定。Agent 暂定、待确认：纸量不够擦完时这卷用完消失，玩家仍处于未擦拭状态）；没有卷纸按 F 用手擦（手变脏，之后需洗手，见 Sink；后果待定）。按 E 开门、拾取卷纸等操作不影响未擦拭状态；未擦拭就走出隔间时该玩家恶心值增加，并结束未擦拭状态。卷纸与拖把共用「手上一件」的容量。
+   - **Incident — 游戏事故**：影响游戏进程的异常或随机事故。
+     - **Backflow（倒灌）**（2026-11-24 批准，尚未实现）：管路堵塞期间，所有用水装置（马桶、小便池、洗手台）的进水和出水都可能倒灌（2026-11-25 扩展，原为马桶和洗手台），对堵塞的马桶冲水也会触发倒灌；未疏通就打开水闸时阀门处倒灌。马桶倒灌后需要清洁才能使用（见 Toilet）。洗手台倒灌的后果及是否影响干净值待定。
+   - **UI — 用户界面**
+@@ -113,10 +109,10 @@
+ - **Infrastructure — 基础设施**
+   - **Input**：将玩家设备输入转化为操作请求。早期 M1（操作已由 PC-1 和后续如厕修订取代）使用 WASD 移动、Space 跳跃、鼠标观察、C 如厕（隔间内先对位再按 C 蹲下大便，小便池前小便并用鼠标瞄准，其它位置原地如厕；结束后自动站起，期间再按 C 无效）、R 丢掷手上的物品、Esc 释放鼠标。**E** 只对准星（屏幕中心视线）指向、且在触及范围内的对象生效，如开关门、拾取卷纸、拖把或金币、在工具箱取放拖把、在售纸机投币买纸、打开井盖、使用镜子；准星处显示将要执行的操作，视线同时命中多个对象时才按优先级取一个。坐在马桶上、蹲下、爬行或瞄准时改为按距离选择，因此在隔间内坐着也能关门、上锁和开门。Palace 坐椅、坐浴缸或躺床时 E 起身，C/V 不会开始如厕。**F** 只作用于手上的物品或自己：擦拭（有卷纸用卷纸，没有就用手）、持拖把对准污物长按清洁；以后的倒水桶也用 F。冲水、洗手、接水实现后同样用 E。按键方案于 2026-11-24 批准。
+     **Palace 角色操作试玩**（2026-12-09 用户批准，范围仅限 Palace）：A/D 分别为左右脚，朝视线方向交替迈步，按下时长影响步幅，松开落脚，不提供跳跃。左右鼠标键都松开时移动鼠标观察。左右键分别控制对应的手，按住拖动伸手或移动手中物品，松开保留手部位置与抓握。手靠近时提示一个可抓取目标，短点抓取或放开，拖动后的松开不触发抓放。可以一手扶扶手、另一手取纸，仍最多携带一件物品。持纸接触擦拭位置后拖动完成擦拭。按住空格憋尿，按住左 Shift 憋便，松开解除；可以与手脚操作并行。C/V 如厕、E 设施交互及新操作未覆盖的 F/R 动作保留。试玩确认后再决定是否替换全局，来源见 [角色操作试玩](docs/design/character-controls.md)。
+-    **Palace 试玩修订**（2026-12-09 用户批准）：按住 S 下蹲，双鼠标键同时按住并向下拖动脱裤。设施操作改由左右手触及并吸附，移动手接触门和可拾取物品时直接动作，省略再次点击。每手一件，短点松手可放下，手向前快速挥出时松开则物品继承手的速度并在重力下飞行，大型家具沿用落地摆放。去掉 C/V 主动排泄、E 设施交互、F 使用物品和 R 键丢掷。尿意和便意实时显示在左下角，按住空格或左 Shift 分别忍耐，松开后恢复对应进度增长。Palace 试玩期间需求进度达到上限也不会触发排泄。
++    **Palace 试玩修订**（2026-12-09 用户批准）：按住 S 下蹲，双鼠标键同时按住并向下拖动脱裤。设施操作改由左右手触及并吸附，移动手接触门和可拾取物品时直接动作，省略再次点击。保留单件携带，短点松手可放下，手向前快速挥出时松开则物品继承手的速度并在重力下飞行，大型家具沿用落地摆放。去掉 C/V 主动排泄、E 设施交互、F 使用物品和 R 键丢掷。尿意和便意实时显示在左下角，按住空格或左 Shift 分别忍耐，松开后恢复对应进度增长。Palace 试玩期间需求进度达到上限也不会触发排泄。
+     **Palace 手脚控制修订**（2026-12-09 用户批准）：按住单手鼠标键时，鼠标前推抬起手，后拉放低并收回手，左右移动对应手的左右方向。第一人称可看到自己的手和手臂。松开时未触及可交互对象的手自然垂下，已抓握的物品继续随手移动，丢掷仍由挥手松开触发。双手分别受自身臂长与身体范围约束。A/D 仍分别驱动左右脚交替迈步，长按步幅大，短按步幅小。
+     **Palace 步态修订**（2026-12-09 用户批准）：W 选前进、S 选后退，默认前进；左 Ctrl 负责下蹲。A/D 交替迈步，每步锁定起步时的行走方向和水平朝向，切换方向从下一步生效。按下抬脚、按住推进，松开当前脚的键时身体停止水平推进，脚部单独落地并转移重心，不补齐剩余步幅。每次只预存一个临近且仍按住的下一脚输入，A/D 全部松开时清除尚未开始的下一步。长按增加该步步幅并设上限，后退步幅短于前进。身体位移受场景碰撞约束。试玩数值见 [角色操作试玩](docs/design/character-controls.md)。
+-    **Palace 伸手选择修订**（2026-12-09 用户批准，替换此前触及即开门或拿取）：仅 Palace，左右手伸到可触及目标时显示动作提示，短点同一鼠标键确认开关门柜、拿放物品、坐躺起身、开关灯火及水龙头、洗手接水、冲水和开始既有维修。持物的手可以选择与工具匹配的设施；拖把选中污物后按住清洁，松开、失去目标或失去工具中断清洁。水桶选择可达地面后短点倒水；小件挥手松开后继承手速并受重力影响，大型家具继续按可达空地摆放。沿用每手一件、原维修条件和共享状态，不恢复 C/V 主动排泄。
++    **Palace 伸手选择修订**（2026-12-09 用户批准，替换此前触及即开门或拿取）：仅 Palace，左右手伸到可触及目标时显示动作提示，短点同一鼠标键确认开关门柜、拿放物品、坐躺起身、开关灯火及水龙头、洗手接水、冲水和开始既有维修。持物的手可以选择与工具匹配的设施；拖把选中污物后按住清洁，松开、失去目标或失去工具中断清洁。水桶选择可达地面后短点倒水；小件挥手松开后继承手速并受重力影响，大型家具继续按可达空地摆放。沿用单件持物、原维修条件和共享状态，不恢复 C/V 主动排泄。
+     **Palace 全身与衣物修订**（2026-12-09 用户批准）：俯视时应看到自己的整个身体。下蹲平滑弯曲腿部并降低重心。双鼠标键下拉完整脱下外裤，露出穿内裤的双腿；双鼠标键上拉重新提裤，双向都有角色手部和裤子动画，联机共享穿脱状态。
+     **Palace 如厕闭环第一阶段**（2026-12-09 用户批准，替换此前禁用主动排泄的规则）：外裤完全脱下、身体对准设施后，C 开始大便、V 开始小便，不经手部选中马桶；开始时解除对应忍耐，大便约 5 秒、小便约 3 秒，重复按键不能提前结算。不自动吸附或传送到座位；对准确定设施，过程中的身体落点和尿流方向决定进碗、碗沿或落地污染。大便清空便意、小便清空尿意，不清空另一项；排泄期间暂停需求增长。用纸擦拭仍由手接触擦拭区域并完成有效来回，每次消耗一份纸；普通情况 2 次、溅身 3 次、严重污染 4 次，每卷 12 份。裤子提起后不能擦拭，未擦净状态不会因离开而清除。使用后的纸在设施范围内计入碗内，正常冲水清空碗内污物和纸，地面与碗沿污物仍由拖把清理。当前阶段只保留固定正常冲水；确认后续水量边界为水箱初始 6 升、碗内额外容水 4 升，缺水轻冲/正常冲的堵塞增量按实际出水比例计算，本阶段不接入水量、力度、堵塞、人工补水及矮人专属能力。来源与当前完成范围见 [如厕闭环第一阶段](docs/design/palace-toileting-flow.md)。
+     **Palace 水量、堵塞与清洁阶段**（2026-12-09 用户批准，替换第一阶段固定正常冲水）：水箱初始及上限 6 升，正常供水时每秒自动补 0.5 升；水桶最多 3 升，按住接水或注水每秒转移 1 升，可部分完成并保留余水，水箱满后停止接收。先短点打开水箱盖，再按住注水。选中冲水把手后按住蓄力、松开执行，轻冲不足 0.4 秒耗 1.5 升清 30 点污染，正常 0.4–0.85 秒耗 3 升清 100 点，强冲超过 0.85 秒需完整 6 升、清 150 点；轻冲/正常缺水时效果及堵塞增量按实际出水比例计算，强冲缺水不执行。普通大便污染 100 点，同一马桶有污物时正常冲积累 50、轻冲 25，空冲不增加；达到 100 堵塞，第二轮正常冲中途堵住并留约一半污物，堵塞后普通冲只加碗内水，额外容水 4 升，超过才溢出，附近溢出合并且新溢出使已冲洗区域重新污染。疏通器四次有效上下压拔清零堵塞、保留碗内污物；满水强冲降低堵塞积累 60、恢复排水并清污，堵塞时强冲溅出污水。强冲使房间物件约摇晃 1 秒，不强制旋转玩家镜头。补水不疏通，疏通不拖地，拖地不疏通；积水拖 1.5 秒、普通污物 3 秒，倒灌先用桶中 1 升冲洗再拖 4 秒，冲洗状态共享、松键拖地中断。仅 Palace，其他地图沿用既有规则。审批来源为本会话用户选中实施顺序第 4–6 项并要求完成推送；数值与技术记录见 [水量与清洁阶段](docs/design/palace-water-and-cleanup.md)。
+@@ -134,7 +130,7 @@
+       - **Portal（传送门）**（2026-11-26 批准）：地图中的一个平面区域，玩家沿规定方向穿过时被平移一个固定偏移，画面与位置无缝衔接；手上的物品随玩家一起平移。联机时由玩家自己的一端移动，各端看到的是瞬移而不是滑行。
+     - **DressingRoom（换装准备房）**：独立于正式游戏地图的本地准备场景，玩家先确认外观，再进入联机流程。小房间有天花板，进门右侧并排布置两个各带镜子的洗手台，两面镜子共用同一份换装选择。玩家可在镜子前正常观察；进入镜子互动范围、对准镜子按 E 时打开换装面板。外观包括矮快型（Swift）、均衡型（Balanced）、高伸型（Tall）三种角色模型及服装颜色，两项可分别预览，确认后一起保存并在联机房间及对局中同步给其他玩家，取消则恢复已确认的外观。房内有可选用的本地凳子：对准按 E 搬起，按 F 在前方有足够空间的位置放下，使用现有 Space 跳跃站上去照镜子；各模型均可使用，站在凳子上时不能搬起脚下的凳子，不要求矮个子必须使用。角色模型选择只影响外观；以后角色类别通过 CharacterProfile 影响玩法能力（2026-11-25 批准，取代此前「不改变玩法能力」），参数确定前各模型能力相同；镜子左侧的门通往联机大厅阶段。本地换装间之后连接双隔间联机方式房间（见 Lobby）；最终选图冲水后的吸入与转场见 MapSelection。 2026-12-15 用户批准补充：仅开头换装准备房的两面镜子支持用手摸头或领口切换服装颜色，沿用预览、确认与取消。玩法地图的镜子不提供此操作。
+     - **Gallery**（2026-12-02 批准）：大厅可选的地图，选图名称为 `gallery`，沿用现有离线和联机选图及确认流程。地上四间固定厕所空间分别采用洛可可宫廷、印象派室外公厕、表现主义扭曲公厕与波普艺术马赛克厕所，由普通风格的走廊连接，各间房有顶棚。宫廷房的正方形主厅左边是洗手台和独立马桶间，右边是换装间，正对入口是设在主厅外的浴缸壁龛。浴缸屏风按 E 左右平移开合。均衡型角色站在洗手台前可以照镜，镜子前的香水和护肤品可逐件拾取和放下。宫廷房马桶间内备有可拾取的卷纸。指定的高处道具按 `CharacterProfile` 的触及高度判断，高伸型可站地取，矮快型要搬凳子、放下并跳上凳子后取。各室有独立的水管支路，扭曲房和马赛克房的阀门开关控制本房供水。关闸后可用疏通器清除本房堵塞。公厕提供卷纸、水桶、拖把、扳手、疏通器和布条。帷幕可开合和绑扎。隔板和可移动地垫可搬动、按朝向放下，用于重新布置。道具用 E 拾取，凳子及摆放道具用 F 放下，联机共享位置及携带状态。
+-    - **Palace**（2026-12-02 用户批准）：Gallery 方向下的独立宫殿灰盒地图，参考用户提供的洛可可宫殿平面图。先确定入口大厅、中央会客厅、寝宫、更衣室、浴室、厕所、书房、餐厅、厨房、储藏间及连接走廊，均有天花板，尺寸参考现有角色。2026-12-14 用户批准以双弧梯替换原三梯，低层入口大厅经双弧梯通向上层画廊，其余房间位于高层。选图显示 Buckingham Palace，沿用 Palace 标识。按均衡型身高布置，设高人及矮人各自专属的取物空间，均衡型可通过垫脚或下蹲取用另设的物品。交互成功后有对应动作与受约束的重力表现。Palace 接入现有离线和联机选图、冲水确认及转场流程。观众巡逻路线保留为空间规划，场景中不显示路线标记。Palace 使用洛可可风格的建筑、家具、卫浴模型、墙地纹样与地毯。2026-12-03 用户批准：Palace 门扇在触及范围内对准按 E 可反复打开和关闭，联机共享开关状态；房间门不沿用隔间门的上锁动作。现有可交互道具接入具体动作：椅子/沙发/长凳及浴缸坐入、床躺卧、柜门与窗帘开关、水龙头与灯具开关、马桶如厕和冲水、小物拾取与大型桌架搬放。沿用 C/V 如厕、E 场景操作、F 手持放置、R 既有丢掷/摆放和每手一件限制。坐躺对象独占并共享占用及姿态；起身恢复控制和合理站位。手持物品有可见手部模型，在镜中能看到。镜子提供真实反射，不自动变成换装入口。纯装饰和仅 D 对象不因本轮而增加正常态操作。 本地图采用 PalaceRound；右上角实时地图以圆圈标示玩家位置、以 × 标示需维修的位置，左上角显示五项侍从任务及所属区域。
++    - **Palace**（2026-12-02 用户批准）：Gallery 方向下的独立宫殿灰盒地图，参考用户提供的洛可可宫殿平面图。先确定入口大厅、中央会客厅、寝宫、更衣室、浴室、厕所、书房、餐厅、厨房、储藏间及连接走廊，均有天花板，尺寸参考现有角色。2026-12-14 用户批准以双弧梯替换原三梯，低层入口大厅经双弧梯通向上层画廊，其余房间位于高层。选图显示 Buckingham Palace，沿用 Palace 标识。按均衡型身高布置，设高人及矮人各自专属的取物空间，均衡型可通过垫脚或下蹲取用另设的物品。交互成功后有对应动作与受约束的重力表现。Palace 接入现有离线和联机选图、冲水确认及转场流程。观众巡逻路线保留为空间规划，场景中不显示路线标记。Palace 使用洛可可风格的建筑、家具、卫浴模型、墙地纹样与地毯。2026-12-03 用户批准：Palace 门扇在触及范围内对准按 E 可反复打开和关闭，联机共享开关状态；房间门不沿用隔间门的上锁动作。现有可交互道具接入具体动作：椅子/沙发/长凳及浴缸坐入、床躺卧、柜门与窗帘开关、水龙头与灯具开关、马桶如厕和冲水、小物拾取与大型桌架搬放。沿用 C/V 如厕、E 场景操作、F 手持放置、R 既有丢掷/摆放和单件手持限制。坐躺对象独占并共享占用及姿态；起身恢复控制和合理站位。手持物品有可见手部模型，在镜中能看到。镜子提供真实反射，不自动变成换装入口。纯装饰和仅 D 对象不因本轮而增加正常态操作。 本地图采用 PalaceRound；右上角实时地图以圆圈标示玩家位置、以 × 标示需维修的位置，左上角显示五项侍从任务及所属区域。
+     - **Prison（监狱）**（2026-12-14 用户授权 Claude 自行设计并先实现；已实现、数值待试玩，设计见 [监狱](docs/design/prison.md)）：选图名称为 `prison`，2–4 人合作越狱，单人离线可玩，一局 8 分钟。小而压抑的牢区：1.6 m 宽走廊、四间双人牢房（钢制一体马桶、上下铺、海报）、无门便坑间、狱警岗亭、洗衣杂物间、露天放风场，墙后管道夹层通向排污主管。食物中毒使肠道生成和蠕动加快、拉稀概率更高。每 70 秒**点名**：铃响 10 秒内站到自己牢门口黄线，缺席、牢房内污物或碎石、海报未贴回、马桶倒灌增加全队**警戒值**，满 100 提前结算。海报后可用勺子凿墙，每凿 5 下掉一份**碎石**；碎石与污物须藏起或清掉：装裤腿到放风场迈步抖落、冲马桶（大幅增加堵塞）、踢进地漏、牙刷刷、推唯一一辆拖把车（脏水满须倾倒）。打通墙进入夹层、砸开主管、爬过屎水管道到出口即逃出；全员逃出或到时结算，个人剩余面积最小者获胜。所有人穿囚服；三种体型对应瘦猴、老油条、大块头的囚犯属性（爬行、裤腿容量、忍耐、凿墙、便量、推挤力不同）。玩家间互相阻挡和推挤，被推者失衡。
+     - **Space（太空）**（2026-12-17 用户批准 [#72](https://github.com/HPZ07-end/NatureCalls/pull/72)）：保留离线练习。联机进行 600 秒的合作生存，失重移动沿用太空操作例外。玩家共享空气，各自拥有生命值。保留 C 排便、V 排尿，胶囊内安全如厕，在外失禁会损失生命。抽吸漂浮污染物，回收尿液过滤制氧。玩家可分工安装钢板、用锤子修复漏气舱壁，在辐射风暴和陨石撞击时进入 B 舱应急屏蔽舱关门避险。生命归零后倒地，队友使用 AED 贴好两片电极并确认，恢复 30% 生命和行动能力。空气耗尽或全员倒地立即失败。时间结束时须全员存活且空气大于零才算团队胜利。结算后保留房间并返回准备房。
+   - **Art — 美术资源**：2026-12-10 用户要求所有 UI 统一手写字体，中英文界面、状态提示、世界文字和即时 UI 采用同一随项目分发的手写风格字库。 2026-12-15 用户批准：三种体型进入 Palace、监狱和太空场景时穿对应服装，服装主色沿用换装间确认的颜色。
+@@ -173,7 +169,7 @@
+ 
+ 2026-11-07 专用服务器领队批准来源：用户在会话中明确决定——专用服务器上第一个进入房间的人为领队，准备和开始的逻辑都不变；第一个人退出房间后自动由第二个人接任。
+ 
+-2026-11-13 如厕对准、擦拭、小便池与清洁批准来源：用户在会话中明确决定——大便与小便都要有玩家通过移动和姿态独立完成、有精度要求和一定难度的对准环节；同意 Agent 提出的方案：大便为隔间内对位后按 C 蹲下、蹲下期间以移动保持落点（漂移随急迫值增大），按 ≥80% / 40%–80% / <40% 结算为完美 / 弄脏马桶 / 拉到地上；小便为小便池前按 C、3 秒、鼠标瞄准，急迫值减半，准度 <70% 留下积水；脏马桶和积水作为新污物，用拖把清理。擦拭：大便后手上有卷纸时按 E 擦拭，否则按 E 照常开门并增加恶心值。工具箱暂时只有拖把、全场 1 把；持拖把对污物长按 E 3 秒清除，清洁者恶心值 +5。以下数值由 Agent 暂定、待用户确认：每卷卷纸可擦 3 次；未擦拭开门或走出隔间恶心值 +15；在脏马桶上大便恶心值 +10；积水附近（约 1 米内）恶心值每秒 +2；拖把与卷纸可分别由左右手持有。
++2026-11-13 如厕对准、擦拭、小便池与清洁批准来源：用户在会话中明确决定——大便与小便都要有玩家通过移动和姿态独立完成、有精度要求和一定难度的对准环节；同意 Agent 提出的方案：大便为隔间内对位后按 C 蹲下、蹲下期间以移动保持落点（漂移随急迫值增大），按 ≥80% / 40%–80% / <40% 结算为完美 / 弄脏马桶 / 拉到地上；小便为小便池前按 C、3 秒、鼠标瞄准，急迫值减半，准度 <70% 留下积水；脏马桶和积水作为新污物，用拖把清理。擦拭：大便后手上有卷纸时按 E 擦拭，否则按 E 照常开门并增加恶心值。工具箱暂时只有拖把、全场 1 把；持拖把对污物长按 E 3 秒清除，清洁者恶心值 +5。以下数值由 Agent 暂定、待用户确认：每卷卷纸可擦 3 次；未擦拭开门或走出隔间恶心值 +15；在脏马桶上大便恶心值 +10；积水附近（约 1 米内）恶心值每秒 +2；拖把与卷纸共用手上一件的容量。
+ 
+ 2026-11-13 拖把拾取与未擦拭判定批准来源：用户在会话中确认——丢出的拖把和卷纸一样走近按 E 拾取；未擦拭且手上没有卷纸时按 E 拾取卷纸不扣恶心值，拾到后还能擦拭，只有用 E 操作门或走出隔间才计未擦拭。
+ 

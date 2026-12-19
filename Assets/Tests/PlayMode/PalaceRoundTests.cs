@@ -70,6 +70,7 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator PalaceLookDownKeepsHeadingAndSettlesWithoutCameraSway()
         {
+            var input = player.GetComponent<PlayerInput>();
             var rig = world.Camera;
             Place(new Vector3(0, 1.84f, 12), new Vector3(0, 3.49f, 20));
             player.SetPitch(0);
@@ -92,6 +93,8 @@ namespace NatureCalls.Tests
                 previous = rig.Eye.position;
                 previousRotation = rig.Eye.rotation;
             }
+            Assert.That(Vector3.Distance(steadyEye, rig.Eye.position), Is.LessThan(.01f), "Pitch must not zoom.");
+            input.AdjustPalaceZoom(-8);
             yield return WaitForOverview(.85f);
             var settled = rig.Eye.position;
             yield return new WaitForSeconds(.15f);
@@ -106,6 +109,7 @@ namespace NatureCalls.Tests
                     player.transform.forward), Is.GreaterThan(.999f));
             }
             player.SetPitch(0);
+            input.AdjustPalaceZoom(8);
             yield return WaitForOverview(.85f);
             Assert.That(Vector3.Distance(rig.Eye.position, player.transform.position + Vector3.up * rig.EyeHeight), Is.LessThan(.005f));
         }
@@ -113,8 +117,10 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator PalaceLooksDownAtFullBodyAndRaisesTrousersForEveryRig()
         {
+            var input = player.GetComponent<PlayerInput>();
             var appearance = player.GetComponent<PlayerAppearance>();
             Place(new Vector3(0, 1.84f, 12), new Vector3(0, 2.5f, 15));
+            input.AdjustPalaceZoom(-8);
             foreach (var type in new[] { PlayerBodyType.Swift, PlayerBodyType.Balanced, PlayerBodyType.Tall })
             {
                 appearance.SetBodyType(type);

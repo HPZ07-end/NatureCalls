@@ -27,17 +27,18 @@ namespace NatureCalls.Facility
             if (Wrench != null && !Wrench.IsPickedUp) Wrench.Store(transform.position);
             if (Plunger != null && !Plunger.IsPickedUp) Plunger.Store(transform.position);
         }
-        public bool CanInteract(Movement player)
+        public bool CanInteract(Movement player) => player != null && CanInteract(player, player.ActiveHand);
+        private bool CanInteract(Movement player, HandSide hand)
         {
             if (player == null || Vector3.Distance(player.transform.position, transform.position) > NeedsRules.InteractionDistance) return false;
-            var carried = Item.FindCarriedBy(player);
+            var carried = Item.FindInSlot(player, hand);
             if (Wrench == null && Plunger == null) return Mop != null && (carried == Mop || (carried == null && Mop.Stored));
             if (carried == null && FindObjectsByType<Item>(FindObjectsSortMode.None).Any(item => !item.Stored && item.CanPickup(player) &&
                 Vector3.Distance(item.transform.position, player.transform.position) < .4f)) return false;
-            return carried == Mop || carried == Wrench || carried == Plunger || (carried == null && ((Mop != null && Mop.Stored) || (Wrench != null && Wrench.Stored) || (Plunger != null && Plunger.Stored)));
+            return (carried != null && (carried == Mop || carried == Wrench || carried == Plunger)) || (carried == null && ((Mop != null && Mop.Stored) || (Wrench != null && Wrench.Stored) || (Plunger != null && Plunger.Stored)));
         }
         public override float Distance => NeedsRules.InteractionDistance;
-        public override bool CanInteract(InteractionContext context) => CanInteract(context.Player);
+        public override bool CanInteract(InteractionContext context) => CanInteract(context.Player, context.Hand);
         public bool IsTargetedBy(Movement player)
         {
             if (player == null) return false;
@@ -50,21 +51,23 @@ namespace NatureCalls.Facility
         }
         public override string Prompt(InteractionContext context)
         {
-            var carried = Item.FindCarriedBy(context.Player);
+            var carried = Item.FindInSlot(context.Player, context.Hand);
             if (carried != null) return carried == Mop ? "E  放回拖把" : "E  放回工具";
             Item next = Mop != null && Mop.Stored ? Mop : Wrench != null && Wrench.Stored ? Wrench : Plunger != null && Plunger.Stored ? Plunger : null;
             return next is Mop ? "E  拿取拖把" : next is Wrench ? "E  拿取扳手" : next is Plunger ? "E  拿取疏通器" : "工具箱为空";
         }
-        public override bool Perform(InteractionContext context) => context.Online ? context.Requests != null && context.Requests.RequestToolbox(this) : Interact(context.Player);
+        public override bool Perform(InteractionContext context) => context.Online ? context.Requests != null && context.Requests.RequestToolbox(this, context.Hand) : Interact(context.Player, context.Hand);
 
-        public bool Interact(Movement player)
+        public bool Interact(Movement player) => player != null && Interact(player, player.ActiveHand);
+
+        public bool Interact(Movement player, HandSide hand)
         {
-            if (!CanInteract(player)) return false;
-            var carried = Item.FindCarriedBy(player);
+            if (!CanInteract(player, hand)) return false;
+            var carried = Item.FindInSlot(player, hand);
             if (carried != null) { carried.Store(transform.position); return true; }
             Item next = Mop != null && Mop.Stored ? Mop : Wrench != null && Wrench.Stored ? Wrench : Plunger != null && Plunger.Stored ? Plunger : null;
             if (next == null) return false;
-            next.Take(player);
+            next.Take(player, hand);
             return true;
         }
     }

@@ -17,6 +17,7 @@ namespace NatureCalls.UI
     {
         public static readonly Color Idle = new(1f, 1f, 1f, .9f);
         public static Color Ready => HudTheme.Current.Accent;
+        public static readonly Color Pickable = new(1f, .86f, .2f, .95f);
         private Playground world;
         private Canvas canvas;
         private RectTransform plus;
@@ -73,8 +74,11 @@ namespace NatureCalls.UI
                                       (posture == null || posture.State == PostureState.Standing));
             canvas.enabled = show;
             if (!show) { OnTarget = false; return; }
-            OnTarget = input.Focus != null;
-            var color = OnTarget ? Ready : Idle;
+            OnTarget = input.Focus != null || input.CrosshairHighlight;
+            var color = input.CrosshairHighlight
+                ? input.CrosshairTarget is NatureCalls.Input.CrosshairTargetType.Pickable or NatureCalls.Input.CrosshairTargetType.Both
+                    ? Pickable : Ready
+                : OnTarget ? Ready : Idle;
             foreach (var bar in bars) bar.color = color;
             plus.localScale = Vector3.one * Mathf.Lerp(plus.localScale.x, OnTarget ? 1.15f : 1f, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 18));
         }

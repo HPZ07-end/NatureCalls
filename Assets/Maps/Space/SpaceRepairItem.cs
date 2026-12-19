@@ -9,7 +9,7 @@ namespace NatureCalls.Facility
         protected override Vector3 PickupPosition => AimPoint;
         protected override void Awake() { PickupHeightOffset = 1f; base.Awake(); }
         internal bool InFlight => stopAt > 0;
-        public override bool CanPickup(NatureCalls.Player.Movement player) => !InFlight && base.CanPickup(player);
+        public override bool CanPickupForHand(NatureCalls.Player.Movement player) => !InFlight && base.CanPickupForHand(player);
         private Collider ignoredPlayer;
         private float stopAt;
         private float flightDistance, maxFlightDistance;

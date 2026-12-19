@@ -149,6 +149,17 @@ namespace NatureCalls.Player
 
         internal Transform GetHandBone(bool left) => (left ? leftArm : rightArm).End;
 
+        /// <summary>Bend the arm chain ordered to the character's actual side, not the rig's authored bone names.</summary>
+        internal void BendArm(bool left, Vector3 upperDirection, Vector3 lowerDirection)
+        {
+            var arm = left ? leftArm : rightArm;
+            if (!arm.Valid) return;
+            var upperToLower = arm.Lower.position - arm.Upper.position;
+            arm.Upper.rotation = Quaternion.FromToRotation(upperToLower, upperDirection) * arm.Upper.rotation;
+            var lowerToHand = arm.End.position - arm.Lower.position;
+            arm.Lower.rotation = Quaternion.FromToRotation(lowerToHand, lowerDirection) * arm.Lower.rotation;
+        }
+
         internal bool TryGetArm(bool left, out Vector3 shoulder, out float length)
         {
             var arm = left ? leftArm : rightArm;
@@ -159,6 +170,15 @@ namespace NatureCalls.Player
 
         public void LowerPants() => SetPants(true);
         public void SetPants(bool lowered) => PantsLowered = lowered;
+
+        private float handReachUntil;
+        private HandSide reaching;
+        public void PlayHandReach(HandSide hand)
+        {
+            reaching = hand;
+            handReachUntil = Time.time + .28f;
+            PlayReach();
+        }
 
         public void PlayReach()
         {
@@ -213,6 +233,13 @@ namespace NatureCalls.Player
                 AnimateStep(dt);
             }
             else if (armMeshes.Arms != null) armMeshes.Clear();
+            if (Time.time < handReachUntil && posture.State == PostureState.Standing)
+            {
+                int side = reaching == HandSide.Left ? -1 : 1;
+                var arm = side < 0 ? leftArm : rightArm;
+                float amount = Mathf.Sin(Mathf.PI * (handReachUntil - Time.time) / .28f);
+                if (arm.Valid) PoseHand(arm, arm.End.position + transform.forward * (.12f * amount), side);
+            }
             if (usesGait) { if (Map.MapRules.Current.Clothing) AnimatePants(dt); AnimateGait(); }
         }
 
