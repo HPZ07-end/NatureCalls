@@ -59,7 +59,7 @@ Semantic-Diff: changed。按应弈劼反馈，IntestineGauge 改为紧密盘叠�
 
 ## 2026-12-17 监狱优先的地图界面与归属色
 
-基于本地 7e733c8、dev 5151f72、main e43122a。Semantic-Diff: changed。按应弈劼要求，以贴近肠道的收缩弧光替换蠕动文字，剧烈腹痛单独放在上方中央。IntestineGauge 保留分段模拟和阈值。LobbyPalette 统一肠道色点、下落、桶内、地面、倒灌与联机排名姓名的身份色。未更改面积、胜负、移动和交互。桶内颜色需新版服务端，详见[排便记录](records/toileting-2026-12-16.md)。
+基于本地 7e733c8、dev 5151f72、main e43122a。Semantic-Diff: changed。按应弈劼要求，以贴近肠道的收缩弧光替换蠕动文字，剧烈腹痛单独放在上方中央。IntestineGauge 保留分段模拟和阈值。LobbyPalette 统一肠道色点、下落、桶内、地面、倒灌与联机排名姓名的身份色。未更改面积、胜负、移动和交互。桶内颜色需新版服务端，详见[排便记录](../../../../docs/records/toileting-2026-12-16.md)。
 
 HudTheme 管理共用界面与地图选项。监狱使用钢灰铆钉和橙色警戒条，宫殿酒红黄铜，画廊靛紫粉金，Map1 蓝瓷、Map2 绿锈、Map3 黄褐，布局原型蓝绿、Playground 青瓷、准备房青铜。太空专属界面暂缓。
 
@@ -71,7 +71,7 @@ PlayMode 6/6（20261216T200740Z-684f6b），含监狱固定状态截图、Portio
 
 EditMode 140/140。监狱双进程 LAN 通过挖墙、碎石、点名与回房。随后增加清洁适配，PrisonGameplayTests、PortionTests 和两项 Palace 结算测试合计 18/18。最终 Mac 版重新验证监狱双端成功，两端均记录墙体 5 次、碎石 1 份、警戒 70 并回房。太空双端通过排便、制氧和维修，陨石 impact 断言失败。为隔离加速后的强排影响，测试在清理完后暂停需求模拟，复测按监狱优先安排中止，尚未确认原因。未部署服务器。
 
-Semantic-Diff: changed。应弈劼确认太空团队胜负例外，其余沿用[跨地图排便规则](records/toileting-2026-12-16.md)。
+Semantic-Diff: changed。应弈劼确认太空团队胜负例外，其余沿用[跨地图排便规则](../../../../docs/records/toileting-2026-12-16.md)。
 
 ## 2026-12-16 合入共用操作与太空例外
 
@@ -202,7 +202,7 @@ Semantic-Diff: changed。新增 Space，更新 MapSelection、Facility、Inciden
 
 ## 2026-12-16 跨地图排便实施
 
-已整理[跨地图排便玩法与执行计划](records/toileting-2026-12-16.md)。应弈劼主负责排便玩法，hpz 主负责 UI 与清理他人的奖励设计。已确认出口到达后计便意、阈值允许主动排便、允许跨玩家清洁、倒灌归原排出者、所有玩法地图按个人剩余面积判胜。局末触发时机、重叠与并列处理仍待确认。
+已整理[跨地图排便玩法与执行计划](../../../../docs/records/toileting-2026-12-16.md)。应弈劼主负责排便玩法，hpz 主负责 UI 与清理他人的奖励设计。已确认出口到达后计便意、阈值允许主动排便、允许跨玩家清洁、倒灌归原排出者、所有玩法地图按个人剩余面积判胜。局末触发时机、重叠与并列处理仍待确认。
 
 已实现纯 C# 的 Bowel、BowelState 与 BowelContext。每格为 1/64 容量，固定步长 0.05 秒，便意阈值暂取 40，蠕动 12 步，擦拭保护与满载腹痛倒计时各暂取 5 秒。上述为试玩参数。Mac Unity 6000.3.26f1 的 BowelTests 首轮 EditMode 5/5 通过。
 
@@ -230,7 +230,7 @@ Bowl、Portion、Author 处理冲水、倒灌、堵塞和归属。移动排出�
 
 ## 2026-12-16 大厅完整流程与 Palace 黏土统一（Proposed）
 
-单一 agent 按 `LOBBY-FLOW-CONTRACT@1.0.0`（[契约](contracts/lobby-flow-v1.md)，仍为 Proposed Change，未入 Glossary）完成大厅全流程：初始隔间（马桶 + 房间面板）→ 创建/加入房间 → 房间内准备 → 隔间门解锁 → 汇合区四面镜子（点按色块换色 + 镜前长按 1 s 准备）→ 地图门长按拧把手选图（白金汉宫/监狱/太空 + 随机）→ 长按开门进入地图。新增 7 阶段纯状态机 `Assets/Core/Lobby/LobbyFlow.cs` 与 `Assets/Modules/Lobby/Flow/` 交互组件（一文件一 MonoBehaviour）；`LobbyRoom` 为权威（两道准备、颜色交换、定向 Feedback、房主继任、20 s 地图加载超时兜底）；`Session.Approve` 按 `LobbySpawnPoint.ForSlot` 生成大厅 avatar。`DressingRoom.unity` 为附加式大厅（旧房间与水面试衣大厅 GUID 不动）；`MapCatalog` 三图显示名改中文并新增 Space Rules 资产，其余 6 图保留供回归。
+单一 agent 按 `LOBBY-FLOW-CONTRACT@1.0.0`（[契约](../../../../docs/contracts/lobby-flow-v1.md)，仍为 Proposed Change，未入 Glossary）完成大厅全流程：初始隔间（马桶 + 房间面板）→ 创建/加入房间 → 房间内准备 → 隔间门解锁 → 汇合区四面镜子（点按色块换色 + 镜前长按 1 s 准备）→ 地图门长按拧把手选图（白金汉宫/监狱/太空 + 随机）→ 长按开门进入地图。新增 7 阶段纯状态机 `Assets/Core/Lobby/LobbyFlow.cs` 与 `Assets/Modules/Lobby/Flow/` 交互组件（一文件一 MonoBehaviour）；`LobbyRoom` 为权威（两道准备、颜色交换、定向 Feedback、房主继任、20 s 地图加载超时兜底）；`Session.Approve` 按 `LobbySpawnPoint.ForSlot` 生成大厅 avatar。`DressingRoom.unity` 为附加式大厅（旧房间与水面试衣大厅 GUID 不动）；`MapCatalog` 三图显示名改中文并新增 Space Rules 资产，其余 6 图保留供回归。
 
 视觉统一为 Palace 哑光聚合物粘土：大厅材质族（`Assets/Materials/Lobby/`）采用 Palace 黏土配方（PressedClay 颗粒 + ClayImprint 法线、smoothness ≤ 0.14–0.32 非金属），`LobbyLighting` 挂 PalacePipeline（MSAA 4、附加光阴影）与全局 `PalaceVolume`，镜墙补暖光；每面镜子独立 `PlanarMirror` 真实反射（含玩家反射，游戏内截图验证）。世界空间牌子朝向与动态字体一致性修复（`HandwritingFont.ApplyAll` 重建 TextMesh）。
 
@@ -244,15 +244,15 @@ Windows Unity 6000.3.26f1，基线 ea85f5b。Artifacts/clay-import.log 记录 12
 
 ## 2026-12-15 换装间镜前换色与地图服装
 
-准备房两面镜子可按住任一鼠标键向上拖动，伸手摸到领口或头后松开，预览下一种颜色。确认保存体型和颜色，取消恢复。宫廷服与太空服按当前肩宽和躯干长度定位，囚服保留体型网格、编号和接缝。沿用 LocalProfile、LobbyRoom 和 AvatarAppearance。详细验证见 [换装记录](mirror-outfits.md)。
+准备房两面镜子可按住任一鼠标键向上拖动，伸手摸到领口或头后松开，预览下一种颜色。确认保存体型和颜色，取消恢复。宫廷服与太空服按当前肩宽和躯干长度定位，囚服保留体型网格、编号和接缝。沿用 LocalProfile、LobbyRoom 和 AvatarAppearance。详细验证见 [换装记录](../../../../docs/mirror-outfits.md)。
 
 ## 2026-12-15 Buckingham Palace 弧顶和黏土表面
 
-[高度和材质说明](Buckingham.md)。33 个区域新增带碰撞的弧顶，舞厅顶心 13.5 m。保留已有房间平面和吊灯维修点。Windows Unity 6000.3.26f1 生成和 Validate 通过，证据见 Artifacts/20261214T171146Z-1713cd-palace。首轮 Palace PlayMode 46/47，短按步幅断言失败。将该段虚拟输入测试改为项目已有的 100 Hz 模拟时钟，保留原断言和运行时步态。重新执行 Palace PlayMode 47/47、Palace|ProjectTests EditMode 22/22，结果见 Artifacts/20261214T172025Z-ff8440-test-playmode 和 Artifacts/20261214T172449Z-603e63-test-editmode。未验收独立构建、双设备及实际帧率。此次美术修订 Semantic-Diff: none。
+[高度和材质说明](../../../../docs/Buckingham.md)。33 个区域新增带碰撞的弧顶，舞厅顶心 13.5 m。保留已有房间平面和吊灯维修点。Windows Unity 6000.3.26f1 生成和 Validate 通过，证据见 Artifacts/20261214T171146Z-1713cd-palace。首轮 Palace PlayMode 46/47，短按步幅断言失败。将该段虚拟输入测试改为项目已有的 100 Hz 模拟时钟，保留原断言和运行时步态。重新执行 Palace PlayMode 47/47、Palace|ProjectTests EditMode 22/22，结果见 Artifacts/20261214T172025Z-ff8440-test-playmode 和 Artifacts/20261214T172449Z-603e63-test-editmode。未验收独立构建、双设备及实际帧率。此次美术修订 Semantic-Diff: none。
 
 ## 2026-12-15 Buckingham Palace
 
-[重构、操作与 Semantic Diff](Buckingham.md)。Unity 6000.3.26f1 已重建 Palace 场景，33 个区域、51 个门洞、双弧梯、四处取物展示架，选图显示 Buckingham Palace。原有供排水、检修夹层和十分钟对局保留。Windows 场景生成与 Validate 通过。PlayMode 过滤 Palace，47/47 通过，覆盖离线选图、单进程 Host、双弧梯与路线、手部扫掠、按钮回弹、花瓶衰减和移桌后茶杯下落。EditMode 过滤 Palace|ProjectTests，22/22 通过。证据目录为 Artifacts/20261214T161322Z-9ea269-palace、20261214T161358Z-1aba2a-test-playmode、20261214T161815Z-ea8a05-test-editmode。尚未进行真人、双设备、独立构建和性能验收。
+[重构、操作与 Semantic Diff](../../../../docs/Buckingham.md)。Unity 6000.3.26f1 已重建 Palace 场景，33 个区域、51 个门洞、双弧梯、四处取物展示架，选图显示 Buckingham Palace。原有供排水、检修夹层和十分钟对局保留。Windows 场景生成与 Validate 通过。PlayMode 过滤 Palace，47/47 通过，覆盖离线选图、单进程 Host、双弧梯与路线、手部扫掠、按钮回弹、花瓶衰减和移桌后茶杯下落。EditMode 过滤 Palace|ProjectTests，22/22 通过。证据目录为 Artifacts/20261214T161322Z-9ea269-palace、20261214T161358Z-1aba2a-test-playmode、20261214T161815Z-ea8a05-test-editmode。尚未进行真人、双设备、独立构建和性能验收。
 
 ## 2026-12-14 三体型低面数角色模型
 
@@ -289,10 +289,10 @@ Windows Unity 6000.3.26f1 完整 EditMode 108/108、专项 PlayMode 45/45 通过
 ## 地图与运行时
 
 - MapCatalog 按路径选取 MapRules。8 张目录地图、DressingRoom、Default 共 10 份配置均启用 Gait 和低头俯视。Palace 保持原衣物、完整如厕、供排水和专属对局。Map3 启用衣物、入座、自动擦拭并保留对抗与原管路。Prison 启用完整如厕、统一管网、步态难度 2 和玩家推挤。其他地图沿用简易如厕与原管路。
-- PlayerInput 分发 Intent。玩家预制体上的 7 个同步组件分别处理物品、门和设施、如厕、用水、步态、清洁和越狱请求。工具箱在建立物品索引前完成初始化。Match 选择对局规则，Hud 管理显示条件。模块接入和保留的兼容代码见[架构](ARCHITECTURE.md)、[复用指南](REUSE_GUIDE.md)和[名称对照](design/module-architecture.md#名称对照)。
+- PlayerInput 分发 Intent。玩家预制体上的 7 个同步组件分别处理物品、门和设施、如厕、用水、步态、清洁和越狱请求。工具箱在建立物品索引前完成初始化。Match 选择对局规则，Hud 管理显示条件。模块接入和保留的兼容代码见[架构](../../../../docs/ARCHITECTURE.md)、[复用指南](../../../../docs/REUSE_GUIDE.md)和[名称对照](../../../../docs/design/module-architecture.md#名称对照)。
 - Map1 双向风道、Map2 竖井与五步维修、Map3 携纸穿过接缝和入座排便有 PlayMode 回归。接缝测试使用步态位移后显式调用触发回调。本次没有改名或修改 Palace 场景与美术。基线 248 份脚本的 GUID 均保留。
 
-- [Prison](PRISON.md) 按出生槽分配牢房与囚服编号。Match 通过 PrisonRules 启动 8 分钟合作局。点名、封锁、越狱、清洁和体型参数在 Prison.asset，数值待真人试玩。HUD 视图与只读模型分离。广播采用提示音和屏幕文字。
+- [Prison](../../../../docs/PRISON.md) 按出生槽分配牢房与囚服编号。Match 通过 PrisonRules 启动 8 分钟合作局。点名、封锁、越狱、清洁和体型参数在 Prison.asset，数值待真人试玩。HUD 视图与只读模型分离。广播采用提示音和屏幕文字。
 
 ## 监狱验证
 
@@ -326,7 +326,7 @@ Windows Unity 6000.3.26f1 Validate 通过。首轮专项 PlayMode 27/29，太空
 
 ## #66 原型记录
 
-2026-12-12 太空本地测试原型（起点 `75a02f6`；公共 dev `75a02f6` 已 fetch）：用户要求试验空气储备、10 分钟倒计时与破洞维修；仅 `SpaceMapV2Prototype` 本地直接测试启用，不接入联机和正式结算。空气初值 100、每秒基础损耗 0.1、每处破洞额外损耗 0.5 为临时测试数值，维修停止额外漏气；时间到停止计时，不判胜负。macOS Unity 6000.3.26f1 相关 PlayMode 5/5 通过；真人画面、联机、正式结算和完整测试未执行。Semantic-Diff: changed（试验性提案，正式规则及权威术语须团队确认）。[提案](design/space-air-prototype.md)
+2026-12-12 太空本地测试原型（起点 `75a02f6`；公共 dev `75a02f6` 已 fetch）：用户要求试验空气储备、10 分钟倒计时与破洞维修；仅 `SpaceMapV2Prototype` 本地直接测试启用，不接入联机和正式结算。空气初值 100、每秒基础损耗 0.1、每处破洞额外损耗 0.5 为临时测试数值，维修停止额外漏气；时间到停止计时，不判胜负。macOS Unity 6000.3.26f1 相关 PlayMode 5/5 通过；真人画面、联机、正式结算和完整测试未执行。Semantic-Diff: changed（试验性提案，正式规则及权威术语须团队确认）。[提案](../../../../docs/design/space-air-prototype.md)
 
 ## #67 原分支验证记录
 
@@ -335,7 +335,7 @@ Windows Unity 6000.3.26f1 Validate 通过。首轮专项 PlayMode 27/29，太空
 ### 地图与运行时
 
 - MapCatalog 按路径选取 MapRules。7 张目录地图、DressingRoom、Default 共 9 份配置均启用 Gait 和低头俯视。Palace 保持原衣物、完整如厕、供排水和专属对局。Map3 启用衣物、入座、自动擦拭并保留对抗与原管路。其他地图沿用简易如厕与原管路。
-- PlayerInput 分发 Intent。玩家预制体上的 6 个同步组件分别处理物品、门和设施、如厕、用水、步态、清洁。工具箱在建立物品索引前完成初始化。Match 选择对局规则，Hud 管理显示条件。模块接入和保留的兼容代码见[架构](ARCHITECTURE.md)、[复用指南](REUSE_GUIDE.md)和[名称对照](design/module-architecture.md#名称对照)。
+- PlayerInput 分发 Intent。玩家预制体上的 6 个同步组件分别处理物品、门和设施、如厕、用水、步态、清洁。工具箱在建立物品索引前完成初始化。Match 选择对局规则，Hud 管理显示条件。模块接入和保留的兼容代码见[架构](../../../../docs/ARCHITECTURE.md)、[复用指南](../../../../docs/REUSE_GUIDE.md)和[名称对照](../../../../docs/design/module-architecture.md#名称对照)。
 - Map1 双向风道、Map2 竖井与五步维修、Map3 携纸穿过接缝和入座排便有 PlayMode 回归。接缝测试使用步态位移后显式调用触发回调。没有做监狱玩法、地图改名或 Palace 美术与布局修改。基线 248 份脚本的 GUID 均保留。
 
 ### 本地验证
