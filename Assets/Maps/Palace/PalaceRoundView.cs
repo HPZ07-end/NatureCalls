@@ -25,12 +25,16 @@ namespace NatureCalls.UI
         private GameObject result;
         private RectTransform map;
         private Sprite circle;
+        private Texture2D coverage;
+        private readonly List<(Vector3 position, Portion portion, Color color)> deposits = new();
+        private readonly List<Vector2Int> painted = new();
         private readonly Dictionary<Movement, Image> players = new();
         private readonly Dictionary<RepairPoint, Text> faults = new();
         public int PlayerMarkers => players.Count;
         public int FaultMarkers => faults.Count(pair => pair.Key != null && pair.Key.State != RepairState.Normal);
         public bool ResultVisible => result != null && result.activeSelf;
-        public static Vector2 MapPosition(Vector3 world) => new((world.x + 29) / 58 * MapWidth, world.z / 50 * MapHeight);
+        private const int Width = 58, Depth = 50;
+        public static Vector2 MapPosition(Vector3 world) => new((world.x + Width / 2) / Width * MapWidth, world.z / Depth * MapHeight);
 
         private void Start()
         {
@@ -77,6 +81,13 @@ namespace NatureCalls.UI
                 var area = Rect(map, room.name, Vector2.zero, Vector2.zero, min + Vector2.one * .5f, max - min - Vector2.one);
                 Image(area, new Color(.81f, .68f, .49f));
             }
+            coverage = new Texture2D(Width * Footprint.TilesPerMetre, Depth * Footprint.TilesPerMetre,
+                TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp };
+            coverage.SetPixels32(new Color32[coverage.width * coverage.height]);
+            coverage.Apply();
+            var layer = Rect(map, "Remaining area", Vector2.zero, Vector2.zero, Vector2.zero, map.sizeDelta).gameObject.AddComponent<RawImage>();
+            layer.texture = coverage;
+            layer.raycastTarget = false;
             var tex = new Texture2D(24, 24, TextureFormat.RGBA32, false);
             var pixels = new Color[24 * 24];
             for (int y = 0; y < 24; y++)
@@ -102,6 +113,8 @@ namespace NatureCalls.UI
             var button = buttonRect.gameObject.AddComponent<Button>();
             button.onClick.AddListener(() =>
             {
+                if (!round || !round.Ended || !button.interactable) return;
+                button.interactable = false;
                 if (Network.LobbyRoom.Current != null && Match.Mode == MatchMode.Networked) Network.LobbyRoom.Current.ReturnFromPalace();
                 else FindFirstObjectByType<MatchExit>()?.Exit();
             });
@@ -168,9 +181,45 @@ namespace NatureCalls.UI
             label.enabled = true;
         }
 
+        private void DrawCoverage()
+        {
+            int count = 0;
+            bool changed = false;
+            var messes = world.Messes;
+            for (int i = 0; i < messes.Count; i++)
+            {
+                var mess = messes[i];
+                if (!mess || !mess.Portion.Present) continue;
+                var deposit = (mess.transform.position, mess.Portion, LobbyPalette.ForAuthor(mess.Portion.Author));
+                if (count == deposits.Count) { deposits.Add(deposit); changed = true; }
+                else if (!deposits[count].Equals(deposit)) { deposits[count] = deposit; changed = true; }
+                count++;
+            }
+            if (!changed && count == deposits.Count) return;
+            deposits.RemoveRange(count, deposits.Count - count);
+
+            // One texel per scoring tile. Replace pixels so repeated snapshots never blend twice.
+            foreach (var pixel in painted) coverage.SetPixel(pixel.x, pixel.y, Color.clear);
+            painted.Clear();
+            foreach (var (at, portion, color) in deposits)
+            {
+                var area = new Footprint();
+                area.Cover(at.x, at.y, at.z, portion);
+                foreach (var cell in area.Cells)
+                {
+                    int x = cell.x + coverage.width / 2, y = cell.z;
+                    if (x < 0 || x >= coverage.width || y < 0 || y >= coverage.height) continue;
+                    coverage.SetPixel(x, y, color);
+                    painted.Add(new Vector2Int(x, y));
+                }
+            }
+            coverage.Apply();
+        }
+
         private void LateUpdate()
         {
-            if (canvas == null) return;
+            if (canvas == null || !world || !round) return;
+            DrawCoverage();
             var target = world.Camera.Target;
             var input = !round.Ended && target != null ? target.GetComponent<Input.PlayerInput>() : null;
             UpdateHandLabel(leftHand, input, true);
@@ -227,6 +276,7 @@ namespace NatureCalls.UI
 
         private void OnDestroy()
         {
+            if (coverage) Object.Destroy(coverage);
             if (circle != null)
             {
                 Object.Destroy(circle.texture);

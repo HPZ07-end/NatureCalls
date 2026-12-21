@@ -31,19 +31,18 @@ namespace NatureCalls.Tests
                 if (StoolRules.Roll(false,0,false,0,(i+.5f)/1000,cfg.LooseBonus) == StoolKind.Loose) count++;
             Assert.AreEqual(210,count);
         }
-        [Test] public void TimingTolerance()
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void UnevenStepsDoNotCauseImbalanceAtAnyDifficulty(int difficulty)
         {
-            float Balance(int difficulty)
-            {
-                var gait = new Player.GaitState();
-                gait.Tick(1,true,false,.01f,true,difficulty);
-                gait.Tick(-1,true,false,.35f,true,difficulty);
-                gait.Tick(1,true,false,.44f,true,difficulty);
-                return gait.Balance;
-            }
-            Assert.Zero(Balance(0));
-            Assert.Zero(Balance(1));
-            Assert.Positive(Balance(2));
+            var gait = new Player.GaitState();
+            gait.Tick(1,true,false,.01f,true,difficulty);
+            gait.Tick(-1,true,false,.35f,true,difficulty);
+            gait.Tick(1,true,false,.44f,true,difficulty);
+            Assert.That(gait.Steps, Is.EqualTo(3));
+            Assert.That(gait.Balance, Is.Zero);
+            Assert.That(gait.Falling, Is.False);
         }
         [Test] public void Lockdown()
         {

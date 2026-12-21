@@ -159,7 +159,9 @@ namespace NatureCalls.Network
         public bool AllMeetingReady => Members.Count > 0 && MeetingReadyMembers() == Members.Count;
 
         /// <summary>Seconds left in the running round, or -1 before the players have spawned.</summary>
-        public double RoundRemaining => RoundEndTime.Value < 0 ? -1 : RoundClock.Remaining(RoundEndTime.Value, NetworkManager.ServerTime.Time);
+        public double RoundRemaining => RoundEndTime.Value < 0 ? -1 :
+            MapRules.Current.Palace && PalaceRound.Current != null ? PalaceRound.Current.Remaining :
+            RoundClock.Remaining(RoundEndTime.Value, NetworkManager.ServerTime.Time);
 
         public bool CanStart => Phase.Value == LobbyPhase.Waiting && LobbyRules.CanStart(Members.Count, ReadyMembers());
 
@@ -605,7 +607,7 @@ namespace NatureCalls.Network
             }
             if (MapRules.Current.Palace)
             {
-                if (IsServer && PalaceRound.Current.Phase != PalaceRoundPhase.Waiting)
+                if (IsServer && spawnedPlayers && PalaceRound.Current != null && PalaceRound.Current.Phase != PalaceRoundPhase.Waiting)
                 {
                     VersusElapsed.Value = PalaceRound.Current.Elapsed;
                     var published = VersusPhase.Value;
@@ -777,7 +779,9 @@ namespace NatureCalls.Network
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         private void ReturnFromPalaceRpc(RpcParams rpc = default)
         {
-            if(MapRules.Current.Palace && NatureCalls.Map.Match.Frozen && TryGetMember(rpc.Receive.SenderClientId,out _))EndRound(Standings.Summary());
+            if (spawnedPlayers && MapRules.Current.Palace && PalaceRound.Current != null &&
+                PalaceRound.Current.Ended && TryGetMember(rpc.Receive.SenderClientId, out _))
+                EndRound(Standings.Summary());
         }
 
         private void EndRoundNow()
