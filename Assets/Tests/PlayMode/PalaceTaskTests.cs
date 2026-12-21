@@ -224,7 +224,7 @@ namespace NatureCalls.Tests
             PlaceNear(target);
             var expected = target.Rules.First(rule => rule.RuleId == step.RuleId);
             int previous = target.Uses(expected);
-            Assert.That(target.Prompt(Context), Does.Contain("按住 E"), taskId);
+            Assert.That(target.Prompt(Context), Does.Contain(string.IsNullOrEmpty(step.ToolId) ? "按住 E" : "按住 F"), taskId);
             bool performed = target.Perform(Context);
             Assert.That(target.Uses(expected), Is.EqualTo(previous + 1), taskId + " " + step.RuleId);
             Assert.That(performed, Is.True, $"{taskId}: rule {step.RuleId} on {step.ObjectId} with tool '{step.ToolId}' failed. State: " + StateDump(taskId));

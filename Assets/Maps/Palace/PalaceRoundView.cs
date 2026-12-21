@@ -32,6 +32,8 @@ namespace NatureCalls.UI
         private readonly Dictionary<RepairPoint, Text> faults = new();
         public int PlayerMarkers => players.Count;
         public int FaultMarkers => faults.Count(pair => pair.Key != null && pair.Key.State != RepairState.Normal);
+        private Button button;
+        private Text collapse;
         public bool ResultVisible => result != null && result.activeSelf;
         private const int Width = 58, Depth = 50;
         public static Vector2 MapPosition(Vector3 world) => new((world.x + Width / 2) / Width * MapWidth, world.z / Depth * MapHeight);
@@ -58,6 +60,7 @@ namespace NatureCalls.UI
             // The top-left area is reserved for the five-task PalaceTaskView checklist.
             timer = Label(root, "Timer", new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -18), new Vector2(240, 40), 30);
             timer.alignment = TextAnchor.MiddleCenter;
+            collapse = Label(root, "Collapse", new Vector2(0,.5f), new Vector2(0,.5f), new Vector2(18,-80), new Vector2(215,40), 22);
             var dial=Rect(root,"Clock frame",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-10),new Vector2(184,58));
             HudTheme.For("Palace").Frame(Image(dial,Color.white));
             timer.transform.SetAsLastSibling();
@@ -110,7 +113,7 @@ namespace NatureCalls.UI
             var buttonRect = Rect(card, "Return", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, -112), new Vector2(220, 42));
             HudTheme.For("Palace").Frame(Image(buttonRect,Color.white));
             buttonRect.GetComponent<Image>().raycastTarget = true;
-            var button = buttonRect.gameObject.AddComponent<Button>();
+            button = buttonRect.gameObject.AddComponent<Button>();
             button.onClick.AddListener(() =>
             {
                 if (!round || !round.Ended || !button.interactable) return;
@@ -229,7 +232,7 @@ namespace NatureCalls.UI
             var gait = target.GetComponent<Gait>();
             controls.text = gait != null && gait.Prompt.Length > 0 ? gait.Prompt : input.ToiletPrompt.Length > 0 ? input.ToiletPrompt : input.HoldingBowel
                 ? "正在憋便"
-                : (input.Reversing ? "后退" : "前进") + " · WASD 前后左右移动   左 Ctrl 下蹲   双键下拉脱裤/上拉提裤   左 Shift 憋便";
+                : (input.Reversing ? "后退" : "前进") + " · WASD 前后左右移动   空格跳跃   Ctrl 下蹲   双键下拉脱裤/上拉提裤   左 Shift 憋便";
         }
 
         private void Update()
@@ -237,6 +240,9 @@ namespace NatureCalls.UI
             if (canvas == null || round == null) return;
             canvas.worldCamera = world.Camera.Output;
             timer.text = RoundClock.Format(round.Remaining);
+            collapse.text = $"崩坏  {round.Collapse:0}%";
+            if (round.Ended && UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true)
+                button.onClick.Invoke();
             foreach (var p in FindObjectsByType<Movement>(FindObjectsSortMode.None))
             {
                 if (!players.TryGetValue(p, out var marker))

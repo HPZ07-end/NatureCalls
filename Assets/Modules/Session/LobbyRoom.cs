@@ -774,6 +774,14 @@ namespace NatureCalls.Network
                 EndRound(Standings.Summary());
         }
 
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void ReturnFromSpaceRpc(RpcParams rpc = default)
+        {
+            var space = Facilities.Current;
+            if (spawnedPlayers && MapRules.Current.Space && space && space.Result.Ended &&
+                TryGetMember(rpc.Receive.SenderClientId, out _)) EndRound(space.Result.Message);
+        }
+
         public void ReturnFromPalace() => ReturnFromPalaceRpc();
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]

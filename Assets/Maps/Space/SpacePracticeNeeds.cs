@@ -173,6 +173,7 @@ namespace NatureCalls.Map
 
         public bool Relieve()
         {
+            if (GetComponent<PlayerAppearance>() is not { PantsReady: true }) { Show("双键下拉脱裤，再按 C 排便"); return false; }
             if (!needs.Reserve()) { Show("便意不足"); return false; }
             bool safe = InsideCapsule();
             var kind = needs.NextStoolKind;

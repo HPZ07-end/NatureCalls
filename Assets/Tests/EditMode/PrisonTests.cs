@@ -86,10 +86,24 @@ namespace NatureCalls.Tests
             CollectionAssert.AreEqual(new[]{crawl,cap,endurance,balance,dig,load,push},
                 new[]{b.Crawl,b.Capacity,b.Endurance,b.Imbalance,b.Dig,b.Load,b.Push});
         }
-        [TestCase(480,0,Escape.Failed)]
-        [TestCase(480,1,Escape.Partial)]
-        [TestCase(479,1,Escape.Playing)]
-        [TestCase(479,2,Escape.Won)]
+        [Test] public void ClockStopsWhenPausedAndCannotSettleTwice()
+        {
+            var state = new PrisonState(cfg) { Result = Escape.Playing };
+            for (int i = 0; i < 59999; i++) state.Advance(.01f);
+            state.Advance(0);
+            state.Advance(-1);
+            Assert.AreEqual(Escape.Playing, state.Evaluate(0, 2));
+            state.Advance(.02f);
+            Assert.AreEqual(Escape.Failed, state.Evaluate(0, 2));
+            Assert.AreEqual(Escape.Failed, state.Evaluate(2, 2));
+            Assert.AreEqual(600, state.Elapsed);
+        }
+
+        [TestCase(600,0,Escape.Failed)]
+        [TestCase(600,1,Escape.Partial)]
+        [TestCase(480,1,Escape.Playing)]
+        [TestCase(599,1,Escape.Playing)]
+        [TestCase(599,2,Escape.Won)]
         public void Result(float elapsed,int escaped,Escape result)
         {
             var state = new PrisonState(cfg){Elapsed=elapsed,Result=Escape.Playing};

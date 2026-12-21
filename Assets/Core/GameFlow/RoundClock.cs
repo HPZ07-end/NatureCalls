@@ -8,6 +8,7 @@ namespace NatureCalls.Core
     public static class RoundClock
     {
         public const float DefaultSeconds = 180f;
+        public const int MapSeconds = 600;
 
         public static double Remaining(double endTime, double now) => Math.Max(0, endTime - now);
 

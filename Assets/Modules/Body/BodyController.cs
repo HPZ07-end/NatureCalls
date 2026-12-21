@@ -27,6 +27,7 @@ namespace NatureCalls.Input
                 var flight = owner.GetComponent<SpaceHandrailFlight>();
                 var delta = owner.CaptureMouse && !wasCaptured ? Vector2.zero : intent.Look;
                 if (!accept) owner.CancelInput();
+                owner.HoldingBowel = accept && intent.HoldBowel;
                 if (owner.GetComponent<SpacePracticeNeeds>()?.Incapacitated == true)
                 {
                     owner.Focus = null; owner.FocusPrompt = "";
@@ -50,8 +51,21 @@ namespace NatureCalls.Input
                 }
                 if (accept)
                 {
-                    owner.movement.Look(delta);
+                    owner.NavigateHands(intent);
+                    owner.handsController.Tick(intent, delta);
+                    if (!(intent.Left.Held && intent.Right.Held)) owner.movement.Look(delta);
                     owner.RefreshFocus();
+                    if (intent.Toilet && !owner.GetComponent<PlayerAppearance>().PantsReady)
+                    {
+                        owner.GetComponent<SpacePracticeNeeds>()?.Notify("双键下拉脱裤，再按 C 排便");
+                        intent.Toilet = false;
+                    }
+                    if (!intent.Release && (owner.spaceThrowItem != null || intent.Interact && owner.HeldItem != null &&
+                        !owner.RescueTarget && (owner.Focus == null || owner.Focus is SpaceWallRepair)))
+                    {
+                        owner.TickSpaceThrow(intent);
+                        intent.Interact = intent.HoldInteraction = intent.Use = intent.HoldUse = false;
+                    }
                     if (intent.HoldUse && owner.HeldItem is SpaceVacuum) owner.vacuumFrame = Time.frameCount;
                     if (owner.SpacePractice != null)
                     {
@@ -69,11 +83,11 @@ namespace NatureCalls.Input
                         }
                         var tools = owner.GetComponent<ItemSync>();
                         var wall = owner.Focus as SpaceWallRepair;
-                        tools.RequestSpaceRepair(wall, intent.Interact, intent.HoldInteraction);
+                        tools.RequestSpaceRepair(wall, intent.Use, intent.HoldUse);
                         if (intent.Interact && !wall) owner.TryInteract();
                         if (owner.Rescue != null) return;
                         if (intent.HoldUse && owner.HeldItem is SpaceVacuum) tools.UseSpaceVacuum();
-                        if (intent.Throw || owner.spaceThrowItem != null) owner.TickSpaceThrow(intent);
+                        else if (intent.Use && !wall && owner.Unwiped && owner.HeldItem == null) owner.TryWipe(null);
                     }
                     if (intent.Interact && owner.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
                 }
@@ -91,7 +105,11 @@ namespace NatureCalls.Input
                 bool crouch = intent.Crouch;
                 if (!owner.IsToileting && owner.controls.Foot == 0) owner.movement.SetCrouching(crouch);
                 owner.UpdateToiletCollision();
-                bool canStayStepping = !owner.movement.IsTraversing && !owner.movement.Immobile && !owner.movement.Airborne &&
+                bool groundMap = MapRules.Current.Palace || MapRules.Current.Prison;
+                if (groundMap && intent.Jump && !owner.IsToileting && !owner.movement.IsTraversing &&
+                    !owner.movement.Airborne && !(MapRules.Current.Prison && Prison.Current.Driving(owner.movement)))
+                    owner.movement.Jump();
+                bool canStayStepping = !owner.movement.IsTraversing && !owner.movement.Immobile && (groundMap || !owner.movement.Airborne) &&
                     (owner.posture.State == PostureState.Standing || owner.posture.IsCrawling || owner.posture.IsSquatting && owner.movement.Seat==null || owner.IsToileting);
                 if (!canStayStepping) owner.controls.CancelStep();
                 owner.HoldingBowel = intent.HoldBowel && !owner.IsToileting;

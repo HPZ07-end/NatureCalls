@@ -82,7 +82,14 @@ namespace NatureCalls.Tests
             yield return null;
             var round = Object.FindFirstObjectByType<SpacePracticeRound>();
             round.enabled = false;
+            float start = round.Remaining;
+            round.Advance(0);
+            round.Advance(-1);
+            Assert.AreEqual(start, round.Remaining);
+            round.Advance(start - .5f);
+            Assert.That(round.Remaining, Is.EqualTo(.5f).Within(.001f));
             round.Advance(1000f);
+            round.Advance(1f);
             Assert.That(round.Remaining, Is.Zero);
             Assert.That(round.Air, Is.InRange(0f, SpacePracticeRound.MaximumAir));
             Assert.That(Match.Mode, Is.EqualTo(MatchMode.None), "temporary clock does not start or settle the old mode");

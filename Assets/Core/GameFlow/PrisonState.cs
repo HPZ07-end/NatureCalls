@@ -18,7 +18,7 @@ namespace NatureCalls.Core
     public sealed class PrisonSettings
     {
         public float WalkSpeedScale = 1.2f;
-        public int Duration = 480, Interval = 70, Grace = 10, Limit = 100;
+        public int Duration = RoundClock.MapSeconds, Interval = 70, Grace = 10, Limit = 100;
         public int Absent = 20, CellMess = 5, Poster = 25, Backflow = 10, PublicMess = 3;
         public int Wall = 40, Main = 30, RubbleEvery = 5, Dirty = 8;
         public float Hit = 1.2f, Brush = 6, Mop = 2, StoneLoad = 30, StoolLoad = 25;
@@ -41,7 +41,14 @@ namespace NatureCalls.Core
         readonly PrisonSettings settings;
         public PrisonState(PrisonSettings settings) { this.settings = settings; Next = settings.Interval; }
         public Escape Result;
-        public float Elapsed, Next;
+        private double elapsed;
+        public float Elapsed { get => (float)elapsed; set => elapsed = value; }
+        public float Next;
+        public void Advance(float seconds)
+        {
+            if (Result == Escape.Playing && seconds > 0 && !float.IsInfinity(seconds))
+                elapsed = Math.Min(settings.Duration, elapsed + seconds);
+        }
         public int Alert, Dirt;
         public bool Calling => Result == Escape.Playing && Elapsed >= Next;
         public bool Due => Calling && Elapsed >= Next + settings.Grace;
@@ -56,7 +63,7 @@ namespace NatureCalls.Core
         {
             if (Result != Escape.Playing) return Result;
             if (escaped == present && present > 0) Result = Escape.Won;
-            else if (Elapsed >= settings.Duration) Result = escaped > 0 ? Escape.Partial : Escape.Failed;
+            else if (elapsed >= settings.Duration) Result = escaped > 0 ? Escape.Partial : Escape.Failed;
             return Result;
         }
         public bool Clean(bool cart)

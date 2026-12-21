@@ -87,7 +87,7 @@ namespace NatureCalls.Facility
             player.GetComponent<PlayerNeeds>()?.Toileting != true && !player.IsTraversing && !player.GaitFalling;
         public override bool CanInteract(InteractionContext context) => !context.Busy && (Plumbing==null || Plumbing.Progress<=0 && Plumbing.FloatRepair!=this && Plumbing.DrainRepair!=this) && HitArea!=null && HitArea.enabled && State != RepairState.Normal && InReach(context.Player);
         public override string Prompt(InteractionContext context) => State == RepairState.Repairing ? "正在维修" :
-            !Config.Accepts(Item.FindCarriedBy(context.Player)) ? "需要工具：" + Config.RequiredTool : "E  " + Config.ActionLabel;
+            !Config.Accepts(Item.FindCarriedBy(context.Player)) ? "需要工具：" + Config.RequiredTool : (Item.FindCarriedBy(context.Player) == null ? "E  " : "F  ") + Config.ActionLabel;
         public override bool Perform(InteractionContext context)
         {
             if (!CanInteract(context) || State != RepairState.Broken || !CanWork(context.Player)) return false;

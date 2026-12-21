@@ -190,7 +190,7 @@ namespace NatureCalls.Tasks
         {
             if (context.Player == null) return DisplayName;
             var held = Item.FindInSlot(context.Player, context.Player.ActiveHand);
-            if (AvailableRule(held) != null) return DisplayName + " · 按住 E";
+            if (AvailableRule(held) != null) return DisplayName + (held == null ? " · 按住 E" : " · 按住 F");
             return DisplayName + " · " + (held == null ? "还缺些准备" : "手中物件似乎不合适");
         }
 

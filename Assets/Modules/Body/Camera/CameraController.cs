@@ -131,8 +131,8 @@ namespace NatureCalls.Camera
             {
                 crouch = Mathf.MoveTowards(crouch, posture.IsSquatting ? 1 : 0, Time.deltaTime / .28f);
                 var eye = Target.transform.position + Vector3.up * (Mathf.Lerp(EyeHeight, 1.05f, Mathf.SmoothStep(0, 1, crouch)) - (Target.GetComponent<Gait>()?.FallAmount ?? 0) * .95f);
-                bool manual = Map.MapRules.Current.Palace;
-                float requested = manual ? localInput.PalaceZoom :
+                bool manual = localInput.UsesMapControls;
+                float requested = manual ? localInput.CameraZoom :
                     Mathf.SmoothStep(0, 1, Mathf.InverseLerp(40, 70, Target.Pitch));
                 overview = Mathf.SmoothDamp(overview, requested, ref overviewVelocity, .18f,
                     Mathf.Infinity, Mathf.Min(Time.unscaledDeltaTime, .05f));

@@ -31,7 +31,7 @@ namespace NatureCalls.Map
             if (StartOffline && Match.Mode != MatchMode.Networked && !RuntimeMode.Dedicated &&
                 gameObject.scene.path == MapCatalog.SpaceScene)
             {
-                practiceRules = ScriptableObject.CreateInstance<MapRules>();
+                practiceRules = Instantiate(MapRules.Current);
                 practiceRules.Round = RoundMode.None;
                 practiceRules.Roles = practiceRules.RandomEvents = practiceRules.UrgeWaves = false;
                 MapRules.Current = practiceRules;
