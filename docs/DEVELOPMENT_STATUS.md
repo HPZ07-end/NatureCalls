@@ -4,7 +4,7 @@
 
 基于 dev 84729a4。小地图按原排出者身份色显示 Footprint 网格，随移动、倒灌和清理更新。计时使用开局后的缩放游戏时间，联机按已过的整十分之一秒同步。保留崩坏 100% 提前结算和手动回房。Semantic-Diff: none
 
-Windows Unity 6000.3.26f1 定向 PlayMode 8/8，完整 EditMode 140/141。未改动的 PrisonTests.TimingTolerance 在第 46 行失败。脚本测试 51/51。未验证 macOS 和 LAN 双端。
+Windows Unity 6000.3.26f1 定向 PlayMode 8/8，脚本测试 51/51。2026-12-21 按 12 月 18 日手部操作简化修订更新监狱步态测试，三档难度均验证计步、平衡和摔倒状态，完整 EditMode 143/143。移除误跟踪的本地工作树引用，修复文档与历史快照链接。未验证 macOS 和 LAN 双端。
 
 ## 2026-12-19 Palace 探索式收纳与任务手记
 
