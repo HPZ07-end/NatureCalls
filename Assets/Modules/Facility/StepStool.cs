@@ -9,9 +9,9 @@ namespace NatureCalls.Facility
     {
         public override Vector3 AimPoint => transform.position + Vector3.up * .25f;
 
-        public override bool CanPickup(Movement player)
+        public override bool CanPickupForHand(Movement player)
         {
-            if (!base.CanPickup(player)) return false;
+            if (!base.CanPickupForHand(player)) return false;
             var bounds = GetComponent<BoxCollider>().bounds;
             foreach (var other in FindObjectsByType<Movement>(FindObjectsSortMode.None))
             {
@@ -37,7 +37,7 @@ namespace NatureCalls.Facility
             if (Physics.CheckBox(position + yaw * shape.center, clearance, yaw, Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore)) return false;
 
-            ApplySharedRest(position, yaw);
+            ReleaseAt(position, yaw);
             Physics.SyncTransforms();
             return true;
         }

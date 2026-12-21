@@ -15,7 +15,7 @@ namespace NatureCalls.Facility
             if (mapScene.IsValid() && mapScene.isLoaded && gameObject.scene != mapScene)
                 SceneManager.MoveGameObjectToScene(gameObject, mapScene);
         }
-        public const int CarryCapacityPerPlayer = 1;
+        public const int CarryCapacityPerPlayer = 2;
         public virtual int RemainingUses => -1;
         public bool Stored { get; private set; }
         public void Store(Vector3 position)
@@ -25,7 +25,14 @@ namespace NatureCalls.Facility
             foreach (var renderer in GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
             foreach (var collider in GetComponentsInChildren<Collider>(true)) collider.enabled = false;
         }
-        public void Take(Movement player) { Stored = false; ApplySharedPickup(player); }
+        public void Take(Movement player)
+        {
+            if (player == null) return;
+            var hand = player.ActiveHand;
+            if (FindInSlot(player, hand) != null) hand = hand == HandSide.Left ? HandSide.Right : HandSide.Left;
+            if (FindInSlot(player, hand) == null) Take(player, hand);
+        }
+        public void Take(Movement player, HandSide hand) { Stored = false; ApplySharedPickup(player, hand); }
 
         [Min(.1f)] public float InteractionDistance = 1.5f;
         public string PromptLabel;
@@ -36,6 +43,8 @@ namespace NatureCalls.Facility
         [Min(.1f)] public float ThrowSpeed = 4f;
         [Min(0)] public float ThrowUpwardSpeed = 1.5f;
         public Movement PickedUpBy { get; private set; }
+        /// <summary>Which hand slot carries this item. Meaningful only while <see cref="PickedUpBy"/> is set.</summary>
+        public HandSide HeldSide { get; private set; } = HandSide.Right;
         /// <summary>True while this peer only shows a roll that another player's machine is simulating.</summary>
         public bool IsFollowing { get; private set; }
         private Vector3 followPosition, followVelocity;
@@ -44,11 +53,13 @@ namespace NatureCalls.Facility
         public bool IsPickedUp => PickedUpBy != null;
         protected virtual Vector3 PickupPosition => transform.position;
 
-        public virtual bool CanPickup(Movement player) => !Stored && RemainingUses != 0 && !IsPickedUp && player != null &&
+        public virtual bool CanPickup(Movement player) => CanPickupForHand(player) && CountCarriedBy(player) < CarryCapacityPerPlayer;
+
+        /// <summary>Pickup conditions for the unified active-hand E slots; capacity is per slot instead of one global slot.</summary>
+        public virtual bool CanPickupForHand(Movement player) => !Stored && RemainingUses != 0 && !IsPickedUp && player != null &&
             (PickupContainer == null || !transform.IsChildOf(PickupContainer.transform) || PickupContainer.IsOpen) &&
             Vector3.Distance(player.transform.position + Vector3.up * PickupHeightOffset, PickupPosition) <= InteractionDistance &&
-            CanReachHeight(player) &&
-            CountCarriedBy(player) < CarryCapacityPerPlayer;
+            CanReachHeight(player);
 
         private bool CanReachHeight(Movement player)
         {
@@ -72,31 +83,50 @@ namespace NatureCalls.Facility
         public static Item FindCarriedBy(Movement player)
         {
             if (player == null) return null;
+            Item other = null;
             foreach (var roll in FindObjectsByType<Item>(FindObjectsSortMode.None))
-                if (roll.PickedUpBy == player) return roll;
+                if (roll.PickedUpBy == player)
+                {
+                    if (roll.HeldSide == player.ActiveHand) return roll;
+                    other ??= roll;
+                }
+            return other;
+        }
+
+        public static Item FindInSlot(Movement player, HandSide hand)
+        {
+            if (player == null) return null;
+            foreach (var item in FindObjectsByType<Item>(FindObjectsSortMode.None))
+                if (item.PickedUpBy == player && item.HeldSide == hand) return item;
             return null;
         }
 
         public override float Distance => InteractionDistance;
-        public override bool CanInteract(InteractionContext context) => CanPickup(context.Player);
+        public override bool CanInteract(InteractionContext context) => CanPickup(context.Player) && FindInSlot(context.Player, context.Hand) == null;
         public override string Prompt(InteractionContext context) => string.IsNullOrEmpty(PromptLabel) ? (this is PaperRoll ? "E  拾取卷纸" : "E  拾取") : "E  " + PromptLabel;
-        public override bool Perform(InteractionContext context) => context.Online ? context.Requests != null && context.Requests.RequestPickup(this) : Pickup(context.Player);
+        public override bool Perform(InteractionContext context) => context.Online ? context.Requests != null && context.Requests.RequestPickup(this, context.Hand) : Pickup(context.Player, context.Hand);
 
-        public bool Pickup(Movement player)
+        public bool Pickup(Movement player) => Pickup(player, player == null ? HandSide.Right : player.ActiveHand);
+
+        public bool Pickup(Movement player, HandSide hand)
         {
-            if (!CanPickup(player)) return false;
-            ApplySharedPickup(player);
+            if (!CanPickup(player) || FindInSlot(player, hand) != null) return false;
+            ApplySharedPickup(player, hand);
             GameplayLog.Pickup(this, player);
             return true;
         }
 
         // Applied after the server has validated the pickup. Repeating a snapshot is safe.
-        public void ApplySharedPickup(Movement player)
+        public void ApplySharedPickup(Movement player) =>
+            ApplySharedPickup(player, player == null ? HandSide.Right : player.ActiveHand);
+        public void ApplySharedPickup(Movement player, HandSide hand)
         {
-            if (player == null || PickedUpBy == player) return;
+            if (player == null || PickedUpBy == player && HeldSide == hand) return;
             if (Map.MapRules.Current.Palace && this is PlaceableItem { FloorOnly:true } support)
                 support.ReleaseContents();
+            Stored = false;
             PickedUpBy = player;
+            HeldSide = hand;
             IsFollowing = false;
             var body = GetComponent<Rigidbody>();
             if (body != null)
@@ -128,6 +158,14 @@ namespace NatureCalls.Facility
             return true;
         }
 
+        public bool ThrowWithVelocity(Movement player, Vector3 position, Vector3 velocity)
+        {
+            if (player == null || PickedUpBy != player || !float.IsFinite(velocity.x) || !float.IsFinite(velocity.y) || !float.IsFinite(velocity.z)) return false;
+            ApplySharedThrow(position, transform.rotation, velocity, true);
+            GameplayLog.Throw(this, player, velocity);
+            return true;
+        }
+
         public bool Drop(Movement player, Vector3 position, Vector3 velocity = default)
         {
             if (player == null || PickedUpBy != player) return false;
@@ -154,6 +192,14 @@ namespace NatureCalls.Facility
             followReceived = Time.time;
         }
 
+        // Release into the existing authority-owned gravity simulation. Snapshot application stays kinematic.
+        public void ReleaseAt(Vector3 position, Quaternion rotation)
+        {
+            ApplySharedThrow(position, rotation, Vector3.zero, true);
+            var shared = Network.Facilities.Current;
+            if (shared != null && shared.IsServer) shared.TrackFallingItem(this);
+        }
+
         /// <summary>Places a roll that has come to rest after a throw.</summary>
         public void ApplySharedRest(Vector3 position, Quaternion rotation)
         {
@@ -173,6 +219,7 @@ namespace NatureCalls.Facility
         {
             Stored = false;
             PickedUpBy = null;
+            HeldSide = HandSide.Right;
             IsFollowing = false;
             Detach();
             transform.SetPositionAndRotation(position, rotation);

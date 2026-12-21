@@ -1,0 +1,71 @@
+using NatureCalls.Input;
+using NatureCalls.Map;
+using NatureCalls.Player;
+using UnityEngine;
+
+namespace NatureCalls.UI
+{
+    /// <summary>Local hand-slot HUD: active slot, Empty/Holding state and the reason the crosshair cannot act.</summary>
+    public sealed class HandHud : MonoBehaviour
+    {
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Install() => Hud.Register<HandHud>("Hand HUD", rules => !rules.Space && Hud.World?.SpacePractice != true);
+
+        private GUIStyle text, hint, title;
+
+        private void OnGUI()
+        {
+            var world = Hud.World;
+            var player = world != null && world.Camera != null ? world.Camera.Target : null;
+            var input = player != null ? player.GetComponent<PlayerInput>() : null;
+            if (input == null || !input.isActiveAndEnabled || player == null || !player.Controlled) return;
+            if (input.CaptureMouse && !input.Captured) return;
+            if (text == null)
+            {
+                var font = HandwritingFont.Shared;
+                text = new GUIStyle(GUI.skin.label) { font = font, fontSize = 18, wordWrap = true };
+                hint = new GUIStyle(GUI.skin.label) { font = font, fontSize = 19, wordWrap = true, alignment = TextAnchor.MiddleCenter };
+                title = new GUIStyle(GUI.skin.label) { font = font, fontSize = 15 };
+            }
+            var theme = HudTheme.Current;
+            const float width = 150f, height = 70f, x = 18f;
+            float y = Screen.height - height - 18f;
+            title.normal.textColor = theme.Paper;
+            GUI.Label(new Rect(x, y - 24f, 320f, 22f), MapRules.Current.Palace
+                ? "滚轮缩放 · Tab 切换激活手" : "滚轮 / Tab 切换激活手", title);
+            Slot(theme, input, true, x, y, width, height);
+            Slot(theme, input, false, x + width + 10f, y, width, height);
+            var message = input.HandHint;
+            if (!string.IsNullOrEmpty(message))
+            {
+                var rect = new Rect(Screen.width * .5f - 380f, Screen.height - 150f, 760f, 42f);
+                theme.Box(rect);
+                hint.normal.textColor = input.AimingThrow ? theme.Accent : theme.Paper;
+                GUI.Label(new Rect(rect.x + 12f, rect.y + 4f, rect.width - 24f, rect.height - 8f), message, hint);
+            }
+        }
+
+        private void Slot(HudTheme theme, PlayerInput input, bool left, float x, float y, float width, float height)
+        {
+            bool active = input.ActiveHand == (left ? HandSide.Left : HandSide.Right);
+            var rect = new Rect(x, y, width, height);
+            if (active)
+            {
+                var previous = GUI.color;
+                GUI.color = Color.white;
+                GUI.DrawTexture(new Rect(rect.x - 3f, rect.y - 3f, rect.width + 6f, rect.height + 6f),
+                    Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, theme.Accent, 0f, 10f);
+                GUI.color = previous;
+            }
+            theme.Box(rect);
+            var item = input.ItemInHand(left);
+            text.normal.textColor = active ? theme.Accent : theme.Paper;
+            string state = item == null ? "Empty" : "Holding";
+            GUI.Label(new Rect(rect.x + 10f, rect.y + 7f, rect.width - 20f, 24f),
+                (active ? "▶ " : "") + (left ? "左手" : "右手") + " · " + state, text);
+            text.normal.textColor = theme.Paper;
+            GUI.Label(new Rect(rect.x + 10f, rect.y + 34f, rect.width - 20f, 28f),
+                item == null ? "—" : string.IsNullOrEmpty(item.PromptLabel) ? item.name : item.PromptLabel, text);
+        }
+    }
+}

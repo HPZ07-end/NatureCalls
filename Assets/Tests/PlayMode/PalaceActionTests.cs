@@ -138,6 +138,10 @@ namespace NatureCalls.Tests
             Assert.That(gait,Is.Not.Null);
             for(int step=0;step<7;step++)
             { int side=step%2==0?-1:1;gait.Tick(side,true,false,.01f);gait.Tick(side*2,true,false,.14f);gait.Tick(0,true,true,step%2==0?.15f:.55f); }
+            Assert.That(gait.Falling,Is.False);
+            Assert.That(gait.Balance,Is.Zero);
+            gait.State.Impact(100);
+            gait.Tick(0,false,true,.01f);
             Assert.That(gait.Falling,Is.True);
             var at=player.transform.position;
             player.Move(Vector2.one,.2f);Assert.That(Vector3.Distance(Vector3.ProjectOnPlane(player.transform.position-at,Vector3.up),Vector3.zero),Is.LessThan(.001f));
@@ -271,7 +275,7 @@ namespace NatureCalls.Tests
             point=mirror.Surface.transform.position-mirror.Surface.transform.forward*1.65f;point.y=PalaceBuilderFloor;Place(point,mirror.Surface.bounds.center);
             yield return null;yield return null;yield return null;
             var visual=flower.GetComponent<HeldItemVisual>();Assert.That(visual.Visual,Is.Not.Null);
-            Assert.That(visual.Visual.transform.parent,Is.EqualTo(PlayerAppearance.FindBone(player.GetComponent<PlayerAppearance>().ActiveAnimator,HumanBodyBones.RightHand)));
+            Assert.That(visual.Visual.transform.parent,Is.EqualTo(player.GetComponent<PlayerAppearance>().GetHandBone(false)));
             Assert.That(mirror.RenderReflection(),Is.True);
             Assert.That((mirror.ReflectionCamera.cullingMask & (1<<NatureCalls.Camera.CameraController.LocalBodyLayer))!=0,Is.True);
             Assert.That(visual.Visual.GetComponentsInChildren<Renderer>().Any(r=>GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(mirror.ReflectionCamera),r.bounds)),Is.True,"Hand-held object is inside the reflected camera frustum.");

@@ -1,0 +1,233 @@
+using NatureCalls.Player;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace NatureCalls.Facility
+{
+    [DisallowMultipleComponent]
+    public abstract class Item : InteractableComponent
+    {
+        private Scene mapScene;
+        protected virtual void Awake() { mapScene = gameObject.scene; if(GetComponent<HeldItemVisual>()==null)gameObject.AddComponent<HeldItemVisual>(); }
+        private void Detach()
+        {
+            transform.SetParent(null, true);
+            if (mapScene.IsValid() && mapScene.isLoaded && gameObject.scene != mapScene)
+                SceneManager.MoveGameObjectToScene(gameObject, mapScene);
+        }
+        public const int CarryCapacityPerPlayer = 1;
+        public virtual int RemainingUses => -1;
+        public bool Stored { get; private set; }
+        public void Store(Vector3 position)
+        {
+            ApplySharedRest(position, transform.rotation);
+            Stored = true;
+            foreach (var renderer in GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
+            foreach (var collider in GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+        }
+        public void Take(Movement player) => Take(player, player == null ? HandSide.Right : player.ActiveHand);
+        public void Take(Movement player, HandSide hand) { Stored = false; ApplySharedPickup(player, hand); }
+
+        [Min(.1f)] public float InteractionDistance = 1.5f;
+        public string PromptLabel;
+        [Min(0)] public float PickupHeightOffset;
+        [Tooltip("Check the standing reach of the character above this item's room floor.")]
+        public Transform StandingReachFloor;
+        public HingedContainer PickupContainer;
+        [Min(.1f)] public float ThrowSpeed = 4f;
+        [Min(0)] public float ThrowUpwardSpeed = 1.5f;
+        public Movement PickedUpBy { get; private set; }
+        /// <summary>Which hand slot carries this item. Meaningful only while <see cref="PickedUpBy"/> is set.</summary>
+        public HandSide HeldSide { get; private set; } = HandSide.Right;
+        /// <summary>True while this peer only shows a roll that another player's machine is simulating.</summary>
+        public bool IsFollowing { get; private set; }
+        private Vector3 followPosition, followVelocity;
+        private Quaternion followRotation;
+        private float followReceived;
+        public bool IsPickedUp => PickedUpBy != null;
+        protected virtual Vector3 PickupPosition => transform.position;
+
+        public virtual bool CanPickup(Movement player) => CanPickupForHand(player) && CountCarriedBy(player) < CarryCapacityPerPlayer;
+
+        /// <summary>Pickup conditions for the unified active-hand E slots; capacity is per slot instead of one global slot.</summary>
+        public virtual bool CanPickupForHand(Movement player) => !Stored && RemainingUses != 0 && !IsPickedUp && player != null &&
+            (PickupContainer == null || !transform.IsChildOf(PickupContainer.transform) || PickupContainer.IsOpen) &&
+            Vector3.Distance(player.transform.position + Vector3.up * PickupHeightOffset, PickupPosition) <= InteractionDistance &&
+            CanReachHeight(player);
+
+        private bool CanReachHeight(Movement player)
+        {
+            if (StandingReachFloor == null) return true;
+            var height = transform.position.y - StandingReachFloor.position.y;
+            if (height <= player.Profile.ReachHeight) return true;
+            if (player.GetComponent<Posture>().State != PostureState.Standing) return false;
+            return StepStool.FindSupport(player, out var top) &&
+                transform.position.y - top <= player.Profile.ReachHeight;
+        }
+
+        public static int CountCarriedBy(Movement player)
+        {
+            if (player == null) return 0;
+            var count = 0;
+            foreach (var roll in FindObjectsByType<Item>(FindObjectsSortMode.None))
+                if (roll.PickedUpBy == player) count++;
+            return count;
+        }
+
+        public static Item FindCarriedBy(Movement player)
+        {
+            if (player == null) return null;
+            Item other = null;
+            foreach (var roll in FindObjectsByType<Item>(FindObjectsSortMode.None))
+                if (roll.PickedUpBy == player)
+                {
+                    if (roll.HeldSide == player.ActiveHand) return roll;
+                    other ??= roll;
+                }
+            return other;
+        }
+
+        public static Item FindInSlot(Movement player, HandSide hand)
+        {
+            if (player == null) return null;
+            foreach (var item in FindObjectsByType<Item>(FindObjectsSortMode.None))
+                if (item.PickedUpBy == player && item.HeldSide == hand) return item;
+            return null;
+        }
+
+        public override float Distance => InteractionDistance;
+        public override bool CanInteract(InteractionContext context) => CanPickup(context.Player);
+        public override string Prompt(InteractionContext context) => string.IsNullOrEmpty(PromptLabel) ? (this is PaperRoll ? "E  拾取卷纸" : "E  拾取") : "E  " + PromptLabel;
+        public override bool Perform(InteractionContext context) => context.Online ? context.Requests != null && context.Requests.RequestPickup(this, context.Hand) : Pickup(context.Player, context.Hand);
+
+        public bool Pickup(Movement player) => Pickup(player, player == null ? HandSide.Right : player.ActiveHand);
+
+        public bool Pickup(Movement player, HandSide hand)
+        {
+            if (!CanPickup(player)) return false;
+            ApplySharedPickup(player, hand);
+            GameplayLog.Pickup(this, player);
+            return true;
+        }
+
+        /// <summary>The active-hand E slot rule: one item per hand, no global single-item cap.</summary>
+        public bool PickupForSlot(Movement player, HandSide hand)
+        {
+            if (!CanPickupForHand(player) || FindInSlot(player, hand) != null) return false;
+            ApplySharedPickup(player, hand);
+            GameplayLog.Pickup(this, player);
+            return true;
+        }
+
+        // Applied after the server has validated the pickup. Repeating a snapshot is safe.
+        public void ApplySharedPickup(Movement player) =>
+            ApplySharedPickup(player, player == null ? HandSide.Right : player.ActiveHand);
+        public void ApplySharedPickup(Movement player, HandSide hand)
+        {
+            if (player == null || PickedUpBy == player && HeldSide == hand) return;
+            if (Map.MapRules.Current.Palace && this is PlaceableItem { FloorOnly:true } support)
+                support.ReleaseContents();
+            Stored = false;
+            PickedUpBy = player;
+            HeldSide = hand;
+            IsFollowing = false;
+            var body = GetComponent<Rigidbody>();
+            if (body != null)
+            {
+                if (!body.isKinematic)
+                {
+                    body.linearVelocity = Vector3.zero;
+                    body.angularVelocity = Vector3.zero;
+                }
+                body.isKinematic = true;
+                body.useGravity = false;
+            }
+            // Hidden carried items stay in their map scene; player despawn must not destroy them.
+            Detach();
+            foreach (var renderer in GetComponentsInChildren<Renderer>(true)) renderer.enabled = false;
+            foreach (var collider in GetComponentsInChildren<Collider>(true)) collider.enabled = false;
+        }
+
+        public bool Throw(Movement player, Vector3 direction)
+        {
+            if (player == null || PickedUpBy != player) return false;
+            var forward = Vector3.ProjectOnPlane(direction, Vector3.up).normalized;
+            if (forward.sqrMagnitude < .01f) forward = player.transform.forward;
+
+            var position = player.transform.position + Vector3.up + forward * .65f;
+            var velocity = forward * ThrowSpeed + Vector3.up * ThrowUpwardSpeed;
+            ApplySharedThrow(position, transform.rotation, velocity, true);
+            GameplayLog.Throw(this, player, velocity);
+            return true;
+        }
+
+        public bool ThrowWithVelocity(Movement player, Vector3 position, Vector3 velocity)
+        {
+            if (player == null || PickedUpBy != player || !float.IsFinite(velocity.x) || !float.IsFinite(velocity.y) || !float.IsFinite(velocity.z)) return false;
+            ApplySharedThrow(position, transform.rotation, velocity, true);
+            GameplayLog.Throw(this, player, velocity);
+            return true;
+        }
+
+        public bool Drop(Movement player, Vector3 position, Vector3 velocity = default)
+        {
+            if (player == null || PickedUpBy != player) return false;
+            ApplySharedThrow(position, transform.rotation, velocity, true);
+            return true;
+        }
+
+        /// <summary>
+        /// Shows a roll in flight on another player's machine: kinematic here, eased toward the latest report and
+        /// extrapolated along its arc between reports, so it moves smoothly instead of jumping every update.
+        /// </summary>
+        public void FollowShared(Vector3 position, Quaternion rotation, Vector3 velocity)
+        {
+            if (!IsFollowing)
+            {
+                ApplySharedThrow(position, rotation, Vector3.zero, false);
+                // This peer moves the transform itself; Rigidbody interpolation would fight it.
+                GetComponent<Rigidbody>().interpolation = RigidbodyInterpolation.None;
+            }
+            IsFollowing = true;
+            followPosition = position;
+            followRotation = rotation;
+            followVelocity = velocity;
+            followReceived = Time.time;
+        }
+
+        /// <summary>Places a roll that has come to rest after a throw.</summary>
+        public void ApplySharedRest(Vector3 position, Quaternion rotation)
+        {
+            ApplySharedThrow(position, rotation, Vector3.zero, false);
+        }
+
+        private void Update()
+        {
+            if (!IsFollowing) return;
+            var elapsed = Mathf.Min(Time.time - followReceived, .15f);
+            var predicted = followPosition + followVelocity * elapsed + .5f * Physics.gravity * elapsed * elapsed;
+            var blend = 1 - Mathf.Exp(-20 * Time.deltaTime);
+            transform.SetPositionAndRotation(Vector3.Lerp(transform.position, predicted, blend), Quaternion.Slerp(transform.rotation, followRotation, blend));
+        }
+
+        public virtual void ApplySharedThrow(Vector3 position, Quaternion rotation, Vector3 velocity, bool simulate)
+        {
+            Stored = false;
+            PickedUpBy = null;
+            HeldSide = HandSide.Right;
+            IsFollowing = false;
+            Detach();
+            transform.SetPositionAndRotation(position, rotation);
+            foreach (var renderer in GetComponentsInChildren<Renderer>(true)) renderer.enabled = true;
+            foreach (var collider in GetComponentsInChildren<Collider>(true)) collider.enabled = true;
+
+            var body = GetComponent<Rigidbody>();
+            if (body == null) body = gameObject.AddComponent<Rigidbody>();
+            body.isKinematic = !simulate;
+            body.useGravity = simulate;
+            body.interpolation = RigidbodyInterpolation.Interpolate;
+            body.collisionDetectionMode = simulate ? CollisionDetectionMode.ContinuousDynamic : CollisionDetectionMode.ContinuousSpeculative;
+            if (simulate) body.linearVelocity = velocity;
+        }
+    }
+}

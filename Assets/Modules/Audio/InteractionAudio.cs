@@ -10,13 +10,13 @@ namespace NatureCalls.Audio
     /// <summary>Sound follows committed shared state. Repeated snapshots and initial state are silent.</summary>
     public sealed class InteractionAudio : MonoBehaviour
     {
-        public enum Cue { Cabinet, Flush, Pickup, Door }
+        public enum Cue { Cabinet, Flush, Pickup, Door, Release, Throw, Feedback }
         private readonly Dictionary<HingedContainer,bool> cabinets=new();
         private readonly Dictionary<Door,bool> doors=new();
         private readonly Dictionary<Toilet,int> toilets=new();
         private readonly Dictionary<Item,Movement> items=new();
         private readonly Dictionary<Cue,AudioClip> clips=new();
-        private readonly int[] counts=new int[4];
+        private readonly int[] counts=new int[System.Enum.GetValues(typeof(Cue)).Length];
         private HingedContainer[] cabinetKeys=System.Array.Empty<HingedContainer>();
         private Door[] doorKeys=System.Array.Empty<Door>();
         private Toilet[] toiletKeys=System.Array.Empty<Toilet>();
@@ -40,8 +40,19 @@ namespace NatureCalls.Audio
             foreach(var c in cabinetKeys)if(c!=null && cabinets[c]!=c.IsOpen){cabinets[c]=c.IsOpen;Play(Cue.Cabinet,c.transform.position);}
             foreach(var d in doorKeys)if(d!=null && doors[d]!=d.IsOpen){doors[d]=d.IsOpen;Play(Cue.Door,d.transform.position);}
             foreach(var t in toiletKeys)if(t!=null && toilets[t]!=t.FlushCount){toilets[t]=t.FlushCount;Play(Cue.Flush,t.transform.position);}
-            foreach(var item in itemKeys)if(item!=null && items[item]!=item.PickedUpBy){items[item]=item.PickedUpBy;if(item.PickedUpBy!=null)Play(Cue.Pickup,item.PickedUpBy.transform.position);}
+            foreach (var item in itemKeys)
+            {
+                if (item == null || items[item] == item.PickedUpBy) continue;
+                items[item] = item.PickedUpBy;
+                if (item.PickedUpBy != null) Play(Cue.Pickup, item.PickedUpBy.transform.position);
+                else if (!item.Stored)
+                {
+                    bool flying = item.IsFollowing || item.TryGetComponent<Rigidbody>(out var body) && !body.isKinematic;
+                    Play(flying ? Cue.Throw : Cue.Release, item.transform.position);
+                }
+            }
         }
+        public void PlayFeedback(Vector3 at) => Play(Cue.Feedback, at);
         private void Play(Cue cue,Vector3 at)
         {
             if(!MapRules.Current.InteractionAudio || Core.RuntimeMode.Dedicated)return;
@@ -62,6 +73,9 @@ namespace NatureCalls.Audio
                 seed=unchecked(seed*1664525+1013904223);float noise=(seed&65535)/32768f-1;low=Mathf.Lerp(low,noise,.075f);
                 float sample=cue switch{
                     Cue.Flush => (low*1.8f+noise*.11f+Mathf.Sin(t*91+Mathf.Sin(t*17)*3)*.12f)*Mathf.Sin(Mathf.PI*u)*(.75f+.25f*Mathf.Sin(t*6)),
+                    Cue.Throw => low * Mathf.Sin(Mathf.PI*u) * (1-u),
+                    Cue.Release => (low + noise*.15f) * Mathf.Exp(-t*21),
+                    Cue.Feedback => noise * Mathf.Exp(-t*65),
                     Cue.Pickup => (Mathf.Sin(t*2800)+.4f*Mathf.Sin(t*4370)+noise*.2f)*Mathf.Exp(-t*26),
                     _ => (Mathf.Sin(t*(650+Mathf.Sin(t*21)*70))*.18f+low*.8f+noise*.08f)*Mathf.Sin(Mathf.PI*u)+noise*.5f*Mathf.Exp(-t*65)};
                 data[i]=sample;peak=Mathf.Max(peak,Mathf.Abs(sample));

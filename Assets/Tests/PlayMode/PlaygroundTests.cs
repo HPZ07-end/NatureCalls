@@ -133,9 +133,9 @@ namespace NatureCalls.Tests
             deadline = Time.time + 2;
             while (rolls[0].IsPickedUp && Time.time < deadline) yield return null;
             Assert.That(rolls[0].IsPickedUp, Is.False);
-            // The thrower's machine simulates the flight and reports it; the roll is handed back once it rests.
+            // Server physics takes over the predicted flight and publishes its final pose.
             var thrown = Enumerable.Range(0, NatureCalls.Network.Facilities.Current.SharedItems.Count).First(i => NatureCalls.Network.Facilities.Current.SharedItems[i].Mode == NatureCalls.Network.ItemSnapshot.Flying);
-            Assert.That(NatureCalls.Network.Facilities.Current.SharedItems[thrown].Simulator, Is.EqualTo(avatar.OwnerClientId + 1), "The thrower simulates its own throw.");
+            Assert.That(NatureCalls.Network.Facilities.Current.SharedItems[thrown].Simulator, Is.Zero, "Server physics owns the flight.");
             Assert.That(rolls.Any(roll => !roll.IsPickedUp && !roll.GetComponent<Rigidbody>().isKinematic), Is.True, "The thrown roll is simulated here, not followed.");
             deadline = Time.time + 6;
             while (NatureCalls.Network.Facilities.Current.SharedItems[thrown].Mode == NatureCalls.Network.ItemSnapshot.Flying && Time.time < deadline) yield return null;

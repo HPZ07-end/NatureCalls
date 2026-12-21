@@ -1,11 +1,42 @@
 # 当前开发状态
 
-## 2026-12-17 Palace 任务真实模型与纯左右手交互
+## 2026-12-19 Palace 探索式收纳与任务手记
 
-基于 origin/dev b0f0cc9 新建 `feat/palace-task-models`。移除 PalaceTaskSetup 的全部方块/占位几何与任务占位材质、任务 ID 标签及任务底座，43 个任务对象、74 个工具、6 个可搬运物体全部改用工程现有 Palace/Gallery/Models 真实模型，底部/墙面定位并仅保留隐藏 trigger 碰撞。任务对象与工具不再显示 E 选项，`PlayerInput` 将任务对象/工具/可搬运物体从 E 焦点排除；任务动作仍通过左右手接触执行（保留手部 IHoldInteractable 接触判定与拾取/放置）。观展人清理、五项随机任务栏等原有功能保留。
+[物品盘点与逐项结果](records/palace-task-coverage.md#地点提示走查)。沿用 PalaceTask 和原任务步骤，仅显示本地五项相关陈设。复用马桶、水槽、镜子、浴缸、床、衣柜、水桶、扳手、疏通器、拖把、锅具与席面餐具。消耗品保留独立库存，没有新增场景物件。任务手记按 37 项任务分成 114 个子目标，J 或标题收放，数字或任务名查阅，L 手动定位。步骤划线不新增完成事件。
 
-验证：`palace-tasks` 生成通过；`PalaceTask` 49/49、`Palace` 97/97、EditMode 140/140 通过。PlayMode 全量 311 项中 307 通过、3 项既有忽略；`PuddleAddsDisgustOnlyNearby` 在批量运行中时序抖动失败，单独重跑 1/1 通过（`Artifacts/20261217T140847Z-1927a7-test-playmode`）。未做真人与美术人工验收。Semantic-Diff: changed（任务道具表现与交互方式改为模型+左右手操作；未改 Glossary）。
+Unity 自带 Roslyn 编译五个程序集通过。独立 C# 模拟与备件复测各 37/37。Blender 复测已检查的工具与邻近家具，未发现检测范围内的网格相交。Unity 脚本在创建 Artifacts/unity.lock 时被拒绝，未运行引擎、真实输入或联机测试。远程 fetch 被拒，沿用本地 dev b0f0cc9 和 main e43122a。
 
+Semantic-Diff: changed。按用户要求修订 PalaceTask 物品复用、探索提示与分项展示，沿用原名称和最终验收条件。
+
+## 2026-12-19 Palace 任务模型、手动定位和滚轮缩放
+
+沿用 PalaceTask、PalaceTaskStation 和 CameraController。用 Blender 4.5 执行 `scripts/blender/palace_tasks.py`，从既有宫殿模型和任务体积生成 `Assets/Resources/PalaceTaskModels.fbx`。115 个网格对应 91 种对象或工具、23 个状态和一个支架。加载时替换 123 个任务对象的显示网格，复用场景材质，调整 39 件工具的起点与复位点。未改场景文件或替换已有触发器。下方旧版隐藏床铺、衣柜与自动显示五个标记的说明已由本节取代。
+
+数字键 1–5 选中，L 开关定位，同一数字或 Backspace 取消。滚轮缩放，Tab 换手，保留普通行走的角色转向。详见[操作](design/character-controls.md)与[覆盖表](records/palace-task-coverage.md#地点提示走查)。
+
+Blender 回读、预览渲染和任务主体网格相交检查通过。Unity 自带 Roslyn 五个程序集编译通过。独立 C# 走查使用修正后的坐标，普通及双手占用两轮各 37/37 通过。独立输入模拟检查选中、取消、重选、完成、两份本地状态隔离、转向、缩放范围与换手。模拟不涉及真实输入设备、Unity 导入器、物理引擎、墙体或网络。项目锁检查被系统拒绝，未启动 Unity，未执行 PlayMode、EditMode 和双客户端测试。远程 fetch 受限，沿用本地 dev b0f0cc9 和 main e43122a。
+
+Semantic-Diff: changed。按本次用户要求调整 PalaceTask 定位入口及 Palace 的滚轮、俯仰行为，未增加任务类型或变更完成条件。
+
+## 2026-12-18 Palace 地点提示
+
+[逐项走查](records/palace-task-coverage.md#地点提示走查)覆盖 37 项轮换任务。当局五项目标复用 HUD 投影，显示距离、方向和下一操作，完成后收起。截图中的 BE-01 与 BE-02 是内置 Cube 网格，运行时仅隐藏床铺、衣柜、对应底座和床铺平整度覆盖层的立方体渲染。保留判定、衣物和场景引用。旧固定编号改为动态提示。
+
+独立 C# 场景坐标模拟 37/37，双手已满、物品顺序反转及延迟等待复测 37/37。Unity 自带 Roslyn 五个程序集编译通过。系统拒绝锁检查，Unity 画面、物理、PlayMode、EditMode 和联机回归未执行。Semantic-Diff: none，复用 PalaceTask，未变更任务条件、分配或操作。
+
+## 2026-12-18 Palace 任务交互核查
+
+[37 项覆盖表与操作顺序](records/palace-task-coverage.md)。在已有双手改动上修复任务长按与投掷冲突、空手判定、重复开关、注水超限、搬放碰撞与跨局耗材复原。专用工具和搬放物随本地任务处理，不参与公共物品快照。沿用 PalaceTask、PalaceTaskTool 和 PalaceTaskMovable，未新增或移除领域名称。
+
+本地 HEAD、origin/dev 和语义同步记录均为 b0f0cc9，origin/main 为 e43122a。远程 fetch 被拒绝，已核对工作区 Glossary 修订。Unity 6000.3.26f1 自带 Roslyn 按已有 Bee 参数编译 Core、Runtime、Editor、PlayMode、EditMode 成功。场景静态检查覆盖 123 个任务组件，数据模拟覆盖 206 次动作、6 次目标位姿和 2 次等待，满足 148 条条件。Unity 锁持有者检查受限，未启动 Editor，未运行 PlayMode、EditMode、双端回归或真人逐项验收。Semantic-Diff: none，沿用每局独立五项任务和既有验收条件。
+
+## 2026-12-18 手部操作简化
+
+用户批准移除放置预览、鼠标手部控制与步态失衡摔倒。E 和设施准星交互保留，鼠标双键滑动继续穿脱裤。物品释放进入已有重力与服务器物理模拟。已保留先前双槽改动。定向验证进行中，见 [手部简化记录](records/hand-simplify.md)。
+
+## 2026-12-18 激活手与双手容量
+
+分支 `feat/hand-active-e`，HEAD 与 origin/dev 均为 `b0f0cc9`，origin/main 为 `e43122a`。用户确认每手一件，E 与鼠标共用容量。已更新 GLOSSARY、激活手和工具箱请求、投掷预测与服务器物理、放置复核、提示和反馈。定向 PlayMode 26 通过、1 Relay 忽略。最终全量 PlayMode 312 通过、3 忽略，EditMode 140/140 通过，均无失败。独立客户端联机与真人键鼠未验收。Semantic-Diff: changed，见[记录](records/hand-active-e.md)。
 
 ## 2026-12-17 角色色板与换装镜
 

@@ -16,7 +16,7 @@ namespace NatureCalls.Facility
         public override bool Owns(Transform hit) => base.Owns(hit) ||
             (TryGetComponent<PalaceShelf>(out var shelf) && shelf.OnShelf && hit == shelf.Pull);
 
-        public override bool CanPickup(Movement player) => base.CanPickup(player) &&
+        public override bool CanPickupForHand(Movement player) => base.CanPickupForHand(player) &&
             (!TryGetComponent<PalaceShelf>(out var shelf) || shelf.Allows(player));
 
         // A carried table loses its collider. Release the pieces resting on it on the authority only.
@@ -59,7 +59,7 @@ namespace NatureCalls.Facility
             if (Physics.CheckBox(position + yaw * center, clearance, yaw, Physics.DefaultRaycastLayers,
                     QueryTriggerInteraction.Ignore)) return false;
 
-            ApplySharedRest(position, yaw);
+            ReleaseAt(position, yaw);
             Physics.SyncTransforms();
             return true;
         }

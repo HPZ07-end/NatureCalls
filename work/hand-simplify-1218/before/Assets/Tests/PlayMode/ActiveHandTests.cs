@@ -1,0 +1,387 @@
+#if UNITY_EDITOR
+using System.Collections;
+using System.Linq;
+using NatureCalls.Facility;
+using NatureCalls.Input;
+using NatureCalls.Map;
+using NatureCalls.Player;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using PlayerInput = NatureCalls.Input.PlayerInput;
+
+namespace NatureCalls.Tests
+{
+    public sealed class ActiveHandTests
+    {
+        private Playground world;
+        private Movement player;
+        private PlayerInput input;
+        private InputSettings settings;
+        private InputSettings.UpdateMode updateMode;
+        private InputSettings.BackgroundBehavior background;
+        private InputSettings.EditorInputBehaviorInPlayMode editorInput;
+
+        [UnitySetUp]
+        public IEnumerator Load()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/Palace.unity",
+                new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            world = Object.FindFirstObjectByType<Playground>();
+            player = world.OfflinePlayer;
+            input = player.GetComponent<PlayerInput>();
+            input.enabled = false;
+        }
+
+        [UnityTearDown]
+        public IEnumerator Unload()
+        {
+            Match.End();
+            var scene = SceneManager.GetSceneByPath("Assets/Scenes/Palace.unity");
+            if (!scene.isLoaded) yield break;
+            if (SceneManager.sceneCount == 1) SceneManager.CreateScene("Active hand cleanup");
+            yield return SceneManager.UnloadSceneAsync(scene);
+        }
+
+        private void ManualInput()
+        {
+            settings = InputSystem.settings;
+            updateMode = settings.updateMode;
+            background = settings.backgroundBehavior;
+            editorInput = settings.editorInputBehaviorInPlayMode;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            input.CaptureMouse = false;
+            input.enabled = true;
+        }
+
+        private void RestoreInput()
+        {
+            input.enabled = false;
+            settings.updateMode = updateMode;
+            settings.backgroundBehavior = background;
+            settings.editorInputBehaviorInPlayMode = editorInput;
+        }
+
+        private void Place(Vector3 feet, Vector3 look)
+        {
+            var controller = player.GetComponent<CharacterController>();
+            controller.enabled = false;
+            player.transform.position = feet;
+            player.LookAt(look);
+            controller.enabled = true;
+            Physics.SyncTransforms();
+        }
+
+        private static IEnumerator WaitUntil(System.Func<bool> condition, float timeout = 1.5f)
+        {
+            float until = Time.realtimeSinceStartup + timeout;
+            while (!condition() && Time.realtimeSinceStartup < until) yield return null;
+        }
+
+        [Test]
+        public void ThrowUsesElapsedSeconds()
+        {
+            Assert.That(PlayerInput.ReachedThrowThreshold(.349f, .35f), Is.False);
+            Assert.That(PlayerInput.ReachedThrowThreshold(.35f, .35f), Is.True);
+            var view = Quaternion.Euler(0, 90, 0);
+            Assert.That(PlayerInput.AimDirection(view, 20, 0).y, Is.GreaterThan(.3f));
+            Assert.That(PlayerInput.AimDirection(view, 0, 20).z, Is.LessThan(-.3f));
+            var velocity = new Vector3(2, 3, 4);
+            var point = PlayerInput.TrajectoryPoint(Vector3.zero, velocity, .5f);
+            Assert.That(Vector3.Distance(point, velocity * .5f + Physics.gravity * .125f), Is.LessThan(.0001f));
+        }
+
+        [UnityTest]
+        public IEnumerator SlotsAreIndependentAndTabAndWheelSwitchTheActiveHand()
+        {
+            var paper = Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).First();
+            var other = Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None)
+                .First(item => item.name != paper.name && item.GetComponent<PalaceShelf>() == null);
+            paper.ApplySharedPickup(player, HandSide.Left);
+            other.ApplySharedPickup(player, HandSide.Right);
+            Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Right), "The active hand starts on the right.");
+            Assert.That(input.HandState(true), Is.EqualTo(HandSlotState.Holding));
+            Assert.That(input.HandState(false), Is.EqualTo(HandSlotState.Holding));
+            Assert.That(input.ItemInHand(true), Is.SameAs(paper));
+            Assert.That(input.ItemInHand(false), Is.SameAs(other));
+            Assert.That(input.HeldItemId(true), Is.Not.Zero);
+            Assert.That(Item.CountCarriedBy(player), Is.EqualTo(2), "One item per hand slot is allowed.");
+
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            ManualInput();
+            void Keys(params Key[] keys)
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard, new KeyboardState(keys));
+                keyboard.MakeCurrent();
+            }
+            void Scroll(float value)
+            {
+                InputSystem.Update();
+                InputState.Change(mouse, new MouseState { scroll = new Vector2(0f, value) });
+                mouse.MakeCurrent();
+            }
+            try
+            {
+                Keys(Key.Tab);
+                yield return null;
+                Keys();
+                yield return null;
+                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Left), "Tab switches the active hand even with both hands full.");
+                Scroll(120f);
+                yield return null;
+                Scroll(0f);
+                yield return null;
+                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Right), "The wheel switches the active hand.");
+                Assert.That(input.ItemInHand(true), Is.SameAs(paper), "Switching hands never moves an item.");
+                Assert.That(input.ItemInHand(false), Is.SameAs(other));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                RestoreInput();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ShortPressPicksIntoTheActiveSlotLongPressAimsAndThrowOrCancelReleasesCorrectly()
+        {
+            Place(new Vector3(0f, 1.84f, 12f), new Vector3(0f, 2.4f, 16f));
+            float sensitivity = player.Sensitivity;
+            player.Sensitivity = 0f;
+            // Scene enumeration order can pick overlapping furniture instead of three small props.
+            var items = Enumerable.Range(0, 3).Select(i =>
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                go.name = $"Slot test {i}";
+                go.transform.localScale = Vector3.one * .14f;
+                return go.AddComponent<PlaceableItem>();
+            }).ToArray();
+            var forward = player.transform.forward;
+            var right = player.transform.right;
+            var origin = player.transform.position + Vector3.up * 1.45f + forward * 1f;
+            for (int i = 0; i < items.Length; i++)
+            {
+                var item = items[i];
+                item.PickupContainer = null;
+                item.StandingReachFloor = null;
+                item.PickupHeightOffset = 1.5f;
+                item.ApplySharedRest(origin + right * ((i - 1) * .35f), Quaternion.identity);
+            }
+            Physics.SyncTransforms();
+
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            InputState.Change(mouse, new MouseState());
+            mouse.MakeCurrent();
+            ManualInput();
+            input.ThrowAimHoldSeconds = 10f;
+            void Keys(params Key[] keys)
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard, new KeyboardState(keys));
+                keyboard.MakeCurrent();
+            }
+            IEnumerator TapE()
+            {
+                Keys(Key.E);
+                yield return WaitUntil(() => input.HandGestureHeld);
+                Assert.That(input.HandGestureHeld, Is.True, "Pressing E must start the hand gesture.");
+                Keys();
+                yield return WaitUntil(() => !input.HandGestureHeld);
+                yield return null;
+            }
+            try
+            {
+                player.LookAt(items[0].transform.position);
+                yield return null;
+                Assert.That(items[0].CanPickupForHand(player), Is.True, "The test item is configured in reach.");
+                Assert.That(input.CrosshairTarget, Is.EqualTo(CrosshairTargetType.Pickable),
+                    $"view={player.ViewRay} item={items[0].transform.position} hint={input.HandHint} item={items[0].PickedUpBy}/{items[0].Stored}");
+                yield return TapE();
+                Assert.That(items[0].PickedUpBy, Is.SameAs(player), $"target={input.CrosshairTarget}, held={input.HeldItem}, hint={input.HandHint}");
+                var left = new InteractionContext(player, 0, false, null, false, HandSide.Left);
+                Assert.That(items[0].Perform(left), Is.False);
+                Assert.That(items[1].Pickup(player, HandSide.Right), Is.False);
+                Assert.That(items[1].CanInteract(left), Is.True);
+                var near = items[1].transform.position;
+                items[1].transform.position += Vector3.forward * 20;
+                Assert.That(items[1].Perform(left), Is.False);
+                items[1].transform.position = near;
+                Physics.SyncTransforms();
+                Assert.That(input.ItemInHand(false), Is.SameAs(items[0]), "The empty right active slot receives the item.");
+                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Right));
+
+                player.LookAt(items[1].transform.position);
+                yield return TapE();
+                Assert.That(items[1].PickedUpBy, Is.SameAs(player));
+                Assert.That(input.ItemInHand(true), Is.SameAs(items[1]), "A held active hand switches to the empty other hand before picking.");
+                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Left));
+
+                player.LookAt(items[2].transform.position);
+                yield return TapE();
+                Assert.That(items[2].PickedUpBy, Is.Null, "Two full hands never pick up a third item.");
+                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Left));
+                Assert.That(input.HandHint, Does.Contain("双手已满"));
+
+                input.ThrowAimHoldSeconds = .35f;
+                Keys(Key.E);
+                yield return WaitUntil(() => input.HandGestureHeld);
+                yield return WaitUntil(() => input.AimingThrow, 2f);
+                Assert.That(input.AimingThrow, Is.True);
+                Assert.That(input.ThrowHand, Is.EqualTo(HandSide.Left));
+                Assert.That(input.ToggleActiveHand(), Is.False);
+                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Left));
+                Keys(Key.E, Key.Escape);
+                yield return WaitUntil(() => !input.AimingThrow);
+                Keys();
+                yield return WaitUntil(() => !input.HandGestureHeld);
+                Assert.That(input.AimingThrow, Is.False);
+                Assert.That(items[1].PickedUpBy, Is.SameAs(player), "Cancelling throw aim keeps the item in the same hand.");
+                Assert.That(input.ItemInHand(true), Is.SameAs(items[1]));
+
+                Keys(Key.E);
+                yield return WaitUntil(() => input.HandGestureHeld);
+                yield return WaitUntil(() => input.AimingThrow, 2f);
+                Assert.That(input.AimingThrow, Is.True);
+                Keys();
+                yield return WaitUntil(() => !input.AimingThrow);
+                Assert.That(input.AimingThrow, Is.False);
+                Assert.That(items[1].PickedUpBy, Is.Null, "Releasing E while aiming throws and frees the slot.");
+                Assert.That(input.ItemInHand(true), Is.Null);
+                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Left));
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                RestoreInput();
+                player.Sensitivity = sensitivity;
+                foreach (var item in items) if (item != null) Object.Destroy(item.gameObject);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator BothNeverPicksAndShortPressReleasesOnlyTheActiveSlot()
+        {
+            Place(new Vector3(0, 1.84f, 12), new Vector3(0, 3.49f, 16));
+            player.Sensitivity = 0;
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            InputState.Change(mouse, new MouseState());
+            mouse.MakeCurrent();
+            ManualInput();
+            input.ThrowAimHoldSeconds = 10;
+            var target = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var platform = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var held = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            IEnumerator Tap()
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard, new KeyboardState(Key.E));
+                keyboard.MakeCurrent();
+                yield return WaitUntil(() => input.HandGestureHeld);
+                Assert.That(input.HandGestureHeld, Is.True);
+                InputSystem.Update();
+                InputState.Change(keyboard, new KeyboardState());
+                yield return WaitUntil(() => !input.HandGestureHeld);
+                yield return null;
+            }
+            try
+            {
+                var ray = player.ViewRay;
+                target.transform.position = ray.GetPoint(1);
+                target.transform.localScale = Vector3.one * .3f;
+                platform.transform.position = ray.GetPoint(1.21f);
+                platform.transform.localScale = new Vector3(.9f, .9f, .1f);
+                var pick = target.AddComponent<PlaceableItem>();
+                pick.PickupHeightOffset = 1.65f;
+                held.transform.localScale = Vector3.one * .12f;
+                var item = held.AddComponent<PlaceableItem>();
+                item.ApplySharedPickup(player, HandSide.Left);
+                Physics.SyncTransforms();
+                yield return null;
+                Assert.That(input.CrosshairTarget, Is.EqualTo(CrosshairTargetType.Both));
+                yield return Tap();
+                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Right));
+                Assert.That(pick.IsPickedUp, Is.False);
+                Assert.That(input.HandHint, Does.Contain("调整准星"));
+                input.SetActiveHand(HandSide.Left);
+                yield return Tap();
+                Assert.That(pick.IsPickedUp, Is.False);
+                Assert.That(item.IsPickedUp, Is.True);
+                Assert.That(input.HandHint, Does.Contain("阻挡"));
+                target.SetActive(false);
+                Physics.SyncTransforms();
+                yield return Tap();
+                Assert.That(item.IsPickedUp, Is.False);
+                Assert.That(input.HandState(true), Is.EqualTo(HandSlotState.Empty));
+                Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Left));
+                Assert.That(item.GetComponent<Collider>().enabled, Is.True);
+            }
+            finally
+            {
+                Object.Destroy(target);
+                Object.Destroy(platform);
+                Object.Destroy(held);
+                InputSystem.RemoveDevice(keyboard);
+                InputSystem.RemoveDevice(mouse);
+                RestoreInput();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PlacementSnapsToSurfaceNormalsUsesColliderExtentsAndFallsBackInFront()
+        {
+            Place(new Vector3(0f, 1.84f, 12f), new Vector3(0f, 2.4f, 16f));
+            var item = Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None)
+                .First(value => value.name == "Flowers" && value.GetComponent<PalaceShelf>() == null);
+            item.FloorOnly = false;
+            item.ApplySharedPickup(player, HandSide.Right);
+            var platform = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            platform.transform.position = player.transform.position + player.transform.forward * 1.2f + Vector3.up * 1f;
+            platform.transform.localScale = new Vector3(.8f, .15f, .8f);
+            platform.transform.rotation = Quaternion.Euler(0f, 0f, 22f);
+            Physics.SyncTransforms();
+            try
+            {
+                var ray = new Ray(platform.transform.position + Vector3.up * .5f, Vector3.down);
+                Assert.That(Physics.Raycast(ray, out var hit, 1f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), Is.True);
+                Assert.That(HandPlacement.TryCompute(item, player, player.ViewRay, hit, out var position, out var rotation, out var reason),
+                    Is.True, reason);
+                Assert.That(Vector3.Dot(rotation * Vector3.up, hit.normal), Is.GreaterThan(.999f), "The item up axis snaps to the surface normal.");
+                var bounds = HandPlacement.LocalBounds(item);
+                var scale = item.transform.lossyScale;
+                var center = position + rotation * Vector3.Scale(bounds.center, scale);
+                var extent = Vector3.Scale(bounds.extents, scale);
+                var support = Mathf.Abs(Vector3.Dot(hit.normal, rotation * Vector3.right)) * extent.x +
+                    Mathf.Abs(Vector3.Dot(hit.normal, rotation * Vector3.up)) * extent.y +
+                    Mathf.Abs(Vector3.Dot(hit.normal, rotation * Vector3.forward)) * extent.z;
+                Assert.That(Vector3.Dot(center, hit.normal), Is.EqualTo(Vector3.Dot(hit.point, hit.normal) + support).Within(.02f),
+                    "The surface offset uses the real collider extents instead of a fixed world offset.");
+
+                Object.DestroyImmediate(platform);
+                Physics.SyncTransforms();
+                Assert.That(HandPlacement.TryCompute(item, player, new Ray(player.ViewOrigin, player.transform.forward), null,
+                    out var fallback, out _, out var fallbackReason), Is.True, fallbackReason);
+                Assert.That(Vector3.Distance(fallback, player.transform.position), Is.LessThanOrEqualTo(HandPlacement.MaxDistance));
+            }
+            finally
+            {
+                if (platform != null) Object.Destroy(platform);
+            }
+            yield return null;
+        }
+    }
+}
+#endif

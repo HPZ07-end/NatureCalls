@@ -20,6 +20,7 @@ namespace NatureCalls.Network
             Facilities.Current?.ApplyAllFacilityState();
         }
         public bool RequestPickup(Item item) => GetComponent<ItemSync>().RequestPickup(item);
+        public bool RequestPickup(Item item, HandSide hand) => GetComponent<ItemSync>().RequestPickup(item, hand);
         /// <summary>Generic online request for a provider interactable (see Facilities.SharedInteractables). The server re-checks CanInteract.</summary>
         public bool RequestInteract(IInteractable interactable)
         {
@@ -87,22 +88,22 @@ namespace NatureCalls.Network
             GetComponent<PlayerNeeds>().LeaveUnwiped();
         }
 
-        public bool RequestToolbox(Toolbox toolbox)
+        public bool RequestToolbox(Toolbox toolbox) => RequestToolbox(toolbox, movement.ActiveHand);
+        public bool RequestToolbox(Toolbox toolbox, HandSide hand)
         {
             if (!IsSpawned || !IsOwner || Facilities.Current == null) return false;
             int index = Array.IndexOf(Facilities.Current.toolboxes, toolbox);
             if (index < 0) return false;
-            ToolboxRpc(index); return true;
+            ToolboxRpc(index, hand); return true;
         }
         [Rpc(SendTo.Server)]
-        private void ToolboxRpc(int index, RpcParams rpc = default)
+        private void ToolboxRpc(int index, HandSide hand, RpcParams rpc = default)
         {
             var host = ServerFacilities();
             if (host == null || rpc.Receive.SenderClientId != OwnerClientId || index < 0 || index >= host.toolboxes.Length) return;
             var box = host.toolboxes[index];
-            if (!box.Interact(movement)) return;
-            int item = Array.IndexOf(host.items, box.Mop);
-            if (item >= 0) host.SharedItems[item] = Facilities.Snapshot(box.Mop, box.Mop.Stored ? ItemSnapshot.Stored : ItemSnapshot.Carried, OwnerClientId);
+            if (hand is not (HandSide.Left or HandSide.Right) || !box.Interact(movement, hand)) return;
+            host.PublishItemTransfers();
         }
     }
 }

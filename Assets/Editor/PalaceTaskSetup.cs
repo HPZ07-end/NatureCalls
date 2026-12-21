@@ -13,7 +13,7 @@ namespace NatureCalls.Editor
 {
     /// <summary>
     /// Builds all 37 palace task stations using existing Palace/Gallery model assets (never primitive blocks)
-    /// and invisible trigger volumes for hand-only interaction. Re-running replaces only the task root and catalog.
+    /// and invisible trigger volumes for interaction. Re-running replaces only the task root and catalog.
     /// </summary>
     public static class PalaceTaskSetup
     {

@@ -37,6 +37,7 @@ namespace NatureCalls.Tests
             side.size = new Vector3(.1f, 4, 8);
             Physics.SyncTransforms();
             player.SetPitch(78);
+            if (scene == "Palace") player.GetComponent<NatureCalls.Input.PlayerInput>().AdjustPalaceZoom(-8);
             float elapsed = 0;
             while (elapsed < 1.2f)
             {

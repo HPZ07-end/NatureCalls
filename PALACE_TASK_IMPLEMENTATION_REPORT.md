@@ -1,17 +1,5 @@
 # 白金汉宫侍从任务系统实现与测试报告
 
-## 2026-12-17 任务物品改真实模型与纯手部交互
-
-- 去掉任务站点所有方块/占位几何：`Assets/Editor/PalaceTaskSetup.cs` 不再调用 `GameObject.CreatePrimitive`，删除 `Assets/Materials/Palace/Tasks` 占位材质目录；43 个任务对象、74 个工具、6 个可搬运物体全部改用工程现有模型资产（Palace 家具/FBX、Gallery 道具、WC 刷子、模型桌椅/地毯/烛台等），统一缩放、落地/靠墙定位并剥离副本上的既有交互脚本与碰撞体，交互碰撞仅使用不可见 trigger。
-- 任务站点不再生成方块底座（移除 `PropSupportReview.SupportStation` 对任务站点的调用）与任务 ID TextMesh 标签；状态可视化（污渍/水渍/漏水等）若存在也改用工程现有 Mess/污迹 FBX 模型。
-- 任务交互改为纯左右手：
-  - `PalaceTaskObject` / `PalaceTaskTool` / `PalaceTaskMovable` 的 `Prompt` 返回空，不再显示 E 选项文案；
-  - `PlayerInput.RefreshFocus` 将任务对象/工具/可搬运道具从 E 准星焦点排除，`TryInteract` 不会通过 E 操作它们；
-  - 任务对象保留手部接触式长按/短点机制（`IHoldInteractable`，`HoldDuration=.45`），必须由左右手选中并完成任务动作；工具仅通过左右手拾取/搬运/使用。
-- 适配团队在 dev 上新增的落地测试：工具根节点以地面为轴、模型底部贴地；`ReleaseTo` 落到 `FloorY`；`ApplySharedThrow` 保留非 trigger 落地碰撞；`PalaceStationFixturesUseModelVisualsInsteadOfBlocks` 检查每个任务对象有真实网格、无 Cube、可见渲染器且无底座方块；新增 `TaskStationsUseModelVisualsWithNoPrimitiveBlocksOrTaskMaterials` 检查任务对象/工具/可搬运物体模型、材质 URP、无占位材质目录与无 CreatePrimitive 生成逻辑。
-- 测试：`PalaceTask` 过滤 49/49 通过（含 37 项任务、五项随机分配/同时验收/UI 动画、手部-only BA-01、模型视觉检查、团队新增落地测试），`Palace` 过滤 97/97 通过，EditMode 140/140 通过；PlayMode 全量（`Artifacts/20261217T135722Z-274070-test-playmode`）311 项中 307 通过、3 项既有忽略；唯一的 `PuddleAddsDisgustOnlyNearby`（Playground 场景时序测试，与 Palace 任务无关）在批量运行中抖动失败，单独重跑通过（`Artifacts/20261217T140847Z-1927a7-test-playmode` 1/1）。
-- 仍限制：队友/美术资源中个别 FBX 主网格名可能为 `Cylinder` 等通用名（例如 WC 刷子），但均为工程已有真实模型而非方块占位；正式美术位置、材质观感及真人双手操作手感仍需 GUI 人工验收。
-
 ## 2026-12-17 改造：清理观展人、左上角五项随机任务栏
 
 > 本节记录本轮改造；下方保留上一轮 37 项任务实现的历史记录，凡与本节的“单任务/任务板切换”描述冲突处，以本节为准。

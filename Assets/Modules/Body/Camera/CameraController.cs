@@ -131,14 +131,19 @@ namespace NatureCalls.Camera
             {
                 crouch = Mathf.MoveTowards(crouch, posture.IsSquatting ? 1 : 0, Time.deltaTime / .28f);
                 var eye = Target.transform.position + Vector3.up * (Mathf.Lerp(EyeHeight, 1.05f, Mathf.SmoothStep(0, 1, crouch)) - (Target.GetComponent<Gait>()?.FallAmount ?? 0) * .95f);
-                float requested = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(40, 70, Target.Pitch));
+                bool manual = Map.MapRules.Current.Palace;
+                float requested = manual ? localInput.PalaceZoom :
+                    Mathf.SmoothStep(0, 1, Mathf.InverseLerp(40, 70, Target.Pitch));
                 overview = Mathf.SmoothDamp(overview, requested, ref overviewVelocity, .18f,
                     Mathf.Infinity, Mathf.Min(Time.unscaledDeltaTime, .05f));
                 // Keep horizontal heading and roll fixed as looking down reveals the body from above and behind.
                 float pitch = Target.Pitch <= 35 ? Target.Pitch : 35 + 30 * (1 - Mathf.Exp(-(Target.Pitch - 35) / 30));
+                // Palace pullback follows body yaw only. Mouse pitch cannot translate the rig.
+                if (manual) pitch = Mathf.Lerp(Target.Pitch, 57f, overview);
                 var rotation = Quaternion.Euler(pitch, Target.transform.eulerAngles.y, -(Target.GetComponent<Gait>()?.Lean ?? 0) * 4);
                 var center = Target.transform.position + Vector3.up * Mathf.Lerp(.72f, .48f, crouch);
-                var overviewPosition = center - rotation * Vector3.forward * Mathf.Lerp(2.8f, 2.3f, crouch);
+                var orbit = manual ? Quaternion.Euler(57f, Target.transform.eulerAngles.y, 0) : rotation;
+                var overviewPosition = center - orbit * Vector3.forward * Mathf.Lerp(2.8f, 2.3f, crouch);
                 var desired = Vector3.Lerp(eye, overviewPosition, overview);
                 var offset = desired - eye;
                 // The overview moves the first-person rig, bypassing ThirdPersonFollow's obstacle filter.

@@ -1451,12 +1451,12 @@ namespace NatureCalls.Tests
                     }
                 }
                 finally { Time.captureDeltaTime = originalStep; }
-                Assert.That(gait.Falling,Is.True,$"Server clock detects unequal start intervals. Balance={gait.Balance}, steps={gait.Steps}, eligible={gait.Eligible}");
-                Assert.That(Mathf.Abs(gait.FallSide),Is.EqualTo(1));
-                Assert.That(sync.RequestInteract(seat),Is.True);yield return null;Assert.That(seat.Occupant,Is.Null,"Authority refuses interaction while down.");
-                float recoverUntil=Time.time+3;
-                while(gait.Falling && Time.time<recoverUntil){sync.GetComponent<GaitSync>().ReportGait(0,false,true);yield return null;}
-                Assert.That(gait.Falling,Is.False);Assert.That(gait.Balance,Is.Zero);
+                Assert.That(gait.Falling,Is.False,"Unequal walking intervals never trigger a server fall.");
+                Assert.That(gait.Balance,Is.Zero);
+                Assert.That(sync.RequestInteract(seat),Is.True);yield return new WaitForSeconds(.9f);
+                Assert.That(seat.Occupant,Is.SameAs(movement),"Walking cadence must not block interaction.");
+                Assert.That(sync.RequestInteract(seat),Is.True);yield return new WaitForSeconds(.8f);
+                Assert.That(seat.Occupant,Is.Null);
                 gaitInput.enabled=true;
                 var cabinet=Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None).First(c=>c.transform.position.y>1);
                 point=cabinet.transform.position+cabinet.transform.forward*.8f;point.y=1.84f;yield return Teleport(movement,point);
@@ -1468,10 +1468,15 @@ namespace NatureCalls.Tests
                 Assert.That(flower.PickedUpBy,Is.SameAs(movement));Assert.That(flower.GetComponent<HeldItemVisual>().Visual,Is.Not.Null);
                 yield return Teleport(movement,new Vector3(0,1.84f,12));
                 movement.LookAt(new Vector3(0,2.4f,16));
+                var handSync = sync.GetComponent<ItemSync>();
+                Assert.That(handSync.RequestPickup(flower), Is.False, "Already carried");
+                Assert.That(handSync.RequestDrop(flower, movement.ViewOrigin + Vector3.forward * 5f, Vector3.zero), Is.True);
+                yield return null;
+                Assert.That(flower.PickedUpBy, Is.SameAs(movement), "Server rejection restores prediction");
                 Assert.That(sync.GetComponent<ItemSync>().RequestDrop(flower,movement.transform.position+Vector3.up+Vector3.forward*.6f,Vector3.forward*2+Vector3.up),Is.True);
                 yield return null;yield return null;
                 Assert.That(flower.IsPickedUp,Is.False);
-                Assert.That(Enumerable.Range(0,Facilities.Current.SharedItems.Count).Any(i=>Facilities.Current.SharedItems[i].Mode==ItemSnapshot.Flying && Facilities.Current.SharedItems[i].Simulator==avatar.OwnerClientId+1),Is.True,"Hand-release flight is published by the authority.");
+                Assert.That(Enumerable.Range(0,Facilities.Current.SharedItems.Count).Any(i=>Facilities.Current.SharedItems[i].Mode==ItemSnapshot.Flying && Facilities.Current.SharedItems[i].Simulator==0),Is.True,"Hand-release flight is published by the authority.");
                 var bucket=Object.FindFirstObjectByType<Bucket>();
                 point=bucket.transform.position+Vector3.forward*.6f;point.y=1.84f;
                 yield return Teleport(movement,point);

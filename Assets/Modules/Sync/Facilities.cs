@@ -131,8 +131,9 @@ namespace NatureCalls.Network
                     sceneDoors = FindObjectsByType<StallDoor>(FindObjectsSortMode.None)
                         .Where(item => item.gameObject.scene == world.gameObject.scene)
                         .OrderBy(item => FacilityPath(item.transform), StringComparer.Ordinal).ToArray();
+                    // Palace duties are assigned and consumed independently on each client.
                     sceneItems = FindObjectsByType<Item>(FindObjectsSortMode.None)
-                        .Where(item => item.gameObject.scene == world.gameObject.scene)
+                        .Where(item => item.gameObject.scene == world.gameObject.scene && item is not NatureCalls.Tasks.IPalaceTaskObject)
                         .OrderBy(item => FacilityPath(item.transform), StringComparer.Ordinal).ToArray();
                     sceneToilets = FindObjectsByType<Toilet>(FindObjectsSortMode.None)
                         .Where(item => item.gameObject.scene == world.gameObject.scene)
@@ -164,7 +165,7 @@ namespace NatureCalls.Network
             return new ItemSnapshot
             {
                 Mode = mode, Carrier = carrier, Uses = roll.RemainingUses, Position = roll.transform.position,
-                Rotation = roll.transform.rotation,
+                Rotation = roll.transform.rotation, Hand = (byte)roll.HeldSide,
                 Velocity = body != null && !body.isKinematic ? body.linearVelocity : Vector3.zero
             };
         }
@@ -193,7 +194,7 @@ namespace NatureCalls.Network
         }
 
         // A station can take or hand back an item, for example the curtain tie or a dispenser.
-        private void PublishItemTransfers()
+        internal void PublishItemTransfers()
         {
             if (items == null) return;
             for (int i = 0; i < items.Length; i++)
@@ -294,7 +295,7 @@ namespace NatureCalls.Network
                 if (state.Mode == ItemSnapshot.Carried)
                 {
                     var carrier = MovementOf(state.Carrier);
-                    if (carrier != null) items[index].Take(carrier);
+                    if (carrier != null) items[index].Take(carrier, state.Hand == (byte)HandSide.Left ? HandSide.Left : HandSide.Right);
                 }
                 // The simulating player already has the roll in flight; everyone else follows its reports.
                 else if (state.Mode == ItemSnapshot.Flying && state.Simulator != NetworkManager.LocalClientId + 1)

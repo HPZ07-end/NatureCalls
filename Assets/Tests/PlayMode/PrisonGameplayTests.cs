@@ -235,10 +235,10 @@ namespace NatureCalls.Tests
             var appearance = player.GetComponent<PlayerAppearance>();
             var mouse = InputSystem.AddDevice<Mouse>();
             var keyboard = InputSystem.AddDevice<Keyboard>();
-            IEnumerator PressC()
+            IEnumerator PressKey(Key key = Key.C)
             {
                 InputSystem.Update();
-                InputState.Change(keyboard,new KeyboardState(Key.C));
+                InputState.Change(keyboard,new KeyboardState(key));
                 keyboard.MakeCurrent();
                 yield return null;
                 InputSystem.Update();
@@ -266,17 +266,17 @@ namespace NatureCalls.Tests
                 input.CaptureMouse = false;
                 input.enabled = true;
                 Mouse(Vector2.zero,true,false); yield return null;
-                Assert.IsTrue(input.TryGetHand(true,out _,out _,out _),"left");
+                Assert.IsFalse(input.TryGetHand(true,out _,out _,out _),"left");
                 Mouse(Vector2.zero,false,false); yield return null;
                 Mouse(Vector2.zero,false,true); yield return null;
-                Assert.IsTrue(input.TryGetHand(false,out _,out _,out _),"right");
+                Assert.IsFalse(input.TryGetHand(false,out _,out _,out _),"right");
                 Mouse(Vector2.zero,false,false); yield return null;
                 Place(3.6f,4.9f,Vector3.forward);
                 player.LookAt(cell.Toilet.TargetCenter);
                 yield return null;
                 yield return new WaitForSeconds(.55f);
                 yield return Shot("approach");
-                yield return PressC();
+                yield return PressKey();
                 Assert.AreSame(player,cell.Toilet.Occupant,"sit");
                 yield return new WaitForSeconds(.9f);
                 Transit.Ready(player);
@@ -289,7 +289,7 @@ namespace NatureCalls.Tests
                 Assert.IsTrue(appearance.PantsLowered,"pull");
                 Mouse(Vector2.zero,false,false); yield return new WaitForSeconds(.8f);
                 Assert.AreEqual(1,appearance.PantsAmount);
-                yield return PressC();
+                yield return PressKey();
                 Assert.IsTrue(input.IsToileting);
                 yield return Shot("release");
                 yield return new WaitForSeconds(5.1f);
@@ -297,17 +297,18 @@ namespace NatureCalls.Tests
                 yield return Shot("after");
                 Assert.IsTrue(input.Unwiped);
                 Assert.AreEqual(1,cell.Toilet.BowlStools);
-                Mouse(Vector2.zero,false,true); yield return null;
-                Mouse(Vector2.zero,false,false); yield return null;
-                Assert.AreSame(paper,input.HeldItem,input.HandPrompt(false));
+                yield return PressKey(Key.E);
+                Assert.AreSame(paper,input.HeldItem);
                 int uses = paper.RemainingUses;
                 int required = needs.PaperRequired;
-                Mouse(Vector2.zero,false,false); yield return null;
-                Mouse(Vector2.zero,false,true);
+                InputSystem.Update();
+                InputState.Change(keyboard,new KeyboardState(Key.F));
                 yield return new WaitForSeconds(4);
-                Mouse(Vector2.zero,false,false); yield return null;
-                Mouse(Vector2.zero,true,false); yield return null;
-                Mouse(Vector2.zero,false,false); yield return new WaitForSeconds(.9f);
+                InputSystem.Update();
+                InputState.Change(keyboard,new KeyboardState());
+                yield return null;
+                yield return PressKey(Key.E);
+                yield return new WaitForSeconds(.9f);
                 Mouse(Vector2.zero,true,true); yield return null;
                 Mouse(new Vector2(0,90),true,true); yield return null;
                 Mouse(Vector2.zero,false,false); yield return new WaitForSeconds(.8f);

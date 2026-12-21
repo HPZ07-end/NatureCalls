@@ -15,6 +15,29 @@ namespace NatureCalls.Tasks
         public Quaternion HomeRotation = Quaternion.identity;
         public bool HasHome;
         public bool Installed { get; private set; }
+        private bool insideBin;
+        internal void RevealBag()
+        {
+            insideBin = false;
+            foreach (var part in GetComponentsInChildren<Renderer>(true)) part.forceRenderingOff = false;
+        }
+
+        private PlaceableItem support;
+        private Vector3 supportOrigin;
+
+        internal void RestOn(PlaceableItem table)
+        {
+            support = table;
+            supportOrigin = table.transform.position;
+        }
+
+        // Task pickups use triggers, so PlaceableItem.ReleaseContents cannot see them.
+        private void LateUpdate()
+        {
+            if (support == null || Installed || Stored || IsPickedUp || transform.position != HomePosition) return;
+            if (!support.IsPickedUp && (support.transform.position-supportOrigin).sqrMagnitude < .0001f) return;
+            ReleaseAt(transform.position,transform.rotation);
+        }
 
         string IPalaceTaskObject.ObjectId => ObjectId;
 
@@ -35,8 +58,10 @@ namespace NatureCalls.Tasks
             return !Installed && base.CanPickup(player);
         }
 
-        // Picked up and used only through the left/right hand; no E option prompt.
-        public override string Prompt(InteractionContext context) => "";
+        public override bool CanPickupForHand(NatureCalls.Player.Movement player)
+        {
+            return !insideBin && !Installed && base.CanPickupForHand(player);
+        }
 
         public bool InstallInto(Transform slot)
         {
@@ -59,8 +84,7 @@ namespace NatureCalls.Tasks
         public void ReleaseTo(Vector3 position)
         {
             if (Installed) return;
-            // Tool root pivot is on the floor and the model child is bottom-anchored.
-            position.y = FloorY;
+            position.y = FloorY; // The authored model is bottom-anchored.
             ApplySharedRest(position, Quaternion.Euler(0, transform.eulerAngles.y, 0));
             Settle();
         }
@@ -68,6 +92,8 @@ namespace NatureCalls.Tasks
         public void ResetToHome()
         {
             Installed = false;
+            insideBin = ToolId == "bag_full";
+            foreach (var part in GetComponentsInChildren<Renderer>(true)) part.forceRenderingOff = insideBin;
             if (!HasHome)
             {
                 HomePosition = transform.position;
