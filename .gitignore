@@ -110,6 +110,7 @@ InitTestScene*.unity*
 
 # NatureCalls: local reports, editor state and OS files
 /Artifacts/
+/work/pr50-merge/
 .DS_Store
 Thumbs.db
 __pycache__/
