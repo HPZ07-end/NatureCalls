@@ -18,6 +18,12 @@ Blender 回读、预览渲染和任务主体网格相交检查通过。Unity 自
 
 Semantic-Diff: changed。按本次用户要求调整 PalaceTask 定位入口及 Palace 的滚轮、俯仰行为，未增加任务类型或变更完成条件。
 
+### 2026-12-21 Palace 任务真实模型与交互（#75）
+
+保留真实模型和 E 拾放、Tab 换手。修复工具从柜面释放时的刚体位置和镜头变化后的定位投影。Windows Unity 6000.3.26f1 [定向 PlayMode](TESTING.md#palace-任务模型与交互) 63/63，覆盖全部 37 项任务，未测 LAN 与 macOS Unity。
+
+84f2a38 的 [PR 三平台仓库检查](https://github.com/HPZ07-end/NatureCalls/actions/runs/50792809210) 通过。原 PR 说明仍声明禁用 E 的旧方案，按已确认的交互更新后，[语义检查](https://github.com/HPZ07-end/NatureCalls/actions/runs/50792810433) 通过。Semantic-Diff: none
+
 ## 2026-12-18 Palace 地点提示
 
 [逐项走查](records/palace-task-coverage.md#地点提示走查)覆盖 37 项轮换任务。当局五项目标复用 HUD 投影，显示距离、方向和下一操作，完成后收起。截图中的 BE-01 与 BE-02 是内置 Cube 网格，运行时仅隐藏床铺、衣柜、对应底座和床铺平整度覆盖层的立方体渲染。保留判定、衣物和场景引用。旧固定编号改为动态提示。
@@ -32,7 +38,7 @@ Semantic-Diff: changed。按本次用户要求调整 PalaceTask 定位入口及 
 
 ## 2026-12-18 手部操作简化
 
-用户批准移除放置预览、鼠标手部控制与步态失衡摔倒。E 和设施准星交互保留，鼠标双键滑动继续穿脱裤。物品释放进入已有重力与服务器物理模拟。已保留先前双槽改动。定向验证进行中，见 [手部简化记录](records/hand-simplify.md)。
+用户批准移除放置预览、鼠标手部控制与步态失衡摔倒。E 和设施准星交互保留，鼠标双键滑动继续穿脱裤。物品释放进入已有重力与服务器物理模拟。已保留先前双槽改动。定向验证进行中，见 [手部操作简化修订](../GLOSSARY.md#2026-12-18-手部操作简化修订)。
 
 ## 2026-12-18 激活手与双手容量
 

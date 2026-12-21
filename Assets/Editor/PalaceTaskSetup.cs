@@ -12,17 +12,27 @@ using Object = UnityEngine.Object;
 namespace NatureCalls.Editor
 {
     /// <summary>
-    /// Adds all 37 task stations (props, tools, physical movables, task boards and catalog data)
-    /// to the existing Palace scene through the Unity API. Re-running replaces only the task root
-    /// and the task catalog asset; the authored Palace rooms and existing interactions stay intact.
+    /// Builds all 37 palace task stations using existing Palace/Gallery model assets (never primitive blocks)
+    /// and invisible trigger volumes for interaction. Re-running replaces only the task root and catalog.
     /// </summary>
     public static class PalaceTaskSetup
     {
         private const string RootName = "Palace task stations";
-        private const string MaterialFolder = "Assets/Materials/Palace/Tasks";
         private const string CatalogFolder = "Assets/Settings/PalaceTasks";
         private const string CatalogPath = CatalogFolder + "/PalaceTaskCatalog.asset";
-        private static readonly Dictionary<string, Material> Materials = new Dictionary<string, Material>();
+        private const string P = "Assets/Art/Palace/Prefabs/";
+        private const string G = "Assets/Art/Gallery/Props/";
+        private const string M = "Assets/Art/Models/";
+        private static Material fallbackMaterial;
+
+        private static readonly HashSet<string> FloorObjects = new HashSet<string>
+        {
+            "ba01_toilet", "ba02_toilet", "ba04_bucket", "ba04_floor", "ba08_bin", "ba08_disposal", "ba09_tub",
+            "ba10_drain", "ki01_sink", "ki01_dishes", "ki02_stove", "ki03_cabinet", "ki04_sink", "ki05_stove",
+            "ki06_floor", "ki07_tea", "di01_table", "di02_table", "di04_cabinet", "di04_table", "di05_cart",
+            "di06_table", "di07_cabinet", "di07_table", "be01_bed", "be02_wardrobe", "be05_fireplace",
+            "ha04_floor", "ha07_vase", "ha07_waste"
+        };
 
         [MenuItem("NatureCalls/Configure Palace Tasks")]
         public static void Apply()
@@ -30,10 +40,10 @@ namespace NatureCalls.Editor
             if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
             var scene = EditorSceneManager.OpenScene(PalaceBuilder.ScenePath);
             Physics.SyncTransforms();
-            if (!AssetDatabase.IsValidFolder(MaterialFolder)) AssetDatabase.CreateFolder("Assets/Materials/Palace", "Tasks");
             if (!AssetDatabase.IsValidFolder("Assets/Settings")) AssetDatabase.CreateFolder("Assets", "Settings");
             if (!AssetDatabase.IsValidFolder(CatalogFolder)) AssetDatabase.CreateFolder("Assets/Settings", "PalaceTasks");
-            Materials.Clear();
+            fallbackMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Palace/Materials/Ivory.mat");
+            if (fallbackMaterial == null) fallbackMaterial = AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Palace/Materials/Porcelain.mat");
 
             var palace = GameObject.Find("Palace").transform;
             var old = palace.Find(RootName);
@@ -64,52 +74,70 @@ namespace NatureCalls.Editor
 
                 foreach (var objectSpec in spec.Objects)
                 {
-                    var go = Shape(objectSpec.Shape, objectSpec.MeshName, station, objectSpec.LocalPosition, objectSpec.Size, objectSpec.Color);
-                    var collider = go.GetComponent<Collider>();
-                    if (collider != null) collider.isTrigger = true;
+                    var floor = FloorObjects.Contains(objectSpec.ObjectId);
+                    var go = new GameObject(objectSpec.MeshName);
+                    go.transform.SetParent(station, false);
+                    go.transform.localPosition = floor
+                        ? new Vector3(objectSpec.LocalPosition.x, 0f, objectSpec.LocalPosition.z)
+                        : objectSpec.LocalPosition;
+                    var visual = SpawnModel(ModelForObject(objectSpec.ObjectId), "Model", go.transform, Vector3.zero, objectSpec.Size, floor);
+                    var bounds = Measure(visual.transform, go.transform);
+                    var collider = go.AddComponent<BoxCollider>();
+                    collider.isTrigger = true;
+                    var objectSize = Vector3.Max(bounds.size, new Vector3(.16f, .16f, .16f));
+                    collider.size = objectSize;
+                    collider.center = floor
+                        ? new Vector3(bounds.center.x, Mathf.Max(bounds.center.y, objectSize.y * .5f), bounds.center.z)
+                        : bounds.center;
                     var taskObject = go.AddComponent<PalaceTaskObject>();
-                    PropSupportReview.SupportStation(taskObject, spec.Position.y);
                     taskObject.ObjectId = objectSpec.ObjectId;
                     taskObject.DisplayName = objectSpec.DisplayName;
                     taskObject.OwnerTaskIds = new[] { spec.TaskId };
                     taskObject.InteractionDistance = 2.1f;
-                    taskObject.HoldDuration = .45f;
                     taskObject.Fields = CloneFields(objectSpec.Fields);
                     taskObject.Rules = CloneRules(objectSpec.Rules);
                     taskObject.AutoChanges = CloneAutos(objectSpec.AutoChanges);
                     if (objectSpec.HasVisual)
                     {
-                        var visual = Shape(objectSpec.VisualShape, "Visual", station,
-                            objectSpec.LocalPosition + objectSpec.VisualLocalPosition, objectSpec.VisualScale, objectSpec.VisualColor);
-                        var visualCollider = visual.GetComponent<Collider>();
-                        if (visualCollider != null) Object.DestroyImmediate(visualCollider);
-                        taskObject.Visuals = new[]
+                        var visualModel = VisualModelFor(objectSpec.VisualField);
+                        if (!string.IsNullOrEmpty(visualModel))
                         {
-                            new TaskVisual
+                            var visualChild = SpawnModel(visualModel, "Visual", go.transform,
+                                objectSpec.VisualLocalPosition, objectSpec.VisualScale, false);
+                            taskObject.Visuals = new[]
                             {
-                                Target = visual,
-                                Field = objectSpec.VisualField,
-                                Threshold = objectSpec.VisualThreshold,
-                                VisibleWhenAbove = objectSpec.VisualVisibleWhenAbove
-                            }
-                        };
+                                new TaskVisual
+                                {
+                                    Target = visualChild,
+                                    Field = objectSpec.VisualField,
+                                    Threshold = objectSpec.VisualThreshold,
+                                    VisibleWhenAbove = objectSpec.VisualVisibleWhenAbove
+                                }
+                            };
+                        }
                     }
                 }
 
                 foreach (var toolSpec in spec.Tools)
                 {
-                    var go = Shape(toolSpec.Shape, toolSpec.ToolId + " " + (++toolSerial), station, toolSpec.LocalPosition, toolSpec.Scale, toolSpec.Color);
-                    var collider = go.GetComponent<Collider>();
-                    if (collider != null) collider.isTrigger = true;
+                    var go = new GameObject(toolSpec.ToolId + " " + (++toolSerial));
+                    go.transform.SetParent(station, false);
+                    go.transform.localPosition = new Vector3(toolSpec.LocalPosition.x, 0f, toolSpec.LocalPosition.z);
+                    var visual = SpawnModel(ModelForTool(toolSpec.ToolId), "Model", go.transform, Vector3.zero, toolSpec.Scale, true);
+                    var bounds = Measure(visual.transform, go.transform);
+                    var collider = go.AddComponent<BoxCollider>();
+                    collider.isTrigger = true;
+                    var toolSize = Vector3.Max(bounds.size, new Vector3(.12f, .12f, .12f));
+                    collider.size = toolSize;
+                    collider.center = new Vector3(bounds.center.x, Mathf.Max(bounds.center.y, toolSize.y * .5f), bounds.center.z);
                     var tool = go.AddComponent<PalaceTaskTool>();
                     tool.ObjectId = toolSpec.ObjectId;
                     tool.ToolId = toolSpec.ToolId;
                     tool.DisplayName = toolSpec.DisplayName;
-                    tool.PromptLabel = "拾取" + toolSpec.DisplayName;
+                    tool.PromptLabel = toolSpec.DisplayName;
                     tool.OwnerTaskIds = new[] { spec.TaskId };
                     tool.FloorY = spec.Position.y;
                     tool.InteractionDistance = 2.1f;
-                    PropSupportReview.Ground(go.transform, tool.FloorY);
                     tool.HomePosition = go.transform.position;
                     tool.HomeRotation = go.transform.rotation;
                     tool.HasHome = true;
@@ -117,23 +145,28 @@ namespace NatureCalls.Editor
 
                 foreach (var movableSpec in spec.Movables)
                 {
-                    var halfHeight = movableSpec.Size.y * .5f;
-                    var go = Shape(movableSpec.Shape, movableSpec.DisplayName, station,
-                        movableSpec.HomeLocal + Vector3.up * halfHeight, movableSpec.Size, movableSpec.Color);
+                    var go = new GameObject(movableSpec.DisplayName);
+                    go.transform.SetParent(station, false);
+                    go.transform.localPosition = movableSpec.HomeLocal;
                     go.transform.localRotation = Quaternion.Euler(0, movableSpec.HomeYaw, 0);
-                    var collider = go.GetComponent<BoxCollider>();
-                    if (collider != null) collider.isTrigger = true;
+                    var visual = SpawnModel(ModelForMovable(movableSpec.ObjectId), "Model", go.transform, Vector3.zero, movableSpec.Size, true);
+                    var bounds = Measure(visual.transform, go.transform);
+                    var collider = go.AddComponent<BoxCollider>();
+                    collider.isTrigger = true;
+                    var movableSize = Vector3.Max(bounds.size, new Vector3(.16f, .16f, .16f));
+                    collider.size = movableSize;
+                    collider.center = new Vector3(bounds.center.x, Mathf.Max(bounds.center.y, movableSize.y * .5f), bounds.center.z);
                     var movable = go.AddComponent<PalaceTaskMovable>();
                     movable.ObjectId = movableSpec.ObjectId;
                     movable.DisplayName = movableSpec.DisplayName;
-                    movable.PromptLabel = "搬起" + movableSpec.DisplayName;
+                    movable.PromptLabel = movableSpec.DisplayName;
                     movable.OwnerTaskIds = new[] { spec.TaskId };
                     movable.FloorY = spec.Position.y;
                     movable.InteractionDistance = 2.2f;
                     movable.HomePosition = go.transform.position;
                     movable.HomeRotation = go.transform.rotation;
                     movable.HasHome = true;
-                    movable.TargetPosition = station.TransformPoint(movableSpec.TargetLocal + Vector3.up * halfHeight);
+                    movable.TargetPosition = station.TransformPoint(movableSpec.TargetLocal);
                     movable.TargetRotation = Quaternion.Euler(0, movableSpec.TargetYaw, 0);
                     movable.PositionTolerance = movableSpec.PositionTolerance;
                     movable.RotationTolerance = movableSpec.RotationTolerance;
@@ -141,18 +174,6 @@ namespace NatureCalls.Editor
                     movable.InitialFoldLevel = movableSpec.InitialFoldLevel;
                     movable.FoldThreshold = movableSpec.FoldThreshold;
                 }
-
-                // Small visible task id sign near the station, using the default 3D font and no collider.
-                var labelObject = new GameObject("Task id " + spec.TaskId);
-                labelObject.transform.SetParent(station, false);
-                labelObject.transform.localPosition = new Vector3(0, 1.72f, 0);
-                labelObject.transform.localRotation = Quaternion.Euler(0, 180, 0);
-                var label = labelObject.AddComponent<TextMesh>();
-                label.text = spec.TaskId;
-                label.characterSize = .045f;
-                label.fontSize = 32;
-                label.anchor = TextAnchor.MiddleCenter;
-                label.color = new Color(.12f, .13f, .15f);
 
                 var targetIds = spec.Objects.Select(value => value.ObjectId)
                     .Concat(spec.Movables.Select(value => value.ObjectId))
@@ -188,37 +209,154 @@ namespace NatureCalls.Editor
             EditorUtility.SetDirty(root.gameObject);
             AssetDatabase.SaveAssets();
             if (!EditorSceneManager.SaveScene(scene, PalaceBuilder.ScenePath)) throw new IOException("Could not save Palace");
-            Debug.Log("PALACE_TASKS_OK | 37 tasks | " + definitions.Count + " definitions | " + root.GetComponentsInChildren<PalaceTaskObject>(true).Length + " task objects | " + root.GetComponentsInChildren<PalaceTaskTool>(true).Length + " tools | " + root.GetComponentsInChildren<PalaceTaskMovable>(true).Length + " movable props");
+            Debug.Log("PALACE_TASKS_OK | 37 tasks | " + definitions.Count + " definitions | " + root.GetComponentsInChildren<PalaceTaskObject>(true).Length + " task objects | " + root.GetComponentsInChildren<PalaceTaskTool>(true).Length + " tools | " + root.GetComponentsInChildren<PalaceTaskMovable>(true).Length + " movable props | model visuals only");
         }
 
-        private static GameObject Shape(int shape, string name, Transform parent, Vector3 localPosition, Vector3 size, Color color)
+        private static string ModelForObject(string id)
         {
-            PrimitiveType primitive = shape == 1 ? PrimitiveType.Cylinder : shape == 2 ? PrimitiveType.Sphere : PrimitiveType.Cube;
-            var go = GameObject.CreatePrimitive(primitive);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPosition;
-            go.transform.localScale = size;
-            go.GetComponent<Renderer>().sharedMaterial = MaterialFor(color);
-            return go;
-        }
-
-        private static Material MaterialFor(Color color)
-        {
-            string hex = ColorUtility.ToHtmlStringRGB(color);
-            if (Materials.TryGetValue(hex, out var cached)) return cached;
-            string path = MaterialFolder + "/Task " + hex + ".mat";
-            var material = AssetDatabase.LoadAssetAtPath<Material>(path);
-            if (material == null)
+            switch (id)
             {
-                material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
-                material.name = "Task " + hex;
-                material.SetColor("_BaseColor", color);
-                material.SetFloat("_Smoothness", .18f);
-                AssetDatabase.CreateAsset(material, path);
+                case "ba01_toilet": case "ba02_toilet": return P + "Toilet.prefab";
+                case "ba03_holder": return M + "Supplies/Supplies-PaperRollHolder.fbx";
+                case "ba04_bucket": return G + "Tools-Bucket.prefab";
+                case "ba04_floor": return M + "Mess/Mess-Puddle.fbx";
+                case "ba05_valve": case "ki04_valve": return M + "Systems/Systems-WaterValve.fbx";
+                case "ba05_faucet": return P + "Sink.prefab";
+                case "ba06_bottle": return M + "Facilities/Facilities-SoapDispenser.fbx";
+                case "ba07_mirror": case "be03_mirror": return P + "Mirror.prefab";
+                case "ba08_bin": case "ba08_disposal": case "ha07_waste": return M + "Facilities/Facilities-WasteBin.fbx";
+                case "ba09_tub": return P + "Bath.prefab";
+                case "ba10_drain": return M + "Structure/Structure-Manhole.fbx";
+                case "ba10_tap": case "ki01_sink": case "ki04_sink": return P + "Sink.prefab";
+                case "ki01_dishes": case "ki07_tea": return P + "Service.prefab";
+                case "ki02_stove": case "ki05_stove": case "be05_fireplace": return P + "Fireplace.prefab";
+                case "ki03_cabinet": case "di04_cabinet": case "di07_cabinet": return P + "Cabinet.prefab";
+                case "ki06_floor": case "ha04_floor": return M + "Mess/Mess-FloorGrime.fbx";
+                case "di01_table": case "di02_table": case "di04_table": case "di06_table": case "di07_table": return P + "DiningTable.prefab";
+                case "di05_cart": return P + "Worktable.prefab";
+                case "be01_bed": return P + "Bed.prefab";
+                case "be02_wardrobe": return P + "Wardrobe.prefab";
+                case "be04_curtain": case "ha05_window": return P + "Window.prefab";
+                case "ha01_painting": return P + "ClayLandscape.prefab";
+                case "ha03_chandelier": return P + "Chandelier.prefab";
+                case "ha03_switch": return P + "PorcelainButton.prefab";
+                case "ha07_vase": return P + "OrangeryPot.prefab";
+                default: throw new InvalidOperationException("No model mapping for Palace task object " + id);
             }
-            Materials[hex] = material;
-            return material;
+        }
+
+        private static string ModelForTool(string toolId)
+        {
+            switch (toolId)
+            {
+                case "cloth": case "sponge": case "napkin": case "new_tablecloth": case "tieback":
+                case "bag_full": case "new_bag": case "hanging_clothes": case "folded_clothes":
+                    return G + "FoldedLinen.prefab";
+                case "detergent": case "dish_soap": case "soap_refill":
+                    return M + "Supplies/Supplies-CleanerBottle.fbx";
+                case "spray_bottle": return G + "RococoVioletSerum.prefab";
+                case "toilet_brush": case "bathtub_brush": return "Assets/WC/models/props/SM_brush.fbx";
+                case "plunger": case "drain_tool": case "drain_auger": return G + "Tools-DrainAuger.prefab";
+                case "mop": case "broom": return G + "Tools-Mop.prefab";
+                case "wrench": case "fire_tongs": return G + "Tools-Wrench.prefab";
+                case "paper_roll": return G + "Paper roll.prefab";
+                case "seal_ring": case "drain_plug": return M + "Systems/Systems-PipeCoupler.fbx";
+                case "pot": case "kettle": return P + "Cookware.prefab";
+                case "ingredient_flour": case "ingredient_sugar": return G + "RococoIvoryCream.prefab";
+                case "tea_leaves": return G + "RococoJadeJar.prefab";
+                case "plate": case "crockery": case "cutlery": case "dirty_plate": case "dirty_cutlery": case "tableware_set":
+                    return P + "Service.prefab";
+                case "cup": case "glass": return P + "Teacup.prefab";
+                case "bottle": return G + "RococoAmberPerfume.prefab";
+                case "new_bulb": return P + "PorcelainButton.prefab";
+                case "water_can": return G + "Tools-Bucket.prefab";
+                case "fresh_bouquet": return P + "Flowers.prefab";
+                default: throw new InvalidOperationException("No model mapping for Palace task tool " + toolId);
+            }
+        }
+
+        private static string ModelForMovable(string id)
+        {
+            switch (id)
+            {
+                case "di03_chair_a": case "di03_chair_b": return P + "Chair.prefab";
+                case "be06_carpet": case "ha02_carpet": return P + "Rug.prefab";
+                case "ha06_vase": return P + "OrangeryPot.prefab";
+                case "ha06_candle": return P + "Candelabrum.prefab";
+                default: throw new InvalidOperationException("No model mapping for Palace task movable " + id);
+            }
+        }
+
+        private static string VisualModelFor(string field)
+        {
+            if (string.IsNullOrEmpty(field)) return null;
+            if (field.Contains("Puddle") || field.Contains("Water") || field.Contains("Leak"))
+                return M + "Mess/Mess-Puddle.fbx";
+            if (field.Contains("Dirt") || field.Contains("Debris") || field.Contains("Dirty") || field.Contains("Blockage"))
+                return field == "DirtLevel" ? M + "Mess/Mess-DirtyToilet.fbx" : M + "Mess/Mess-FloorGrime.fbx";
+            return null;
+        }
+
+        private static GameObject SpawnModel(string path, string name, Transform parent, Vector3 localPosition, Vector3 targetSize, bool bottomAnchor)
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(path);
+            if (asset == null) throw new InvalidOperationException("Missing Palace task model: " + path);
+            var instance = Object.Instantiate(asset, parent);
+            instance.name = name;
+            instance.transform.localPosition = Vector3.zero;
+            instance.transform.localRotation = Quaternion.identity;
+            foreach (var component in instance.GetComponentsInChildren<Component>(true))
+            {
+                if (component == null) continue;
+                if (component is Transform || component is MeshFilter || component is MeshRenderer ||
+                    component is SkinnedMeshRenderer || component is LODGroup) continue;
+                Object.DestroyImmediate(component);
+            }
+            foreach (var renderer in instance.GetComponentsInChildren<MeshRenderer>(true))
+            {
+                var materials = renderer.sharedMaterials;
+                if (materials == null || materials.Length == 0) continue;
+                bool changed = false;
+                for (int i = 0; i < materials.Length; i++)
+                    if (materials[i] == null) { materials[i] = fallbackMaterial; changed = true; }
+                if (changed) renderer.sharedMaterials = materials;
+            }
+            var bounds = Measure(instance.transform, parent);
+            float targetMax = Mathf.Max(targetSize.x, Mathf.Max(targetSize.y, targetSize.z));
+            float currentMax = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));
+            if (currentMax > .0001f && targetMax > .0001f)
+                instance.transform.localScale *= targetMax / currentMax;
+            bounds = Measure(instance.transform, parent);
+            if (bottomAnchor)
+                instance.transform.localPosition += localPosition - new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+            else
+                instance.transform.localPosition += localPosition - bounds.center;
+            return instance;
+        }
+
+        private static Bounds Measure(Transform root, Transform space)
+        {
+            var result = new Bounds();
+            bool first = true;
+            foreach (var renderer in root.GetComponentsInChildren<Renderer>(true))
+            {
+                if (renderer == null || renderer is TrailRenderer || renderer is LineRenderer) continue;
+                Bounds local;
+                if (renderer is SkinnedMeshRenderer skinned && skinned.sharedMesh != null) local = skinned.sharedMesh.bounds;
+                else if (renderer.TryGetComponent<MeshFilter>(out var filter) && filter.sharedMesh != null) local = filter.sharedMesh.bounds;
+                else local = renderer.localBounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var corner = new Vector3((i & 1) == 0 ? local.min.x : local.max.x,
+                        (i & 2) == 0 ? local.min.y : local.max.y,
+                        (i & 4) == 0 ? local.min.z : local.max.z);
+                    var point = space.InverseTransformPoint(renderer.transform.TransformPoint(corner));
+                    if (first) { result = new Bounds(point, Vector3.zero); first = false; }
+                    else result.Encapsulate(point);
+                }
+            }
+            if (first) return new Bounds(Vector3.zero, Vector3.one * .1f);
+            return result;
         }
 
         private static TaskField[] CloneFields(TaskField[] fields)

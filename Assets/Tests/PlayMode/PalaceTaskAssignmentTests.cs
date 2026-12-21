@@ -365,6 +365,47 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator TaskStationsUseModelVisualsWithNoPrimitiveBlocksOrTaskMaterials()
+        {
+            var root = GameObject.Find("Palace task stations");
+            Assert.That(root, Is.Not.Null);
+            var taskObjects = UnityEngine.Object.FindObjectsByType<PalaceTaskObject>(FindObjectsSortMode.None);
+            var tools = UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None);
+            var movables = UnityEngine.Object.FindObjectsByType<PalaceTaskMovable>(FindObjectsSortMode.None);
+            Assert.That(taskObjects.Length, Is.EqualTo(43));
+            Assert.That(tools.Length, Is.EqualTo(74));
+            Assert.That(movables.Length, Is.EqualTo(6));
+            Assert.That(AssetDatabase.IsValidFolder("Assets/Materials/Palace/Tasks"), Is.False, "primitive task material folder must be gone");
+            Assert.That(System.IO.File.ReadAllText("Assets/Editor/PalaceTaskSetup.cs").Contains("CreatePrimitive"), Is.False, "task setup must not generate primitive blocks");
+            // The random assignment stores unused props. Check both stored and restored renderers.
+            foreach (var item in tools.Cast<Item>().Concat(movables))
+            {
+                if (!item.Stored) continue;
+                Assert.That(item.GetComponentsInChildren<Renderer>(true).All(r => !r.enabled), Is.True, item.name);
+                ((IPalaceTaskObject)item).ResetTaskState();
+            }
+            Assert.That(tools.All(tool => tool.GetComponentsInChildren<MeshFilter>(true).Length > 0 && tool.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled)), Is.True, "every task tool uses a visible real model mesh");
+            Assert.That(taskObjects.All(value => value.GetComponentsInChildren<MeshFilter>(true).Length > 0 && value.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled)), Is.True, "every task object uses a visible real model mesh");
+            Assert.That(movables.All(value => value.GetComponentsInChildren<MeshFilter>(true).Length > 0 && value.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled)), Is.True, "every movable task prop uses a visible real model mesh");
+            var roots = taskObjects.Cast<Component>().Concat(tools).Concat(movables).ToArray();
+            foreach (var filter in roots.SelectMany(component => component.GetComponentsInChildren<MeshFilter>(true)))
+            {
+                if (filter.sharedMesh == null) continue;
+                Assert.That(filter.sharedMesh.name == "Cube", Is.False,
+                    "primitive cube placeholder found: " + filter.name + " on " + filter.transform.root.name);
+            }
+            foreach (var renderer in roots.SelectMany(component => component.GetComponentsInChildren<Renderer>(true)))
+                foreach (var material in renderer.sharedMaterials)
+                {
+                    Assert.That(material, Is.Not.Null, "task model material missing on " + renderer.name);
+                    Assert.That(material.shader, Is.Not.Null, "task model shader missing on " + renderer.name);
+                    Assert.That(material.shader.name.Contains("Universal Render Pipeline") || material.shader.name.StartsWith("NatureCalls/"), Is.True,
+                        "task model material must use the project URP pipeline: " + material.shader.name + " on " + renderer.name);
+                }
+            yield return null;
+        }
+
+        [UnityTest]
         public IEnumerator ObserverContentAndLegacyTaskBoardsAreRemovedFromPalace()
         {
             var transforms = UnityEngine.Object.FindObjectsByType<Transform>(FindObjectsInactive.Include, FindObjectsSortMode.None);

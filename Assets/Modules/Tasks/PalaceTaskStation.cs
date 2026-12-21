@@ -11,46 +11,9 @@ namespace NatureCalls.Tasks
         public string Room;
         public float FloorY;
 
-        private void Start()
+        // Station models are authored in the scene. Only arrange the interactive roots here.
+        internal static void Arrange(PalaceTaskManager manager)
         {
-            // Replace the fixed, backwards-facing ID signs with the projected HUD.
-            var sign = transform.Find("Task id " + TaskId);
-            if (sign != null && sign.TryGetComponent<TextMesh>(out var text))
-                text.GetComponent<Renderer>().enabled = false;
-        }
-
-        // Mesh coordinates are baked into each original interaction volume.
-        // Swap geometry in place so held visuals, animation and task references stay intact.
-        internal static void ApplyModels(PalaceTaskManager manager)
-        {
-            var library = Resources.Load<GameObject>("PalaceTaskModels");
-            if (library == null) { Debug.LogError("Missing PalaceTaskModels", manager); return; }
-            var models = new Dictionary<string, MeshFilter>();
-            foreach (var source in library.GetComponentsInChildren<MeshFilter>(true))
-                models[source.name] = source;
-            var palette = new Dictionary<string, Material>();
-            foreach (var renderer in manager.GetComponentsInChildren<MeshRenderer>(true))
-                foreach (var material in renderer.sharedMaterials)
-                    if (material != null) palette.TryAdd(material.name, material);
-
-            void Fit(Transform part, string key)
-            {
-                if (!models.TryGetValue(key, out var source) || source.sharedMesh == null)
-                {
-                    Debug.LogError("Missing Palace task mesh " + key, part);
-                    return;
-                }
-                var target = part.GetComponent<MeshRenderer>();
-                var slots = source.GetComponent<MeshRenderer>().sharedMaterials;
-                for (int i = 0; i < slots.Length; i++)
-                {
-                    var name = slots[i] != null ? slots[i].name.Replace("Duty_", "") : "";
-                    slots[i] = palette.TryGetValue(name, out var material) ? material : target.sharedMaterial;
-                }
-                part.GetComponent<MeshFilter>().sharedMesh = source.sharedMesh;
-                target.sharedMaterials = slots;
-            }
-
             // A small task hit area beside the authored control leaves the original component intact.
             var anchors = manager.GetComponentsInChildren<Transform>(true);
             var tables = manager.GetComponentsInChildren<PlaceableItem>(true);
@@ -73,7 +36,6 @@ namespace NatureCalls.Tasks
             {
                 foreach (var tool in station.GetComponentsInChildren<PalaceTaskTool>(true))
                 {
-                    Fit(tool.transform, tool.ToolId);
                     station.Stow(tool);
                     if (tool.HomePosition.y - tool.FloorY > .87f)
                         foreach (var table in tables)
@@ -85,11 +47,8 @@ namespace NatureCalls.Tasks
                             if (bounds.Contains(point)) { tool.RestOn(table); break; }
                         }
                 }
-                foreach (var prop in station.GetComponentsInChildren<PalaceTaskMovable>(true))
-                    Fit(prop.transform, prop.ObjectId);
                 foreach (var fixture in station.GetComponentsInChildren<PalaceTaskObject>(true))
                 {
-                    Fit(fixture.transform, fixture.ObjectId);
                     switch (fixture.ObjectId)
                     {
                         case "ba01_toilet": Anchor(fixture,"Toilet",7.04f,24.94f,.64f,.26f); break;
@@ -107,13 +66,6 @@ namespace NatureCalls.Tasks
                         case "ba08_disposal": fixture.transform.position = new Vector3(4.31f,2.15f,27.31f); break;
                         case "ha07_waste": fixture.transform.position = new Vector3(-5.28f,2.1f,16.50f); break;
                     }
-                    var support = fixture.transform.Find("Station base");
-                    if (support != null)
-                    {
-                        var bottom = fixture.GetComponent<MeshRenderer>().bounds.min.y;
-                        if (bottom <= station.FloorY + .002f) support.GetComponent<MeshRenderer>().enabled = false;
-                        else Fit(support, "stand");
-                    }
                     foreach (var visual in fixture.Visuals)
                     {
                         if (visual.Target == null) continue;
@@ -130,7 +82,6 @@ namespace NatureCalls.Tasks
                             point.x = fixture.transform.position.x;
                             overlay.position = point;
                         }
-                        Fit(overlay, fixture.ObjectId + "_state");
                     }
                 }
             }
@@ -146,8 +97,7 @@ namespace NatureCalls.Tasks
             copies[id] = i + 1;
             void Put(float x, float z, float height = 0)
             {
-                var bottom = tool.GetComponent<MeshRenderer>().bounds.min.y;
-                tool.HomePosition = new Vector3(x, tool.FloorY + height + tool.transform.position.y - bottom, z);
+                tool.HomePosition = new Vector3(x, tool.FloorY + height, z);
                 tool.transform.position = tool.HomePosition;
             }
             switch (TaskId)
