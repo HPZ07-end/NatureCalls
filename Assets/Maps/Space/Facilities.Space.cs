@@ -18,6 +18,7 @@ namespace NatureCalls.Network
         public float SpaceAir { get; private set; } = SpacePracticeRound.MaximumAir;
         public float SpaceUrine { get; private set; }
         public float SpaceProcessing { get; private set; }
+        public float PollutionWeight { get; private set; }
         public int SpacePollution { get; private set; }
         internal Facility.SpaceAED AED { get; private set; }
         internal SpaceVacuum Vacuum { get; private set; }
@@ -136,10 +137,25 @@ namespace NatureCalls.Network
             positions = new Vector3[32];
         }
 
+        internal int ThrustCount { get; private set; }
+        internal void TickBeforeThrustChange(double now)
+        {
+            if (supply != null && !Result.Ended) TickAir(now);
+        }
+
         private void TickAir(double now)
         {
             if (now <= lastAirTick) return;
-            supply.Advance((float)(now - lastAirTick), pieces.Count, LeakingWall ? 1 : 0);
+            float weight = 0;
+            foreach (var piece in pieces.Values)
+                if (piece) weight += piece.GetComponent<SpaceWasteBounce>().Pollution;
+            PollutionWeight = weight;
+            int jets = 0;
+            foreach (var client in NetworkManager.ConnectedClientsList)
+                if (client.PlayerObject && client.PlayerObject.TryGetComponent<NeedsSync>(out var needs) &&
+                    needs.ThrustingAt(lastAirTick)) jets++;
+            ThrustCount = jets;
+            supply.Advance((float)(now - lastAirTick), weight, LeakingWall ? 1 : 0, jets);
             lastAirTick = now;
         }
 
@@ -186,7 +202,7 @@ namespace NatureCalls.Network
             SpaceUrine = supply.CollectedUrine;
             SpaceProcessing = supply.OxygenProcessRemaining;
             SpacePollution = pieces.Count;
-            SpaceStatusRpc(SpaceAir, SpaceUrine, SpaceProcessing, SpacePollution);
+            SpaceStatusRpc(SpaceAir, SpaceUrine, SpaceProcessing, SpacePollution, PollutionWeight, ThrustCount);
             // Bound each datagram independently of the amount of waste in the round.
             int count = 0;
             foreach (var pair in pieces)
@@ -201,15 +217,38 @@ namespace NatureCalls.Network
         }
 
         [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
-        private void SpaceStatusRpc(float air, float urine, float processing, int pollution)
+        private void SpaceStatusRpc(float air, float urine, float processing, int pollution, float weight, int jets)
         {
             SpaceAir = air;
             SpaceUrine = urine;
             SpaceProcessing = processing;
             SpacePollution = pollution;
+            PollutionWeight = weight;
+            ThrustCount = jets;
         }
 
         internal void CollectSpaceUrine(float amount) => supply?.AddCollectedUrine(amount);
+
+        internal void AttachSpacePiece(Transform target, Vector3 point, Vector3 normal)
+        {
+            if (!IsServer || pieces == null) return;
+            foreach (var pair in pieces)
+            {
+                if (pair.Value.transform != target) continue;
+                double started = NetworkManager.ServerTime.Time;
+                TickAir(started);
+                pair.Value.GetComponent<SpaceWasteBounce>().Attach(point, normal, started);
+                AttachSpacePieceRpc(pair.Key, point, normal, started);
+                return;
+            }
+        }
+
+        [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
+        private void AttachSpacePieceRpc(int id, Vector3 point, Vector3 normal, double started)
+        {
+            if (pieces != null && pieces.TryGetValue(id, out var body))
+                body.GetComponent<SpaceWasteBounce>().Attach(point, normal, started);
+        }
 
         internal void ProduceSpaceOxygen(Movement player)
         {
@@ -227,15 +266,15 @@ namespace NatureCalls.Network
             var group = SpaceWaste.Spawn(pilot, urine, kind, amount);
             int first = nextPiece;
             foreach (Transform piece in group.transform) pieces.Add(nextPiece++, piece.GetComponent<Rigidbody>());
-            WasteRpc(owner, urine, kind, first);
+            WasteRpc(owner, urine, kind, amount, first);
         }
 
         [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
-        private void WasteRpc(ulong owner, bool urine, StoolKind kind, int first)
+        private void WasteRpc(ulong owner, bool urine, StoolKind kind, float amount, int first)
         {
             var pilot = MovementOf(owner);
             if (!pilot || pieces == null) return;
-            var group = SpaceWaste.Spawn(pilot, urine, kind);
+            var group = SpaceWaste.Spawn(pilot, urine, kind, amount);
             foreach (Transform piece in group.transform)
             {
                 var body = piece.GetComponent<Rigidbody>();
@@ -264,12 +303,26 @@ namespace NatureCalls.Network
             if (id < 0) return false;
             var waste = target.GetComponentInParent<SpaceWaste>();
             float amount = waste.Share(target);
-            if (!waste.SuctionPiece(target, pilot)) return false;
             TickAir(NetworkManager.ServerTime.Time);
+            if (!waste.SuctionPiece(target, pilot))
+            {
+                var stain = target.GetComponent<SpaceWasteBounce>();
+                if (stain && stain.Attached && stain.CleaningProgress(pilot, out float progress))
+                    BrushProgressRpc(id, pilot.GetComponent<DoorSync>().OwnerClientId, progress);
+                return false;
+            }
             pieces.Remove(id);
             CollectSpaceUrine(amount);
             CleanedRpc(id, pilot.GetComponent<DoorSync>().OwnerClientId);
             return true;
+        }
+
+        [Rpc(SendTo.NotServer, Delivery = RpcDelivery.Unreliable, InvokePermission = RpcInvokePermission.Server)]
+        private void BrushProgressRpc(int id, ulong cleaner, float progress)
+        {
+            if (NetworkManager.LocalClientId != cleaner || pieces == null || !pieces.TryGetValue(id, out var body)) return;
+            var pilot = MovementOf(cleaner);
+            if (pilot && body) body.GetComponent<SpaceWasteBounce>().ShowCleaning(pilot, progress);
         }
 
         [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]

@@ -23,9 +23,10 @@ namespace NatureCalls.Map
         internal bool Ready => placed[0] && placed[1];
         internal static Rect Confirm => new(1344, 687, 318, 80);
         private float submittedAt, missUntil;
-        private static readonly Color Mint = new(.24f, .92f, .8f);
+        private static NatureCalls.UI.HudTheme Theme => NatureCalls.UI.HudTheme.For("SpaceMapV2Prototype");
+        private static Color Mint => Theme.Accent;
         private static readonly Color Gold = new(1f, .74f, .28f);
-        private static readonly Color Ink = new(.045f, .095f, .14f);
+        private static Color Ink => Theme.Ink;
         internal static Rect Pad(int i) => new(1364, 417 + 132 * i, 278, 98);
         internal static Rect Socket(int i) => new(872 + i * 180, 455 + i * 118, 104, 98);
         internal SpaceRescuePanel(Movement player, SpacePracticeNeeds target)
@@ -159,8 +160,8 @@ namespace NatureCalls.Map
             int oldSize = style.fontSize;
             var oldColor = style.normal.textColor;
             Fill(new Rect(-offset.x, -offset.y, width, height), new Color(0, .025f, .06f, .82f), 0);
-            Fill(new Rect(172, 145, 1576, 790), Ink, 32);
-            Text(new Rect(460, 176, 1000, 65), "AED   /   紧急除颤", Color.white, 42);
+            Theme.Frame(new Rect(172 + offset.x, 145 + offset.y, 1576, 790));
+            Text(new Rect(460, 176, 1000, 65), "AED   /   紧急除颤", Theme.Paper, 42);
             float elapsed = Elapsed;
             string stage = Stable ? "生命体征恢复" : elapsed >= 1.5f ? "信号恢复中" :
                 restored ? "重新采集" : submitted ? "等待响应" : "信号异常";

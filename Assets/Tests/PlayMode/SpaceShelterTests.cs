@@ -14,13 +14,15 @@ namespace NatureCalls.Tests
     public sealed class SpaceShelterTests : SpaceSceneTests
     {
         [Test]
-        public void SpaceSettlementRequiresAirAndEveryPlayerAtTimeout()
+        public void SpaceSettlementRequiresAirAndOneActivePlayerAtTimeout()
         {
+            Assert.AreEqual(SpaceOutcome.Survived, SpaceResult.Evaluate(1, 1, 4, 0));
+            Assert.AreEqual(SpaceOutcome.CrewDown, SpaceResult.Evaluate(1, 0, 4, 0));
             Assert.AreEqual(SpaceOutcome.Playing, SpaceResult.Evaluate(1, 1, 4, .1));
             Assert.AreEqual(SpaceOutcome.CrewDown, SpaceResult.Evaluate(30, 0, 4, 120));
             Assert.AreEqual(SpaceOutcome.OutOfAir, SpaceResult.Evaluate(0, 4, 4, 120));
             Assert.AreEqual(SpaceOutcome.OutOfAir, SpaceResult.Evaluate(0, 4, 4, 0));
-            Assert.AreEqual(SpaceOutcome.RescueIncomplete, SpaceResult.Evaluate(1, 3, 4, 0));
+            Assert.AreEqual(SpaceOutcome.Survived, SpaceResult.Evaluate(1, 3, 4, 0));
             Assert.AreEqual(SpaceOutcome.Survived, SpaceResult.Evaluate(.1f, 4, 4, 0));
         }
 

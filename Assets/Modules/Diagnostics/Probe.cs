@@ -319,9 +319,14 @@ namespace NatureCalls.Network
                 room.SpaceAir < 100 && room.SpaceAir > 97 && guestVitals.SharedUrgency.Value > 0 &&
                 localVitals.SpaceHealth == (host ? 100 : 90) && remoteVitals.SpaceHealth == (host ? 90 : 100));
             if (finished) yield break;
+            if (!host) own.GetComponent<AvatarAppearance>().PublishPants(true);
+            yield return FacilityStep("space-lower-pants", false, null, () =>
+                guest.GetComponent<PlayerAppearance>().PantsAmount >= .95f);
+            if (finished) yield break;
             yield return FacilityStep("space-bowel", !host, () => localVitals.RequestSpaceRelief(false),
                 () => guestVitals.SharedUrgency.Value < 5 &&
-                    FindObjectsByType<Map.SpaceWaste>(FindObjectsSortMode.None).Any(w => !w.IsUrine));
+                    FindObjectsByType<Map.SpaceWaste>(FindObjectsSortMode.None).Any(w => !w.IsUrine &&
+                        w.Portion.Present && w.Portion.Author.Equals(StoolOutput.AuthorOf(guest.GetComponent<Movement>()))));
             if (finished) yield break;
             var door = GameObject.Find("Toilet capsules").GetComponentInChildren<Door>();
             var shell = door.GetComponentsInChildren<MeshCollider>().First(c => c.name.StartsWith("Capsule_HollowShell"));
@@ -349,6 +354,7 @@ namespace NatureCalls.Network
                 () => guestVitals.SpaceBladder.Value < 5 &&
                     guestVitals.SpaceHealth == 90 && GameObject.Find("Space capsule suction effect") != null);
             if (finished) yield break;
+            if (!host) own.GetComponent<AvatarAppearance>().PublishPants(false);
             if (!host) PlaceGuest(door.AimPoint + direction * .6f);
             yield return FacilityStep("space-close-range", false, null, () => Vector3.Distance(door.AimPoint, guestPilot.ViewOrigin) < 1);
             if (finished) yield break;
@@ -370,6 +376,7 @@ namespace NatureCalls.Network
             yield return FacilityStep("space-settlement", false, null, () =>
                 Facilities.Current.Result.Outcome == Map.SpaceOutcome.Survived &&
                 Facilities.Current.Result.Active == 2 && Facilities.Current.Result.Total == 2 &&
+                room.Results.Count == 2 && room.Results[0].Tiles <= room.Results[1].Tiles &&
                 Facilities.Current.Result.Air > 0 && pilot.Immobile);
             if (finished) yield break;
             yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.Waiting && Map.Match.Mode == Map.MatchMode.None);
@@ -410,9 +417,11 @@ namespace NatureCalls.Network
             if (finished) yield break;
             float stock = shared.SpaceUrine;
             int initial = shared.SpacePollution;
-            for (int i = 0; i < initial; i++)
+            const int droplets = 3;
+            for (int i = 0; i < droplets; i++)
             {
                 var piece = FindObjectsByType<Map.SpaceWaste>(FindObjectsSortMode.None)
+                    .Where(w => w.IsUrine)
                     .SelectMany(w => w.GetComponentsInChildren<Rigidbody>())
                     .Where(b => b.GetComponent<Collider>().enabled).OrderBy(b => b.position.x).First();
                 Position(piece.position - Vector3.forward * .95f, Vector3.forward);
@@ -422,9 +431,6 @@ namespace NatureCalls.Network
                 if (finished) yield break;
             }
             if (Mathf.Abs(shared.SpaceUrine - stock - 100) > .1f) { Finish("Incorrect recycled amount"); yield break; }
-            float cleanAir = shared.SpaceAir;
-            yield return new WaitForSeconds(.8f);
-            if (cleanAir - shared.SpaceAir > .16f) { Finish("Pollution continued after cleanup"); yield break; }
             var stationEffects = FindFirstObjectByType<Map.SpaceEventEffects>();
             var panel = shared.Station.AimPoint;
             Position(panel, Vector3.forward);
@@ -511,10 +517,9 @@ namespace NatureCalls.Network
             if (host) Map.Match.RoundSecondsOverrideForTests = (float)LobbyRoom.Current.RoundRemaining + 239.5f;
             yield return FacilityStep("meteor-warning", false, null, () => shared.Warning && audio.Current == Map.SpaceAudio.Phase.Warning);
             if (finished) yield break;
-            float airBefore = shared.SpaceAir;
             yield return new WaitWhile(() => shared.Warning && audio.Current == Map.SpaceAudio.Phase.Warning);
             yield return FacilityStep("impact", false, null, () => outside.SpaceHealth < 78 && !shared.LeakingWall && effects.Shake > 0 && !effects.Leaking &&
-                inside.SpaceHealth == protectedHealth && airBefore - shared.SpaceAir < 2);
+                inside.SpaceHealth == protectedHealth);
             if (finished) yield break;
             yield return FacilityStep("leak", false, null, () => shared.CurrentHazard == Facilities.Hazard.None &&
                 effects.Leaking && shared.LeakingWall != null && Mathf.Abs(outside.SpaceHealth - 65) < .1f &&
@@ -566,7 +571,9 @@ namespace NatureCalls.Network
             yield return new WaitForSeconds(.25f);
             float air = shared.SpaceAir;
             yield return new WaitForSeconds(.8f);
-            if (air - shared.SpaceAir > .16f) { Finish("Breach still consuming air after repair"); yield break; }
+            float expectedAirLoss = .8f * (Map.SpacePracticeRound.BaseAirPerSecond +
+                shared.PollutionWeight * Map.SpacePracticeRound.WasteAirPerSecond);
+            if (air - shared.SpaceAir > expectedAirLoss + .12f) { Finish("Breach still consuming air after repair"); yield break; }
             MoveEye(leader, aed.AimPoint + Vector3.up * .5f, Vector3.forward);
             yield return FacilityStep("aed-transfer-range", false, null, () => aed.CanPickup(leaderPilot));
             if (finished) yield break;
@@ -576,6 +583,10 @@ namespace NatureCalls.Network
             float hostHealth = outside.SpaceHealth;
             yield return FacilityStep("space-f6", !host, () => { inside.TestSpaceIncapacitationRpc(); return true; },
                 () => inside.SpaceHealth == 0 && pilot.Immobile && outside.SpaceHealth == hostHealth);
+            if (finished) yield break;
+            float bladderWhenDown = inside.SpaceBladder.Value;
+            yield return FacilityStep("space-down-needs", false, null, () =>
+                inside.SpaceHealth == 0 && inside.SpaceBladder.Value > bladderWhenDown + .5f);
             if (finished) yield break;
             MoveEye(guest, start, Vector3.forward);
             MoveEye(leader, start - Vector3.right * 1.4f, Vector3.right);

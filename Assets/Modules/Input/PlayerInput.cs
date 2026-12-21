@@ -24,7 +24,7 @@ namespace NatureCalls.Input
         private InputReader reader;
         internal SpacePracticeNeeds SpacePractice { get; set; }
         private float spaceThrowHeld;
-        private SpaceRepairItem spaceThrowItem;
+        private Item spaceThrowItem;
         private readonly GaitControls controls = new();
         private Gait gait;
         private readonly float[] pickupPendingUntil = new float[2];
@@ -53,7 +53,7 @@ namespace NatureCalls.Input
         public Toilet CurrentToilet => toilet;
         public bool IsToileting => Phase == Stage.Squatting || Phase == Stage.Aiming;
         public bool Unwiped => needs != null && needs.Unwiped;
-        public Item HeldItem => Item.FindCarriedBy(movement);
+        public Item HeldItem => SpacePractice != null || MapRules.Current.Space ? Item.FindInSlot(movement, ActiveHand) : Item.FindCarriedBy(movement);
         public HandSide ActiveHand => movement.ActiveHand;
         public HandSlotState HandState(bool left) => ItemInHand(left) != null ? HandSlotState.Holding : HandSlotState.Empty;
         public Item ItemInHand(bool left) => Item.FindInSlot(movement, left ? HandSide.Left : HandSide.Right);
@@ -178,6 +178,7 @@ namespace NatureCalls.Input
             // Esc cancels throw aim first; otherwise it closes the toilet sheet, cancels toileting aim or frees the mouse.
             if (intent.Release)
             {
+                if (spaceThrowItem != null) { CancelSpaceThrow(); return; }
                 if (AimingThrow) activeHandController.CancelThrowAim();
                 else { GetComponent<NatureCalls.UI.ToiletDetails>()?.Close(); if (!IsToileting) Unlock(); else CancelAim(); }
             }
@@ -371,7 +372,7 @@ namespace NatureCalls.Input
 
         public bool SetActiveHand(HandSide hand)
         {
-            if (AimingThrow) return false;
+            if (AimingThrow || spaceThrowItem != null) return false;
             movement.ActiveHand = hand;
             var avatar = GetComponent<NatureCalls.Network.Avatar>();
             if (avatar != null) avatar.PublishActiveHand(hand);
@@ -425,7 +426,15 @@ namespace NatureCalls.Input
                     return;
                 }
             }
+            bool space = SpacePractice != null || MapRules.Current.Space;
+            if (space && Item.FindInSlot(movement, ActiveHand))
+                context = Context(ActiveHand == HandSide.Right ? HandSide.Left : HandSide.Right);
             Focus = InteractionRegistry.Resolve(context, view);
+            if (space && view.HasValue && Focus == null && Item.CountCarriedBy(movement) >= Item.CarryCapacityPerPlayer)
+            {
+                HandPlacement.Trace(movement, view.Value, HandPlacement.MaxDistance, out var extra, out _);
+                if (extra is SpaceRepairItem or SpaceAED) Focus = extra;
+            }
             if (Focus == null && posture.IsSquatting && movement.Seat != null)
                 Focus = InteractionRegistry.All.Where(item => item is not ToiletFlushButton && item.CanInteract(context))
                     .OrderBy(item => Vector3.Distance(item.AimPoint, movement.transform.position)).FirstOrDefault();
@@ -440,6 +449,11 @@ namespace NatureCalls.Input
                     (cabinet == Facilities.Current.Vacuum?.PickupContainer || cabinet == Facilities.Current.AED?.PickupContainer)) &&
                 !(Focus is Door door && (SpacePracticeNeeds.IsCapsuleDoor(door) || Facilities.Current && door == Facilities.Current.ShelterDoor)))
                 Focus = null;
+            if (space && Focus is Item && Item.FindInSlot(movement, context.Hand))
+            {
+                FocusPrompt = "双手已满 · 请先放下一件工具";
+                return;
+            }
             FocusPrompt = Focus == null || (MapRules.Current.Palace && Focus is Item) ? "" : Focus.Prompt(context);
         }
 
@@ -502,7 +516,13 @@ namespace NatureCalls.Input
             }
             if (Focus == null) return false;
             if (needs != null && needs.Vomiting && Focus is not StallDoor && Focus is not Door && Focus is not Toilet) return false;
-            if (!Focus.Perform(Context())) return false;
+            if ((SpacePractice != null || MapRules.Current.Space) && Focus is Item tool && Item.FindInSlot(movement, ActiveHand))
+            {
+                var other = ActiveHand == HandSide.Left ? HandSide.Right : HandSide.Left;
+                if (Item.FindInSlot(movement, other) || !tool.Perform(Context(other))) return false;
+                SetActiveHand(other);
+            }
+            else if (!Focus.Perform(Context())) return false;
             PlayFacilityReach();
             return true;
         }
@@ -573,7 +593,7 @@ namespace NatureCalls.Input
             if ((carried is SpaceRepairItem || carried is SpaceAED) && SpacePractice != null && !Online)
             {
                 var heldVisual = carried.GetComponent<HeldItemVisual>();
-                var position = movement.ViewOrigin + movement.ViewRotation * new Vector3(.3f, -.3f, .65f);
+                var position = movement.ViewOrigin + movement.ViewRotation * new Vector3(carried.HeldSide == HandSide.Left ? -.3f : .3f, -.3f, .65f);
                 var rotation = carried.transform.rotation;
                 if (heldVisual != null && heldVisual.TryGetSpaceDropPose(out var visualPosition, out var visualRotation)) { position = visualPosition; rotation = visualRotation; }
                 if (carried is SpaceRepairItem spaceTool && !spaceTool.CanRestAt(position, rotation)) { SpacePractice.Notify("这里放不下工具，请调整位置"); return false; }

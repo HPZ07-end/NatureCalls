@@ -29,6 +29,7 @@ namespace NatureCalls.Input
                 if (!accept) owner.CancelInput();
                 if (owner.GetComponent<SpacePracticeNeeds>()?.Incapacitated == true)
                 {
+                    owner.CancelSpaceThrow();
                     owner.Focus = null; owner.FocusPrompt = "";
                     owner.TickHeldInteraction(null, false, 0f);
                     if (accept) { owner.movement.Immobile = false; owner.movement.Look(delta); owner.movement.Immobile = true; }
@@ -50,8 +51,11 @@ namespace NatureCalls.Input
                 }
                 if (accept)
                 {
-                    owner.movement.Look(delta);
+                    owner.handsController.Tick(intent, delta);
+                    if (!(intent.Left.Held && intent.Right.Held)) owner.movement.Look(delta);
+                    if (intent.SwitchHand && !intent.HoldInteraction) owner.ToggleActiveHand();
                     owner.RefreshFocus();
+                    owner.TickSpaceThrow(ref intent);
                     if (intent.HoldUse && owner.HeldItem is SpaceVacuum) owner.vacuumFrame = Time.frameCount;
                     if (owner.SpacePractice != null)
                     {
@@ -73,7 +77,7 @@ namespace NatureCalls.Input
                         if (intent.Interact && !wall) owner.TryInteract();
                         if (owner.Rescue != null) return;
                         if (intent.HoldUse && owner.HeldItem is SpaceVacuum) tools.UseSpaceVacuum();
-                        if (intent.Throw || owner.spaceThrowItem != null) owner.TickSpaceThrow(intent);
+                        if (intent.HoldUse && owner.HeldItem is SpaceBrush) tools.UseSpaceBrush();
                     }
                     if (intent.Interact && owner.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
                 }

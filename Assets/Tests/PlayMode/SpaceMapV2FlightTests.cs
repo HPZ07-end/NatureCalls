@@ -37,6 +37,18 @@ namespace NatureCalls.Tests
     }
     public sealed class SpaceMapV2FlightTests : SpaceSceneTests
     {
+        [Test]
+        public void ThrustUsesSharedAirPerPilotAndStopsWithInput()
+        {
+            var supply = new SpaceAirSupply();
+            supply.Advance(10, 0, 0, 4);
+            Assert.That(supply.Air, Is.EqualTo(98.2f).Within(.001f));
+            supply.Advance(10, 0);
+            Assert.That(supply.Air, Is.EqualTo(97.2f).Within(.001f));
+            supply.Advance(10, 1, 1, 1);
+            Assert.That(supply.Air, Is.EqualTo(90f).Within(.001f));
+        }
+
         [UnityTest]
         public IEnumerator SpaceAndShiftFlyWithoutStartingGaitOrChangingCatalogDefaults()
         {
@@ -72,6 +84,7 @@ namespace NatureCalls.Tests
                 Keys(Key.Space);
                 yield return new WaitForSeconds(.15f);
                 Assert.Greater(jet.volume, .01f);
+                Assert.AreEqual(1, world.GetComponent<SpacePracticeRound>().ThrustCount);
                 float angle = 0;
                 // Sample across a zero crossing even when batchmode renders many frames per second.
                 var until = Time.time + .6f;
@@ -88,6 +101,7 @@ namespace NatureCalls.Tests
                 Assert.That(player.transform.position.y, Is.EqualTo(raised).Within(.01f));
                 yield return new WaitForSeconds(.25f);
                 Assert.AreEqual(0, jet.volume);
+                Assert.AreEqual(0, world.GetComponent<SpacePracticeRound>().ThrustCount);
                 Assert.Less(Quaternion.Angle(world.Camera.Eye.rotation, player.ViewRotation), .01f);
                 Keys(Key.LeftShift);
                 yield return new WaitForSeconds(.1f);
@@ -97,6 +111,12 @@ namespace NatureCalls.Tests
                 var space = player.GetComponent<SpacePracticeNeeds>();
                 space.Advance(20f);
                 Assert.That(space.Bladder, Is.GreaterThan(20f));
+                Keys(Key.V);
+                yield return null;
+                Keys();
+                Assert.That(space.Bladder, Is.GreaterThan(20f), "V cannot bypass clothing.");
+                player.GetComponent<PlayerAppearance>().LowerPants();
+                yield return new WaitForSeconds(.75f);
                 Keys(Key.V);
                 yield return null;
                 Keys();

@@ -43,7 +43,7 @@ namespace NatureCalls.Network
 
         internal void PublishPants(bool lowered)
         {
-            if (IsSpawned && IsOwner && Map.MapRules.Current.Clothing) pantsState.Value = lowered;
+            if (IsSpawned && IsOwner && Map.MapRules.Current.UsesClothing) pantsState.Value = lowered;
         }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]

@@ -213,18 +213,17 @@ namespace NatureCalls.Player
                 QueryTriggerInteraction.Ignore))
                 floorOffset = floor.point.y - position.y;
             body.localPosition = bodyOrigin + body.parent.InverseTransformVector(Vector3.up * floorOffset);
-            if (usesGait)
+            if (Map.MapRules.Current.UsesClothing)
             {
                 var skin = OutfitRenderer as SkinnedMeshRenderer;
                 // Keep the original painted trousers on maps without removable clothing.
-                if (Map.MapRules.Current.Clothing &&
-                    (clothing.Legs == null || skin != clothing.Legs.transform.parent.GetComponent<SkinnedMeshRenderer>()))
+                if (clothing.Legs == null || skin != clothing.Legs.transform.parent.GetComponent<SkinnedMeshRenderer>())
                 {
                     armMeshes.Clear();
                     clothing.Bind(skin, leftLeg.Upper, rightLeg.Upper, leftLeg.End, rightLeg.End);
                 }
-                AnimateCrouch(dt);
             }
+            if (usesGait) AnimateCrouch(dt);
             if (localGait)
             {
                 armMeshes.SetSource(OutfitRenderer as SkinnedMeshRenderer, leftArm.Upper, rightArm.Upper);
@@ -240,7 +239,8 @@ namespace NatureCalls.Player
                 float amount = Mathf.Sin(Mathf.PI * (handReachUntil - Time.time) / .28f);
                 if (arm.Valid) PoseHand(arm, arm.End.position + transform.forward * (.12f * amount), side);
             }
-            if (usesGait) { if (Map.MapRules.Current.Clothing) AnimatePants(dt); AnimateGait(); }
+            if (Map.MapRules.Current.UsesClothing) AnimatePants(dt);
+            if (usesGait) AnimateGait();
         }
 
         // Furniture applies its pelvis offset after the base character animation.

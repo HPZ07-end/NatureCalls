@@ -32,6 +32,24 @@ namespace NatureCalls.Network
     {
         private Item[] items => Facilities.Current != null ? Facilities.Current.items : null;
         private float nextVacuum;
+        private float nextBrush;
+        internal void UseSpaceBrush()
+        {
+            if (!IsSpawned || !IsOwner || !Map.MapRules.Current.Space || Time.time < nextBrush) return;
+            nextBrush = Time.time + .1f;
+            BrushRpc(movement.Pitch);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void BrushRpc(float pitch)
+        {
+            var host = ServerFacilities();
+            if (!host || !Map.MapRules.Current.Space || !float.IsFinite(pitch) ||
+                GetComponent<NeedsSync>().SpaceHealth <= 0 || Item.FindCarriedBy(movement) is not Map.SpaceBrush brush) return;
+            var direction = Quaternion.Euler(Mathf.Clamp(pitch, -movement.PitchLimit, movement.PitchLimit),
+                movement.transform.eulerAngles.y, 0) * Vector3.forward;
+            brush.TryClean(movement, new Ray(movement.ViewOrigin, direction), host);
+        }
         internal void UseSpaceVacuum()
         {
             if (!IsSpawned || !IsOwner || !Map.MapRules.Current.Space || Time.time < nextVacuum) return;
@@ -56,7 +74,7 @@ namespace NatureCalls.Network
             if (!IsSpawned || !IsOwner || !Map.MapRules.Current.Space || tool.PickedUpBy != movement) return;
             int index = Array.IndexOf(items, tool);
             if (index < 0) return;
-            var position = movement.ViewOrigin + movement.ViewRotation * new Vector3(.3f, -.3f, .65f);
+            var position = movement.ViewOrigin + movement.ViewRotation * new Vector3(tool.HeldSide == HandSide.Left ? -.3f : .3f, -.3f, .65f);
             var rotation = movement.ViewRotation * (tool.name == "Steel plate" ? Quaternion.Euler(90, 0, 0) :
                 tool.name == "Hammer" ? Quaternion.Euler(0, 90, 0) : Quaternion.identity);
             if (tool.TryGetComponent<HeldItemVisual>(out var visual) && visual.TryGetSpaceDropPose(out var point, out var pose))

@@ -18,7 +18,7 @@ namespace NatureCalls.Input
 
             internal void Tick(Intent intent, Vector2 delta)
             {
-                if (!Map.MapRules.Current.Clothing ||
+                if (!Map.MapRules.Current.UsesClothing ||
                     !owner.controls.PantsGesture(intent.Left.Held, intent.Right.Held, delta, out int direction) ||
                     direction == 0 || owner.IsToileting) return;
                 bool lowered = direction > 0;

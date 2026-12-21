@@ -588,7 +588,11 @@ namespace NatureCalls.Network
                 double serverNow = NetworkManager.ServerTime.Time;
                 space.AdvanceSpace(Math.Min(serverNow, RoundEndTime.Value));
                 space.CheckSpaceResult(serverNow, RoundRemaining);
-                if (space.Result.Ended) RoundEndTime.Value = serverNow;
+                if (space.Result.Ended)
+                {
+                    RoundEndTime.Value = serverNow;
+                    PublishResults();
+                }
                 return;
             }
             if (MapRules.Current.Prison)
@@ -633,10 +637,18 @@ namespace NatureCalls.Network
 
         private void PublishResults()
         {
-            if (!IsServer || Results.Count != 0 || NatureCalls.Facility.MessSinkRegistry.Current is not Playground world) return;
+            if (!IsServer || Results.Count != 0) return;
             var participants = new List<Standing>();
             foreach (var member in Members)
                 participants.Add(new Standing { Author = new Author(member.ClientId), Slot = member.Slot });
+            if (MapRules.Current.Space)
+            {
+                VersusWinner.Value = MatchWinner.Individual;
+                var groups = FindObjectsByType<SpaceWaste>(FindObjectsSortMode.None);
+                foreach (var row in Standings.CalculateSpace(groups, participants)) Results.Add(row);
+                return;
+            }
+            if (NatureCalls.Facility.MessSinkRegistry.Current is not Playground world) return;
             foreach (var row in Standings.Calculate(world.Messes, participants)) Results.Add(row);
             VersusWinner.Value = MatchWinner.Individual;
         }

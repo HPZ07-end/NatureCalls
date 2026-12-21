@@ -389,3 +389,40 @@ Unity 6000.3.26f1。以下目录均相对 `Artifacts/`，日期按 UTC 记录。
 `scripts/check.py --require-generated` 通过，覆盖 2,807 个文件、1,416 个资源 GUID。脚本单测 48 项全部通过。
 
 默认跳过的 RelayHostConnectsOverWebSockets 需要启用 Unity Cloud 测试。进程探针走本机 UnityTransport。没有验证外网 Relay、跨机器连接或远端部署。
+太空失去行动能力后的尿意更新已调整为继续由服务器推进。同机双端 space 流程通过，验证尿意增长和后续 AED 救援。语义变化依照用户太空 V2 方案，Semantic-Diff: changed。
+
+太空漂浮粪便记录公共 Portion 的排出者、类型和排出量，并通过事件传递到客户端。胶囊 PlayMode 8/8、Mac 构建及同机双端流程通过。部分清理、身份颜色、面积排名及联机归属断言尚未完成。Semantic-Diff: changed（太空污染归属）。
+
+太空漂浮粪便复用公共身份配色。胶囊 PlayMode 8/8、Mac 构建和同机双端归属检查通过。颜色视觉效果待人工验收，分块清理和排名尚未接入。
+
+太空漂浮粪便按块记录剩余等效面积，清理时只扣除对应份额。胶囊 PlayMode 9/9；尚未接入最终排名和墙面附着，双端逐块清理待验证。Semantic-Diff: changed（太空污染计算）。
+
+太空污染表面附着初版：舱体碰撞后固定并同步位置，使用公共干燥时间，附着尿液不进入储尿罐。胶囊 PlayMode 10/10，Mac 构建和同机双端原有流程通过；实际碰撞附着及跨端附着一致性、空气衰减和排名仍待验证实现。Semantic-Diff: changed（太空污染附着与清理）。
+
+太空表面污渍采用公共 MessArt 模型和身份配色。抽吸装置入口限制为空中尿液，墙面清理工具待开发。胶囊 PlayMode 10/10，Mac 构建通过。本机双端流程两次失败，分别在 impact 和 suction-0，尚未确认根因，联机清理未验收。Semantic-Diff: changed。
+
+太空抽吸只处理漂浮尿液，可跳过路径上的其他污染物。Mac 构建与同机双端流程通过，覆盖尿液吸取、制氧、维修及救援。墙面刷子尚未实现，附着污渍目前无法由玩家清理。
+
+太空墙面刷子初版在工具柜旁生成，E 拾取、F 持续清理、R 放下，清理时间采用监狱刷子倍率。太空胶囊及工具 PlayMode 26/26、Mac 构建与本机双端原有流程通过。刷子在场景中的位置与跨端清理尚待真人验证，个人排名尚未接入。Semantic-Diff: changed。
+
+太空刷子复用污渍归属与干燥提示，瞄准时显示长按 F 或干透提示，手持工具栏显示清理键位。PlayMode 26/26 通过；联网画面和清理进度显示仍待验证和完善。Semantic-Diff: none（界面提示）。
+
+太空刷洗反馈（基于 dev 84729a4）：SpaceBrush 提示与执行共用目标检测，贴墙后按污渍尺寸检测。沿用 Portion.CleaningTime，联机显示服务器确认的进度。双端实测待完成。本次反馈修正 Semantic-Diff: none。
+
+太空表面附着：补齐可维修墙、应急舱壳体。每块沿用原面积份额，附着从漂浮转入附着，不改变总面积。SpaceMapV2CapsuleTests 12/12 通过，未测双端。Semantic-Diff: changed（太空污染附着及面积规则）。
+
+太空工具按键（dev 84729a4）：复用 Item 双手槽、SetActiveHand 和拾取同步。Tab 换手，空处短按 E 放下、长按松开投掷，Esc 取消，取代太空 R；AED 仅放下，F 清理与失重飞行保留。SpaceEngineeringTests、SpaceMapV2CapsuleTests、SpaceWallRepairTests、SpaceHandrailTests 共 34/34 通过；双端与实际键鼠待测。Semantic-Diff: changed。
+
+太空个人排名（基于 dev 84729a4）。按用户确认与 Palace、Prison 统一，正常到时和任务提前失败均发布个人排名。移除 RescueIncomplete，沿用 Standings、Standing、LobbyRoom.Results，太空按每人剩余份额汇总，精度 0.0001 m²，其他地图保持 Footprint 网格。Unity PlayMode 23/23 通过（20261221T073617Z-9c5f16），含房主结算返回，双端未复测。Semantic-Diff: changed。
+
+太空 HUD 统一（dev 84729a4）。复用 HudTheme 金属框、手写字体和 Standings 排名，调整状态栏、提示、AED 外框和结算层级。专项 PlayMode 36/36 通过（20261221T075907Z-3893b4），未人工验收四人画面。本次 UI Semantic-Diff: none。
+
+太空衣物（本地 dev 84729a4，远程 fetch 两次超时）。复用 PantsGesture、Clothing、AvatarAppearance。主动 C/V 须完成下拉，自动失禁不受影响。专项 PlayMode 21/21 通过（20261221T090117Z-d147fb），双端待验。Semantic-Diff: changed。
+
+太空清洁工具外观（dev 84729a4）：SpaceWaste.cs 内以运行时网格替换原刷子与抽吸装置占位形状。沿用现有碰撞、手持和维修规则。Unity Roslyn 编译通过，编辑器持锁，未运行 PlayMode。Semantic-Diff: none。
+
+太空工具反馈与污染耗气（本地 dev 84729a4，fetch 超时）。复用 HeldItemVisual、SpaceAudio 淡入淡出；清洁反馈仅操作端，维修步骤不变。污染权重暂按满膀胱或满量软便为 3，附着初始减半后线性衰减。联机状态新增权重字段，须同版本。专项 PlayMode 33/33 通过（20261221T101939Z-10edf1），未做双端实测。Semantic-Diff: changed。
+
+太空 HUD（dev 84729a4）：生命值下方新增个人尿意百分比条，公共储尿量独立显示。Unity Roslyn 编译通过，未实测画面。Semantic-Diff: none。
+
+太空喷气耗气（本地 dev 84729a4，fetch 超时）。复用 Thrusting，服务器按玩家上报的推进状态计时，0.6 秒无更新失效；每人暂定每秒 0.02 点。HUD 展示喷气人数与总耗气。专项 PlayMode 31/31 通过（20261221T104558Z-b9c661），多人实机未验。Semantic-Diff: changed。
