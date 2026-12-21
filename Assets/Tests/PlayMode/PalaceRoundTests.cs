@@ -1124,6 +1124,60 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator MapCoverageMatchesRankingAndClearsRepeatedDeposits()
+        {
+            var layer = Object.FindObjectsByType<UnityEngine.UI.RawImage>(FindObjectsSortMode.None)
+                .Single(image => image.name == "Remaining area");
+            var texture = (Texture2D)layer.texture;
+            var at = new Vector3(0, 0, 10);
+            var author = new Author(1);
+            var portion = new Portion(author, StoolKind.Soft, 5);
+            int first = world.AddPortion(MessKind.Dropping, at, -1, player, portion);
+            int second = world.AddPortion(MessKind.Backflow, at, -1, player, portion);
+            yield return null;
+            var rows = Standings.Calculate(world.Messes, new() { new Standing { Author = author } });
+            int Painted() => texture.GetPixels32().Count(pixel => pixel.a != 0);
+            Assert.That(rows[0].Tiles, Is.Positive);
+            Assert.That(Painted(), Is.EqualTo(rows[0].Tiles));
+            int x = texture.width / 2, y = 10 * Footprint.TilesPerMetre;
+            Assert.That((Color32)texture.GetPixel(x, y), Is.EqualTo((Color32)LobbyPalette.ColorOf(1)));
+            world.RemoveMess(first);
+            yield return null;
+            Assert.That(Painted(), Is.EqualTo(rows[0].Tiles));
+            world.RemoveMess(second);
+            yield return null;
+            Assert.That(Painted(), Is.Zero);
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceClockPausesAndOnlyExpiresAtTheDeadline()
+        {
+            float scale = Time.timeScale;
+            try
+            {
+                Time.timeScale = 0;
+                yield return null;
+                float before = round.Elapsed;
+                round.BeginRound();
+                round.Advance(-1);
+                round.Advance(float.NaN);
+                yield return null;
+                Assert.That(round.Elapsed, Is.EqualTo(before));
+                round.Advance(round.Remaining - .01f);
+                Assert.That(round.Ended, Is.False);
+                Assert.That(round.ReadShared(1).State, Is.EqualTo(5999));
+                Assert.That(RoundClock.Format(round.Remaining), Is.EqualTo("00:01"));
+                round.Advance(.02f);
+                round.Advance(1);
+                round.RecordMess();
+                Assert.That(round.Phase, Is.EqualTo(PalaceRoundPhase.Succeeded));
+                Assert.That(round.Remaining, Is.Zero);
+                Assert.That(round.Collapse, Is.Zero);
+            }
+            finally { Time.timeScale = scale; }
+        }
+
+        [UnityTest]
         public IEnumerator TenMinutesRandomInitialFaultsAndNoLegacyEvents()
         {
             Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));Assert.That(round.Remaining,Is.InRange(598,600));

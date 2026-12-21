@@ -19,7 +19,7 @@ namespace NatureCalls.Tasks
         internal void RevealBag()
         {
             insideBin = false;
-            GetComponent<MeshRenderer>().forceRenderingOff = false;
+            foreach (var part in GetComponentsInChildren<Renderer>(true)) part.forceRenderingOff = false;
         }
 
         private PlaceableItem support;
@@ -79,12 +79,19 @@ namespace NatureCalls.Tasks
             // Only the peer simulating the throw should resolve contacts.
             if (TryGetComponent<Collider>(out var shape)) shape.isTrigger = !simulate;
             base.ApplySharedThrow(position, rotation, velocity, simulate);
+            if (simulate)
+            {
+                // A stored tool already has a kinematic body at its shelf position.
+                var body = GetComponent<Rigidbody>();
+                body.position = position;
+                body.rotation = rotation;
+            }
         }
 
         public void ReleaseTo(Vector3 position)
         {
             if (Installed) return;
-            position.y = FloorY - GetComponent<MeshRenderer>().localBounds.min.y * Mathf.Abs(transform.lossyScale.y);
+            position.y = FloorY; // The authored model is bottom-anchored.
             ApplySharedRest(position, Quaternion.Euler(0, transform.eulerAngles.y, 0));
             Settle();
         }
@@ -93,7 +100,7 @@ namespace NatureCalls.Tasks
         {
             Installed = false;
             insideBin = ToolId == "bag_full";
-            GetComponent<MeshRenderer>().forceRenderingOff = insideBin;
+            foreach (var part in GetComponentsInChildren<Renderer>(true)) part.forceRenderingOff = insideBin;
             if (!HasHome)
             {
                 HomePosition = transform.position;

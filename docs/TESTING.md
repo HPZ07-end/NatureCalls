@@ -1,3 +1,7 @@
+## Palace 任务模型与交互
+
+运行 `python scripts/unity.py test-playmode --test-filter "PalaceTask;HandFreedomTests;ActiveHandTests" --timeout 1800`。检查未分配道具隐藏、复位后子模型和材质可用、过道投放与地面接触、E 使用工具、Tab 换手、L 定位及 37 项任务验收。
+
 ## 宫殿、监狱与房间回归
 
 使用同一份 Development Build。Windows 的 `<player>` 为 NatureCalls.exe 绝对路径。Unity Editor 串行运行，构建使用 `--no-deploy`，公网测试使用现有课程服务器。

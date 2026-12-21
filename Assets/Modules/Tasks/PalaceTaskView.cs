@@ -303,9 +303,10 @@ namespace NatureCalls.Tasks
             float distance = Vector3.Distance(player.transform.position, point);
             string direction = local.z < 0 ? "身后" : local.x < -local.z*.25f ? "左前" : local.x > local.z*.25f ? "右前" : "前方";
             row.AreaText.text += $"  ·  {direction} {distance:0.0} m";
-            var screen = camera.WorldToScreenPoint(point);
-            if (screen.z <= 0 || !RectTransformUtility.ScreenPointToLocalPointInRectangle(root,screen,camera,out var pos)
-                || !root.rect.Contains(pos)) return;
+            // The screen-space canvas transform can still reflect the previous camera pose in LateUpdate.
+            var viewport = camera.WorldToViewportPoint(point);
+            if (viewport.z <= 0 || viewport.x < 0 || viewport.x > 1 || viewport.y < 0 || viewport.y > 1) return;
+            var pos = Rect.NormalizedToPoint(root.rect, viewport);
             pin.enabled = true;
             pin.rectTransform.anchoredPosition = pos + Vector2.up * 12;
             instruction.enabled = true;
