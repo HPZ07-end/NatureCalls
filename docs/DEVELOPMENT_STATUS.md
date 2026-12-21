@@ -2,8 +2,6 @@
 
 ## 2026-12-19 Palace 探索式收纳与任务手记
 
-2026-12-21 跟进 #75。保留真实模型和 E 拾放、Tab 换手。修复工具从柜面释放时的刚体位置和镜头变化后的定位投影。Windows Unity 6000.3.26f1 定向 PlayMode（PalaceTask、HandFreedomTests、ActiveHandTests）63/63，未测 LAN 与 macOS Unity。Semantic-Diff: none
-
 [物品盘点与逐项结果](records/palace-task-coverage.md#地点提示走查)。沿用 PalaceTask 和原任务步骤，仅显示本地五项相关陈设。复用马桶、水槽、镜子、浴缸、床、衣柜、水桶、扳手、疏通器、拖把、锅具与席面餐具。消耗品保留独立库存，没有新增场景物件。任务手记按 37 项任务分成 114 个子目标，J 或标题收放，数字或任务名查阅，L 手动定位。步骤划线不新增完成事件。
 
 Unity 自带 Roslyn 编译五个程序集通过。独立 C# 模拟与备件复测各 37/37。Blender 复测已检查的工具与邻近家具，未发现检测范围内的网格相交。Unity 脚本在创建 Artifacts/unity.lock 时被拒绝，未运行引擎、真实输入或联机测试。远程 fetch 被拒，沿用本地 dev b0f0cc9 和 main e43122a。
@@ -19,6 +17,12 @@ Semantic-Diff: changed。按用户要求修订 PalaceTask 物品复用、探索�
 Blender 回读、预览渲染和任务主体网格相交检查通过。Unity 自带 Roslyn 五个程序集编译通过。独立 C# 走查使用修正后的坐标，普通及双手占用两轮各 37/37 通过。独立输入模拟检查选中、取消、重选、完成、两份本地状态隔离、转向、缩放范围与换手。模拟不涉及真实输入设备、Unity 导入器、物理引擎、墙体或网络。项目锁检查被系统拒绝，未启动 Unity，未执行 PlayMode、EditMode 和双客户端测试。远程 fetch 受限，沿用本地 dev b0f0cc9 和 main e43122a。
 
 Semantic-Diff: changed。按本次用户要求调整 PalaceTask 定位入口及 Palace 的滚轮、俯仰行为，未增加任务类型或变更完成条件。
+
+### 2026-12-21 Palace 任务真实模型与交互（#75）
+
+保留真实模型和 E 拾放、Tab 换手。修复工具从柜面释放时的刚体位置和镜头变化后的定位投影。Windows Unity 6000.3.26f1 [定向 PlayMode](TESTING.md#palace-任务模型与交互) 63/63，覆盖全部 37 项任务，未测 LAN 与 macOS Unity。
+
+84f2a38 的 [PR 三平台仓库检查](https://github.com/HPZ07-end/NatureCalls/actions/runs/50792809210) 通过。原 PR 说明仍声明禁用 E 的旧方案，按已确认的交互更新后，[语义检查](https://github.com/HPZ07-end/NatureCalls/actions/runs/50792810433) 通过。Semantic-Diff: none
 
 ## 2026-12-18 Palace 地点提示
 
