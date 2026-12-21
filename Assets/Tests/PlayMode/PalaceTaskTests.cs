@@ -81,12 +81,21 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator PalaceDroppedToolStopsOnFloor()
         {
+            AssignFiveIncluding("DI-01");
             var tool = UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None)
                 .First(t => t.ToolId == "napkin");
+            // Napkins start on the sideboard. Drop into the aisle, clear of its colliders.
+            var drop = new Vector3(tool.HomePosition.x, tool.FloorY + .6f, tool.HomePosition.z - 1.5f);
+            Assert.That(Physics.Raycast(drop, Vector3.down, out var hit, 1f, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore), Is.True);
+            Assert.That(hit.point.y, Is.EqualTo(tool.FloorY).Within(.025f), hit.collider.name);
             tool.ApplySharedPickup(player);
-            Assert.That(tool.Drop(player, tool.HomePosition + Vector3.up * .6f), Is.True);
+            Assert.That(tool.Drop(player, drop), Is.True);
+            var body = tool.GetComponent<Rigidbody>();
+            Assert.That(Vector3.Distance(body.position, drop), Is.LessThan(.002f));
             yield return new WaitForSeconds(1);
-            Assert.That(tool.GetComponentsInChildren<MeshRenderer>(true).Min(mesh => mesh.bounds.min.y), Is.EqualTo(tool.FloorY).Within(.025f));
+            Assert.That(tool.GetComponentsInChildren<MeshRenderer>(true).Min(mesh => mesh.bounds.min.y),
+                Is.EqualTo(tool.FloorY).Within(.025f), $"drop={drop} body={body.position} transform={tool.transform.position} home={tool.HomePosition}");
             tool.ResetToHome();
             Assert.That(tool.GetComponent<Collider>().isTrigger, Is.True);
         }
@@ -382,7 +391,7 @@ namespace NatureCalls.Tests
                     Assert.That(label.enabled, Is.False);
                     view.ToggleLocation();
                     view.SendMessage("LateUpdate");
-                    Assert.That(label.isActiveAndEnabled, Is.True, id);
+                    Assert.That(label.isActiveAndEnabled, Is.True, $"{id} locating={view.Locating} point={camera.WorldToViewportPoint(point)}");
                     Assert.That(label.text, Does.Contain(definition.TaskName).And.Not.Contain("按住"), id);
                     view.TogglePanel();
                     view.SendMessage("LateUpdate");

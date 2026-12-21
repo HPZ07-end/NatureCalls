@@ -377,6 +377,13 @@ namespace NatureCalls.Tests
             Assert.That(movables.Length, Is.EqualTo(6));
             Assert.That(AssetDatabase.IsValidFolder("Assets/Materials/Palace/Tasks"), Is.False, "primitive task material folder must be gone");
             Assert.That(System.IO.File.ReadAllText("Assets/Editor/PalaceTaskSetup.cs").Contains("CreatePrimitive"), Is.False, "task setup must not generate primitive blocks");
+            // The random assignment stores unused props. Check both stored and restored renderers.
+            foreach (var item in tools.Cast<Item>().Concat(movables))
+            {
+                if (!item.Stored) continue;
+                Assert.That(item.GetComponentsInChildren<Renderer>(true).All(r => !r.enabled), Is.True, item.name);
+                ((IPalaceTaskObject)item).ResetTaskState();
+            }
             Assert.That(tools.All(tool => tool.GetComponentsInChildren<MeshFilter>(true).Length > 0 && tool.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled)), Is.True, "every task tool uses a visible real model mesh");
             Assert.That(taskObjects.All(value => value.GetComponentsInChildren<MeshFilter>(true).Length > 0 && value.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled)), Is.True, "every task object uses a visible real model mesh");
             Assert.That(movables.All(value => value.GetComponentsInChildren<MeshFilter>(true).Length > 0 && value.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled)), Is.True, "every movable task prop uses a visible real model mesh");

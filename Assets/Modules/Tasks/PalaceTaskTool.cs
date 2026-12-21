@@ -79,6 +79,13 @@ namespace NatureCalls.Tasks
             // Only the peer simulating the throw should resolve contacts.
             if (TryGetComponent<Collider>(out var shape)) shape.isTrigger = !simulate;
             base.ApplySharedThrow(position, rotation, velocity, simulate);
+            if (simulate)
+            {
+                // A stored tool already has a kinematic body at its shelf position.
+                var body = GetComponent<Rigidbody>();
+                body.position = position;
+                body.rotation = rotation;
+            }
         }
 
         public void ReleaseTo(Vector3 position)

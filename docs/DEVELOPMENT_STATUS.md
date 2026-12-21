@@ -2,6 +2,8 @@
 
 ## 2026-12-19 Palace 探索式收纳与任务手记
 
+2026-12-21 跟进 #75。保留真实模型和 E 拾放、Tab 换手。修复工具从柜面释放时的刚体位置和镜头变化后的定位投影。Windows Unity 6000.3.26f1 定向 PlayMode（PalaceTask、HandFreedomTests、ActiveHandTests）63/63，未测 LAN 与 macOS Unity。Semantic-Diff: none
+
 [物品盘点与逐项结果](records/palace-task-coverage.md#地点提示走查)。沿用 PalaceTask 和原任务步骤，仅显示本地五项相关陈设。复用马桶、水槽、镜子、浴缸、床、衣柜、水桶、扳手、疏通器、拖把、锅具与席面餐具。消耗品保留独立库存，没有新增场景物件。任务手记按 37 项任务分成 114 个子目标，J 或标题收放，数字或任务名查阅，L 手动定位。步骤划线不新增完成事件。
 
 Unity 自带 Roslyn 编译五个程序集通过。独立 C# 模拟与备件复测各 37/37。Blender 复测已检查的工具与邻近家具，未发现检测范围内的网格相交。Unity 脚本在创建 Artifacts/unity.lock 时被拒绝，未运行引擎、真实输入或联机测试。远程 fetch 被拒，沿用本地 dev b0f0cc9 和 main e43122a。
