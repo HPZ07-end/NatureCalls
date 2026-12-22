@@ -143,7 +143,8 @@ namespace NatureCalls.Map
 
         internal void Advance(float seconds)
         {
-            if (sync != null && (!sync.IsServer || Incapacitated)) return;
+            // Needs continue while incapacitated, but only the server advances networked players.
+            if (sync != null && !sync.IsServer) return;
             if (!float.IsFinite(seconds) || seconds <= 0) return;
             const float rate = NeedsRules.UrgencyMax / BladderFullSeconds;
             float untilFull = (NeedsRules.UrgencyMax - Bladder) / rate;
@@ -159,7 +160,16 @@ namespace NatureCalls.Map
                 c.sharedMesh.bounds.Contains(c.transform.InverseTransformPoint(point)));
         }
 
-        public bool Urinate() => Urinate(false);
+        internal bool ReadyForRelief()
+        {
+            if (Incapacitated) return false;
+            var view = GetComponent<PlayerAppearance>();
+            if (view && view.PantsLowered && (RuntimeMode.Dedicated || view.PantsAmount >= .95f)) return true;
+            Show(view && view.PantsLowered ? "等脱裤动作完成后再按 C 或 V" : "按住鼠标左右键向下拖动，先脱裤");
+            return false;
+        }
+
+        public bool Urinate() => ReadyForRelief() && Urinate(false);
 
         private bool Urinate(bool accident)
         {
@@ -173,7 +183,7 @@ namespace NatureCalls.Map
 
         public bool Relieve()
         {
-            if (GetComponent<PlayerAppearance>() is not { PantsReady: true }) { Show("双键下拉脱裤，再按 C 排便"); return false; }
+            if (!ReadyForRelief()) return false;
             if (!needs.Reserve()) { Show("便意不足"); return false; }
             bool safe = InsideCapsule();
             var kind = needs.NextStoolKind;
@@ -181,14 +191,14 @@ namespace NatureCalls.Map
             needs.CompleteRelief();
             needs.MarkUnwiped(null);
             needs.SetPaperRequired(2);
-            EmitWaste(false, safe, kind);
+            EmitWaste(false, safe, kind, needs.ReleasedAmount);
             return true;
         }
 
         private bool ForcedRelief(StoolKind kind)
         {
             bool safe = InsideCapsule();
-            EmitWaste(false, safe, kind, accident: true);
+            EmitWaste(false, safe, kind, needs.Transit.AtOutlet, accident: true);
             Accident(safe);
             return !safe;
         }

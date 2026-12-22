@@ -10,12 +10,222 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using PlayerInput = NatureCalls.Input.PlayerInput;
 
 namespace NatureCalls.Tests
 {
     public sealed class SpaceMapV2CapsuleTests : SpaceSceneTests
     {
+        [UnityTest]
+        public IEnumerator SpacePantsGestureKeepsAimAndBlocksDressedRelief()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+            var input = player.GetComponent<PlayerInput>();
+            var appearance = player.GetComponent<PlayerAppearance>();
+            var needs = player.GetComponent<SpacePracticeNeeds>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            void Mouse(Vector2 delta, bool left, bool right)
+            {
+                InputSystem.Update();
+                var state = new MouseState { delta = delta };
+                if (left) state = state.WithButton(MouseButton.Left);
+                if (right) state = state.WithButton(MouseButton.Right);
+                InputState.Change(mouse, state);
+                mouse.MakeCurrent();
+            }
+            try
+            {
+                input.CaptureMouse = false;
+                Transit.Ready(player);
+                Assert.IsFalse(needs.Relieve());
+                var pitch = player.Pitch;
+                Mouse(Vector2.zero, true, true); yield return null;
+                Mouse(Vector2.down * 80, true, true); yield return null;
+                Mouse(Vector2.zero, false, false); yield return new WaitForSeconds(.75f);
+                Assert.IsTrue(appearance.PantsLowered);
+                Assert.That(appearance.PantsAmount, Is.GreaterThan(.95f));
+                Assert.IsTrue(appearance.Trousers != null);
+                Assert.AreEqual(pitch, player.Pitch);
+                Mouse(Vector2.zero, true, true); yield return null;
+                Mouse(Vector2.up * 80, true, true); yield return null;
+                Mouse(Vector2.zero, false, false); yield return new WaitForSeconds(.75f);
+                Assert.IsFalse(appearance.PantsLowered);
+                Assert.AreEqual(0, appearance.PantsAmount);
+                Assert.IsFalse(needs.Relieve());
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(mouse);
+                settings.updateMode = mode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                Match.End();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WasteHitsRepairWallFloorAndCeilingWithoutDoubleCounting()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+            foreach (var name in new[] { "A high wall preview", "C high wall preview", "D high wall preview", "Cabin collisions", "Beveled shelter shell" })
+            {
+                var surfaces = GameObject.Find(name).GetComponentsInChildren<Collider>()
+                    .Where(c => c.enabled && !c.isTrigger).ToArray();
+                Assert.That(surfaces, Is.Not.Empty, name);
+                foreach (var surface in surfaces) Assert.That(SpaceWasteBounce.IsSurface(surface.transform), Is.True, surface.name);
+            }
+            foreach (var direction in new[] { Vector3.forward, Vector3.up, Vector3.down })
+            {
+                var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                wall.transform.SetParent(GameObject.Find("A high wall preview").transform, false);
+                wall.transform.position = Vector3.up * 50;
+                var waste = SpaceWaste.Spawn(player, false, StoolKind.Soft, 4);
+                var body = waste.GetComponentInChildren<Rigidbody>();
+                body.position = wall.transform.position - direction * .85f;
+                var piece = body.GetComponent<SpaceWasteBounce>();
+                piece.StartDrifting(direction * 2);
+                for (int i = 0; i < 30 && !piece.Attached; i++) yield return new WaitForFixedUpdate();
+                Assert.That(piece.Attached, Is.True, direction.ToString());
+                Assert.That(waste.AttachedStoolArea, Is.EqualTo(waste.Portion.Area));
+                Assert.That(waste.FloatingStoolArea, Is.Zero);
+                Assert.That(waste.RemainingStoolArea, Is.EqualTo(waste.Portion.Area));
+                Object.Destroy(wall);
+                Object.Destroy(waste.gameObject);
+                yield return null;
+            }
+            Match.End();
+        }
+
+        [UnityTest]
+        public IEnumerator BrushCleansAttachedStoolAndPreservesAuthor()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+            var brush = Object.FindFirstObjectByType<SpaceBrush>();
+            Assert.That(brush, Is.Not.Null);
+            var controller = player.GetComponent<CharacterController>();
+            controller.enabled = false;
+            player.transform.position = new Vector3(0, 50, 0);
+            controller.enabled = true;
+            brush.ApplySharedPickup(player);
+            player.enabled = false;
+            var waste = SpaceWaste.Spawn(player, false, StoolKind.Soft, 4);
+            var piece = waste.GetComponentsInChildren<Rigidbody>()[0].transform;
+            var point = player.ViewOrigin + player.ViewRotation * Vector3.forward * 1.2f;
+            piece.GetComponent<SpaceWasteBounce>().Attach(point, -(player.ViewRotation * Vector3.forward), Mess.Now);
+            Physics.SyncTransforms();
+            Assert.That(waste.Portion.Author, Is.EqualTo(StoolOutput.AuthorOf(player)));
+            Assert.That(brush.PickedUpBy, Is.EqualTo(player));
+            Assert.That(Physics.SphereCastAll(player.ViewRay, .12f, 3f, ~0, QueryTriggerInteraction.Collide).Any(h => h.collider.transform == piece), Is.True, "Brush ray must reach the stain");
+            Assert.That(brush.CleaningPrompt(player), Does.Contain("长按 F 清理"));
+            var ray = player.ViewRay;
+            Assert.That(brush.TryClean(player, ray, null), Is.False);
+            Assert.That(brush.CleaningPrompt(player), Does.Contain("继续按住 F"));
+            yield return new WaitForSeconds(.15f);
+            brush.TryClean(player, ray, null);
+            Assert.That(piece.GetComponent<SpaceWasteBounce>().CleaningProgress(player, out float fraction), Is.True);
+            Assert.That(fraction, Is.GreaterThan(0));
+            var rotor = brush.GetComponent<HeldItemVisual>().Visual.transform.Find(SpaceCleaningModel.Rotor);
+            var sound = GameObject.Find("Space audio brush").GetComponent<AudioSource>();
+            Assert.That(sound.clip, Is.Not.Null);
+            Assert.That(sound.volume, Is.GreaterThan(0));
+            var initial = rotor.localRotation;
+            yield return new WaitForSeconds(.08f);
+            Assert.That(Quaternion.Angle(initial, rotor.localRotation), Is.GreaterThan(.1f));
+            yield return new WaitForSeconds(.4f);
+            Assert.That(sound.volume, Is.Zero.Within(.001f));
+            float deadline = Time.time + 12;
+            while (waste && waste.RemainingStoolArea > 0 && Time.time < deadline)
+            {
+                brush.TryClean(player, ray, null);
+                yield return new WaitForSeconds(.1f);
+            }
+            Assert.That(waste && waste.RemainingStoolArea <= .00001f, Is.True,
+                "held=" + (brush.PickedUpBy == player) + " piece=" + piece.position + " ray=" + ray + " hits=" + string.Join(",", Physics.SphereCastAll(ray, .12f, 3f, ~0, QueryTriggerInteraction.Collide).OrderBy(h => h.distance).Select(h => h.collider.name)));
+            Match.End();
+        }
+
+        [UnityTest]
+        public IEnumerator AttachedUrineRequiresSustainedCleaningAndIsNotCollected()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+            var round = Object.FindFirstObjectByType<SpacePracticeRound>();
+            var waste = SpaceWaste.Spawn(player, true, StoolKind.Soft, 100);
+            var piece = waste.GetComponentsInChildren<Rigidbody>()[0].transform;
+            piece.GetComponent<SpaceWasteBounce>().Attach(piece.position, Vector3.forward, Mess.Now);
+            Assert.That(waste.Share(piece), Is.Zero);
+            Assert.That(piece.GetComponent<SpaceWasteBounce>().Pollution, Is.EqualTo(.375f).Within(.01f));
+            var dry = waste.GetComponentsInChildren<SpaceWasteBounce>()[1];
+            dry.Attach(dry.transform.position, Vector3.up, Mess.Now - Portion.DrySeconds);
+            Assert.That(dry.Pollution, Is.Zero);
+            Assert.That(waste.SuctionPiece(piece, player), Is.False);
+            float deadline = Time.time + 8;
+            bool cleaned = false;
+            while (!cleaned && Time.time < deadline)
+            {
+                yield return new WaitForSeconds(.1f);
+                cleaned = waste.SuctionPiece(piece, player);
+            }
+            Assert.That(cleaned, Is.True);
+            Assert.That(round.CollectedUrine, Is.Zero);
+            Match.End();
+        }
+
+        [UnityTest]
+        public IEnumerator LooseStoolCleaningSubtractsOnlyTheCleanedPiece()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+            var waste = SpaceWaste.Spawn(player, false, StoolKind.Loose, 1);
+            var pieces = waste.GetComponentsInChildren<Rigidbody>();
+            var total = waste.Portion.Area;
+            Assert.That(pieces, Has.Length.EqualTo(3));
+            var other = new Author(waste.Portion.Author.Id + 1);
+            var rows = new System.Collections.Generic.List<Standing>
+            {
+                new() { Author = waste.Portion.Author, Slot = 0 },
+                new() { Author = other, Slot = 1 }
+            };
+            var groups = new[] { waste, SpaceWaste.Spawn(player, true, StoolKind.Soft, 100),
+                SpaceWaste.Spawn(player, false, StoolKind.Hard, 1) };
+            Standings.CalculateSpace(groups, rows);
+            Assert.That(rows[0].Author, Is.EqualTo(other));
+            Assert.That(rows[0].Tiles, Is.Zero);
+            Assert.That(rows[1].Tiles * Standings.SpaceAreaUnit, Is.EqualTo(.078).Within(.00001));
+            Assert.That(waste.SuctionPiece(pieces[0].transform, player), Is.True);
+            Assert.That(waste.RemainingStoolArea, Is.EqualTo(total * 2f / 3f).Within(.00001f));
+            Standings.CalculateSpace(groups, rows);
+            Assert.That(rows[1].Tiles * Standings.SpaceAreaUnit, Is.EqualTo(.062).Within(.00001));
+            Assert.That(waste.SuctionPiece(pieces[0].transform, player), Is.False);
+            Assert.That(waste.RemainingStoolArea, Is.EqualTo(total * 2f / 3f).Within(.00001f));
+            Assert.That(waste.SuctionPiece(pieces[1].transform, player), Is.True);
+            Assert.That(waste.SuctionPiece(pieces[2].transform, player), Is.True);
+            Assert.That(waste.RemainingStoolArea, Is.EqualTo(0).Within(.00001f));
+            Match.End();
+        }
+
         [UnityTest]
         public IEnumerator UrineCollectionUsesActualAmountAndEachDropletOnlyOnce()
         {
@@ -31,13 +241,19 @@ namespace NatureCalls.Tests
             controller.enabled = false; player.transform.position += shell.bounds.center - player.ViewOrigin; controller.enabled = true;
             Physics.SyncTransforms();
             space.Advance((30f - space.Bladder) * SpacePracticeNeeds.BladderFullSeconds / 100f);
+            Assert.That(space.Urinate(), Is.False, "Clothing blocks voluntary relief");
+            player.GetComponent<PlayerAppearance>().LowerPants();
+            yield return new WaitForSeconds(.75f);
             Assert.That(space.Urinate(), Is.True);
             Assert.That(round.CollectedUrine, Is.EqualTo(30).Within(.001f));
             Assert.That(space.Urinate(), Is.False, "empty bladder cannot add urine");
             Assert.That(space.Relieve(), Is.False, "Capsule entry cannot bypass the outlet threshold.");
+            var outfit = player.GetComponent<PlayerAppearance>();
+            outfit.SetPants(false);
+            yield return new WaitForSeconds(.75f);
             Transit.Ready(player);
             Assert.That(space.Relieve(), Is.False, "Dressed");
-            player.GetComponent<NatureCalls.Player.PlayerAppearance>().SetPants(true);
+            outfit.SetPants(true);
             Assert.That(space.Relieve(), Is.False, "Still lowering");
             yield return new WaitForSeconds(.75f);
             Assert.That(space.Relieve(), Is.True);
@@ -68,6 +284,9 @@ namespace NatureCalls.Tests
             var space = player.GetComponent<SpacePracticeNeeds>();
             space.enabled = false;
             space.Advance((50f - space.Bladder) * SpacePracticeNeeds.BladderFullSeconds / 100f);
+            Assert.That(space.Urinate(), Is.False, "Clothing blocks voluntary relief");
+            player.GetComponent<PlayerAppearance>().LowerPants();
+            yield return new WaitForSeconds(.75f);
             Assert.That(space.Urinate(), Is.True, "Outside relief creates waste.");
             Assert.That(space.Health, Is.EqualTo(SpacePracticeNeeds.MaximumHealth), "Voluntary relief does not cause accident damage.");
             Assert.That(space.Bladder, Is.Zero);
@@ -95,9 +314,12 @@ namespace NatureCalls.Tests
             Assert.That(GameObject.Find("Space capsule suction effect"), Is.Not.Null, "Inside relief starts the suction animation.");
             Assert.That(Object.FindFirstObjectByType<SpaceWaste>(), Is.Null, "Inside relief must not leave outside waste.");
             Assert.That(space.Relieve(), Is.False, "Capsule entry cannot bypass the outlet threshold.");
+            var outfit = player.GetComponent<PlayerAppearance>();
+            outfit.SetPants(false);
+            yield return new WaitForSeconds(.75f);
             Transit.Ready(player);
             Assert.That(space.Relieve(), Is.False, "Dressed");
-            player.GetComponent<NatureCalls.Player.PlayerAppearance>().SetPants(true);
+            outfit.SetPants(true);
             Assert.That(space.Relieve(), Is.False, "Still lowering");
             yield return new WaitForSeconds(.75f);
             Assert.That(space.Relieve(), Is.True);
@@ -139,6 +361,10 @@ namespace NatureCalls.Tests
             needs.Advance(5.1f);
             var waste = Object.FindObjectsByType<SpaceWaste>(FindObjectsSortMode.None);
             Assert.That(waste.Count(item => !item.IsUrine), Is.EqualTo(1));
+            var stool = waste.Single(item => !item.IsUrine);
+            Assert.That(stool.Portion.Present, Is.True);
+            Assert.That(stool.Portion.Author, Is.EqualTo(StoolOutput.AuthorOf(player)));
+            Assert.That(stool.Portion.Amount, Is.EqualTo(needs.ReleasedAmount));
             Assert.That(space.Health, Is.EqualTo(SpacePracticeNeeds.MaximumHealth - 2 * SpacePracticeNeeds.AccidentDamage));
             Match.End();
         }
@@ -220,7 +446,7 @@ namespace NatureCalls.Tests
             var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
             var round = Object.FindFirstObjectByType<SpacePracticeRound>();
             round.enabled = false;
-            var waste = SpaceWaste.Spawn(player, true, StoolKind.Soft);
+            var waste = SpaceWaste.Spawn(player, true, StoolKind.Soft, 100);
             var pieces = waste.GetComponentsInChildren<Rigidbody>();
             Assert.That(round.WastePieceCount, Is.EqualTo(3));
             float before = round.Air;
@@ -230,7 +456,7 @@ namespace NatureCalls.Tests
             Assert.That(round.WastePieceCount, Is.EqualTo(2));
             before = round.Air;
             round.Advance(10);
-            Assert.That(round.Air, Is.EqualTo(before - 3f).Within(.01f));
+            Assert.That(round.Air, Is.EqualTo(before - 3.25f).Within(.01f));
             Assert.That(waste.SuctionPiece(pieces[1].transform, player), Is.True);
             Assert.That(waste.SuctionPiece(pieces[2].transform, player), Is.True);
             Assert.That(round.WastePieceCount, Is.Zero);

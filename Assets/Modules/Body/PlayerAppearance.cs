@@ -207,7 +207,7 @@ namespace NatureCalls.Player
 
         private void LateUpdate()
         {
-            if (Map.MapRules.Current.Clothing) pantsAmount = Mathf.MoveTowards(pantsAmount, PantsLowered ? 1 : 0, Time.deltaTime / .65f);
+            if (Map.MapRules.Current.UsesClothing) pantsAmount = Mathf.MoveTowards(pantsAmount, PantsLowered ? 1 : 0, Time.deltaTime / .65f);
             if (!HasRiggedBody) return;
             var position = transform.position;
             var delta = position - previousPosition;
@@ -235,18 +235,17 @@ namespace NatureCalls.Player
                 QueryTriggerInteraction.Ignore))
                 floorOffset = floor.point.y - position.y;
             body.localPosition = bodyOrigin + body.parent.InverseTransformVector(Vector3.up * floorOffset);
-            if (usesGait || Map.MapRules.Current.Clothing)
+            if (Map.MapRules.Current.UsesClothing)
             {
                 var skin = OutfitRenderer as SkinnedMeshRenderer;
                 // Keep the original painted trousers on maps without removable clothing.
-                if (Map.MapRules.Current.Clothing &&
-                    (clothing.Legs == null || skin != clothing.Legs.transform.parent.GetComponent<SkinnedMeshRenderer>()))
+                if (clothing.Legs == null || skin != clothing.Legs.transform.parent.GetComponent<SkinnedMeshRenderer>())
                 {
                     armMeshes.Clear();
                     clothing.Bind(skin, leftLeg.Upper, rightLeg.Upper, leftLeg.End, rightLeg.End);
                 }
-                if (usesGait) AnimateCrouch(dt);
             }
+            if (usesGait) AnimateCrouch(dt);
             if (localGait)
             {
                 armMeshes.SetSource(OutfitRenderer as SkinnedMeshRenderer, leftArm.Upper, rightArm.Upper);
@@ -255,7 +254,7 @@ namespace NatureCalls.Player
                 AnimateStep(dt);
             }
             else if (armMeshes.Arms != null) armMeshes.Clear();
-            if (Map.MapRules.Current.Clothing) AnimatePants();
+            if (Map.MapRules.Current.UsesClothing) AnimatePants();
             if (usesGait) AnimateGait();
             AnimateFeedback(dt, localGait);
         }

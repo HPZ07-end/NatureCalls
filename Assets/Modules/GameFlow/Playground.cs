@@ -33,11 +33,13 @@ namespace NatureCalls.Map
             {
                 practiceRules = Instantiate(MapRules.Current);
                 practiceRules.Round = RoundMode.None;
+                practiceRules.Clothing = true;
                 practiceRules.Roles = practiceRules.RandomEvents = practiceRules.UrgeWaves = false;
                 MapRules.Current = practiceRules;
             }
             // Must exist before Facilities indexes the scene, including on dedicated servers.
             if (MapRules.Current.Space && Match.Mode == MatchMode.Networked) SpaceVacuum.CreateNearTools();
+            if (MapRules.Current.Space && Match.Mode == MatchMode.Networked) SpaceBrush.CreateNearTools();
             FixtureSetup.Install(this);
             UI.Hud.Attach(this);
             MessSinkRegistry.Register(this);
@@ -82,6 +84,7 @@ namespace NatureCalls.Map
                 gameObject.AddComponent<SpacePracticeRound>();
                 gameObject.AddComponent<SpacePracticeHud>();
                 SpaceVacuum.CreateNearTools();
+                SpaceBrush.CreateNearTools();
                 return;
             }
             if (StartOffline && Match.Mode != MatchMode.Networked && LobbyRoom.Current == null)

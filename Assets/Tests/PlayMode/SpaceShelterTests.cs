@@ -2,6 +2,7 @@
 using System.Collections;
 using NatureCalls.Facility;
 using NatureCalls.Map;
+using Hazard = NatureCalls.Network.Facilities.Hazard;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -14,13 +15,15 @@ namespace NatureCalls.Tests
     public sealed class SpaceShelterTests : SpaceSceneTests
     {
         [Test]
-        public void SpaceSettlementRequiresAirAndEveryPlayerAtTimeout()
+        public void SpaceSettlementRequiresAirAndOneActivePlayerAtTimeout()
         {
+            Assert.AreEqual(SpaceOutcome.Survived, SpaceResult.Evaluate(1, 1, 4, 0));
+            Assert.AreEqual(SpaceOutcome.CrewDown, SpaceResult.Evaluate(1, 0, 4, 0));
             Assert.AreEqual(SpaceOutcome.Playing, SpaceResult.Evaluate(1, 1, 4, .1));
             Assert.AreEqual(SpaceOutcome.CrewDown, SpaceResult.Evaluate(30, 0, 4, 120));
             Assert.AreEqual(SpaceOutcome.OutOfAir, SpaceResult.Evaluate(0, 4, 4, 120));
             Assert.AreEqual(SpaceOutcome.OutOfAir, SpaceResult.Evaluate(0, 4, 4, 0));
-            Assert.AreEqual(SpaceOutcome.RescueIncomplete, SpaceResult.Evaluate(1, 3, 4, 0));
+            Assert.AreEqual(SpaceOutcome.Survived, SpaceResult.Evaluate(1, 3, 4, 0));
             Assert.AreEqual(SpaceOutcome.Survived, SpaceResult.Evaluate(.1f, 4, 4, 0));
         }
 
@@ -153,6 +156,19 @@ namespace NatureCalls.Tests
             Match.End();
         }
 
+        [Test]
+        public void WarningSlotsStartExactlyOnceAtTheirScheduledSecond()
+        {
+            var schedule = new SpaceHazardSchedule();
+            foreach (int second in new[] { 90, 240, 390, 510 })
+            {
+                double left = SpacePracticeRound.Duration - second;
+                Assert.AreEqual(Hazard.None, schedule.TakeDue(second - .001, left + .001));
+                Assert.AreEqual(second == 240 ? Hazard.Meteor : Hazard.Radiation, schedule.TakeDue(second, left));
+                Assert.AreEqual(Hazard.None, schedule.TakeDue(second, left));
+            }
+        }
+
         [UnityTest]
         public IEnumerator AutomaticWarningsFollowRoundClockAndImpactPrecedesLeak()
         {
@@ -161,7 +177,9 @@ namespace NatureCalls.Tests
             yield return null;
             var round = Object.FindFirstObjectByType<SpacePracticeRound>();
             round.enabled = false;
-            void At(float elapsed) => round.Advance(round.Remaining - (SpacePracticeRound.Duration - elapsed));
+            // Scene startup advances by a fractional frame. Sample 1 ms past each boundary
+            // so rounding the public float clock cannot leave us just short of the event.
+            void At(float elapsed) => round.Advance(round.Remaining - (SpacePracticeRound.Duration - elapsed) + .001f);
             At(89);
             Assert.That(round.Radiation, Is.EqualTo(SpacePracticeRound.RadiationStage.Idle));
             foreach (float time in new[] { 90f, 390f, 510f })

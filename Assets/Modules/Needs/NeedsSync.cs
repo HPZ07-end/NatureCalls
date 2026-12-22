@@ -37,6 +37,32 @@ namespace NatureCalls.Network
         internal readonly NetworkVariable<float> SpaceBladder = new(0);
         public float SpaceHealth { get; private set; } = Map.SpacePracticeNeeds.MaximumHealth;
 
+        private bool reportedThrust;
+        private double nextThrustReport, thrustUntil;
+        internal bool ThrustingAt(double now) => SpaceHealth > 0 && now < thrustUntil;
+
+        private void LateUpdate()
+        {
+            if (!space || !IsSpawned || !IsOwner || !LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0) return;
+            bool active = SpaceHealth > 0 && GetComponent<NatureCalls.Input.PlayerInput>().Thrusting;
+            double now = NetworkManager.ServerTime.Time;
+            if (active == reportedThrust && (!active || now < nextThrustReport)) return;
+            reportedThrust = active;
+            nextThrustReport = now + .25;
+            ReportThrustRpc(active);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void ReportThrustRpc(bool active)
+        {
+            if (!space || !Map.MapRules.Current.Space || !LobbyRoom.Current ||
+                LobbyRoom.Current.RoundRemaining <= 0 || !Facilities.Current) return;
+            double now = NetworkManager.ServerTime.Time;
+            Facilities.Current.TickBeforeThrustChange(now);
+            // Expire a stalled client's last input even if the release never arrives.
+            thrustUntil = active && SpaceHealth > 0 ? now + .6 : 0;
+        }
+
         internal void ApplySpaceDamage(float damage)
         {
             if (!IsSpawned || !IsServer || !Map.MapRules.Current.Space || !(damage > 0)) return;
@@ -58,6 +84,7 @@ namespace NatureCalls.Network
 
         private void SetSpaceHealth(float health)
         {
+            if (health <= 0) thrustUntil = 0;
             SpaceHealth = health;
             space.SetHealth(SpaceHealth);
             SpaceHealthRpc(SpaceHealth);
@@ -73,6 +100,7 @@ namespace NatureCalls.Network
         internal bool RequestSpaceRelief(bool urine)
         {
             if (!IsSpawned || !IsOwner || space == null || space.Incapacitated) return false;
+            if (!space.ReadyForRelief()) return false;
             SpaceReliefRpc(urine);
             return true;
         }
