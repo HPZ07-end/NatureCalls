@@ -1,6 +1,7 @@
 namespace NatureCalls.Core
 {
     /// <summary>Pure rules for pipe accumulation and the paper used after defecation.</summary>
+    // legacy: unused after the transition to Toilet.AddBlockage. Remove with the old network sources.
     public static class PlumbingRules
     {
         // 暂定，待用户确认。

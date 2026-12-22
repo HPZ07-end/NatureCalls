@@ -58,6 +58,12 @@ namespace NatureCalls.Input
                     intent.HoldInteraction = false;
                 bool toolTask = owner.Focus is SpaceWallRepair ||
                     owner.Focus is NatureCalls.Tasks.PalaceTaskObject && Item.FindInSlot(owner.movement, owner.ActiveHand) != null;
+                if (intent.HoldUse && !toolTask && Mop.IsMop(owner.HeldItem))
+                {
+                    owner.TickHeldInteraction(null, false, 0);
+                    if (owner.Phase != Stage.Cleaning) owner.TryMop();
+                    return;
+                }
                 if (intent.Use && owner.Focus is SpaceWallRepair repair && repair.CarryingPlate(owner.movement))
                     repair.AlignPlate(owner.Context());
                 owner.TickHeldInteraction(hold, toolTask ? intent.HoldUse : intent.HoldInteraction, Time.deltaTime);

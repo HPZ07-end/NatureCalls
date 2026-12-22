@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 namespace NatureCalls.Editor
 {
     /// <summary>
-    /// Builds all 37 palace task stations using existing Palace/Gallery model assets (never primitive blocks)
+    /// Builds all 34 palace task stations using existing Palace/Gallery model assets (never primitive blocks)
     /// and invisible trigger volumes for interaction. Re-running replaces only the task root and catalog.
     /// </summary>
     public static class PalaceTaskSetup
@@ -27,8 +27,8 @@ namespace NatureCalls.Editor
 
         private static readonly HashSet<string> FloorObjects = new HashSet<string>
         {
-            "ba01_toilet", "ba02_toilet", "ba04_bucket", "ba04_floor", "ba08_bin", "ba08_disposal", "ba09_tub",
-            "ba10_drain", "ki01_sink", "ki01_dishes", "ki02_stove", "ki03_cabinet", "ki04_sink", "ki05_stove",
+            "ba01_toilet", "ba04_bucket", "ba04_floor", "ba08_bin", "ba08_disposal", "ba09_tub",
+            "ki01_sink", "ki01_dishes", "ki02_stove", "ki03_cabinet", "ki05_stove",
             "ki06_floor", "ki07_tea", "di01_table", "di02_table", "di04_cabinet", "di04_table", "di05_cart",
             "di06_table", "di07_cabinet", "di07_table", "be01_bed", "be02_wardrobe", "be05_fireplace",
             "ha04_floor", "ha07_vase", "ha07_waste"
@@ -52,7 +52,7 @@ namespace NatureCalls.Editor
             root.SetParent(palace, false);
 
             var specs = PalaceTaskSpecs.Build();
-            if (specs.Count != 37) throw new InvalidOperationException("Expected 37 palace tasks, got " + specs.Count);
+            if (specs.Count != 34) throw new InvalidOperationException("Expected 34 palace tasks, got " + specs.Count);
             var definitions = new List<TaskDefinitionData>();
             var roomGroups = new Dictionary<string, Transform>();
             int toolSerial = 0;
@@ -209,25 +209,24 @@ namespace NatureCalls.Editor
             EditorUtility.SetDirty(root.gameObject);
             AssetDatabase.SaveAssets();
             if (!EditorSceneManager.SaveScene(scene, PalaceBuilder.ScenePath)) throw new IOException("Could not save Palace");
-            Debug.Log("PALACE_TASKS_OK | 37 tasks | " + definitions.Count + " definitions | " + root.GetComponentsInChildren<PalaceTaskObject>(true).Length + " task objects | " + root.GetComponentsInChildren<PalaceTaskTool>(true).Length + " tools | " + root.GetComponentsInChildren<PalaceTaskMovable>(true).Length + " movable props | model visuals only");
+            Debug.Log("PALACE_TASKS_OK | 34 tasks | " + definitions.Count + " definitions | " + root.GetComponentsInChildren<PalaceTaskObject>(true).Length + " task objects | " + root.GetComponentsInChildren<PalaceTaskTool>(true).Length + " tools | " + root.GetComponentsInChildren<PalaceTaskMovable>(true).Length + " movable props | model visuals only");
         }
 
         private static string ModelForObject(string id)
         {
             switch (id)
             {
-                case "ba01_toilet": case "ba02_toilet": return P + "Toilet.prefab";
+                case "ba01_toilet": return P + "Toilet.prefab";
                 case "ba03_holder": return M + "Supplies/Supplies-PaperRollHolder.fbx";
                 case "ba04_bucket": return G + "Tools-Bucket.prefab";
                 case "ba04_floor": return M + "Mess/Mess-Puddle.fbx";
-                case "ba05_valve": case "ki04_valve": return M + "Systems/Systems-WaterValve.fbx";
+                case "ba05_valve": return M + "Systems/Systems-WaterValve.fbx";
                 case "ba05_faucet": return P + "Sink.prefab";
                 case "ba06_bottle": return M + "Facilities/Facilities-SoapDispenser.fbx";
                 case "ba07_mirror": case "be03_mirror": return P + "Mirror.prefab";
                 case "ba08_bin": case "ba08_disposal": case "ha07_waste": return M + "Facilities/Facilities-WasteBin.fbx";
                 case "ba09_tub": return P + "Bath.prefab";
-                case "ba10_drain": return M + "Structure/Structure-Manhole.fbx";
-                case "ba10_tap": case "ki01_sink": case "ki04_sink": return P + "Sink.prefab";
+                case "ki01_sink": return P + "Sink.prefab";
                 case "ki01_dishes": case "ki07_tea": return P + "Service.prefab";
                 case "ki02_stove": case "ki05_stove": case "be05_fireplace": return P + "Fireplace.prefab";
                 case "ki03_cabinet": case "di04_cabinet": case "di07_cabinet": return P + "Cabinet.prefab";
@@ -260,7 +259,7 @@ namespace NatureCalls.Editor
                 case "mop": case "broom": return G + "Tools-Mop.prefab";
                 case "wrench": case "fire_tongs": return G + "Tools-Wrench.prefab";
                 case "paper_roll": return G + "Paper roll.prefab";
-                case "seal_ring": case "drain_plug": return M + "Systems/Systems-PipeCoupler.fbx";
+                case "seal_ring": return M + "Systems/Systems-PipeCoupler.fbx";
                 case "pot": case "kettle": return P + "Cookware.prefab";
                 case "ingredient_flour": case "ingredient_sugar": return G + "RococoIvoryCream.prefab";
                 case "tea_leaves": return G + "RococoJadeJar.prefab";

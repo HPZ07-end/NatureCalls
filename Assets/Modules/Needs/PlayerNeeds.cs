@@ -111,7 +111,7 @@ namespace NatureCalls.Player
         public void WipeByHand() { if (!Unwiped) return; ClearUnwiped(); HandsDirty = true; }
         public void SetPaperRequired(int units) { PaperRequired = System.Math.Max(0, units); }
         public void SetUnwipedPipe(Pipe pipe) { UnwipedPipe = pipe; }
-        public void ConsumePaper(int units) { units = Math.Clamp(units, 0, PaperRequired); if (units == 0) return; transit.Wipe(); PaperRequired = System.Math.Max(0, PaperRequired - units); UnwipedPipe?.AddPaper(units); AddComfort(2f / 100f); if (PaperRequired == 0) ClearUnwiped(); }
+        public void ConsumePaper(int units) { units = Math.Clamp(units, 0, PaperRequired); if (units == 0) return; transit.Wipe(); PaperRequired = System.Math.Max(0, PaperRequired - units); AddComfort(2f / 100f); if (PaperRequired == 0) ClearUnwiped(); }
         private Toilet wipeToilet;
         public void SetWipeToilet(Toilet value) => wipeToilet = value;
         public void ConsumePaper()

@@ -5,6 +5,6 @@ namespace NatureCalls.Map
 {
     public sealed class Drain : MonoBehaviour
     {
-        public PipeNode Pipe { get; internal set; }
+        // legacy: old Prison scene marker, removed on the next scene rebuild.
     }
 }

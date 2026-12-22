@@ -70,7 +70,7 @@ namespace NatureCalls.Tasks
         public List<TaskStep> Steps = new List<TaskStep>();
     }
 
-    /// <summary>Authoritative data definitions for all 37 Buckingham Palace servant tasks (no rewards or bonus).</summary>
+    /// <summary>Authoritative data definitions for all 34 Buckingham Palace servant tasks (no rewards or bonus).</summary>
     public static class PalaceTaskSpecs
     {
         private static Color Hex(string value)
@@ -216,7 +216,7 @@ namespace NatureCalls.Tasks
             Color flame = Hex("#E8792E");
             Color clothRed = Hex("#9E3A3A");
 
-            // ----------------------------- Bathroom / WC (BA-01 .. BA-10) -----------------------------
+            // ----------------------------- Bathroom / WC -----------------------------
             {
                 var s = Station("BA-01", "清洁马桶", "厕所与浴室", "给马桶涂抹清洁剂，用马桶刷擦净所有污渍区域，然后按下冲水按钮。", "清洁", "WC", 7.40f, 23.45f);
                 var toilet = Obj(s, "ba01_toilet", "马桶", "Toilet station", new Vector3(0, .55f, 0), new Vector3(.5f, .65f, .6f), porcelain,
@@ -238,28 +238,6 @@ namespace NatureCalls.Tasks
                     Cond("马桶处于可使用状态", "ba01_toilet", "Usable", TaskCompare.GreaterOrEqual, 1)
                 });
                 s.Steps.AddRange(new[] { Step("ba01_toilet", "agent_apply", "detergent"), Step("ba01_toilet", "scrub", "toilet_brush"), Step("ba01_toilet", "scrub", "toilet_brush"), Step("ba01_toilet", "scrub", "toilet_brush"), Step("ba01_toilet", "flush") });
-                all.Add(s);
-            }
-            {
-                var s = Station("BA-02", "疏通马桶", "厕所与浴室", "拿皮搋子对准排水口反复按压，清除堵塞物并测试冲水。", "维修", "WC", 5.50f, 22.35f);
-                var toilet = Obj(s, "ba02_toilet", "堵塞马桶", "Toilet station", new Vector3(0, .55f, 0), new Vector3(.5f, .65f, .6f), porcelain,
-                    new[] { F("IsBlocked", 1, 0, 1), F("BlockageCount", 1, 0, 1), F("WaterLevel", 100, 0, 100), F("PressCount", 0, 0, 4), F("FlushSucceeded", 0, 0, 1) },
-                    new[]
-                    {
-                        Rule("plunge", "用皮搋子对准排水口按压", "plunger", R(Req("", "IsBlocked", TaskCompare.GreaterOrEqual, 1), Req("", "PressCount", TaskCompare.Less, 4)), C(Add("PressCount", 1))),
-                        Rule("clear_blockage", "清除堵塞物", "plunger", R(Req("", "PressCount", TaskCompare.GreaterOrEqual, 4), Req("", "IsBlocked", TaskCompare.GreaterOrEqual, 1)), C(Set("IsBlocked", 0), Set("BlockageCount", 0), Set("WaterLevel", 15))),
-                        Rule("flush_test", "按下冲水按钮测试", "hand", R(Req("", "IsBlocked", TaskCompare.Less, 1), Req("", "FlushSucceeded", TaskCompare.Less, 1)), C(Set("FlushSucceeded", 1)))
-                    });
-                Visual(toilet, "WaterLevel", 40, true, water, new Vector3(0, .32f, 0), new Vector3(.34f, .05f, .34f));
-                Tool(s, "plunger", "皮搋子", new Vector3(.38f, .35f, 0), Hex("#8B4B3A"), 1, new Vector3(.1f, .45f, .1f));
-                s.Conditions.AddRange(new[]
-                {
-                    Cond("堵塞解除", "ba02_toilet", "IsBlocked", TaskCompare.LessOrEqual, 0),
-                    Cond("堵塞物已移除", "ba02_toilet", "BlockageCount", TaskCompare.LessOrEqual, 0),
-                    Cond("水位恢复正常", "ba02_toilet", "WaterLevel", TaskCompare.LessOrEqual, 40),
-                    Cond("冲水测试成功", "ba02_toilet", "FlushSucceeded", TaskCompare.GreaterOrEqual, 1)
-                });
-                s.Steps.AddRange(new[] { Step("ba02_toilet", "plunge", "plunger"), Step("ba02_toilet", "plunge", "plunger"), Step("ba02_toilet", "plunge", "plunger"), Step("ba02_toilet", "plunge", "plunger"), Step("ba02_toilet", "clear_blockage", "plunger"), Step("ba02_toilet", "flush_test") });
                 all.Add(s);
             }
             {
@@ -419,28 +397,25 @@ namespace NatureCalls.Tasks
                 all.Add(s);
             }
             {
-                var s = Station("BA-09", "清洁并准备浴缸", "厕所与浴室", "涂抹清洁剂擦净浴缸、冲掉残留，安装浴缸塞并注水至目标区间后关闭水龙头。", "组合", "Bathroom", 4.05f, 27.05f);
+                var s = Station("BA-09", "清洁并准备浴缸", "厕所与浴室", "涂抹清洁剂擦净浴缸、冲掉残留，注水至目标区间后关闭水龙头。", "组合", "Bathroom", 4.05f, 27.05f);
                 var tub = Obj(s, "ba09_tub", "浴缸", "Bathtub station", new Vector3(0, .35f, 0), new Vector3(.85f, .55f, 1.05f), porcelain,
-                    new[] { F("DirtLevel", 100, 0, 100), F("RegionsRemaining", 4, 0, 4), F("AgentApplied", 0, 0, 1), F("Rinsed", 0, 0, 1), F("DrainPlugInstalled", 0, 0, 1), F("TapOpen", 0, 0, 1), F("WaterLevel", 0, 0, 100) },
+                    new[] { F("DirtLevel", 100, 0, 100), F("RegionsRemaining", 4, 0, 4), F("AgentApplied", 0, 0, 1), F("Rinsed", 0, 0, 1), F("TapOpen", 0, 0, 1), F("WaterLevel", 0, 0, 100) },
                     new[]
                     {
                         Rule("agent_apply", "使用清洁剂清洁浴缸", "detergent", R(Req("", "AgentApplied", TaskCompare.Less, 1), Req("", "DirtLevel", TaskCompare.Greater, 0)), C(Set("AgentApplied", 1))),
                         Rule("scrub", "擦拭浴缸内壁", "bathtub_brush", R(Req("", "AgentApplied", TaskCompare.GreaterOrEqual, 1), Req("", "DirtLevel", TaskCompare.Greater, 0)), C(Add("DirtLevel", -25), Add("RegionsRemaining", -1))),
                         Rule("rinse", "冲洗清洁剂残留", "hand", R(Req("", "DirtLevel", TaskCompare.LessOrEqual, 0), Req("", "Rinsed", TaskCompare.Less, 1)), C(Set("Rinsed", 1))),
-                        Rule("install_plug", "安装浴缸塞", "drain_plug", R(Req("", "Rinsed", TaskCompare.GreaterOrEqual, 1), Req("", "DrainPlugInstalled", TaskCompare.Less, 1)), C(Set("DrainPlugInstalled", 1)), true),
-                        Rule("open_tap", "打开水龙头注水", "hand", R(Req("", "DrainPlugInstalled", TaskCompare.GreaterOrEqual, 1), Req("", "TapOpen", TaskCompare.Less, 1)), C(Set("TapOpen", 1))),
+                        Rule("open_tap", "打开水龙头注水", "hand", R(Req("", "Rinsed", TaskCompare.GreaterOrEqual, 1), Req("", "TapOpen", TaskCompare.Less, 1)), C(Set("TapOpen", 1))),
                         Rule("close_tap", "达到水位后关闭水龙头", "hand", R(Req("", "WaterLevel", TaskCompare.GreaterOrEqual, 40), Req("", "TapOpen", TaskCompare.GreaterOrEqual, 1)), C(Set("TapOpen", 0)))
                     },
-                    Auto("WaterLevel", 20, 0, 100, Req("", "TapOpen", TaskCompare.GreaterOrEqual, 1), Req("", "DrainPlugInstalled", TaskCompare.GreaterOrEqual, 1)));
+                    Auto("WaterLevel", 20, 0, 100, Req("", "TapOpen", TaskCompare.GreaterOrEqual, 1), Req("", "Rinsed", TaskCompare.GreaterOrEqual, 1)));
                 Visual(tub, "DirtLevel", 0, true, dirt, new Vector3(0, .22f, 0), new Vector3(.6f, .05f, .8f));
                 Tool(s, "detergent", "清洁剂", new Vector3(-.55f, .25f, .35f), Hex("#4E8FC4"), 1, new Vector3(.12f, .22f, .12f));
                 Tool(s, "bathtub_brush", "清洁刷", new Vector3(-.55f, .2f, -.25f), brass, 1, new Vector3(.09f, .45f, .09f));
-                Tool(s, "drain_plug", "浴缸塞", new Vector3(.5f, .18f, .35f), Hex("#33393D"), 1, new Vector3(.14f, .08f, .14f));
                 s.Conditions.AddRange(new[]
                 {
                     Cond("浴缸洁净", "ba09_tub", "DirtLevel", TaskCompare.LessOrEqual, 0),
                     Cond("指定清洁区域全部完成", "ba09_tub", "RegionsRemaining", TaskCompare.LessOrEqual, 0),
-                    Cond("浴缸塞已安装", "ba09_tub", "DrainPlugInstalled", TaskCompare.GreaterOrEqual, 1),
                     Cond("水位达到目标区间", "ba09_tub", "WaterLevel", TaskCompare.GreaterOrEqual, 40),
                     Cond("水位未超过目标区间", "ba09_tub", "WaterLevel", TaskCompare.LessOrEqual, 80),
                     Cond("水龙头已关闭", "ba09_tub", "TapOpen", TaskCompare.LessOrEqual, 0)
@@ -449,41 +424,7 @@ namespace NatureCalls.Tasks
                 {
                     Step("ba09_tub", "agent_apply", "detergent"), Step("ba09_tub", "scrub", "bathtub_brush"), Step("ba09_tub", "scrub", "bathtub_brush"),
                     Step("ba09_tub", "scrub", "bathtub_brush"), Step("ba09_tub", "scrub", "bathtub_brush"), Step("ba09_tub", "rinse"),
-                    Step("ba09_tub", "install_plug", "drain_plug"), Step("ba09_tub", "open_tap"), WaitStep(3f), Step("ba09_tub", "close_tap")
-                });
-                all.Add(s);
-            }
-            {
-                var s = Station("BA-10", "清理排水口", "厕所与浴室", "取下排水盖，用清洁工具取出毛发杂物，装回盖子并打开水龙头测试排水。", "组合", "Bathroom", 2.0f, 24.45f);
-                var drain = Obj(s, "ba10_drain", "排水口", "Floor drain", new Vector3(0, .08f, 0), new Vector3(.42f, .1f, .42f), Hex("#67717A"),
-                    new[] { F("BlockageCount", 3, 0, 3), F("CoverInstalled", 1, 0, 1), F("DrainageEfficiency", 20, 0, 100), F("TestPassed", 0, 0, 1) },
-                    new[]
-                    {
-                        Rule("remove_cover", "取下排水盖", "hand", R(Req("", "CoverInstalled", TaskCompare.GreaterOrEqual, 1)), C(Set("CoverInstalled", 0))),
-                        Rule("remove_hair", "用清洁工具取出毛发和杂物", "drain_tool", R(Req("", "CoverInstalled", TaskCompare.LessOrEqual, 0), Req("", "BlockageCount", TaskCompare.Greater, 0)), C(Add("BlockageCount", -1), Add("DrainageEfficiency", 27))),
-                        Rule("install_cover", "重新安装排水盖", "hand", R(Req("", "BlockageCount", TaskCompare.LessOrEqual, 0), Req("", "CoverInstalled", TaskCompare.Less, 1)), C(Set("CoverInstalled", 1))),
-                        Rule("drain_test", "打开水龙头进行排水测试", "hand", R(Req("", "CoverInstalled", TaskCompare.GreaterOrEqual, 1), Req("ba10_tap", "TapOpen", TaskCompare.GreaterOrEqual, 1), Req("", "BlockageCount", TaskCompare.LessOrEqual, 0), Req("", "TestPassed", TaskCompare.Less, 1)), C(Set("TestPassed", 1)))
-                    });
-                Visual(drain, "BlockageCount", 0, true, dirt, new Vector3(0, .04f, 0), new Vector3(.28f, .03f, .28f), 1);
-                Obj(s, "ba10_tap", "测试水龙头", "Test tap", new Vector3(.45f, .95f, .1f), new Vector3(.22f, .25f, .2f), steel,
-                    new[] { F("TapOpen", 0, 0, 1) },
-                    new[]
-                    {
-                        Rule("open_tap", "打开水龙头", "hand", R(Req("ba10_drain", "CoverInstalled", TaskCompare.GreaterOrEqual, 1), Req("ba10_drain", "BlockageCount", TaskCompare.LessOrEqual, 0), Req("", "TapOpen", TaskCompare.Less, 1)), C(Set("TapOpen", 1))),
-                        Rule("close_tap", "关闭水龙头", "hand", R(Req("", "TapOpen", TaskCompare.GreaterOrEqual, 1)), C(Set("TapOpen", 0)))
-                    });
-                Tool(s, "drain_tool", "排水口清洁夹", new Vector3(-.4f, .16f, .2f), steel, 0, new Vector3(.08f, .06f, .28f));
-                s.Conditions.AddRange(new[]
-                {
-                    Cond("堵塞物已清除", "ba10_drain", "BlockageCount", TaskCompare.LessOrEqual, 0),
-                    Cond("排水盖安装正确", "ba10_drain", "CoverInstalled", TaskCompare.GreaterOrEqual, 1),
-                    Cond("排水效率恢复正常", "ba10_drain", "DrainageEfficiency", TaskCompare.GreaterOrEqual, 100),
-                    Cond("排水测试通过", "ba10_drain", "TestPassed", TaskCompare.GreaterOrEqual, 1)
-                });
-                s.Steps.AddRange(new[]
-                {
-                    Step("ba10_drain", "remove_cover"), Step("ba10_drain", "remove_hair", "drain_tool"), Step("ba10_drain", "remove_hair", "drain_tool"),
-                    Step("ba10_drain", "remove_hair", "drain_tool"), Step("ba10_drain", "install_cover"), Step("ba10_tap", "open_tap"), Step("ba10_drain", "drain_test")
+                    Step("ba09_tub", "open_tap"), WaitStep(3f), Step("ba09_tub", "close_tap")
                 });
                 all.Add(s);
             }
@@ -576,44 +517,6 @@ namespace NatureCalls.Tasks
                 {
                     Step("ki03_cabinet", "open_cabinet"), Step("ki03_cabinet", "check_missing"), Step("ki03_cabinet", "install_flour", "ingredient_flour"),
                     Step("ki03_cabinet", "install_sugar", "ingredient_sugar"), Step("ki03_cabinet", "align_slots"), Step("ki03_cabinet", "close_cabinet")
-                });
-                all.Add(s);
-            }
-            {
-                var s = Station("KI-04", "修理水槽", "厨房", "关闭供水阀，打开水槽柜检查排水管，清除堵塞并重新固定接头，恢复供水后做排水测试。", "维修", "Kitchen", 16.55f, 24.85f);
-                var valve = Obj(s, "ki04_valve", "厨房供水阀", "Valve wheel", new Vector3(-.3f, 1.0f, .2f), new Vector3(.24f, .24f, .18f), brass,
-                    new[] { F("ValveOpen", 1, 0, 1) },
-                    new[]
-                    {
-                        Rule("close_valve", "关闭供水阀门", "hand", R(Req("", "ValveOpen", TaskCompare.Greater, 0)), C(Set("ValveOpen", 0))),
-                        Rule("open_valve", "恢复供水", "hand", R(Req("", "ValveOpen", TaskCompare.Less, 1), Req("ki04_sink", "JointFixed", TaskCompare.GreaterOrEqual, 1), Req("ki04_sink", "DrainBlocked", TaskCompare.LessOrEqual, 0)), C(Set("ValveOpen", 1)))
-                    });
-                var sink = Obj(s, "ki04_sink", "故障厨房水槽", "Sink repair", new Vector3(.15f, .75f, 0), new Vector3(.55f, .45f, .45f), steel,
-                    new[] { F("CabinetOpen", 0, 0, 1), F("BlockageRemoved", 0, 0, 1), F("DrainBlocked", 1, 0, 1), F("Inspected", 0, 0, 1), F("JointFixed", 0, 0, 1), F("LeakRate", 100, 0, 100), F("DrainageTestPassed", 0, 0, 1) },
-                    new[]
-                    {
-                        Rule("open_cabinet", "打开水槽下方柜门", "hand", R(Req("", "CabinetOpen", TaskCompare.Less, 1)), C(Set("CabinetOpen", 1))),
-                        Rule("inspect_drain", "检查排水管", "hand", R(Req("", "CabinetOpen", TaskCompare.GreaterOrEqual, 1), Req("", "Inspected", TaskCompare.Less, 1)), C(Set("Inspected", 1))),
-                        Rule("clear_blockage", "清除排水管堵塞物", "drain_auger", R(Req("ki04_valve", "ValveOpen", TaskCompare.LessOrEqual, 0), Req("", "Inspected", TaskCompare.GreaterOrEqual, 1), Req("", "DrainBlocked", TaskCompare.Greater, 0)), C(Set("BlockageRemoved", 1), Set("DrainBlocked", 0))),
-                        Rule("fix_joint", "重新固定管道接头", "wrench", R(Req("ki04_valve", "ValveOpen", TaskCompare.LessOrEqual, 0), Req("", "BlockageRemoved", TaskCompare.GreaterOrEqual, 1), Req("", "JointFixed", TaskCompare.Less, 1)), C(Set("JointFixed", 1), Set("LeakRate", 0))),
-                        Rule("close_cabinet", "关闭水槽下方柜门", "hand", R(Req("", "JointFixed", TaskCompare.GreaterOrEqual, 1), Req("", "CabinetOpen", TaskCompare.GreaterOrEqual, 1)), C(Set("CabinetOpen", 0))),
-                        Rule("test_drain", "恢复供水并进行排水测试", "hand", R(Req("ki04_valve", "ValveOpen", TaskCompare.GreaterOrEqual, 1), Req("", "JointFixed", TaskCompare.GreaterOrEqual, 1), Req("", "CabinetOpen", TaskCompare.LessOrEqual, 0), Req("", "DrainBlocked", TaskCompare.LessOrEqual, 0), Req("", "DrainageTestPassed", TaskCompare.Less, 1)), C(Set("DrainageTestPassed", 1)))
-                    });
-                Visual(sink, "LeakRate", 0, true, water, new Vector3(.22f, -.18f, 0), new Vector3(.05f, .3f, .05f), 1);
-                Tool(s, "wrench", "扳手", new Vector3(-.5f, .25f, .25f), steel, 0, new Vector3(.1f, .07f, .32f));
-                Tool(s, "drain_auger", "疏通器", new Vector3(-.5f, .22f, .42f), brass, 1, new Vector3(.08f, .42f, .08f));
-                s.Conditions.AddRange(new[]
-                {
-                    Cond("水槽排水恢复通畅", "ki04_sink", "DrainBlocked", TaskCompare.LessOrEqual, 0),
-                    Cond("管道接头固定", "ki04_sink", "JointFixed", TaskCompare.GreaterOrEqual, 1),
-                    Cond("排水测试通过", "ki04_sink", "DrainageTestPassed", TaskCompare.GreaterOrEqual, 1),
-                    Cond("漏水停止", "ki04_sink", "LeakRate", TaskCompare.LessOrEqual, 0)
-                });
-                s.Steps.AddRange(new[]
-                {
-                    Step("ki04_valve", "close_valve"), Step("ki04_sink", "open_cabinet"), Step("ki04_sink", "inspect_drain"),
-                    Step("ki04_sink", "clear_blockage", "drain_auger"), Step("ki04_sink", "fix_joint", "wrench"), Step("ki04_sink", "close_cabinet"),
-                    Step("ki04_valve", "open_valve"), Step("ki04_sink", "test_drain")
                 });
                 all.Add(s);
             }

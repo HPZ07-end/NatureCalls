@@ -3,7 +3,7 @@ using NatureCalls.Player;
 
 namespace NatureCalls.Map
 {
-    // The scene owns collapse, maintenance wear and the shared result.
+    // The scene owns maintenance wear and the shared result.
     internal sealed class PalaceRules : IRoundRules
     {
         public double Duration(float reveal, float cleanup) => PalaceRound.Duration;

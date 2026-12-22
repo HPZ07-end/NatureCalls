@@ -63,7 +63,6 @@ namespace NatureCalls.Editor
             foreach (var root in scene.GetRootGameObjects())
             foreach (Transform child in root.transform)
             {
-                if (child.name == "Drain") child.gameObject.AddComponent<Map.Drain>();
                 bool squat = child.name.StartsWith("Squat_");
                 if (!squat && child.name != "Toilet") continue;
                 var toilet = child.gameObject.AddComponent<Facility.Toilet>();

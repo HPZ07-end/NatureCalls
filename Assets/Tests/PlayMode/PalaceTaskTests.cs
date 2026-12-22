@@ -18,16 +18,16 @@ using PlayerInput = NatureCalls.Input.PlayerInput;
 namespace NatureCalls.Tests
 {
     /// <summary>
-    /// Executes every one of the 37 palace tasks through its real scene stations, tools and state objects.
+    /// Executes every one of the 34 palace tasks through its real scene stations, tools and state objects.
     /// Each case covers: normal completion, incomplete state, wrong operation, reset and duplicate trigger.
     /// </summary>
     public sealed class PalaceTaskTests
     {
         public static IEnumerable<string> TaskIds()
         {
-            yield return "BA-01"; yield return "BA-02"; yield return "BA-03"; yield return "BA-04"; yield return "BA-05";
-            yield return "BA-06"; yield return "BA-07"; yield return "BA-08"; yield return "BA-09"; yield return "BA-10";
-            yield return "KI-01"; yield return "KI-02"; yield return "KI-03"; yield return "KI-04"; yield return "KI-05";
+            yield return "BA-01"; yield return "BA-03"; yield return "BA-04"; yield return "BA-05";
+            yield return "BA-06"; yield return "BA-07"; yield return "BA-08"; yield return "BA-09";
+            yield return "KI-01"; yield return "KI-02"; yield return "KI-03"; yield return "KI-05";
             yield return "KI-06"; yield return "KI-07";
             yield return "DI-01"; yield return "DI-02"; yield return "DI-03"; yield return "DI-04"; yield return "DI-05";
             yield return "DI-06"; yield return "DI-07";
@@ -63,7 +63,7 @@ namespace NatureCalls.Tests
         public void PalaceToolsRestOnTheirSupportAndReleaseToFloor()
         {
             var tools = UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None);
-            Assert.That(tools.Length, Is.EqualTo(74));
+            Assert.That(tools.Length, Is.EqualTo(69));
             foreach (var tool in tools)
             {
                 float Bottom() => tool.GetComponentsInChildren<MeshRenderer>(true).Min(mesh => mesh.bounds.min.y);
@@ -302,12 +302,12 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator AllThirtySevenTaskDefinitionsBindToSceneStationsAndFields()
+        public IEnumerator AllTaskDefinitionsBindToSceneStationsAndFields()
         {
-            Assert.That(manager.TotalCount, Is.EqualTo(37));
+            Assert.That(manager.TotalCount, Is.EqualTo(34));
             Assert.That(manager.ValidateDefinitions(out var error), Is.True, error);
             var ids = manager.Catalog.Definitions.Select(definition => definition.TaskId).ToArray();
-            Assert.That(ids.Distinct().Count(), Is.EqualTo(37));
+            Assert.That(ids.Distinct().Count(), Is.EqualTo(34));
             var local = manager.LocalAssignment;
             Assert.That(local, Is.Not.Null, "The local player must receive five tasks at round start.");
             Assert.That(local.Tasks.Length, Is.EqualTo(5));
@@ -730,7 +730,7 @@ namespace NatureCalls.Tests
         [Test]
         public void PalaceItemsBathRefreshOnlyResetsItsOwnStateAndRewardsOnce()
         {
-            manager.BeginRoundWithTasks(0, player, new[] { "BA-09", "BA-03", "BA-01", "BA-02", "BA-04" });
+            manager.BeginRoundWithTasks(0, player, new[] { "BA-09", "BA-03", "BA-01", "BA-06", "BA-04" });
             var tub = (PalaceTaskObject)manager.GetObject("ba09_tub");
             var stain = tub.Visuals.Single().Target;
             int Rewards() => UnityEngine.Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
@@ -831,12 +831,6 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator PalaceTask_BA_02_CompletesAndPassesFiveChecks()
-        {
-            yield return RunTaskChecks("BA-02");
-        }
-
-        [UnityTest]
         public IEnumerator PalaceTask_BA_03_CompletesAndPassesFiveChecks()
         {
             yield return RunTaskChecks("BA-03");
@@ -879,12 +873,6 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator PalaceTask_BA_10_CompletesAndPassesFiveChecks()
-        {
-            yield return RunTaskChecks("BA-10");
-        }
-
-        [UnityTest]
         public IEnumerator PalaceTask_KI_01_CompletesAndPassesFiveChecks()
         {
             yield return RunTaskChecks("KI-01");
@@ -900,12 +888,6 @@ namespace NatureCalls.Tests
         public IEnumerator PalaceTask_KI_03_CompletesAndPassesFiveChecks()
         {
             yield return RunTaskChecks("KI-03");
-        }
-
-        [UnityTest]
-        public IEnumerator PalaceTask_KI_04_CompletesAndPassesFiveChecks()
-        {
-            yield return RunTaskChecks("KI-04");
         }
 
         [UnityTest]

@@ -9,6 +9,7 @@ namespace NatureCalls.Player
     [RequireComponent(typeof(CharacterController), typeof(Posture))]
     public sealed class Movement : MonoBehaviour
     {
+        [Min(.1f)] public float TravelMultiplier = 1.3f;
         [Min(.1f)] public float Speed = 3.5f;
         public CharacterProfile Profile => CharacterProfile.For(GetComponent<PlayerAppearance>() != null ? GetComponent<PlayerAppearance>().BodyType : LocalProfile.BodyType);
         [Range(.01f, 1)] public float Sensitivity = .12f;
@@ -128,7 +129,7 @@ namespace NatureCalls.Player
             LastMoveInput = direction;
             LastInputMagnitude = direction.magnitude;
             var velocity = transform.TransformDirection(new Vector3(direction.x, 0, direction.y)) + Vector3.up * vertical;
-            controller.Move(Vector3.ClampMagnitude(velocity, 1f) * Speed * deltaTime);
+            controller.Move(Vector3.ClampMagnitude(velocity, 1f) * Speed * TravelMultiplier * deltaTime);
             verticalSpeed = 0;
             planarVelocity = Vector3.zero;
             Airborne = !controller.isGrounded;
@@ -159,7 +160,7 @@ namespace NatureCalls.Player
             var startPosition = transform.position;
             var effect = MovementEffectRegistry.Combine(this);
             var movement = (posture.IsSquatting && !IsCrouching || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
-            var speed = (posture.IsCrawling ? CrawlingSpeed * (Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.Body(GetComponent<PlayerAppearance>().BodyType).Crawl : 1) : speedOverride) * Profile.MoveSpeedScale * effect.SpeedMultiplier * PalaceEffects.Move(Time.time);
+            var speed = (posture.IsCrawling ? CrawlingSpeed * (Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.Body(GetComponent<PlayerAppearance>().BodyType).Crawl : 1) : speedOverride * TravelMultiplier) * Profile.MoveSpeedScale * effect.SpeedMultiplier * PalaceEffects.Move(Time.time);
             movement = Vector3.ClampMagnitude(movement, 1) * speed;
             planarVelocity = effect.Acceleration > 0 && (!posture.IsSquatting || IsCrouching) && !Immobile && !GaitFalling
                 ? Vector3.MoveTowards(planarVelocity, movement, effect.Acceleration * deltaTime) : movement;

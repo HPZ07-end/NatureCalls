@@ -33,7 +33,7 @@ namespace NatureCalls.Map
             var toilet = toilets.FirstOrDefault(t => Facing(c,t));
             if (Driving(player))
             {
-                if ((toilet && !cells.Any(x => x.Toilet == toilet)) || drains.Any(d => Facing(c,d))) State.Dirt = 0;
+                if ((toilet && !cells.Any(x => x.Toilet == toilet))) State.Dirt = 0;
                 else { driver = -1; c.Work = 0; }
                 return;
             }
@@ -68,9 +68,7 @@ namespace NatureCalls.Map
         public void Load(Toilet toilet, float amount)
         {
             if (!authority) return;
-            toilet.Plumbing.AddWaste(amount,true);
-            toilet.Water.Load = toilet.Plumbing.Water.Load;
-            if (toilet.Water.Blocked && !toilet.IsBackflow) toilet.Backflow();
+            toilet.AddBlockage(amount);
         }
 
         void Work(Cell c, float seconds)
@@ -101,7 +99,6 @@ namespace NatureCalls.Map
                 if (point.Open)
                 {
                     point.Refresh();
-                    if (point == Main) world.AddMess(MessKind.Backflow,pos);
                 }
             }
             else if (State.Clean(mop)) world.FinishCleaning((Mess)target, player);
@@ -124,13 +121,7 @@ namespace NatureCalls.Map
                 var direction = d.normalized;
                 if (Physics.Raycast(m.transform.position,direction,Config.Kick,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) continue;
                 var next = m.transform.position + direction*Config.Kick - Vector3.up*.11f;
-                var drain = drains.FirstOrDefault(x => Distance(next,x.transform.position)<Config.DrainRadius && !x.Pipe.HasDownstreamBlock);
-                if (drain)
-                {
-                    drain.Pipe.AddWaste(m.Kind == MessKind.Rubble ? Config.StoneLoad : Config.StoolLoad*c.Body.Load,true);
-                    Remove(m);
-                }
-                else if (Facilities.Current)
+                if (Facilities.Current)
                 {
                     var list = Facilities.Current.SharedMesses;
                     var state = list[m.Index];

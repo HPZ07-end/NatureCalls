@@ -285,7 +285,8 @@ namespace NatureCalls.Tests
                 Assert.That(rightLift, Is.GreaterThan(.022f), "The right foot takes its turn while holding W.");
                 Assert.That(minStep, Is.GreaterThan(.004f), "Held W advances every frame without pausing at foot changes.");
                 float oneSecond = player.transform.position.z - origin;
-                Assert.That(oneSecond, Is.InRange(1.6f, 2.3f), "Held W settles into a steady walking pace.");
+                float multiplier = player.TravelMultiplier;
+                Assert.That(oneSecond, Is.InRange(1.6f * multiplier, 2.3f * multiplier), "Held W settles into a steady walking pace.");
                 Assert.That(player.GetComponent<Gait>().Balance, Is.LessThan(1f), "Steady steps keep balance.");
 
                 // A short tap covers a short distance; a longer hold walks farther without a per-step stop.
@@ -295,15 +296,15 @@ namespace NatureCalls.Tests
                 origin = player.transform.position.z;
                 yield return Hold(Key.W, 26, 20);
                 float full = player.transform.position.z - origin;
-                Assert.That(tap, Is.EqualTo(.070f).Within(.03f), "A 60 ms tap takes a short stride.");
-                Assert.That(full, Is.EqualTo(.444f).Within(.07f), "A held key keeps walking smoothly.");
+                Assert.That(tap, Is.EqualTo(.070f * multiplier).Within(.03f), "A 60 ms tap takes a short stride.");
+                Assert.That(full, Is.EqualTo(.444f * multiplier).Within(.07f), "A held key keeps walking smoothly.");
                 Assert.That(full, Is.GreaterThan(tap + .1f));
 
                 // S walks backward at the reduced backward speed.
                 origin = player.transform.position.z;
                 yield return Hold(Key.S, 26, 20);
                 float backward = origin - player.transform.position.z;
-                Assert.That(backward, Is.EqualTo(.354f).Within(.06f), "Backward walking is about 75% of forward speed.");
+                Assert.That(backward, Is.EqualTo(.354f * multiplier).Within(.06f), "Backward walking is about 75% of forward speed.");
 
                 // Direction changes apply immediately, mid-step.
                 origin = player.transform.position.z;
@@ -318,10 +319,10 @@ namespace NatureCalls.Tests
                 // D strafes sideways; W keeps walking forward after a strafe.
                 origin = player.transform.position.x;
                 yield return Hold(Key.D, 26, 20);
-                Assert.That(player.transform.position.x - origin, Is.EqualTo(.444f).Within(.07f), "D strafes right smoothly.");
+                Assert.That(player.transform.position.x - origin, Is.EqualTo(.444f * multiplier).Within(.07f), "D strafes right smoothly.");
                 origin = player.transform.position.z;
                 yield return Hold(Key.W, 26, 20);
-                Assert.That(player.transform.position.z - origin, Is.EqualTo(.444f).Within(.07f), "W keeps walking forward after a strafe.");
+                Assert.That(player.transform.position.z - origin, Is.EqualTo(.444f * multiplier).Within(.07f), "W keeps walking forward after a strafe.");
 
                 // Planned strides cannot bypass a wall collider.
                 var feet = player.transform.position;
@@ -772,6 +773,12 @@ namespace NatureCalls.Tests
                     Assert.That(paper.GetComponent<HeldItemVisual>().Visual.transform.parent,
                         Is.SameAs(appearance.GetHandBone(left)));
                     input.CaptureMouse=false; Keys(); yield return null;
+                    if (input.ShowingControls)
+                    {
+                        Keys(Key.Escape); yield return null;
+                        Keys(); yield return null;
+                    }
+                    Assert.That(input.ShowingControls, Is.False);
                     Keys(Key.F); yield return new WaitForSeconds(required * ToiletRules.WipeSeconds + .3f);
                     Keys(); yield return null;
                     Assert.That(needs.Unwiped, Is.False);
@@ -827,12 +834,10 @@ namespace NatureCalls.Tests
         public IEnumerator PalaceWaterConservesTransfersAndSeparatesUncloggingFromCleaning()
         {
             var input=player.GetComponent<PlayerInput>();
-            var plumbing=Object.FindFirstObjectByType<PlumbingSystem>();
             var bucket=Object.FindFirstObjectByType<Bucket>();
             var sink=Object.FindObjectsByType<Sink>(FindObjectsSortMode.None).First(s=>!s.IsBroken);
             var toilet=Object.FindFirstObjectByType<Toilet>();
-            // 堵塞值归马桶的局部管所有（统一堵塞模型），测试也写那一份状态。
-            void BlockToilet(float load){var local=toilet.Plumbing.Local;plumbing.Network.AddLoad(local,load-local.Load);toilet.Water.Load=local.Load;}
+            void BlockToilet(float load) => toilet.Water.Load = load;
             bucket.Take(player);bucket.SetFilled(false);
             if(sink.SupplySwitch!=null)sink.SupplySwitch.ApplyShared(0,new SharedFacilityValue(1));
             var p=sink.transform.position+sink.transform.forward*.6f;p.y=1.84f;Place(p,sink.AimPoint);
@@ -855,9 +860,10 @@ namespace NatureCalls.Tests
             Assert.That(toilet.Water.Load,Is.EqualTo(40));Assert.That(toilet.Water.Pollution,Is.Zero);
             yield return new WaitForSeconds(.2f);
             Assert.That(Quaternion.Angle(world.Camera.Output.transform.rotation,rotation),Is.LessThan(.01f),"Room movement does not rotate the player's camera.");
-            var mess=Object.FindObjectsByType<Mess>(FindObjectsSortMode.None).First(m=>m.Kind==MessKind.Backflow);
+            world.AddMess(MessKind.Backflow, new Vector3(0, 0, 2));
+            var mess=world.Messes.Last(m=>m && m.Kind==MessKind.Backflow);
             var point=mess.transform.position-Vector3.up*.11f;
-            p=point+Vector3.forward*.55f;p.y=1.84f;Place(p,point);
+            p=point+Vector3.forward*.55f;p.y=.04f;Place(p,point);
             bucket.SetFilled(true);
             Assert.That(bucket.PourAt(player,point),Is.True,"The selected spill can be prewashed.");
             Assert.That(bucket.WaterLitres,Is.EqualTo(2));Assert.That(mess.Rinsed,Is.True);Assert.That(mess.gameObject.activeSelf,Is.True);
@@ -874,6 +880,77 @@ namespace NatureCalls.Tests
             for(int i=0;i<4;i++){Assert.That(toilet.Plunge(player),Is.True);yield return new WaitForSeconds(.7f);}
             Assert.That(toilet.Water.Load,Is.Zero);Assert.That(toilet.Water.Pollution,Is.EqualTo(50),"Unclogging does not flush the contents.");
             Capture("water-and-unclogging");
+        }
+
+        [UnityTest]
+        public IEnumerator TaskMopCleansFromActiveHandWithoutConsumingTheTool()
+        {
+            var input = player.GetComponent<PlayerInput>();
+            var mop = new GameObject("Task mop").AddComponent<Tasks.PalaceTaskTool>();
+            mop.ToolId = "mop";
+            mop.Take(player, player.ActiveHand);
+            int i = world.AddMess(MessKind.Puddle, player.transform.position + player.transform.forward * .45f);
+            yield return null;
+            Assert.That(input.TryAction(), Is.True);
+            input.ContinueCleaning(true, .1f);
+            Assert.That(input.BeginCleaning(world.Messes[i]), Is.False);
+            input.ContinueCleaning(false, .1f);
+            Assert.That(world.Messes[i], Is.Not.Null);
+            Assert.That(input.TryAction(), Is.True);
+            input.ContinueCleaning(true, 20);
+            Assert.That(world.Messes[i] == null || !world.Messes[i].gameObject.activeSelf);
+            Assert.That(mop.PickedUpBy, Is.SameAs(player));
+            Object.Destroy(mop.gameObject);
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceControlsToggleOncePerEscapeAndBlockWalking()
+        {
+            Assert.That(world.Spawns.Select(spawn => spawn.position).Distinct().Count(), Is.EqualTo(world.Spawns.Length));
+            Assert.That(player.GetComponent<Movement>().TravelMultiplier, Is.GreaterThan(1f));
+            var input = player.GetComponent<PlayerInput>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var settings = InputSystem.settings;
+            var prior = settings.editorInputBehaviorInPlayMode;
+            var background = settings.backgroundBehavior;
+            var updateMode = settings.updateMode;
+            void Keys(Key key)
+            {
+                InputSystem.Update();
+                InputState.Change(keyboard, new KeyboardState(key));
+                keyboard.MakeCurrent();
+            }
+            try
+            {
+                settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+                settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+                settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+                input.CaptureMouse = false;
+                input.enabled = true;
+                Keys(Key.Escape);
+                yield return null;
+                InputSystem.Update();
+                yield return null;
+                Assert.That(input.ShowingControls, Is.True);
+                Assert.That(GameObject.Find("Controls/操作"), Is.Not.Null);
+                var before = player.transform.position;
+                Keys(Key.W);
+                yield return new WaitForSecondsRealtime(.15f);
+                Assert.That(player.transform.position, Is.EqualTo(before));
+                Keys(Key.Escape);
+                yield return null;
+                InputSystem.Update();
+                yield return null;
+                Assert.That(input.ShowingControls, Is.False);
+                Assert.That(GameObject.Find("Controls/操作"), Is.Null);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                settings.updateMode = updateMode;
+                settings.editorInputBehaviorInPlayMode = prior;
+                settings.backgroundBehavior = background;
+            }
         }
 
         [UnityTest]
@@ -894,12 +971,21 @@ namespace NatureCalls.Tests
             Assert.That(Painted(), Is.EqualTo(rows[0].Tiles));
             int x = texture.width / 2, y = 10 * Footprint.TilesPerMetre;
             Assert.That((Color32)texture.GetPixel(x, y), Is.EqualTo((Color32)LobbyPalette.ColorOf(1)));
+            var marker = GameObject.Find("Deposit").GetComponent<UnityEngine.UI.Image>();
+            Assert.That(marker.color, Is.EqualTo(LobbyPalette.ColorOf(1)));
+            float diameter = marker.rectTransform.sizeDelta.x;
+            int larger = world.AddPortion(MessKind.Dropping, at + Vector3.right, -1, player, new Portion(author, StoolKind.Soft, 15));
+            yield return null;
+            Assert.That(marker.transform.parent.GetComponentsInChildren<UnityEngine.UI.Image>()
+                .Any(dot => dot.name == "Deposit" && dot.rectTransform.sizeDelta.x > diameter), Is.True);
+            world.RemoveMess(larger);
             world.RemoveMess(first);
             yield return null;
             Assert.That(Painted(), Is.EqualTo(rows[0].Tiles));
             world.RemoveMess(second);
             yield return null;
             Assert.That(Painted(), Is.Zero);
+            Assert.That(marker.enabled, Is.False);
         }
 
         [UnityTest]
@@ -922,10 +1008,8 @@ namespace NatureCalls.Tests
                 Assert.That(RoundClock.Format(round.Remaining), Is.EqualTo("00:01"));
                 round.Advance(.02f);
                 round.Advance(1);
-                round.RecordMess();
                 Assert.That(round.Phase, Is.EqualTo(PalaceRoundPhase.Succeeded));
                 Assert.That(round.Remaining, Is.Zero);
-                Assert.That(round.Collapse, Is.Zero);
             }
             finally { Time.timeScale = scale; }
         }
@@ -949,7 +1033,6 @@ namespace NatureCalls.Tests
             Assert.That(Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).All(p=>p.State==RepairState.Broken),Is.True);
             Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));
             Assert.That(MatchDirector.EventSerial,Is.Zero,"Old random events are not part of Palace.");
-            Assert.That(round.Collapse,Is.Zero,"A maintenance fault is not a player-created mess.");
             var view=Object.FindFirstObjectByType<PalaceRoundView>();Assert.That(view.PlayerMarkers,Is.EqualTo(1));Assert.That(view.FaultMarkers,Is.GreaterThan(0));Capture("map-faults");
             round.Advance(40);yield return null;
             Assert.That(round.Elapsed,Is.EqualTo(600));Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Succeeded));Assert.That(view.ResultVisible,Is.True);AssertAreaResult();Capture("success");
@@ -969,14 +1052,20 @@ namespace NatureCalls.Tests
             Assert.That(point.State,Is.EqualTo(RepairState.Broken));Assert.That(count,Is.LessThanOrEqualTo(round.WearLimit));yield return null;
         }
         [UnityTest]
-        public IEnumerator PlayerMessRaisesCollapseAndClientsCannotSimulateTheRound()
+        public IEnumerator DepositsDoNotEndRoundAndClientsCannotAdvanceTime()
         {
-            world.AddMess(Core.MessKind.Puddle,player.transform.position,-1,player);Assert.That(round.Collapse,Is.GreaterThan(0));
-            float clock=round.Elapsed,collapse=round.Collapse;round.SetAuthority(false);round.RecordMess();round.Advance(1000);
-            Assert.That(round.Elapsed,Is.EqualTo(clock));Assert.That(round.Collapse,Is.EqualTo(collapse));
-            round.ApplyShared(2,new SharedFacilityValue(1234));Assert.That(round.Collapse,Is.EqualTo(12.34f).Within(.001f));
-            round.SetAuthority(true);for(int i=0;i<30;i++)round.RecordMess();yield return null;
-            Assert.That(round.Collapse,Is.EqualTo(100));Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Failed));Assert.That(round.FailureReason,Is.EqualTo(1));AssertAreaResult();Capture("collapse-failure");
+            for (int i = 0; i < 25; i++)
+                world.AddMess(Core.MessKind.Puddle, player.transform.position + Vector3.right * i * .2f, -1, player);
+            yield return null;
+            Assert.That(round.Phase, Is.EqualTo(PalaceRoundPhase.Playing));
+            float clock = round.Elapsed;
+            round.SetAuthority(false);
+            round.Advance(1000);
+            Assert.That(round.Elapsed, Is.EqualTo(clock));
+            round.SetAuthority(true);
+            round.Advance(PalaceRound.Duration);
+            yield return null;
+            AssertAreaResult();
         }
         private void AssertAreaResult()
         {

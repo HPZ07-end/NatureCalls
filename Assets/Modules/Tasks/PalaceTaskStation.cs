@@ -53,14 +53,11 @@ namespace NatureCalls.Tasks
                     switch (fixture.ObjectId)
                     {
                         case "ba01_toilet": Anchor(fixture,"Toilet",7.04f,24.94f,.64f,.26f); break;
-                        case "ba02_toilet": Anchor(fixture,"Toilet",7.04f,24.54f,.64f,.26f); break;
                         case "ba04_bucket": Anchor(fixture,"Bucket",7.35f,20,.54f); break;
                         case "ba05_faucet": Anchor(fixture,"Sink",.45f,20.50f,1.08f); break;
                         case "ba07_mirror": Anchor(fixture,"Mirror",-.64f,20.50f,1.63f); break;
                         case "ba09_tub": Anchor(fixture,"Bath",.75f,25.90f,.8f); break;
-                        case "ba10_tap": Anchor(fixture,"Sink",.44f,20.84f,1.02f,.24f); break;
                         case "ki01_sink": Anchor(fixture,"Sink",17.04f,26.78f,1.03f); break;
-                        case "ki04_sink": Anchor(fixture,"Sink",17.04f,27.24f,.64f); break;
                         case "be01_bed": Anchor(fixture,"Bed",-13.76f,23,.96f,.5f); break;
                         case "be02_wardrobe": Anchor(fixture,"Wardrobe",-5.97f,25.85f,1.3f); break;
                         case "be03_mirror": Anchor(fixture,"Mirror",-1.4f,19.5f,1.32f); break;
@@ -136,7 +133,6 @@ namespace NatureCalls.Tasks
             switch (TaskId)
             {
                 case "BA-01": Put(id == "detergent" ? 7.46f : 7.71f, 26.94f); break;
-                case "BA-02": Put(5.45f, 19.15f); break;
                 case "BA-03": Put(5.46f, 19.48f); break;
                 case "BA-04": Put(4.47f, 19.43f); break;
                 case "BA-05":
@@ -149,8 +145,7 @@ namespace NatureCalls.Tasks
                     if (id == "bag_full") Put(4.48f, 21.92f);
                     else Put(.48f, 27.49f);
                     break;
-                case "BA-09": Put(id == "detergent" ? 3.56f : id == "drain_plug" ? 3.88f : 4.19f, 18.58f); break;
-                case "BA-10": Put(3.78f, 19.82f, 1.13f); break;
+                case "BA-09": Put(id == "detergent" ? 3.56f : 4.19f, 18.58f); break;
                 case "KI-01": Put(12.20f, id == "sponge" ? 24.07f : 24.49f, .96f); break;
                 case "KI-02":
                     if (id == "pot")
@@ -163,7 +158,6 @@ namespace NatureCalls.Tasks
                     else Put(11.99f, id == "cloth" ? 25.24f : 25.56f);
                     break;
                 case "KI-03": Put(id == "ingredient_sugar" ? 12.89f : 13.23f, 19.07f); break;
-                case "KI-04": Put(id == "wrench" ? 13.65f : 13.96f, 19.22f); break;
                 case "KI-06": Put(id == "mop" ? 11.98f : id == "cloth" ? 12.20f : 12.48f, 26.73f); break;
                 case "KI-07": Put(16.91f, id == "tea_leaves" ? 19.88f : 20.26f); break;
                 case "DI-01":
@@ -209,19 +203,16 @@ namespace NatureCalls.Tasks
         internal static (int End, string Goal)[] Goals(string task) => task switch
         {
             "BA-01" => new[] { (1,"软化积垢"), (4,"瓷面洁净"), (5,"水路畅通") },
-            "BA-02" => new[] { (4,"松动堵塞"), (5,"排除异物"), (6,"恢复冲水") },
             "BA-03" => new[] { (1,"清出空芯"), (2,"备好新卷"), (3,"出纸顺畅") },
             "BA-04" => new[] { (1,"备好湿拖具"), (4,"地面不再湿滑") },
             "BA-05" => new[] { (1,"隔断水源"), (3,"恢复密封"), (5,"接头复位并通水"), (6,"确认不再滴漏") },
             "BA-06" => new[] { (2,"取出空瓶"), (3,"补足余量"), (5,"瓶身归位"), (6,"出液正常") },
             "BA-07" or "BE-03" => new[] { (1,"松解水垢"), (4,"镜面无痕") },
             "BA-08" => new[] { (2,"清空旧袋"), (3,"废物送走"), (5,"换袋封盖") },
-            "BA-09" => new[] { (5,"缸壁洁净"), (6,"洗去残液"), (7,"封住排水口"), (10,"水位合适且停水") },
-            "BA-10" => new[] { (1,"露出滤口"), (4,"清除缠绕物"), (5,"盖板归位"), (7,"排水顺畅") },
+            "BA-09" => new[] { (5,"缸壁洁净"), (6,"洗去残液"), (9,"水位合适且停水") },
             "KI-01" => new[] { (2,"收拢浸泡"), (6,"洗净油渍"), (8,"冲净泡沫"), (12,"餐具沥干") },
             "KI-02" => new[] { (2,"灶面冷却腾空"), (6,"油垢清净"), (7,"锅具归位") },
             "KI-03" => new[] { (2,"核对缺货"), (4,"补齐食材"), (6,"分格收好") },
-            "KI-04" => new[] { (3,"断水排查"), (4,"排除堵塞"), (6,"接头与柜门复位"), (8,"通水验漏") },
             "KI-05" => new[] { (1,"左侧停火"), (2,"右侧停火"), (3,"检查余焰") },
             "KI-06" => new[] { (3,"清除残渣"), (5,"清除油迹"), (7,"地面干爽") },
             "KI-07" => new[] { (3,"生火备水"), (6,"茶汤沏好"), (10,"茶具随盘送达"), (11,"热源关闭") },
@@ -248,7 +239,6 @@ namespace NatureCalls.Tasks
         internal static string Clue(string task, string tool) => (task,tool) switch
         {
             ("BA-01",_) => "瓷器专用的清洁品，通常留在厕间北角。",
-            ("BA-02",_) => "更衣间南柜收着处理堵塞的长柄工具。",
             ("BA-03",_) => "备用的纸怕潮，南门内侧有块干燥的墙角。",
             ("BA-04",_) => "厕间南面是湿清洁用具的归处。",
             (_, "wrench") => "维修用具通常归在浴室侧柜，或本区备品架边。",
@@ -258,12 +248,10 @@ namespace NatureCalls.Tasks
             ("BA-08","bag_full") => "旧袋还在桶边等着清运。",
             ("BA-08",_) => "浴缸北侧的干处留着成卷备品。",
             ("BA-09",_) => "照料浴缸的东西收在浴室南墙一带。",
-            ("BA-10",_) => "盥洗柜台面上有件细长小工具。",
             ("KI-01",_) => "备餐台西头是洗涤用品的归处。",
             ("KI-02","pot") => "锅具在备餐台一带周转。",
             ("KI-02",_) => "厨房西架下留着去油的用品。",
             ("KI-03",_) => "从储藏间南排货架查起。",
-            ("KI-04",_) => "更衣间南柜常备长柄工具，储藏间南架也有备件。",
             ("KI-06" or "HA-04","mop") => "湿拖具在厕间南侧集中清洗。",
             ("KI-06",_) => "西北炉边的空隙常收清扫用具。",
             ("KI-07",_) => "茶水备品怕烟，收在储藏间东架前。",

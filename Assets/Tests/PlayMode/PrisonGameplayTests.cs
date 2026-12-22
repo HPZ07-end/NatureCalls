@@ -350,23 +350,22 @@ namespace NatureCalls.Tests
             Input.PlayerInput.ApplyResult(player,toilet,1,toilet.TargetCenter,false);
             Assert.AreEqual(0,needs.Bowel);
             Assert.AreEqual(1,toilet.BowlStools);
-            Assert.AreEqual(0,toilet.Plumbing.Local.Load);
+            Assert.AreEqual(0,toilet.Water.Load);
             Assert.IsTrue(needs.Unwiped);
             Assert.AreEqual(7,Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).Length);
         }
         [Test] public void FlushRubble()
         {
             Place(3.3f,4.8f,Vector3.forward);
-            Assert.NotNull(cell.Toilet.Plumbing.Local);
             for (int i=1;i<=4;i++)
             {
                 cell.Pocket.Take(3);
                 E();
                 Assert.Zero(cell.Pocket.Count);
-                Assert.AreEqual(Mathf.Min(100,i*30),cell.Toilet.Plumbing.Local.Load);
+                Assert.AreEqual(Mathf.Min(100,i*30),cell.Toilet.Water.Load);
             }
-            Assert.IsTrue(cell.Toilet.IsBackflow);
-            Assert.AreEqual(1,Count(MessKind.Backflow));
+            Assert.IsTrue(cell.Toilet.Blocked);
+            Assert.Zero(Count(MessKind.Backflow));
         }
         [Test] public void CartCleansAnotherPlayersLooseDepositButLeavesDryWaste()
         {
@@ -395,7 +394,7 @@ namespace NatureCalls.Tests
             Assert.AreEqual(1, events);
         }
 
-        [Test] public void BrushAndDrain()
+        [Test] public void BrushCleansPuddle()
         {
             Place(0,5.2f,Vector3.forward);
             world.AddMess(MessKind.Puddle,new Vector3(0,0,5.5f));
@@ -403,17 +402,7 @@ namespace NatureCalls.Tests
             Assert.AreEqual(1,Count(MessKind.Puddle));
             Hold(1);
             Assert.Zero(Count(MessKind.Puddle));
-            var drain = Object.FindObjectsByType<Drain>(FindObjectsSortMode.None).Single(d => d.transform.parent.name == "Corridor");
-            for (int i=0;i<5;i++)
-            {
-                Place(0,5.15f,Vector3.forward);
-                map.Advance(.05f);
-                world.AddMess(MessKind.Rubble,new Vector3(0,0,5.58f));
-                Place(0,5.27f,Vector3.forward);
-                map.Advance(.05f);
-                Assert.AreEqual(i==4?1:0,Count(MessKind.Rubble));
-            }
-            Assert.IsTrue(drain.Pipe.HasDownstreamBlock);
+            Assert.Zero(Count(MessKind.Backflow));
         }
         [Test] public void Cart()
         {
@@ -428,7 +417,7 @@ namespace NatureCalls.Tests
             Assert.AreEqual(8,map.State.Dirt);
             Assert.AreEqual(1,Count(MessKind.Puddle));
             Assert.AreEqual(1,Count(MessKind.LooseStool));
-            Place(0,5.1f,Vector3.forward);
+            Place(-.5f,13.7f,Vector3.forward);
             E();
             Assert.Zero(map.State.Dirt);
         }
@@ -467,7 +456,7 @@ namespace NatureCalls.Tests
             Assert.IsTrue(player.IsCrawling);
             for (int i=0;i<30;i++) Hold(1.2f);
             Assert.IsTrue(map.Main.Open);
-            Assert.AreEqual(1,Count(MessKind.Backflow));
+            Assert.Zero(Count(MessKind.Backflow));
             yield return Shot("crawl");
             var gait = new GaitDriver();
             for (int i=0;i<1400 && !map.Ended;i++)

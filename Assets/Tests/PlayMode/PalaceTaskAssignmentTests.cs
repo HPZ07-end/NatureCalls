@@ -188,7 +188,7 @@ namespace NatureCalls.Tests
                 Assert.That(ids.All(catalogIds.Contains), Is.True);
                 foreach (var id in ids) seen.Add(id);
             }
-            Assert.That(seen.Count, Is.EqualTo(37), "uniform sampling across seeds should reach all 37 catalog tasks.");
+            Assert.That(seen.Count, Is.EqualTo(34), "uniform sampling across seeds should reach all 34 catalog tasks.");
             yield return null;
         }
 
@@ -372,8 +372,8 @@ namespace NatureCalls.Tests
             var taskObjects = UnityEngine.Object.FindObjectsByType<PalaceTaskObject>(FindObjectsSortMode.None);
             var tools = UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None);
             var movables = UnityEngine.Object.FindObjectsByType<PalaceTaskMovable>(FindObjectsSortMode.None);
-            Assert.That(taskObjects.Length, Is.EqualTo(43));
-            Assert.That(tools.Length, Is.EqualTo(74));
+            Assert.That(taskObjects.Length, Is.EqualTo(38));
+            Assert.That(tools.Length, Is.EqualTo(69));
             Assert.That(movables.Length, Is.EqualTo(6));
             Assert.That(AssetDatabase.IsValidFolder("Assets/Materials/Palace/Tasks"), Is.False, "primitive task material folder must be gone");
             Assert.That(System.IO.File.ReadAllText("Assets/Editor/PalaceTaskSetup.cs").Contains("CreatePrimitive"), Is.False, "task setup must not generate primitive blocks");

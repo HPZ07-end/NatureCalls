@@ -37,9 +37,8 @@ namespace NatureCalls.Facility
         public override Transform Target => transform;
         public override Vector3 AimPoint => transform.position + transform.up * .55f - transform.forward * .12f;
         public override bool CanInteract(InteractionContext context) => (Map.MapRules.Current.Network ? !context.Busy && Interaction.InReach(context.Player, Target) && !IsOccupied && (Item.FindCarriedBy(context.Player) is Bucket || Item.FindCarriedBy(context.Player) is Plunger && Blocked) : Interaction.InReach(context, Target) &&
-            ((Item.FindCarriedBy(context.Player) is Plunger && (Clogged || IsBackflow && ConnectedPipe != null && ConnectedPipe.CanClear)) ||
-             (RoleRegistry.IsSaboteur(context.Player) && Item.FindCarriedBy(context.Player) is PaperRoll && !IsBroken && Cooldown.Ready(context.Player, this)) ||
-             ((!IsBroken && Item.FindCarriedBy(context.Player) is Plunger && ConnectedPipe != null && ConnectedPipe.CanClear && (!IsOccupied || Occupant == context.Player)))));
+            ((Item.FindCarriedBy(context.Player) is Plunger && Blocked && !IsOccupied) ||
+             (RoleRegistry.IsSaboteur(context.Player) && Item.FindCarriedBy(context.Player) is PaperRoll && !IsBroken && Cooldown.Ready(context.Player, this))));
         public override string Prompt(InteractionContext context) => Map.MapRules.Current.Network ? Item.FindCarriedBy(context.Player) is Bucket ? LidOpen?"按住补水":"短点打开水箱盖" : "上下压拔疏通" : "E  疏通";
         public override bool Perform(InteractionContext context)
         {
@@ -47,17 +46,15 @@ namespace NatureCalls.Facility
             if (RoleRegistry.IsSaboteur(context.Player) && Item.FindCarriedBy(context.Player) is PaperRoll paper)
             {
                 if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
-                if (!Cooldown.Claim(context.Player, this, 20f) || pipe == null) return false;
-                pipe.AddSabotagePaper(); paper.gameObject.SetActive(false); return true;
+                if (!Cooldown.Claim(context.Player, this, 20f)) return false;
+                AddBlockage(40); paper.gameObject.SetActive(false); return true;
             }
-            if (Clogged && Item.FindCarriedBy(context.Player) is Plunger && CanInteract(context))
+            if (Blocked && Item.FindCarriedBy(context.Player) is Plunger && CanInteract(context))
             {
                 if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
                 Unclog();
                 return true;
             }
-            if (Item.FindCarriedBy(context.Player) is Plunger && pipe != null && pipe.CanClear)
-            { if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this); return pipe.ClearAndReport(); }
             return false;
         }
         public void Backflow() { IsBackflow = true; var sink = MessSinkRegistry.Current; sink?.AddMess(Core.MessKind.Backflow, TargetCenter, sink.ToiletIndex(this)); }
@@ -110,15 +107,29 @@ namespace NatureCalls.Facility
         /// <summary>A working flush: the water swirls, whatever is in the bowl goes down, and the bowl is empty.</summary>
         public void Flush()
         {
-            if (!waterAuthority || Clogged) return;
+            if (!waterAuthority || Blocked) return;
             Discharge();
             FlushCount = (FlushCount + 1) & 15;
             PlayFlush();
             ClearBowl();
         }
 
+        public void AddBlockage(float amount)
+        {
+            if (waterAuthority && amount > 0 && float.IsFinite(amount))
+                Water.Load = Mathf.Min(100, Water.Load + amount);
+        }
+
+        internal bool ClearBlockage()
+        {
+            if (!waterAuthority || !Blocked) return false;
+            Unclog();
+            return true;
+        }
+
         private void Unclog()
         {
+            Water.Load = 0;
             bowl.Unblock();
             Clogged = false;
         }

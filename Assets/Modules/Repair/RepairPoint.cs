@@ -85,7 +85,7 @@ namespace NatureCalls.Facility
         private bool CanWork(Movement player) => (Plumbing == null || !Plumbing.Supplied && Plumbing.Repairer==0) && InReach(player) && Config.Accepts(Item.FindCarriedBy(player)) &&
             player.gameObject.activeInHierarchy && player.GetComponent<PlayerNeeds>()?.Vomiting != true &&
             player.GetComponent<PlayerNeeds>()?.Toileting != true && !player.IsTraversing && !player.GaitFalling;
-        public override bool CanInteract(InteractionContext context) => !context.Busy && (Plumbing==null || Plumbing.Progress<=0 && Plumbing.FloatRepair!=this && Plumbing.DrainRepair!=this) && HitArea!=null && HitArea.enabled && State != RepairState.Normal && InReach(context.Player);
+        public override bool CanInteract(InteractionContext context) => !context.Busy && (Plumbing==null || Plumbing.Progress<=0 && Plumbing.FloatRepair!=this) && HitArea!=null && HitArea.enabled && State != RepairState.Normal && InReach(context.Player);
         public override string Prompt(InteractionContext context) => State == RepairState.Repairing ? "正在维修" :
             !Config.Accepts(Item.FindCarriedBy(context.Player)) ? "需要工具：" + Config.RequiredTool : (Item.FindCarriedBy(context.Player) == null ? "E  " : "F  ") + Config.ActionLabel;
         public override bool Perform(InteractionContext context)
@@ -133,7 +133,6 @@ namespace NatureCalls.Facility
             worker = null; Repairer = 0; State = RepairState.Normal;
             if (CompletionCount < ushort.MaxValue) CompletionCount++;
             RefreshVisuals();
-            if(Plumbing!=null && Plumbing.DrainRepair==this)Plumbing.Water.Clear();
             Repaired.Invoke(); Completed?.Invoke(this);
         }
         public void ReleaseOwner(ulong clientId) { if (Repairer == clientId + 1) Interrupt(); }

@@ -27,6 +27,13 @@ namespace NatureCalls.Map
         private void Awake()
         {
             MapRules.Bind(gameObject.scene);
+            // Offline entry and server slot assignment share this scene-local permutation.
+            if (MapRules.Current.Palace && Spawns != null)
+                for (int i = Spawns.Length - 1; i > 0; i--)
+                {
+                    int j = UnityEngine.Random.Range(0, i + 1);
+                    (Spawns[i], Spawns[j]) = (Spawns[j], Spawns[i]);
+                }
             // Keep offline practice separate from the network preview.
             if (StartOffline && Match.Mode != MatchMode.Networked && !RuntimeMode.Dedicated &&
                 gameObject.scene.path == MapCatalog.SpaceScene)
@@ -140,7 +147,6 @@ namespace NatureCalls.Map
             mess.SetPortion(portion, Mess.Now);
             if (kind == MessKind.Backflow && toiletIndex >= 0 && toiletIndex < stableToilets.Length) stableToilets[toiletIndex].SetBackflowShared(true);
             messes.Add(mess);
-            PalaceRound.Current?.RecordMess();
             MatchStats.Count(MatchStatKind.MessProduced);
             if (kind == MessKind.Accident) MatchStats.Count(MatchStatKind.Accident);
             if (kind == MessKind.Vomit) MatchStats.Count(MatchStatKind.Vomit);

@@ -317,7 +317,7 @@ namespace NatureCalls.Tests
         public IEnumerator KitchenCabinetsRestToolsAndFixturesOnRealSupports()
         {
             var manager = PalaceTaskManager.Current;
-            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, new[] { "KI-01", "KI-02", "KI-03", "KI-04", "KI-06" }, 321);
+            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, new[] { "KI-01", "KI-02", "KI-03", "KI-07", "KI-06" }, 321);
             yield return null;
             yield return null;
             foreach (var tool in Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None).Where(t => t.gameObject.activeInHierarchy && !t.Stored && !t.Installed))
@@ -337,9 +337,6 @@ namespace NatureCalls.Tests
             Assert.That(potBounds.min.y, Is.InRange(stoveBounds.max.y - .008f, stoveBounds.max.y + .025f), "The pot starts on its stove top.");
             Assert.That(potBounds.center.x, Is.InRange(stoveBounds.min.x, stoveBounds.max.x));
             Assert.That(potBounds.center.z, Is.InRange(stoveBounds.min.z, stoveBounds.max.z));
-            var sinkRepair = manager.GetObject("ki04_sink") as PalaceTaskObject;
-            Assert.That(sinkRepair, Is.Not.Null);
-            Assert.That(sinkRepair.GetComponent<Collider>().bounds.min.y, Is.GreaterThanOrEqualTo(1.798f), "The kitchen sink cabinet is no longer buried below the floor.");
             foreach (var flowers in Object.FindObjectsByType<Item>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                          .Where(i => i.name == "Flowers" && i is not IPalaceTaskObject))
             {

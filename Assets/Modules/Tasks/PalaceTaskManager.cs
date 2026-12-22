@@ -43,7 +43,7 @@ namespace NatureCalls.Tasks
     }
 
     /// <summary>
-    /// Owns the 37-task catalog, scene state registry and per-player five-task rounds.
+    /// Owns the 34-task catalog, scene state registry and per-player five-task rounds.
     /// Only a player's assigned five tasks are tracked and automatically validated; no rewards, bonus or score.
     /// </summary>
     public sealed class PalaceTaskManager : MonoBehaviour
@@ -278,8 +278,8 @@ namespace NatureCalls.Tasks
                     if (definition == null) { errors.Add("null definition"); continue; }
                     if (!ValidateDefinition(definition, out var detail)) errors.Add(detail);
                 }
-                if (Catalog.Definitions.Length != 37)
-                    errors.Add("expected 37 tasks, got " + Catalog.Definitions.Length);
+                if (Catalog.Definitions.Length != 34)
+                    errors.Add("expected 34 tasks, got " + Catalog.Definitions.Length);
                 if (ValidDefinitions().Count < TasksPerPlayer)
                     errors.Add("fewer than " + TasksPerPlayer + " valid tasks for random assignment");
             }

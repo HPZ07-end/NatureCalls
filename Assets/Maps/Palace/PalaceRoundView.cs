@@ -21,7 +21,7 @@ namespace NatureCalls.UI
         private Canvas canvas;
         private Font font;
         private Text timer, resultTitle, resultReason;
-        private Text controls, leftHand, rightHand;
+        private Text controls;
         private GameObject result;
         private RectTransform map;
         private Sprite circle;
@@ -33,7 +33,6 @@ namespace NatureCalls.UI
         public int PlayerMarkers => players.Count;
         public int FaultMarkers => faults.Count(pair => pair.Key != null && pair.Key.State != RepairState.Normal);
         private Button button;
-        private Text collapse;
         public bool ResultVisible => result != null && result.activeSelf;
         private const int Width = 58, Depth = 50;
         public static Vector2 MapPosition(Vector3 world) => new((world.x + Width / 2) / Width * MapWidth, world.z / Depth * MapHeight);
@@ -60,16 +59,13 @@ namespace NatureCalls.UI
             // The top-left area is reserved for the five-task PalaceTaskView checklist.
             timer = Label(root, "Timer", new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -18), new Vector2(240, 40), 30);
             timer.alignment = TextAnchor.MiddleCenter;
-            collapse = Label(root, "Collapse", new Vector2(0,.5f), new Vector2(0,.5f), new Vector2(18,-80), new Vector2(215,40), 22);
             var dial=Rect(root,"Clock frame",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-10),new Vector2(184,58));
             HudTheme.For("Palace").Frame(Image(dial,Color.white));
             timer.transform.SetAsLastSibling();
             timer.color=HudTheme.For("Palace").Accent;
             var bottom = new Vector2(.5f, 0);
-            controls = Label(root, "Palace controls", bottom, bottom, new Vector2(0, 14), new Vector2(680, 26), 16);
+            controls = Label(root, "Palace controls", bottom, bottom, new Vector2(0, 94), new Vector2(680, 26), 16);
             controls.alignment = TextAnchor.MiddleCenter;
-            leftHand = HandLabel(root, "左手");
-            rightHand = HandLabel(root, "右手");
             var panel = Rect(root, "Live map", Vector2.one, Vector2.one, new Vector2(-18, -18), new Vector2(280, 244));
             HudTheme.For("Palace").Frame(Image(panel, Color.white));
             Label(panel, "Map legend", new Vector2(0, 1), new Vector2(0, 1), new Vector2(10, -5), new Vector2(260, 27), 16).text = "PALACE   ○ 玩家   × 维修";
@@ -156,33 +152,7 @@ namespace NatureCalls.UI
             return label;
         }
 
-        private Text HandLabel(RectTransform root, string name)
-        {
-            var center = new Vector2(.5f, .5f);
-            var label = Label(root, name, center, center, Vector2.zero, new Vector2(100, 24), 15);
-            label.alignment = TextAnchor.MiddleCenter;
-            label.horizontalOverflow = HorizontalWrapMode.Overflow;
-            var outline = label.gameObject.AddComponent<Outline>();
-            outline.effectColor = Color.black;
-            return label;
-        }
-
-        private void UpdateHandLabel(Text label, Input.PlayerInput input, bool left)
-        {
-            label.enabled = false;
-            var camera = canvas.worldCamera;
-            if (camera == null || input == null || !input.TryGetHand(left, out var point, out var ready, out _)) return;
-            var screen = camera.WorldToScreenPoint(point);
-            if (screen.z <= 0) return;
-            var root = (RectTransform)canvas.transform;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(root, screen, camera, out var position)) return;
-            label.rectTransform.anchoredPosition = position;
-            var prompt = input.HandPrompt(left);
-            if (prompt.Length == 0) return;
-            label.text = label.name + " · " + prompt;
-            label.color = ready ? Crosshair.Ready : Crosshair.Idle;
-            label.enabled = true;
-        }
+        private readonly List<Image> depositMarkers = new();
 
         private void DrawCoverage()
         {
@@ -199,13 +169,26 @@ namespace NatureCalls.UI
                 count++;
             }
             if (!changed && count == deposits.Count) return;
+            for (int i = count; i < depositMarkers.Count; i++) depositMarkers[i].enabled = false;
             deposits.RemoveRange(count, deposits.Count - count);
 
             // One texel per scoring tile. Replace pixels so repeated snapshots never blend twice.
             foreach (var pixel in painted) coverage.SetPixel(pixel.x, pixel.y, Color.clear);
             painted.Clear();
+            int markerIndex = 0;
             foreach (var (at, portion, color) in deposits)
             {
+                if (markerIndex == depositMarkers.Count)
+                {
+                    var dot = Image(Rect(map, "Deposit", Vector2.zero, Vector2.one * .5f, Vector2.zero, Vector2.zero), color);
+                    dot.sprite = circle;
+                    depositMarkers.Add(dot);
+                }
+                var marker = depositMarkers[markerIndex++];
+                marker.enabled = true;
+                marker.color = color;
+                marker.rectTransform.anchoredPosition = MapPosition(at);
+                marker.rectTransform.sizeDelta = Vector2.one * Mathf.Clamp(3 + 12 * Mathf.Sqrt((float)portion.Area), 4, 24);
                 var area = new Footprint();
                 area.Cover(at.x, at.y, at.z, portion);
                 foreach (var cell in area.Cells)
@@ -225,14 +208,12 @@ namespace NatureCalls.UI
             DrawCoverage();
             var target = world.Camera.Target;
             var input = !round.Ended && target != null ? target.GetComponent<Input.PlayerInput>() : null;
-            UpdateHandLabel(leftHand, input, true);
-            UpdateHandLabel(rightHand, input, false);
             controls.enabled = input != null;
             if (input == null) return;
             var gait = target.GetComponent<Gait>();
             controls.text = gait != null && gait.Prompt.Length > 0 ? gait.Prompt : input.ToiletPrompt.Length > 0 ? input.ToiletPrompt : input.HoldingBowel
                 ? "正在憋便"
-                : (input.Reversing ? "后退" : "前进") + " · WASD 前后左右移动   空格跳跃   Ctrl 下蹲   双键下拉脱裤/上拉提裤   左 Shift 憋便";
+                : "";
         }
 
         private void Update()
@@ -240,7 +221,6 @@ namespace NatureCalls.UI
             if (canvas == null || round == null) return;
             canvas.worldCamera = world.Camera.Output;
             timer.text = RoundClock.Format(round.Remaining);
-            collapse.text = $"崩坏  {round.Collapse:0}%";
             if (round.Ended && UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true)
                 button.onClick.Invoke();
             foreach (var p in FindObjectsByType<Movement>(FindObjectsSortMode.None))

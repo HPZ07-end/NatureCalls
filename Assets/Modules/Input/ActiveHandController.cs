@@ -67,6 +67,7 @@ namespace NatureCalls.Input
             private IInteractable pressedTarget;
             private IInteractable currentTarget;
             private bool FacilityTarget => currentTarget != null && currentTarget is not Item;
+            internal Item SelectedItem => !FacilityTarget && PickupTarget ? pickable : null;
             private bool PickupTarget => HandPlacement.PickupTakesPriority(pickable, surfaceHit);
             private bool HandsFull => owner.ItemInHand(true) != null && owner.ItemInHand(false) != null;
             internal bool ReplayFacility { get; private set; }

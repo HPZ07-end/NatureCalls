@@ -62,6 +62,8 @@ namespace NatureCalls.Input
         public HandSide ThrowHand => activeHandController != null ? activeHandController.ThrowHand : HandSide.Right;
         public CrosshairTargetType CrosshairTarget => activeHandController != null ? activeHandController.TargetType : CrosshairTargetType.None;
         public bool CrosshairHighlight => activeHandController != null && activeHandController.Highlight;
+        internal Item SelectedItem => activeHandController?.SelectedItem ?? Focus as Item;
+        internal UI.LobbyController MapChooser { get; set; }
         public string HandHint => activeHandController != null ? activeHandController.Hint : "";
         public int HeldItemId(bool left) => activeHandController != null ? activeHandController.HeldItemId(ItemInHand(left)) : 0;
         internal bool HandGestureHeld => activeHandController != null && activeHandController.GestureHeld;
@@ -74,7 +76,7 @@ namespace NatureCalls.Input
         public string FocusPrompt { get; private set; } = "";
         public string FPrompt => MapRules.Current.Palace || MapRules.Current.Full && Unwiped && HeldItem is PaperRoll ? "" : DressingRoomStool.CarriedBy(movement) != null || HeldItem is StepStool ? "F  放下凳子" :
             Unwiped ? (HeldItem is PaperRoll ? "F  擦拭" : "F  用手擦拭") :
-            HeldItem is Mop ? "F  长按清理" : "";
+            Mop.IsMop(HeldItem) ? "F  长按清理" : "";
         public Vector3 TargetCenter => toilet != null ? toilet.TargetCenter : CurrentLanding;
         public float TargetRadius => NeedsRules.TargetRadius;
         public (Vector3 x, Vector3 y) TargetAxes => (Vector3.right, Vector3.forward);
@@ -118,8 +120,11 @@ namespace NatureCalls.Input
             reader = new InputReader();
         }
         private void OnEnable() => reader?.Enable();
+        public bool ShowingControls { get; private set; }
+
         private void OnDisable()
         {
+            ShowingControls = false;
             Rescue?.Close();
             Rescue = null;
             reader?.Disable();
@@ -142,6 +147,13 @@ namespace NatureCalls.Input
         private void Update()
         {
             var intent = reader.Read();
+            if (MapChooser != null)
+            {
+                // Only the pointer belongs to the map. Walking away immediately restores normal input.
+                if (intent.Move.sqrMagnitude < .01f && !intent.Interact && !intent.Release) return;
+                MapChooser.BackFromMap();
+                if (intent.Interact || intent.Release) return;
+            }
             if (Rescue != null)
             {
                 if (Rescue.Tick(intent.Release))
@@ -157,7 +169,20 @@ namespace NatureCalls.Input
                 }
                 return;
             }
-            if (NatureCalls.Map.Match.Frozen) { CancelInput(); return; }
+            if (NatureCalls.Map.Match.Frozen) { ShowingControls = false; CancelInput(); return; }
+            if (ShowingControls)
+            {
+                if (intent.Release || !movement.Controlled)
+                {
+                    ShowingControls = false;
+                    if (CaptureMouse && Application.isFocused && movement.Controlled)
+                    {
+                        Cursor.lockState = CursorLockMode.Locked;
+                        Cursor.visible = false;
+                    }
+                }
+                return;
+            }
             if (GetComponent<Network.Avatar>()?.IsStunned == true)
             {
                 CancelInput();
@@ -187,7 +212,17 @@ namespace NatureCalls.Input
             {
                 if (spaceThrowItem != null) spaceThrowItem = null;
                 else if (AimingThrow) activeHandController.CancelThrowAim();
-                else { GetComponent<NatureCalls.UI.ToiletDetails>()?.Close(); if (!IsToileting) Unlock(); else CancelAim(); }
+                else if (GetComponent<UI.ToiletDetails>() is { Selected: not null } sheet) sheet.Close();
+                else if (IsToileting) CancelAim();
+                else if (gameObject.scene.path != Match.DressingRoomScenePath &&
+                         UnityEngine.SceneManagement.SceneManager.GetActiveScene().path != Match.DressingRoomScenePath)
+                {
+                    CancelInput();
+                    ShowingControls = true;
+                    Unlock();
+                    return;
+                }
+                else Unlock();
             }
 
             bool wasCaptured = Captured;
@@ -475,7 +510,7 @@ namespace NatureCalls.Input
 
         public bool BeginCleaning(Mess mess)
         {
-            if (IsToileting || mess == null || !mess.CanClean(movement)) return false;
+            if (Phase != Stage.None || mess == null || !mess.CanClean(movement)) return false;
             cleaning = mess; cleanElapsed = 0; Phase = Stage.Cleaning;
             if (Online) facilities.GetComponent<CleaningSync>().RequestClean(mess.Index, true);
             nextCleanReport = Time.time + .1f;
@@ -554,6 +589,7 @@ namespace NatureCalls.Input
         {
             if(NatureCalls.Map.Match.Frozen)return false;
             if (needs != null && needs.Vomiting) return false;
+            if (Mop.IsMop(HeldItem)) return TryMop();
             var stool = DressingRoomStool.CarriedBy(movement);
             if (stool != null) return stool.Place(movement);
             if (HeldItem is Bucket { HasWater: true } filled) return Online ? facilities.GetComponent<WaterSync>().RequestPourBucket(filled) : filled.Pour(movement);
@@ -564,14 +600,16 @@ namespace NatureCalls.Input
                 var paper = HeldItem as PaperRoll;
                 return (!Map.MapRules.Current.Full || paper == null) && TryWipe(paper);
             }
-            if (HeldItem is Mop && Phase != Stage.Cleaning)
-            {
-                var ray = movement.ViewRay;
-                var nearest = FindObjectsByType<Mess>(FindObjectsSortMode.None).Where(m => m.CanClean(movement))
-                    .OrderBy(m => Vector3.Cross(ray.direction, m.transform.position - ray.origin).sqrMagnitude).FirstOrDefault();
-                if (nearest != null) return BeginCleaning(nearest);
-            }
             return false;
+        }
+
+        internal bool TryMop()
+        {
+            if (Phase != Stage.None || !Mop.IsMop(HeldItem) || Match.Frozen || needs != null && needs.Vomiting) return false;
+            var ray = movement.ViewRay;
+            var nearest = FindObjectsByType<Mess>(FindObjectsSortMode.None).Where(m => m.CanClean(movement))
+                .OrderBy(m => Vector3.Cross(ray.direction, m.transform.position - ray.origin).sqrMagnitude).FirstOrDefault();
+            return nearest != null && BeginCleaning(nearest);
         }
 
         private bool TryWipe(PaperRoll paper)

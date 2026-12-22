@@ -50,9 +50,9 @@ namespace NatureCalls.Tests
             var paper = Object.FindFirstObjectByType<PaperRoll>();
             Carry(paper, player);
             Assert.That(toilet.Prompt(Context()), Does.Not.Contain("冲水"));
-            var before = pipe.Accumulation;
+            var before = toilet.Water.Load;
             Assert.That(toilet.Perform(Context()), Is.False);
-            Assert.That(pipe.Accumulation, Is.EqualTo(before));
+            Assert.That(toilet.Water.Load, Is.EqualTo(before));
             Assert.That(paper.gameObject.activeSelf, Is.True);
         }
 
@@ -62,9 +62,9 @@ namespace NatureCalls.Tests
             Saboteur();
             var paper = Object.FindFirstObjectByType<PaperRoll>();
             Carry(paper, player);
-            pipe.Clear();
+            toilet.Water.Load = 0;
             Assert.That(toilet.Perform(Context()), Is.True);
-            Assert.That(pipe.Accumulation, Is.EqualTo(40));
+            Assert.That(toilet.Water.Load, Is.EqualTo(40));
             Assert.That(paper.gameObject.activeSelf, Is.False);
             var second = new GameObject("second paper").AddComponent<PaperRoll>();
             Carry(second, player);
@@ -87,15 +87,15 @@ namespace NatureCalls.Tests
         }
 
         [Test]
-        public void PlungerClearsBlockedPipe()
+        public void PlungerClearsBlockedToilet()
         {
-            pipe.AddSabotagePaper(); pipe.AddSabotagePaper(); pipe.AddSabotagePaper();
-            Assert.That(pipe.IsBlocked, Is.True);
+            toilet.AddBlockage(100);
+            Assert.That(toilet.Blocked, Is.True);
             var plunger = toolbox.Plunger != null ? toolbox.Plunger : Object.FindFirstObjectByType<Plunger>();
             if (plunger == null) plunger = new GameObject("test plunger").AddComponent<Plunger>();
             Carry(plunger, player);
             Assert.That(RepairTools.Clear(player, toilet), Is.True);
-            Assert.That(pipe.Accumulation, Is.Zero);
+            Assert.That(toilet.Water.Load, Is.Zero);
         }
 
         [Test]

@@ -309,16 +309,6 @@ namespace NatureCalls.Editor
                 copy.transform.position = vending.VendingMachine.position;
                 return copy;
             }).ToArray();
-            var repair = GetOrAdd<Map2Repair>(world.gameObject);
-            repair.UpstreamWindow = Descendant(sewer, "A upstream window");
-            repair.Valve = Descendant(sewer, "A isolating valve");
-            repair.InspectionPort = Descendant(sewer, "A inspection cover");
-            repair.DownstreamWindow = Descendant(sewer, "A downstream window");
-            repair.UpstreamWater = Descendant(repair.UpstreamWindow, "Water Height Pivot");
-            repair.DownstreamWater = Descendant(repair.DownstreamWindow, "Water Height Pivot");
-            repair.Handwheel = Descendant(repair.Valve, "Handwheel Pivot");
-            repair.InspectionLid = Descendant(repair.InspectionPort, "Inspection Cover Hinge");
-            repair.AugerCrank = Descendant(Descendant(sewer, "Drain auger"), "Crank Pivot");
             room.GetComponentsInChildren<Transform>(true)
                 .Where(t => t.name == "Wet shortcut patch").Select(patch =>
                 {

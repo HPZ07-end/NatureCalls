@@ -9,7 +9,7 @@ namespace NatureCalls.UI
 {
     /// <summary>
     /// Minecraft-style crosshair: a small white plus at the screen centre, shown only in standing first person while
-    /// the mouse is captured. It turns warm yellow when the view ray finds something E can use within reach
+    /// the mouse is captured. It turns the player’s color when the view ray finds something E can use within reach
     /// (<see cref="PlayerInput.Focus"/>). Hidden while squatting, aiming, toileting, traversing or in menus — the
     /// toileting aim is done by feel. Builds itself on every scene with a <see cref="Playground"/>.
     /// </summary>
@@ -69,17 +69,14 @@ namespace NatureCalls.UI
             var player = world != null && world.Camera != null ? world.Camera.Target : null;
             var input = player != null ? player.GetComponent<PlayerInput>() : null;
             var posture = player != null ? player.GetComponent<Posture>() : null;
-            bool show = input != null && player.Controlled && !player.IsTraversing && (input.Captured || !input.CaptureMouse) &&
+            bool show = input != null && !input.ShowingControls && input.MapChooser == null && !Match.Frozen && player.Controlled && !player.IsTraversing && (input.Captured || !input.CaptureMouse) &&
                         (!player.Aiming && player.Seat == null && !input.IsToileting &&
                                       (posture == null || posture.State == PostureState.Standing));
             canvas.enabled = show;
             if (!show) { OnTarget = false; return; }
             OnTarget = input.CrosshairHighlight || input.Focus != null &&
                 !(NatureCalls.Map.MapRules.Current.Palace && input.Focus is NatureCalls.Facility.Item);
-            var color = input.CrosshairHighlight
-                ? input.CrosshairTarget is NatureCalls.Input.CrosshairTargetType.Pickable or NatureCalls.Input.CrosshairTargetType.Both
-                    ? Pickable : Ready
-                : OnTarget ? Ready : Idle;
+            var color = OnTarget ? player.GetComponent<PlayerAppearance>().OutfitColor : Idle;
             foreach (var bar in bars) bar.color = color;
             plus.localScale = Vector3.one * Mathf.Lerp(plus.localScale.x, OnTarget ? 1.15f : 1f, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 18));
         }

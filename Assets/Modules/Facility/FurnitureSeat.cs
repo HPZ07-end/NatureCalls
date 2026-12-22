@@ -52,7 +52,7 @@ namespace NatureCalls.Facility
         private void SetOccupant(Movement value)
         {
             if (Occupant == value) return;
-            if (Occupant != null) { Occupant.GetComponent<FurniturePose>()?.Leave(); if(authority && BathPipe!=null && BathPipe.Water.Volume>0) BathPipe.AddWaste(NatureCalls.Plumbing.PlumbingConstants.BathWasteLoad, true); }
+            if (Occupant != null) { Occupant.GetComponent<FurniturePose>()?.Leave(); }
             Occupant=value;
             if(value!=null)
             {

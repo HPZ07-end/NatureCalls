@@ -1,5 +1,46 @@
 # 当前开发状态
 
+## 2026-12-22 大厅与 Palace 交互调整
+
+基于 origin/dev a9f68c4。水面纵排、门上悬盖、进门镜头和跨场景进度使用运行时 UI。Movement.TravelMultiplier 默认 1.3，爬行不变。Palace 打乱现有四个出生点，地图标记按剩余面积缩放。移除 Collapse、FailureReason 和对应结算分支，共享状态只保留阶段和时钟，服务器和客户端须同版。对局中 Esc 开关操作页，联机计时继续。
+
+Unity 6000.3.26f1 PlayMode 首轮 64 通过、3 失败、2 个可选截图用例跳过。更新门上点击投影、步幅预期、操作页和输入测试后，最终定向复测 10/10 通过，含四人模拟房间、离线进门与主机进入 Palace。未做独立双客户端实机验收。
+
+同轮后续调整使用玩家身份色十字准星、物品名和右下角操作说明。地图门缩至原宽度 62%，移动或取消退出选图。两类拖把共用清理校验。Palace 任务目录、场景和生成器同步为 34 项，保留每人五项。Unity API 更新 Palace、Prison；Map2Repair 和 Drain 只保留 legacy 空组件以兼容既有场景，待旧场景迁移后删除。原 PlumbingNetwork、管段数据类与 PlumbingRules 是未接入运行时的 legacy 源文件，待共享源文件清理获准后移除。现有清水供应使用 PlumbingSystem，堵塞使用 Toilet.Blocked 和 AddBlockage。
+
+EditMode 全量 140/140 通过。PlayMode 相关回归初测 104/108 通过，修正旧模型数量、清洁车卸载点和污物测试落点后，定向复测 36/36 通过，包含此前 4 个失败项、W 退出选图和任务拖把清理。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/GameFlow/PalaceRound
+- NatureCalls/Content/Map/Palace
+- NatureCalls/Content/Map/MapSelection
+- NatureCalls/Gameplay/UI
+- NatureCalls/Gameplay/UI/Lobby
+- NatureCalls/Gameplay/Player
+- NatureCalls/Gameplay/PalaceTask
+- NatureCalls/Gameplay/Facility/Toilet
+- NatureCalls/Gameplay/Facility/Pipe
+- NatureCalls/Gameplay/Facility/Toolbox
+- NatureCalls/Gameplay/Incident/Backflow
+- NatureCalls/Gameplay/GameFlow/RandomEvent
+- NatureCalls/Content/Map/Prison
+- NatureCalls/Content/Map/Map2
+- NatureCalls/Infrastructure/Input
+
+Removed:
+- NatureCalls/Gameplay/GameFlow/PalaceRound/Collapse
+
+Reason:
+- 宫殿取消崩坏提前结算，入场随机分配出生点，更新地图门和操作提示，移除排水玩法及任务，保留马桶自身堵塞。
+
+Human Approval:
+- 2026-12-22 本次用户「按以下需求统一实现」第 2、5–7、9–11 条，以及后续「删除原来所有排水系统及相关任务」第 1–5 条，见 GLOSSARY 同日修订。
+
 ## 2026-12-22 PR #80 同步 dev
 
 在 f3a335b 上合入 dev 0543d0b。沿用 CameraZoom、AdjustCameraZoom 和 PalaceTaskStation.Arrange，移除 PalaceZoom、AdjustPalaceZoom 和 ApplyModels 的旧调用。任务手记按空手 E、持工具 F 提示。厨房工具按实际支撑面复位，浴缸状态层随模型移动。大厅地图门沿用[后续确认记录](records/lobby-2026-12-22.md)中的短按选图、长按出发。Semantic-Diff: changed，见 #80。

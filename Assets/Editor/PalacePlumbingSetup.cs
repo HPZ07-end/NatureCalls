@@ -40,13 +40,8 @@ namespace NatureCalls.Editor
                 riser.GetComponent<Renderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Palace/Materials/Copper.mat");
                 var board=Cube(branch.transform,"检修立管背板",new Vector3(8.9f,2.85f,outer.z+.14f),new Vector3(.5f,2.15f,.035f));Object.DestroyImmediate(board.GetComponent<Collider>());
                 board.GetComponent<Renderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Palace/Materials/Walnut.mat");
-                Port(branch,PipeAction.Cover,outer,4);
-                Port(branch,PipeAction.Clear,outer+Vector3.right*.24f,branch==main?12:8,false,true);
-                Port(branch,PipeAction.Cover,branch.transform.position+Vector3.up*.35f,1,true);
-                Port(branch,PipeAction.Clear,branch.transform.position+new Vector3(.24f,.35f,0),branch==main?12:8,true,true);
                 var regulator=Fault(branch,"Regulator",5,RepairToolKind.Wrench);
                 branch.RegulatorRepair=regulator;
-                branch.DrainRepair=Fault(branch,branch==main?"MainDrain":"BranchDrain",branch==main?12:8,RepairToolKind.Plunger);
                 Port(branch,PipeAction.Regulator,outer+Vector3.up*1.45f,5);
                 Ladder(system,new Vector3(9,1.8f,outer.z-.6f),new Vector3(9,2.5f,outer.z-.6f));
             }
@@ -64,14 +59,12 @@ namespace NatureCalls.Editor
                 var p=Node(system,"马桶局部管",wet,2,t.transform.position,4,4);p.InteractionSurface=t.transform;p.Toilet=t;t.Plumbing=p;p.SpillPoint.position=t.transform.position+new Vector3(0,.45f,.5f);
                 var points=t.GetComponentsInChildren<RepairPoint>();
                 p.HandleRepair=points.FirstOrDefault(x=>x.name=="FlushHandlePoint");
-                p.DrainRepair=points.FirstOrDefault(x=>x.name=="DrainPipePoint");
                 p.FloatRepair=points.FirstOrDefault(x=>x.name=="WaterTankPoint");
                 foreach(var r in points){r.AffectedToilet=t;Bind(p,r);}
                 p.InletRepair=Fault(p,"Inlet",5,RepairToolKind.Wrench);
                 Port(p,PipeAction.Handle,t.transform.position+new Vector3(.3f,.9f,0),5);
                 Port(p,PipeAction.Inspect,t.AimPoint,1);
                 FixturePorts(p,t.transform.position+new Vector3(-.55f,.65f,0));
-                Port(p,PipeAction.Cover,new Vector3(8.65f,2.7f,24.75f),4);
                 Port(p,PipeAction.Float,new Vector3(8.65f,2.7f,25),2,false,true);
                 Port(p,PipeAction.Float,new Vector3(8.65f,1.15f,24.75f),2,true);
             }
@@ -90,7 +83,7 @@ namespace NatureCalls.Editor
         private static PipeNode Node(Transform root,string name,PipeNode parent,int level,Vector3 pos,float capacity,float rate)
         {
             var go=new GameObject(name);go.transform.SetParent(root,false);go.transform.position=pos;
-            var p=go.AddComponent<PipeNode>();p.Parent=parent;p.Level=level;p.Capacity=capacity;p.DrainRate=rate;
+            var p=go.AddComponent<PipeNode>();p.Parent=parent;p.Level=level;p.Capacity=capacity;
             var spill=new GameObject("溢出口").transform;spill.SetParent(go.transform,false);spill.position=pos+new Vector3(0,.03f,.7f);p.SpillPoint=spill;
             return p;
         }
@@ -109,7 +102,6 @@ namespace NatureCalls.Editor
         {
             Port(p,PipeAction.Valve,at,1);
             Port(p,PipeAction.Inlet,at+Vector3.up*.2f,5);
-            if(p.Toilet==null){Port(p,PipeAction.DrainStopper,at+Vector3.forward*.25f,1);Port(p,PipeAction.Filter,at+Vector3.right*.25f,2);}
         }
         private static PipeControl Port(PipeNode p,PipeAction action,Vector3 at,float seconds,bool inside=false,bool cover=false)
         {

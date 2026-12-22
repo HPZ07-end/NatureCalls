@@ -30,24 +30,19 @@ namespace NatureCalls.Facility
             if (!Reach(p) || p.Immobile || p.GaitFalling || p.IsTraversing || p.GetComponent<Posture>()?.IsResting==true ||
                 p.GetComponent<PlayerNeeds>()?.Toileting==true || p.GetComponent<PlayerNeeds>()?.Vomiting==true) return false;
             var held=Item.FindCarriedBy(p);
-            if (NeedsCover && !Pipe.CoverOpen) return false;
             return Action switch {
-                PipeAction.Filter => Pipe.Water.Load>0,
                 PipeAction.Handle => held is Wrench && Pipe.HandleFault,
-                PipeAction.Clear => held is Plunger && !Pipe.Supplied && Pipe.Water.Load>0,
                 PipeAction.Inlet => held is Wrench && !Pipe.Supplied && Pipe.InletFault,
                 PipeAction.Regulator => held is Wrench && !Pipe.Supplied && Pipe.RegulatorRepair!=null && Pipe.RegulatorRepair.State!=RepairState.Normal,
                 PipeAction.Float => Pipe.FloatFault && (Internal || held is Wrench),
-                PipeAction.Cover => Internal || held is Wrench,
                 _ => true };
         }
         public override bool CanInteract(InteractionContext c) => !c.Busy && Reach(c.Player) && (Pipe.Toilet==null || Item.FindCarriedBy(c.Player) is not PaperRoll && (Action==PipeAction.Inspect || !c.Player.Controlled || Map.Match.Mode==Map.MatchMode.Networked && !c.Online || UI.ToiletDetails.IsSelected(Pipe.Toilet,c.Player)));
         public override string Prompt(InteractionContext c) => Pipe.Toilet!=null ? ActionLabel() : Pipe.Progress>0 ? $"维修中 {Pipe.Progress:P0}" :
-            $"{ActionLabel()} · {Pipe.Diagnosis} · {Pipe.DrainDiagnosis} · 存水 {Pipe.Water.Volume:0.0} L";
+            $"{ActionLabel()} · {Pipe.Diagnosis} · 存水 {Pipe.Water.Volume:0.0} L";
         public string MenuLabel=>ActionLabel();
-        private string ActionLabel() => Action switch { PipeAction.Inspect=>"查看马桶状态", PipeAction.Valve => Pipe.ValveOpen?"关闭供水":"打开供水", PipeAction.DrainStopper => Pipe.DrainOpen?"塞住排水口":"打开排水口",
-            PipeAction.Cover => Pipe.CoverOpen?"关闭检修盖":"打开检修盖", PipeAction.Clear=>"疏通（需关水、疏通器）",
-            PipeAction.Handle=>"修冲水把手（扳手）", PipeAction.Filter=>"清理滤网", PipeAction.Float=>"调整浮球", PipeAction.Inlet=>"修接头（需关水、扳手）", _=>"修调节器（需关水、扳手）" };
+        private string ActionLabel() => Action switch { PipeAction.Inspect=>"查看马桶状态", PipeAction.Valve => Pipe.ValveOpen?"关闭供水":"打开供水",
+            PipeAction.Handle=>"修冲水把手（扳手）", PipeAction.Float=>"调整浮球", PipeAction.Inlet=>"修接头（需关水、扳手）", _=>"修调节器（需关水、扳手）" };
         public override bool Perform(InteractionContext c)
         {
             if (!CanInteract(c) || !CanWork(c.Player)) return false;
@@ -59,13 +54,7 @@ namespace NatureCalls.Facility
         {
             switch(Action) {
                 case PipeAction.Valve:Pipe.ValveOpen=!Pipe.ValveOpen;break;
-                case PipeAction.DrainStopper:Pipe.DrainOpen=!Pipe.DrainOpen;break;
-                case PipeAction.Cover:
-                    Pipe.CoverOpen=!Pipe.CoverOpen;
-                    if(Pipe.CoverOpen) Pipe.ReleaseCoverWater();break;
-                case PipeAction.Filter:Pipe.ClearLocalLoad();break;
                 case PipeAction.Handle:Repair(Pipe.HandleRepair);break;
-                case PipeAction.Clear:Pipe.ClearLocalLoad();Repair(Pipe.DrainRepair);break;
                 case PipeAction.Float:Repair(Pipe.FloatRepair);break;
                 case PipeAction.Inlet:Repair(Pipe.InletRepair);break;
                 case PipeAction.Regulator:Repair(Pipe.RegulatorRepair);break;
@@ -76,7 +65,7 @@ namespace NatureCalls.Facility
         {
             if(Lever==null)return;
             float progress=Pipe.Progress;
-            Lever.localRotation=Quaternion.Euler(progress>0?Mathf.Sin(Time.time*14)*25:0,0,Pipe.CoverOpen?65:0);
+            Lever.localRotation=Quaternion.Euler(progress>0?Mathf.Sin(Time.time*14)*25:0,0,0);
         }
     }
 }
