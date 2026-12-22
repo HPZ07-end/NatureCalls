@@ -22,13 +22,15 @@ namespace NatureCalls.Tests
         }
 
         [Test]
-        public void RoomStartsWithTwoToFourPlayersWhenEveryGuestIsReady()
+        public void RoomStartsWithTwoToFourPlayersWhenEveryoneIsReady()
         {
             Assert.That(LobbyRules.CanStart(1, 0), Is.False, "A room needs at least two players.");
             Assert.That(LobbyRules.CanStart(2, 0), Is.False, "The guest is not ready.");
-            Assert.That(LobbyRules.CanStart(2, 1), Is.True);
-            Assert.That(LobbyRules.CanStart(4, 2), Is.False, "One guest is not ready.");
-            Assert.That(LobbyRules.CanStart(4, 3), Is.True);
+            Assert.That(LobbyRules.CanStart(2, 1), Is.False);
+            Assert.That(LobbyRules.CanStart(2, 2), Is.True);
+            Assert.That(LobbyRules.CanStart(4, 2), Is.False, "Two players are not ready.");
+            Assert.That(LobbyRules.CanStart(4, 3), Is.False);
+            Assert.That(LobbyRules.CanStart(4, 4), Is.True);
             Assert.That(LobbyRules.CanStart(5, 4), Is.False, "Rooms hold at most four players.");
             Assert.That(LobbyRules.HasCapacity(3), Is.True);
             Assert.That(LobbyRules.HasCapacity(4), Is.False);

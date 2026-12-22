@@ -1,4 +1,6 @@
+using NatureCalls.Core;
 using NatureCalls.Network;
+using NatureCalls.UI;
 using NatureCalls.Player;
 using Unity.Netcode;
 using UnityEngine;
@@ -23,6 +25,9 @@ namespace NatureCalls.Map
                 return world != null ? world.OfflinePlayer : null;
             }
         }
+
+        public static LobbyController OfflineController { get; set; }
+        public static LobbyFlow Offline => OfflineController != null ? OfflineController.OfflineFlow : null;
 
         public static LobbyRoom Room => LobbyRoom.Current;
 

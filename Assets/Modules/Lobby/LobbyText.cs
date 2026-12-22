@@ -10,7 +10,7 @@ namespace NatureCalls.UI
             LobbyRefusal.None => detail,
             LobbyRefusal.NotInRoom => "不在房间里。",
             LobbyRefusal.NotHost => "只有房主可以开始游戏或选择地图。",
-            LobbyRefusal.HostDoesNotReady => "房主不需要准备，直接开始即可。",
+            LobbyRefusal.HostDoesNotReady => "请房主也点击准备。",
             LobbyRefusal.WrongPhase => PhaseHint(detail),
             LobbyRefusal.NotEnoughPlayers => "至少需要 2 名玩家。",
             LobbyRefusal.TooManyPlayers => "房间最多 4 名玩家。",

@@ -250,10 +250,13 @@ namespace NatureCalls.Map
         {
             if (RuntimeMode.Dedicated) return;
             StopPractice();
-            var instance = Instantiate(PlayerPrefab, Spawns[0].position, Spawns[0].rotation);
+            var compartment = gameObject.scene.path == Match.DressingRoomScenePath ? LobbySpawnPoint.ForSlot(0) : null;
+            var spawn = compartment != null ? compartment.transform : Spawns[0];
+            var instance = Instantiate(PlayerPrefab, spawn.position, spawn.rotation);
             instance.name = "Local practice player";
             OfflinePlayer = instance.GetComponent<Movement>();
             OfflinePlayer.SetControl(true);
+            if (compartment != null) OfflinePlayer.SetPitch(27f);
             var playerInput = instance.GetComponent<PlayerInput>();
             playerInput.CaptureMouse = true;
             playerInput.enabled = true;

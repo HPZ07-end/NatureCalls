@@ -29,6 +29,13 @@ namespace NatureCalls.Map
         public override string Prompt(InteractionContext context)
         {
             var room = LobbyLocal.Room;
+            if (LobbyLocal.Offline is { } flow)
+                return flow.Phase switch
+                {
+                    LobbyFlowPhase.MapDoorUnlocked => "长按 E 拧动把手 · 选择地图",
+                    LobbyFlowPhase.MapSelected => "长按 E 开门 · Esc 重选",
+                    _ => "地图门 · 先在 1 号镜子前长按 E 准备"
+                };
             if (room == null) return "地图门 · 先创建或加入房间";
             return room.Phase.Value switch
             {
@@ -36,7 +43,7 @@ namespace NatureCalls.Map
                 LobbyPhase.Meeting => $"地图门 · 全员在镜子前准备后解锁（{room.MeetingReadyMembers()}/{room.Members.Count}）",
                 LobbyPhase.MapDoorUnlocked when room.IsLeader => "长按 E 拧动把手 · 选择地图",
                 LobbyPhase.MapDoorUnlocked => "地图门 · 等待房主选图",
-                LobbyPhase.MapSelected when room.IsLeader => $"长按 E 开门 · 前往{MapName(room.SelectedMap.Value)}",
+                LobbyPhase.MapSelected when room.IsLeader => $"长按 E 开门 · 前往{MapName(room.SelectedMap.Value)} · Esc 重选",
                 LobbyPhase.MapSelected => "地图门 · 等待房主开门",
                 LobbyPhase.Departing => "地图门 · 正在开门",
                 _ => "地图门"
@@ -53,13 +60,20 @@ namespace NatureCalls.Map
         public override bool Perform(InteractionContext context)
         {
             var room = LobbyLocal.Room;
+            if (LobbyLocal.Offline is { } flow)
+            {
+                if (flow.Phase == LobbyFlowPhase.MapDoorUnlocked) LobbyController.RequestMapPanel();
+                else if (flow.Phase == LobbyFlowPhase.MapSelected) LobbyLocal.OfflineController.DepartOffline();
+                else LobbyRoom.PublishFeedback("先在 1 号镜子前准备。");
+                return true;
+            }
             if (room == null) { LobbyRoom.PublishFeedback("先创建或加入房间。"); return true; }
             switch (room.Phase.Value)
             {
                 case LobbyPhase.MapDoorUnlocked:
                     if (!room.IsLeader) { LobbyRoom.PublishFeedback("只有房主可以选图。"); return true; }
                     LobbyController.RequestMapPanel();
-                    LobbyRoom.PublishFeedback("地图门开了缝：选择地图后，再长按把手开门。");
+                    LobbyRoom.PublishFeedback("选择地图后，再长按 E 开门。");
                     return true;
                 case LobbyPhase.MapSelected:
                     if (!room.IsLeader) { LobbyRoom.PublishFeedback("只有房主可以开门。"); return true; }
@@ -74,13 +88,34 @@ namespace NatureCalls.Map
             }
         }
 
+        private Renderer lever;
+        private MaterialPropertyBlock highlight;
+        private bool lit;
+
+        private void Awake()
+        {
+            if (Handle != null) lever = Handle.Find("Lever")?.GetComponent<Renderer>();
+        }
+
         private void Update()
         {
             if (Handle == null) return;
-            var input = LobbyLocal.Player != null ? LobbyLocal.Player.GetComponent<PlayerInput>() : null;
+            var room = LobbyLocal.Room;
+            bool available = room != null && (room.Phase.Value == LobbyPhase.MapDoorUnlocked ||
+                room.Phase.Value == LobbyPhase.MapSelected);
+            available |= LobbyLocal.Offline?.Phase is LobbyFlowPhase.MapDoorUnlocked or LobbyFlowPhase.MapSelected;
+            if (lever != null && available != lit)
+            {
+                lit = available;
+                highlight ??= new MaterialPropertyBlock();
+                if (lit) highlight.SetColor("_BaseColor", new Color(1f, .72f, .24f));
+                lever.SetPropertyBlock(lit ? highlight : null);
+            }
+            var input = available && (room == null || room.IsLeader) ? LobbyLocal.Player?.GetComponent<PlayerInput>() : null;
             bool holding = input != null && ReferenceEquals(input.HoldTarget, this);
             float target = holding ? input.HoldProgress : 0;
-            Handle.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(0, HandleAngle, target));
+            Handle.localRotation = Quaternion.RotateTowards(Handle.localRotation,
+                Quaternion.Euler(0, 0, HandleAngle * target), 360f * Time.deltaTime);
         }
     }
 }

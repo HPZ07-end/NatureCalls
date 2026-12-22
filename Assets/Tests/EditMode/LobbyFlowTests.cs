@@ -15,6 +15,26 @@ namespace NatureCalls.Tests
         }
 
         [Test]
+        public void FourPlayersConfirmColorsAndRecheckAfterDisconnect()
+        {
+            var flow = Room(1, 2, 3, 4);
+            foreach (ulong id in new ulong[] { 2, 3, 4 }) flow.SetRoomReady(id, true);
+            Assert.That(flow.Start(1), Is.EqualTo(LobbyRefusal.NotAllReady));
+            flow.SetRoomReady(1, true);
+            Assert.That(flow.Start(1), Is.EqualTo(LobbyRefusal.None));
+            flow.SetMeetingReady(1, true);
+            Assert.That(flow.SetColor(2, 0), Is.EqualTo(LobbyRefusal.ColorTaken));
+            foreach (ulong id in new ulong[] { 2, 3, 4 }) flow.SetMeetingReady(id, true);
+            Assert.That(flow.SelectMap(1, 6), Is.EqualTo(LobbyRefusal.None));
+            flow.Leave(1);
+            Assert.That(flow.SelectedMap, Is.EqualTo(LobbyFlow.NoMap));
+            Assert.That(flow.Phase, Is.EqualTo(LobbyFlowPhase.MapDoorUnlocked));
+            Assert.That(flow.OpenMapDoor(2), Is.EqualTo(LobbyRefusal.WrongPhase));
+            Assert.That(flow.SelectMap(2, 6), Is.EqualTo(LobbyRefusal.None));
+            Assert.That(flow.OpenMapDoor(2), Is.EqualTo(LobbyRefusal.None));
+        }
+
+        [Test]
         public void RoomHoldsFourPlayersAndRefusesTheFifth()
         {
             var flow = Room(1, 2, 3, 4);
@@ -36,7 +56,7 @@ namespace NatureCalls.Tests
             Assert.That(flow.Start(1), Is.EqualTo(LobbyRefusal.NotAllReady));
             Assert.That(flow.SetRoomReady(2, true), Is.EqualTo(LobbyRefusal.None));
             flow.SetRoomReady(1, true);
-            Assert.That(flow.Find(1).Ready, Is.False, "The host never prepares in the room list.");
+            Assert.That(flow.Find(1).Ready, Is.True);
             Assert.That(flow.Start(1), Is.EqualTo(LobbyRefusal.None));
             Assert.That(flow.Phase, Is.EqualTo(LobbyFlowPhase.Meeting));
         }
@@ -46,6 +66,7 @@ namespace NatureCalls.Tests
         {
             var flow = Room(1, 2);
             flow.SetRoomReady(2, true);
+            flow.SetRoomReady(1, true);
             flow.Start(1);
             Assert.That(flow.MeetingReadyCount(), Is.Zero);
             Assert.That(flow.SetMeetingReady(1, true), Is.EqualTo(LobbyRefusal.None));
@@ -59,6 +80,7 @@ namespace NatureCalls.Tests
         {
             var flow = Room(1, 2);
             flow.SetRoomReady(2, true);
+            flow.SetRoomReady(1, true);
             flow.Start(1);
             Assert.That(flow.ColorOwner(0).ClientId, Is.EqualTo(1));
             Assert.That(flow.SetColor(2, 0), Is.EqualTo(LobbyRefusal.None));
@@ -75,6 +97,7 @@ namespace NatureCalls.Tests
         {
             var flow = Room(1, 2);
             flow.SetRoomReady(2, true);
+            flow.SetRoomReady(1, true);
             flow.Start(1);
             flow.SetMeetingReady(1, true);
             flow.SetMeetingReady(2, true);
@@ -179,6 +202,7 @@ namespace NatureCalls.Tests
         {
             var flow = Room(1, 2);
             flow.SetRoomReady(2, true);
+            flow.SetRoomReady(1, true);
             flow.Start(1);
             flow.SetMeetingReady(1, true);
             flow.SetMeetingReady(2, true);
