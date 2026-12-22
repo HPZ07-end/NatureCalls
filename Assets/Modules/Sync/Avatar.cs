@@ -24,8 +24,12 @@ namespace NatureCalls.Network
         /// <summary>Server-owned hit-stun countdown in seconds; zero is the fully recovered state.</summary>
         public NetworkVariable<float> SharedStunRemaining = new(0f,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
-        public const float MinImpactSpeed = 2.6f, MaxImpactSpeed = 8f;
-        public const float MinStunSeconds = 1.35f, MaxStunSeconds = 3f, StunGraceSeconds = .35f;
+        private static Facility.PalaceItemConfig Balance => Map.MapRules.Current.Palace ? Facility.PalaceItemConfig.Current : null;
+        public static float MinImpactSpeed => Balance?.impactSpeed ?? 2.6f;
+        public static float MaxImpactSpeed => Balance?.maxImpactSpeed ?? 8f;
+        public static float MinStunSeconds => Balance?.minStun ?? 1.35f;
+        public static float MaxStunSeconds => Balance?.maxStun ?? 3f;
+        public static float StunGraceSeconds => Balance?.grace ?? .35f;
         private float localStunRemaining, stunGraceUntil, nextStunPublish;
         private int stunEvents;
         private AudioSource stunAudio;

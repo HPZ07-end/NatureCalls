@@ -1,4 +1,5 @@
 using NatureCalls.Map;
+using NatureCalls.Core;
 using NatureCalls.Network;
 using NatureCalls.Player;
 using Unity.Netcode;
@@ -47,15 +48,23 @@ namespace NatureCalls.UI
         private static string IdleHint(ToiletLobby toilets)
         {
             var room = LobbyRoom.Current;
+            if (LobbyLocal.Offline != null)
+                return LobbyLocal.Offline.Phase switch
+                {
+                    LobbyFlowPhase.Meeting => "对面色块按 E 换色 · 镜前长按 E 准备",
+                    LobbyFlowPhase.MapDoorUnlocked => "左侧地图门 · 短按 E 选图",
+                    LobbyFlowPhase.MapSelected => "长按 E 开门 · Esc 重选",
+                    _ => "正在出发…"
+                };
             if (room == null)
                 return toilets != null && toilets.Inside
                     ? "近距离看向马桶，选择联机方式 · 返回门按 E"
-                    : "WASD 前后左右移动 · 鼠标观察\n对准镜子按 E 换装 · 马桶旁的面板创建或加入房间";
+                    : "靠近马桶看向水面 · E 打开大厅";
             return room.Phase.Value switch
             {
-                LobbyPhase.Waiting => "房间里按准备 · 房主开始后隔间门解锁 · 转身开门",
-                LobbyPhase.Meeting => "走到自己隔间对面的镜子 · 长按 E 准备 · 旁边台面换色",
-                LobbyPhase.MapDoorUnlocked => "全员已准备 · 地图门在左侧 · 房主长按把手选择地图",
+                LobbyPhase.Waiting => "对准马桶按 E 查看房间 · 全员准备后由房主开始",
+                LobbyPhase.Meeting => "转身按 E 开门 · 对面色块按 E 换色 · 对准镜子长按 E 准备",
+                LobbyPhase.MapDoorUnlocked => "全员已准备 · 地图门在左侧 · 房主短按 E 选图",
                 LobbyPhase.MapSelected => "地图已选 · 房主长按门把手开门",
                 LobbyPhase.Departing => "正在开门…",
                 _ => ""

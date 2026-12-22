@@ -67,6 +67,33 @@ namespace NatureCalls.Tests
             yield return null;
         }
 
+        private static void CapturePickup(string name)
+        {
+            var folder = System.Environment.GetEnvironmentVariable("NATURECALLS_CAPTURE_PATH");
+            if (string.IsNullOrEmpty(folder)) return;
+            System.IO.Directory.CreateDirectory(folder);
+            var camera = UnityEngine.Camera.allCameras.Where(c => c.targetTexture == null).OrderBy(c => c.depth).Last();
+            var target = RenderTexture.GetTemporary(960, 540, 24);
+            var previous = RenderTexture.active;
+            var image = new Texture2D(960, 540, TextureFormat.RGB24, false);
+            try
+            {
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, 960, 540), 0, 0);
+                image.Apply();
+                System.IO.File.WriteAllBytes(System.IO.Path.Combine(folder, name + ".png"), image.EncodeToPNG());
+            }
+            finally
+            {
+                camera.targetTexture = null;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(image);
+            }
+        }
+
         private void Keys(params Key[] keys)
         {
             InputSystem.Update();
@@ -137,7 +164,10 @@ namespace NatureCalls.Tests
             yield return null;
             HandPlacement.Trace(player, player.ViewRay, input.HandReach, out var traced, out _);
             Assert.That(traced, Is.SameAs(wrench), "The cabinet shell must not intercept tracing after opening.");
-            Assert.That(input.HandHint, Does.Contain("E 拾取"));
+            Assert.That(input.HandHint, Does.Contain("短按 E 拾取扳手").And.Contain("右手"));
+            yield return new WaitForSeconds(.35f);
+            Assert.That(input.CrosshairHighlight, Is.True);
+            CapturePickup("wrench");
             Keys(Key.E);
             yield return null;
             Keys();
@@ -145,6 +175,66 @@ namespace NatureCalls.Tests
             Assert.That(wrench.PickedUpBy, Is.SameAs(player), "Real E short press picks the wrench through the open cabinet.");
             Assert.That(cabinet.IsOpen, Is.True);
             input.enabled = false;
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceItemsGLocksAndUnlocksRoomDoor()
+        {
+            var key = Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
+                .First(i => !i.Reward && i.Spec.model == "Key");
+            key.Take(player);
+            var door = Object.FindObjectsByType<Door>(FindObjectsSortMode.None).First(d => d.name == "Bath WC door");
+            door.SetOpen(false);
+            var target = door.Panel.bounds.center;
+            target.y = door.transform.position.y + Movement.StandingEyeHeight;
+            Place(player, target + door.Leaf.forward * .65f - Vector3.up * Movement.StandingEyeHeight, target);
+            yield return null;
+            input.enabled = true;
+            Keys(Key.G);
+            yield return null;
+            Assert.That(door.Locked && !door.IsOpen);
+            Keys();
+            yield return null;
+            Keys(Key.G);
+            yield return null;
+            Assert.That(!door.Locked && door.IsOpen && key.Stored);
+        }
+
+        [UnityTest]
+        public IEnumerator FrontItemWinsOverDoorAndLosingTargetDoesNotDropHeldItem()
+        {
+            var door = Object.FindObjectsByType<Door>(FindObjectsSortMode.None).First(d => d.name == "Bath WC door");
+            door.SetOpen(false);
+            var target = door.Panel.bounds.center;
+            target.y = door.transform.position.y + Movement.StandingEyeHeight;
+            Place(player, target + door.Leaf.forward * .85f - Vector3.up * Movement.StandingEyeHeight, target);
+            // Let the capsule settle on the threshold before placing the small prop at eye level.
+            input.enabled = true;
+            yield return new WaitForSeconds(.25f);
+            var held = Object.FindFirstObjectByType<Wrench>();
+            held.ApplySharedPickup(player, HandSide.Right);
+            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            cube.transform.localScale = Vector3.one * .12f;
+            cube.transform.position = player.ViewRay.GetPoint(.4f);
+            var item = cube.AddComponent<PlaceableItem>();
+            item.PickupHeightOffset = Movement.StandingEyeHeight;
+            Physics.SyncTransforms();
+            yield return null;
+            Assert.That(input.Focus, Is.SameAs(item),
+                $"ray={player.ViewRay}, cube={cube.transform.position}, eligible={item.CanPickupForHand(player)}, hint={input.HandHint}, hits=" +
+                string.Join(", ", Physics.RaycastAll(player.ViewRay, input.HandReach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide)
+                    .OrderBy(h => h.distance).Select(h => $"{h.collider.name}@{h.distance:F2}")));
+            Assert.That(input.HandHint, Does.Contain("拾取").And.Contain("左手"));
+            Keys(Key.E);
+            yield return null;
+            cube.SetActive(false);
+            Keys();
+            yield return null;
+            Assert.That(door.IsOpen, Is.False);
+            Assert.That(input.ItemInHand(false), Is.SameAs(held));
+            yield return null;
+            Assert.That(input.HandHint, Does.Contain("取消"));
+            Object.Destroy(cube);
         }
 
         [UnityTest]
@@ -170,7 +260,8 @@ namespace NatureCalls.Tests
             near.y = 1.84f;
             Place(player, near, flower.AimPoint);
             yield return null;
-            Assert.That(input.HandHint, Does.Contain("E 拾取"));
+            Assert.That(input.HandHint, Does.Contain("短按 E 拾取鲜花").And.Contain("右手"));
+            CapturePickup("flower");
             Keys(Key.E);
             yield return null;
             Keys();
@@ -342,6 +433,20 @@ namespace NatureCalls.Tests
             item.ThrowSpeed = 6f;
             item.ThrowUpwardSpeed = 0f;
             Assert.That(item.Pickup(player, HandSide.Right), Is.True);
+            yield return CheckStun(item);
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceItemsWeightStunsAtConfiguredSpeed()
+        {
+            var weight = Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
+                .First(i => !i.Reward && i.Spec.model == "Weight");
+            weight.Take(player);
+            yield return CheckStun(weight);
+        }
+
+        private IEnumerator CheckStun(Item item)
+        {
             Place(player, new Vector3(0f, 1.84f, 11f), new Vector3(0f, 1.84f, 13.7f));
             dummy = Object.Instantiate(world.PlayerPrefab, new Vector3(0f, 1.84f, 13.65f), Quaternion.LookRotation(Vector3.back));
             var dummyInput = dummy.GetComponent<PlayerInput>();

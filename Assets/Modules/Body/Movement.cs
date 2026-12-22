@@ -23,6 +23,7 @@ namespace NatureCalls.Player
         public bool Aiming { get; set; }
         public bool Immobile { get; set; }
         /// <summary>Set by Avatar while the player is hit-stunned; movement, looking and posture changes recover together.</summary>
+        public Facility.PalaceEffects PalaceEffects { get; } = new();
         public bool Stunned { get; set; }
         /// <summary>The active hand slot. Shared through Avatar so item rules can prefer the active hand.</summary>
         public HandSide ActiveHand { get; set; } = HandSide.Right;
@@ -158,7 +159,7 @@ namespace NatureCalls.Player
             var startPosition = transform.position;
             var effect = MovementEffectRegistry.Combine(this);
             var movement = (posture.IsSquatting && !IsCrouching || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
-            var speed = (posture.IsCrawling ? CrawlingSpeed * (Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.Body(GetComponent<PlayerAppearance>().BodyType).Crawl : 1) : speedOverride) * Profile.MoveSpeedScale * effect.SpeedMultiplier;
+            var speed = (posture.IsCrawling ? CrawlingSpeed * (Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.Body(GetComponent<PlayerAppearance>().BodyType).Crawl : 1) : speedOverride) * Profile.MoveSpeedScale * effect.SpeedMultiplier * PalaceEffects.Move(Time.time);
             movement = Vector3.ClampMagnitude(movement, 1) * speed;
             planarVelocity = effect.Acceleration > 0 && (!posture.IsSquatting || IsCrouching) && !Immobile && !GaitFalling
                 ? Vector3.MoveTowards(planarVelocity, movement, effect.Acceleration * deltaTime) : movement;

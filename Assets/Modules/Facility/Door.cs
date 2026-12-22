@@ -14,6 +14,7 @@ namespace NatureCalls.Facility
         public bool InitiallyOpen;
         [Tooltip("Keep the panel solid while open when its full motion should block players.")]
         public bool SolidWhenOpen;
+        public bool Locked { get; internal set; }
         public bool IsOpen { get; private set; }
         public int SharedEntryCount => 1;
         public IEnumerable<IInteractable> Interactables { get { yield return this; } }
@@ -52,10 +53,10 @@ namespace NatureCalls.Facility
             return Vector3.Distance(origin, Panel.ClosestPoint(origin)) <= Distance;
         }
 
-        public override string Prompt(InteractionContext context) => IsOpen ? "E  关门" : "E  开门";
+        public override string Prompt(InteractionContext context) => Locked ? "已锁 · 万能钥匙 G 开锁" : IsOpen ? "E  关门" : "E  开门";
         public override bool Perform(InteractionContext context)
         {
-            if (!CanInteract(context)) return false;
+            if (Locked || !CanInteract(context)) return false;
             if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
             SetOpen(!IsOpen);
             return true;
@@ -63,6 +64,7 @@ namespace NatureCalls.Facility
 
         public void SetOpen(bool value)
         {
+            if (value && Locked) return;
             IsOpen = value;
             // Leaf is a dedicated hinge pivot: identity is its authored closed pose.
             if (!Map.MapRules.Current.InteractionChoices && !Map.MapRules.Current.Palace) ApplyRotation();
@@ -71,8 +73,12 @@ namespace NatureCalls.Facility
             Physics.SyncTransforms();
         }
 
-        public SharedFacilityValue ReadShared(int index) => new((ushort)(IsOpen ? 1 : 0));
-        public void ApplyShared(int index, SharedFacilityValue value) => SetOpen(value.State != 0);
+        public SharedFacilityValue ReadShared(int index) => new((ushort)(Locked ? 2 : IsOpen ? 1 : 0));
+        public void ApplyShared(int index, SharedFacilityValue value)
+        {
+            Locked = value.State == 2;
+            SetOpen(value.State == 1);
+        }
         public void ReleaseOwner(ulong clientId) { }
     }
 }

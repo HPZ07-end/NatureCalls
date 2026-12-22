@@ -43,6 +43,7 @@ namespace NatureCalls.UI
         public Text RoomCode;
         public Text[] Slots = new Text[4];
         public Button PrimaryButton;
+        [System.NonSerialized] public Button StartButton;
         public Text PrimaryLabel;
         public Button LeaveButton;
 

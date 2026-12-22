@@ -27,7 +27,7 @@ namespace NatureCalls.Tests
         public IEnumerator Load()
         {
             Match.End();
-            LobbyRoom.AllowAllMapsForTests = true;
+            LobbyRoom.AllowAllMapsForTests = false;
             yield return SceneManager.LoadSceneAsync(ScenePath, LoadSceneMode.Additive);
             yield return null;
         }
@@ -68,7 +68,10 @@ namespace NatureCalls.Tests
             var lobby = Object.FindFirstObjectByType<LobbyController>();
             var world = Object.FindFirstObjectByType<Playground>();
             Assert.That(lobby, Is.Not.Null);
-            lobby.OpenLobby();
+            yield return new WaitForSeconds(.5f);
+            yield return Shot(7, "first-entry", folder);
+            lobby.OpenCompartmentPanel();
+            yield return new WaitForSecondsRealtime(1);
             lobby.PreferLan = true;
             lobby.CreateRoom();
             float deadline = Time.realtimeSinceStartup + 10;
@@ -85,6 +88,8 @@ namespace NatureCalls.Tests
             Assert.That(avatar, Is.Not.Null, "The host avatar spawns in its compartment.");
             var movement = avatar.GetComponent<Movement>();
             yield return new WaitForSeconds(1f);
+            lobby.CloseLobby();
+            yield return new WaitForSeconds(.5f);
             yield return Shot(0, "compartment-first-person", folder);
 
             // The compartment door and the room panel above the toilet.
@@ -94,6 +99,11 @@ namespace NatureCalls.Tests
             yield return new WaitForSeconds(.2f);
             yield return Shot(2, "compartment-panel", folder);
 
+            var room = LobbyRoom.Current;
+            for (int i = 1; i < 4; i++) room.ServerAddMemberForTests((ulong)i + 100, i, ready: true);
+            room.SetReady(true);
+            room.RequestStart();
+            yield return null;
             // The mirror: swatch, mirror prompt and hold ring.
             yield return Teleport(movement, new Vector3(movement.transform.position.x, .08f, 14.6f));
             CameraAim.LookAt(movement, new Vector3(movement.transform.position.x, .95f, 13.7f));
@@ -104,6 +114,9 @@ namespace NatureCalls.Tests
             yield return new WaitForSeconds(.3f);
             yield return Shot(4, "mirror-station", folder);
 
+            room.SetMeetingReady(true);
+            for (ulong id = 101; id <= 103; id++) room.ServerSetMeetingReady(id, true);
+            yield return Shot(8, "mirror-ready", folder);
             // The map door on the east wall.
             yield return Teleport(movement, new Vector3(3.2f, .08f, 15.55f));
             CameraAim.LookAt(movement, new Vector3(5.45f, 1.3f, 15.55f));
@@ -112,7 +125,7 @@ namespace NatureCalls.Tests
 
             // The lobby panel with the room roster. The overlay canvas is captured by routing it
             // through the screen camera for this one still.
-            if (!lobby.IsLobbyOpen) lobby.OpenLobby();
+            lobby.OpenMapPanel();
             var canvas = lobby.GetComponentInChildren<Canvas>(true);
             RenderMode previousMode = canvas.renderMode;
             UnityEngine.Camera previousWorldCamera = canvas.worldCamera;
@@ -121,7 +134,16 @@ namespace NatureCalls.Tests
                 .OrderBy(candidate => candidate.depth).Last();
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = screenCamera;
+            canvas.planeDistance = .6f;
             yield return new WaitForSeconds(.2f);
+            Assert.That(lobby.IsMapPanelOpen, Is.True);
+            Assert.That(lobby.MapButtons.Count(button => button.gameObject.activeInHierarchy), Is.EqualTo(3));
+            yield return Shot(9, "map-choices", folder);
+            lobby.BackFromMap();
+            for (ulong id = 101; id <= 103; id++) room.ServerRemoveMemberForTests(id);
+            yield return null;
+            for (int i = 1; i < 4; i++) room.ServerAddMemberForTests((ulong)i + 100, i, ready: true);
+            if (!lobby.IsLobbyOpen) lobby.OpenLobby();
             yield return Shot(6, "lobby-panel", folder);
             canvas.renderMode = previousMode;
             canvas.worldCamera = previousWorldCamera;

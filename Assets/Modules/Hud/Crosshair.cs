@@ -74,7 +74,8 @@ namespace NatureCalls.UI
                                       (posture == null || posture.State == PostureState.Standing));
             canvas.enabled = show;
             if (!show) { OnTarget = false; return; }
-            OnTarget = input.Focus != null || input.CrosshairHighlight;
+            OnTarget = input.CrosshairHighlight || input.Focus != null &&
+                !(NatureCalls.Map.MapRules.Current.Palace && input.Focus is NatureCalls.Facility.Item);
             var color = input.CrosshairHighlight
                 ? input.CrosshairTarget is NatureCalls.Input.CrosshairTargetType.Pickable or NatureCalls.Input.CrosshairTargetType.Both
                     ? Pickable : Ready

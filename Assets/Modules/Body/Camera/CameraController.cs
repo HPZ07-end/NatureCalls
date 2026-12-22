@@ -55,6 +55,7 @@ namespace NatureCalls.Camera
             Target = target;
             posture = target.GetComponent<Posture>();
             localInput = target.GetComponent<Input.PlayerInput>();
+            if (localInput != null) localInput.LobbyCamera = gameObject.scene.path == Map.Match.DressingRoomScenePath;
             crouch = posture.IsSquatting ? 1 : 0;
             overview = overviewVelocity = 0;
             clearFraction = 1f;
@@ -82,6 +83,7 @@ namespace NatureCalls.Camera
                 foreach (var pair in originalBodyLayers) if (pair.Key != null) pair.Key.layer = pair.Value;
             Output.cullingMask = outputCullingMask;
             Target = null; posture = null; body = null;
+            if (localInput != null) localInput.LobbyCamera = false;
             localInput = null;
             originalBodyLayers = null;
             FirstPerson.gameObject.SetActive(false);
@@ -112,7 +114,7 @@ namespace NatureCalls.Camera
             Output.cullingMask = hidden ? outputCullingMask & ~(1 << LocalBodyLayer) : outputCullingMask;
         }
         // Simple aiming owns the close-up view until the player stands up.
-        private bool UseOverview => localInput != null && Map.MapRules.Current.OverviewCamera &&
+        private bool UseOverview => localInput != null && (localInput.LobbyCamera || Map.MapRules.Current.OverviewCamera) &&
             (Map.MapRules.Current.Full || !localInput.IsToileting && (!posture.IsSquatting || Target.IsCrouching));
         public void UpdateTargets()
         {
@@ -131,7 +133,7 @@ namespace NatureCalls.Camera
             {
                 crouch = Mathf.MoveTowards(crouch, posture.IsSquatting ? 1 : 0, Time.deltaTime / .28f);
                 var eye = Target.transform.position + Vector3.up * (Mathf.Lerp(EyeHeight, 1.05f, Mathf.SmoothStep(0, 1, crouch)) - (Target.GetComponent<Gait>()?.FallAmount ?? 0) * .95f);
-                bool manual = Map.MapRules.Current.Palace;
+                bool manual = localInput.WheelZoom;
                 float requested = manual ? localInput.PalaceZoom :
                     Mathf.SmoothStep(0, 1, Mathf.InverseLerp(40, 70, Target.Pitch));
                 overview = Mathf.SmoothDamp(overview, requested, ref overviewVelocity, .18f,

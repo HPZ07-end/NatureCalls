@@ -39,28 +39,130 @@ namespace NatureCalls.Tests
         public IEnumerator CompartmentEntryPointerTargets()
         {
             LobbyController.RequestCompartmentPanel();
-            yield return null;
+            yield return new WaitForSecondsRealtime(1);
             Canvas.ForceUpdateCanvases();
-            Assert.That(view.CodeInput.gameObject.activeInHierarchy, Is.True);
-            foreach (var button in new[] { view.OfflineButton, view.CreateButton, view.CreateServerButton, view.JoinButton, view.CloseButton })
-            {
-                Assert.That(button.IsInteractable(), Is.True, button.name);
-                var rect = (RectTransform)button.transform;
-                var point = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
-                Assert.That(new Rect(0, 0, Screen.width, Screen.height).Contains(point), Is.True, button.name);
-                var data = new PointerEventData(EventSystem.current) { position = point };
-                var hits = new System.Collections.Generic.List<RaycastResult>();
-                EventSystem.current.RaycastAll(data, hits);
-                Assert.That(hits, Is.Not.Empty, button.name);
-                Assert.That(hits[0].gameObject.GetComponentInParent<Button>(), Is.SameAs(button), button.name);
-            }
-            var canvas = view.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = world.Camera.Output;
-            canvas.planeDistance = .6f;
-            yield return null;
+            Assert.That(view.CodeInput.gameObject.activeInHierarchy, Is.False);
+            foreach (var button in new[] { view.OfflineButton, view.CreateButton, view.JoinButton })
+                Assert.That(FloatingTarget(button, world.Camera.Output).target, Is.SameAs(button));
+            Assert.That(view.EntryGroup.GetComponentsInChildren<Button>().Length, Is.EqualTo(3));
             CaptureRoom(world.Camera.Output, "compartment-entry.png");
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            ClickFloating(view.JoinButton, world.Camera.Output);
+            yield return null;
+            Assert.That(view.CodeInput.gameObject.activeInHierarchy, Is.True);
+            CaptureRoom(world.Camera.Output, "compartment-join.png");
+        }
+
+        [UnityTest]
+        public IEnumerator LobbyWheelZoom()
+        {
+            var input = world.OfflinePlayer.GetComponent<NatureCalls.Input.PlayerInput>();
+            input.enabled = true;
+            input.CaptureMouse = false;
+            var settings = UnityEngine.InputSystem.InputSystem.settings;
+            var prior = settings.editorInputBehaviorInPlayMode;
+            var background = settings.backgroundBehavior;
+            settings.editorInputBehaviorInPlayMode = UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            var mouse = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>();
+            void Wheel(float y) => UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse,
+                new UnityEngine.InputSystem.LowLevel.MouseState { scroll = Vector2.up * y });
+            try
+            {
+                var hand = input.ActiveHand;
+                var from = world.Camera.Eye.position;
+                Wheel(-120f);
+                yield return new WaitForSecondsRealtime(.35f);
+                Assert.That(input.PalaceZoom, Is.GreaterThan(0));
+                Assert.That(input.ActiveHand, Is.EqualTo(hand));
+                Assert.That(Vector3.Distance(from, world.Camera.Eye.position), Is.GreaterThan(.02f));
+                Wheel(120f);
+                yield return null;
+                yield return null;
+                Assert.That(input.PalaceZoom, Is.Zero);
+                lobby.OpenCompartmentPanel();
+                yield return new WaitForSecondsRealtime(1f);
+                var fov = world.Camera.Output.fieldOfView;
+                Wheel(-120f);
+                yield return new WaitForSecondsRealtime(.2f);
+                Assert.That(world.Camera.Output.fieldOfView, Is.GreaterThan(fov));
+            }
+            finally
+            {
+                UnityEngine.InputSystem.InputSystem.RemoveDevice(mouse);
+                settings.editorInputBehaviorInPlayMode = prior;
+                settings.backgroundBehavior = background;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator OfflineCompartmentToPalace()
+        {
+            LobbyRoom.AllowAllMapsForTests = false;
+            var player = world.OfflinePlayer;
+            var water = Object.FindFirstObjectByType<ToiletLobby>();
+            yield return Teleport(player, LobbySpawnPoint.ForSlot(0).transform.position + Vector3.forward * .45f);
+            player.SetPitch(48);
+            yield return new WaitForSecondsRealtime(1.4f);
+            Assert.That(water.Focused, Is.True);
+            Assert.That(LobbyRoom.Current, Is.Null);
+            ClickFloating(view.OfflineButton, world.Camera.Output);
+            yield return null;
+            yield return null;
+            Assert.That(view.StartButton.interactable, Is.False);
+            ClickFloating(view.PrimaryButton, world.Camera.Output);
+            yield return null;
+            yield return null;
+            Assert.That(view.StartButton.interactable, Is.True);
+            CaptureRoom(world.Camera.Output, "offline-ready.png");
+            ClickFloating(view.StartButton, world.Camera.Output);
+            yield return null;
+            Assert.That(player.Controlled, Is.True);
+            var stall = Object.FindObjectsByType<LobbyCompartmentDoor>(FindObjectsSortMode.None).Single(d => d.Slot == 0);
+            stall.Perform(default);
+            yield return new WaitForSeconds(.7f);
+            Assert.That(stall.IsOpen, Is.True);
+            var station = Object.FindObjectsByType<LobbyMirrorStation>(FindObjectsSortMode.None).Single(s => s.Slot == 0);
+            var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
+            input.enabled = true;
+            input.CaptureMouse = false;
+            yield return Teleport(player, station.StandingPoint.position);
+            player.transform.rotation = station.StandingPoint.rotation;
+            player.SetPitch(0);
+            var swatch = Object.FindObjectsByType<LobbyMirrorSwatch>(FindObjectsSortMode.None).First(s => s.Station == station);
+            var buttons = station.GetComponentsInChildren<LobbyBodyButton>();
+            Assert.That(buttons.Length, Is.EqualTo(3));
+            var context = new InteractionContext(player, 0, false, null);
+            foreach (var button in buttons)
+            {
+                LookAt(player, button.transform.position);
+                input.RefreshFocus();
+                Assert.That(input.Focus, Is.SameAs(button));
+                Assert.That(input.TryInteract(), Is.True);
+                Assert.That(player.GetComponent<PlayerAppearance>().BodyType, Is.EqualTo(LocalProfile.BodyType));
+            }
+            player.transform.rotation = station.StandingPoint.rotation;
+            player.SetPitch(0);
+            var lamp = station.ReadyMark.GetComponent<Light>();
+            Assert.That(lamp.isActiveAndEnabled, Is.False);
+            swatch.Perform(context);
+            yield return HoldAndRelease(input, 1.2f);
+            Assert.That(lamp.isActiveAndEnabled, Is.True);
+            Assert.That(buttons[0].Perform(context), Is.False);
+            var mapDoor = Object.FindFirstObjectByType<LobbyMapDoor>();
+            yield return Teleport(player, mapDoor.transform.position + new Vector3(-1.5f, .05f, .9f));
+            player.transform.rotation = Quaternion.Euler(0, 90, 0);
+            player.SetPitch(14);
+            yield return HoldAndRelease(input, .2f);
+            Assert.That(lobby.IsMapPanelOpen, Is.True);
+            Assert.That(lobby.MapButtons.Count(b => b.gameObject.activeInHierarchy), Is.EqualTo(3));
+            lobby.MapButtons[6].onClick.Invoke();
+            yield return null;
+            Assert.That(player.Controlled, Is.True);
+            yield return HoldAndRelease(input, .2f);
+            Assert.That(lobby.OfflineFlow.Phase, Is.EqualTo(LobbyFlowPhase.MapSelected));
+            yield return HoldAndRelease(input, 1.15f);
+            yield return AwaitPlayableMap("Assets/Scenes/Palace.unity");
+            Assert.That(Match.Mode, Is.EqualTo(MatchMode.Offline));
         }
 
         private sealed class LobbyMouse : BaseInput
@@ -83,10 +185,7 @@ namespace NatureCalls.Tests
             var panel = Object.FindObjectsByType<LobbyCompartmentPanel>(FindObjectsSortMode.None).Single(p => p.Slot == 0);
             var player = world.OfflinePlayer;
             var spawn = LobbySpawnPoint.ForSlot(0);
-            player.SetControl(false);
-            player.transform.SetPositionAndRotation(spawn.transform.position, spawn.transform.rotation);
-            player.SetPitch(0);
-            player.SetControl(true);
+            Assert.That(Vector3.Distance(player.transform.position, spawn.transform.position), Is.LessThan(.25f));
             Physics.SyncTransforms();
             yield return null;
             input.RefreshFocus();
@@ -110,19 +209,129 @@ namespace NatureCalls.Tests
                 settings.editorInputBehaviorInPlayMode = prior;
                 settings.backgroundBehavior = background;
             }
+            yield return new WaitForSecondsRealtime(1);
             Assert.That(lobby.IsLobbyOpen, Is.True, $"Focus={input.FocusPrompt} controlled={player.Controlled} rules={MapRules.Current.Round}");
             var module = EventSystem.current.GetComponent<StandaloneInputModule>();
             var mouse = module.gameObject.AddComponent<LobbyMouse>();
             module.inputOverride = mouse;
             lobby.PreferLan = true;
             var rect = (RectTransform)view.CreateButton.transform;
-            mouse.Position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+            mouse.Position = RectTransformUtility.WorldToScreenPoint(world.Camera.Output, rect.TransformPoint(rect.rect.center));
             mouse.PressFrame = Time.frameCount + 2;
             for (var i = 0; i < 20; i++) yield return null;
             Assert.That(LobbyRoom.Current, Is.Not.Null, view.Status.text);
             Assert.That(view.RoomGroup.activeInHierarchy, Is.True);
             Assert.That(view.RoomCode.text, Does.Contain("房间号："));
             Assert.That(view.Slots.Any(s => s.text.Contains("你")), Is.True);
+        }
+
+        [UnityTest]
+        public IEnumerator FourMemberCompartmentAndMirrorFlow()
+        {
+            lobby.OpenCompartmentPanel();
+            yield return new WaitForSecondsRealtime(1);
+            lobby.PreferLan = true;
+            lobby.CreateRoom();
+            yield return null;
+            yield return null;
+            var room = LobbyRoom.Current;
+            Assert.That(room, Is.Not.Null);
+            for (int i = 1; i < 4; ++i)
+                Assert.That(room.ServerAddMemberForTests((ulong)i + 100, i, ready: true), Is.True);
+            room.SetCompartmentRpc(0, true);
+            Assert.That(room.OpenCompartments.Value, Is.Zero);
+            view.PrimaryButton.onClick.Invoke();
+            yield return null;
+            Assert.That(view.StartButton.interactable, Is.True);
+            view.StartButton.onClick.Invoke();
+            yield return null;
+            Assert.That(lobby.IsLobbyOpen, Is.False);
+            var stall = Object.FindObjectsByType<LobbyCompartmentDoor>(FindObjectsSortMode.None).Single(d => d.Slot == 0);
+            stall.Perform(default);
+            yield return new WaitForSeconds(.65f);
+            Assert.That(stall.IsOpen, Is.True);
+            Assert.That(room.OpenCompartments.Value, Is.EqualTo(1));
+            room.SetColor(1);
+            Assert.That(new[] { room.Members[0].Color, room.Members[1].Color, room.Members[2].Color, room.Members[3].Color }.Distinct().Count(), Is.EqualTo(4));
+            var player = NetworkManager.Singleton.LocalClient.PlayerObject.GetComponent<Movement>();
+            var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
+            var localMirror = Object.FindObjectsByType<LobbyMirrorStation>(FindObjectsSortMode.None).Single(s => s.Slot == 0);
+            yield return Teleport(player, localMirror.StandingPoint.position);
+            player.transform.rotation = localMirror.StandingPoint.rotation;
+            player.SetPitch(0);
+            input.CaptureMouse = false;
+            room.SetAppearance(PlayerBodyType.Tall, LocalProfile.OutfitIndex);
+            yield return null;
+            Assert.That(player.GetComponent<PlayerAppearance>().BodyType, Is.EqualTo(PlayerBodyType.Tall));
+            input.RefreshFocus();
+            Assert.That(input.Focus, Is.SameAs(localMirror), input.FocusPrompt);
+            yield return HoldAndRelease(input, .3f);
+            Assert.That(room.MeetingReadyMembers(), Is.Zero);
+            yield return HoldAndRelease(input, 1.2f);
+            Assert.That(room.MeetingReadyMembers(), Is.EqualTo(1));
+            room.SetAppearance(PlayerBodyType.Swift, LocalProfile.OutfitIndex);
+            Assert.That(room.Members[0].BodyType, Is.EqualTo(PlayerBodyType.Tall));
+            for (ulong id = 101; id <= 103; ++id) room.ServerSetMeetingReady(id, true);
+            yield return null;
+            foreach (var station in Object.FindObjectsByType<LobbyMirrorStation>(FindObjectsSortMode.None))
+                Assert.That(station.ReadyMark.gameObject.activeSelf, Is.True);
+            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.MapDoorUnlocked));
+            var mapDoor = Object.FindFirstObjectByType<LobbyMapDoor>();
+            yield return Teleport(player, mapDoor.transform.position + new Vector3(-1.5f, .05f, .9f));
+            player.transform.rotation = Quaternion.Euler(0, 90, 0);
+            player.SetPitch(14);
+            input.RefreshFocus();
+            Assert.That(input.Focus, Is.SameAs(mapDoor), input.FocusPrompt);
+            yield return HoldAndRelease(input, 1.2f);
+            Assert.That(lobby.IsLobbyOpen, Is.False);
+            yield return HoldAndRelease(input, .2f);
+            Assert.That(view.MapPanel.activeInHierarchy, Is.True);
+            var palace = lobby.MapButtons[6];
+            Canvas.ForceUpdateCanvases();
+            var rect = (RectTransform)palace.transform;
+            var pointer = new PointerEventData(EventSystem.current)
+                { position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)) };
+            var hits = new System.Collections.Generic.List<RaycastResult>();
+            EventSystem.current.RaycastAll(pointer, hits);
+            Assert.That(hits, Is.Not.Empty);
+            Assert.That(hits[0].gameObject.GetComponentInParent<Button>(), Is.SameAs(palace), string.Join(", ", hits.Select(h => h.gameObject.name)));
+            palace.onClick.Invoke();
+            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.MapSelected));
+            room.ServerRemoveMemberForTests(101);
+            Assert.That(room.SelectedMap.Value, Is.EqualTo(LobbyFlow.NoMap));
+            room.ServerRemoveMemberForTests(102);
+            room.ServerRemoveMemberForTests(103);
+            yield return null;
+            Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.Waiting));
+            Assert.That(room.OpenCompartments.Value, Is.Zero);
+            Assert.That(lobby.IsLobbyOpen, Is.True);
+        }
+
+        private static IEnumerator HoldAndRelease(NatureCalls.Input.PlayerInput input, float seconds)
+        {
+            var settings = UnityEngine.InputSystem.InputSystem.settings;
+            var prior = settings.editorInputBehaviorInPlayMode;
+            var background = settings.backgroundBehavior;
+            settings.editorInputBehaviorInPlayMode = UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+            try
+            {
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,
+                    new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.E));
+                yield return new WaitForSeconds(seconds);
+                if (seconds < 1f && input.Focus is not LobbyMapDoor) Assert.That(input.HoldProgress, Is.GreaterThan(0f), input.FocusPrompt);
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard, new UnityEngine.InputSystem.LowLevel.KeyboardState());
+                yield return null;
+                yield return null;
+                Assert.That(input.HoldProgress, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.InputSystem.InputSystem.RemoveDevice(keyboard);
+                settings.editorInputBehaviorInPlayMode = prior;
+                settings.backgroundBehavior = background;
+            }
         }
 
         [UnitySetUp]
@@ -399,7 +608,7 @@ namespace NatureCalls.Tests
             Assert.That(room, Is.Not.Null);
             Assert.That(room.Members.Count, Is.Zero, "The server never occupies a player slot.");
             Assert.That(room.IsLeader, Is.False);
-            room.Members.Add(new LobbyMember { ClientId = 7, Slot = 2 });
+            room.Members.Add(new LobbyMember { ClientId = 7, Slot = 2, Ready = true });
             room.Members.Add(new LobbyMember { ClientId = 4, Slot = 0, Ready = true });
             Assert.That(room.LeaderId, Is.EqualTo(7), "Entry order, not slot or client id, determines the leader.");
             Assert.That(room.CanStart, Is.True);
@@ -408,7 +617,7 @@ namespace NatureCalls.Tests
             Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.Waiting), "The server is not allowed to act as a player leader.");
             room.Members.RemoveAt(0);
             Assert.That(room.LeaderId, Is.EqualTo(4));
-            Assert.That(room.ReadyMembers(), Is.Zero, "The new leader's old ready flag does not count as another player.");
+            Assert.That(room.ReadyMembers(), Is.EqualTo(1), "The remaining player is counted once.");
             Assert.That(room.CanStart, Is.False);
             room.Members.Clear();
         }
@@ -441,6 +650,7 @@ namespace NatureCalls.Tests
             var room = LobbyRoom.Current;
             Assert.That(room, Is.Not.Null);
             Assert.That(room.ServerAddMemberForTests(999, 1, ready: true), Is.True);
+            room.SetReady(true);
             room.RequestStart(); yield return null;
             Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.Meeting));
             room.SetMeetingReady(true);
@@ -1250,16 +1460,20 @@ namespace NatureCalls.Tests
             Assert.That(room.Members[0].Outfit, Is.EqualTo(outfit), "The room shows each player's outfit.");
             Assert.That(room.Members[0].BodyType, Is.EqualTo(PlayerBodyType.Tall));
             Assert.That(room.CanStart, Is.False, "A room needs at least two players.");
-            Assert.That(view.PrimaryLabel.text, Is.EqualTo("开始游戏"));
-            Assert.That(view.PrimaryButton.interactable, Is.False);
+            Assert.That(view.PrimaryLabel.text, Is.EqualTo("准备"));
+            Assert.That(view.PrimaryButton.interactable, Is.True);
+            Assert.That(view.StartButton.interactable, Is.False);
             Assert.That(Object.FindObjectsByType<Avatar>(FindObjectsSortMode.None), Has.Length.EqualTo(1),
                 "The host walks in its own compartment; remote avatars arrive with remote clients.");
 
             // A server-owned fixture supplies a prepared second member until confirmation.
             // This is a one-process loading regression, not a real two-client network test.
             Assert.That(room.ServerAddMemberForTests(999, 1, ready: true), Is.True);
+            Assert.That(room.CanStart, Is.False);
+            view.PrimaryButton.onClick.Invoke();
+            yield return null;
             Assert.That(room.CanStart, Is.True);
-            room.RequestStart();
+            view.StartButton.onClick.Invoke();
             yield return null;
             Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.Meeting));
             room.SetMeetingReady(true);

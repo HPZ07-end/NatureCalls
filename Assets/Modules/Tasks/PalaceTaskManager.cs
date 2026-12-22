@@ -12,6 +12,7 @@ namespace NatureCalls.Tasks
     {
         public TaskDefinitionData Definition;
         public bool Completed;
+        internal bool Rewarded;
         public int CompletionEvents;
         /// <summary>Set once when the HUD starts this task's completion animation; survives UI refreshes/rebuilds.</summary>
         public bool CompletionAnimationPlayed;
@@ -100,19 +101,20 @@ namespace NatureCalls.Tasks
             return existing != null ? existing : source;
         }
 
-        private void PresentLocalTasks()
+        private void PresentLocalTasks(string only = null)
         {
             var local = LocalAssignment;
             if (local == null) return;
             foreach (var value in objects.Values)
             {
+                if (only != null && !value.OwnedBy(only)) continue;
                 bool assigned = local.Tasks.Any(task => value.OwnedBy(task.TaskId));
                 if (value is PalaceTaskObject fixture) fixture.Present(assigned);
                 else if (!assigned && value is PalaceTaskMovable prop && !prop.Stored) prop.Store(prop.HomePosition);
             }
             foreach (var tool in supplies)
             {
-                if (tool == null || tool.Installed || tool.IsPickedUp || tool.Stored) continue;
+                if (tool == null || (only != null && !tool.OwnedBy(only)) || tool.Installed || tool.IsPickedUp || tool.Stored) continue;
                 var task = local.Tasks.FirstOrDefault(t => tool.OwnedBy(t.TaskId));
                 // Shared items may leave with another client. Keep a local spare only online.
                 if (task == null || (NatureCalls.Network.Facilities.Current == null &&
@@ -128,6 +130,7 @@ namespace NatureCalls.Tasks
             mapItems = FindObjectsByType<Item>(FindObjectsSortMode.None)
                 .Where(item => item.gameObject.scene == gameObject.scene && item is not IPalaceTaskObject).ToArray();
             PalaceTaskStation.ApplyModels(this);
+            PalaceItem.Install(this);
             BuildRegistry();
         }
 
@@ -156,7 +159,7 @@ namespace NatureCalls.Tasks
             var found = FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .OfType<IPalaceTaskObject>()
                 .Select(value => value as UnityEngine.Object)
-                .Where(value => value != null)
+                .Where(value => value is MonoBehaviour component && component != null && component.gameObject.scene == gameObject.scene)
                 .Cast<MonoBehaviour>()
                 .OrderBy(value => PathOf(value.transform))
                 .ToList();
@@ -496,15 +499,14 @@ namespace NatureCalls.Tasks
             if (definition.TargetObjectIds != null)
                 foreach (var objectId in definition.TargetObjectIds)
                     if (objects.TryGetValue(objectId, out var value)) reset.Add(value);
-            foreach (var component in FindObjectsByType<MonoBehaviour>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                if (component is IPalaceTaskObject value && value.OwnedBy(taskId)) reset.Add(value);
+            foreach (var tool in supplies)
+                if (tool != null && tool.OwnedBy(taskId)) reset.Add(tool);
             foreach (var value in reset) value.ResetTaskState();
-            PresentLocalTasks();
+            PresentLocalTasks(taskId);
             runtime.Completed = false;
             runtime.CompletionAnimationPlayed = false;
             runtime.CompletionAnimationPlays = 0;
             TaskReset?.Invoke(assignment, runtime);
-            EvaluateAll();
             return true;
         }
 
@@ -542,6 +544,15 @@ namespace NatureCalls.Tasks
                     runtime.Completed = true;
                     runtime.CompletionEvents++;
                     CompletionEventCount++;
+                    if (!runtime.Rewarded && assignment == LocalAssignment && assignment.Owner != null)
+                    {
+                        int index = assignment.Tasks.Count(task => task.Rewarded);
+                        var sync = assignment.Owner.GetComponent<NatureCalls.Network.ItemSync>();
+                        if (sync != null && sync.IsSpawned) sync.RequestPalaceReward(index);
+                        else if (PalaceItem.Grant(assignment.Owner, index) is PalaceItem reward)
+                            assignment.Owner.GetComponent<Input.PlayerInput>()?.ShowReward(reward.Spec.label);
+                        runtime.Rewarded = true;
+                    }
                     TaskCompleted?.Invoke(assignment, runtime);
                 }
         }

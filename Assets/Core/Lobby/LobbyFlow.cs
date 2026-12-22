@@ -63,6 +63,9 @@ namespace NatureCalls.Core
     /// </summary>
     public sealed class LobbyFlow
     {
+        private readonly int minimumPlayers;
+        public LobbyFlow(bool offline = false) => minimumPlayers = offline ? 1 : LobbyRules.MinPlayers;
+
         public const int SlotCount = 4;
         public const int ColorCount = 4;
         public const int NoMap = -1;
@@ -76,9 +79,9 @@ namespace NatureCalls.Core
         public ulong HostId => members.Count > 0 ? members[0].ClientId : 0;
         public bool IsHost(ulong clientId) => members.Count > 0 && members[0].ClientId == clientId;
         public bool AllMeetingReady => members.Count > 0 && members.TrueForAll(member => member.MeetingReady);
-        /// <summary>The host never prepares in the room list; every other person must be ready.</summary>
-        public bool AllRoomReady => members.Count > 0 && members.TrueForAll(member => member.Ready || IsHost(member.ClientId));
-        public int RoomReadyCount => members.FindAll(member => member.Ready && !IsHost(member.ClientId)).Count;
+        /// <summary>Everyone prepares independently before the host starts.</summary>
+        public bool AllRoomReady => members.Count > 0 && members.TrueForAll(member => member.Ready);
+        public int RoomReadyCount => members.FindAll(member => member.Ready).Count;
         public int MeetingReadyCount() => members.FindAll(member => member.MeetingReady).Count;
 
         public LobbyParticipant Find(ulong clientId)
@@ -113,7 +116,7 @@ namespace NatureCalls.Core
         {
             if (Phase != LobbyFlowPhase.Waiting) return LobbyRefusal.WrongPhase;
             if (!IsHost(requester)) return LobbyRefusal.NotHost;
-            if (Count < LobbyRules.MinPlayers) return LobbyRefusal.NotEnoughPlayers;
+            if (Count < minimumPlayers) return LobbyRefusal.NotEnoughPlayers;
             if (Count > LobbyRules.MaxPlayers) return LobbyRefusal.TooManyPlayers;
             if (!AllRoomReady) return LobbyRefusal.NotAllReady;
             return LobbyRefusal.None;
@@ -135,7 +138,9 @@ namespace NatureCalls.Core
             if (Count >= SlotCount) return LobbyRefusal.RoomFull;
             slot = preferredSlot >= 0 && preferredSlot < SlotCount && Slot(preferredSlot) == null
                 ? preferredSlot : FirstFreeSlot();
-            members.Add(new LobbyParticipant { ClientId = clientId, Slot = slot, Color = FirstFreeColor() });
+            var color = FirstFreeColor();
+            if (color < 0) { slot = -1; return LobbyRefusal.ColorTaken; }
+            members.Add(new LobbyParticipant { ClientId = clientId, Slot = slot, Color = color });
             if (Phase == LobbyFlowPhase.Entry) Phase = LobbyFlowPhase.Waiting;
             return LobbyRefusal.None;
         }
@@ -161,8 +166,12 @@ namespace NatureCalls.Core
             if (Phase == LobbyFlowPhase.Meeting || Phase == LobbyFlowPhase.MapDoorUnlocked ||
                 Phase == LobbyFlowPhase.MapSelected)
             {
-                if (Count < LobbyRules.MinPlayers) Reset(LobbyFlowPhase.Waiting);
-                else if (Phase != LobbyFlowPhase.MapSelected && AllMeetingReady) Phase = LobbyFlowPhase.MapDoorUnlocked;
+                if (Count < minimumPlayers) Reset(LobbyFlowPhase.Waiting);
+                else
+                {
+                    SelectedMap = NoMap;
+                    Phase = AllMeetingReady ? LobbyFlowPhase.MapDoorUnlocked : LobbyFlowPhase.Meeting;
+                }
             }
             return true;
         }
@@ -172,7 +181,6 @@ namespace NatureCalls.Core
             if (Phase != LobbyFlowPhase.Waiting) return LobbyRefusal.WrongPhase;
             var member = Find(clientId);
             if (member == null) return LobbyRefusal.NotInRoom;
-            if (IsHost(clientId)) return LobbyRefusal.HostDoesNotReady;
             member.Ready = ready;
             return LobbyRefusal.None;
         }
@@ -188,8 +196,7 @@ namespace NatureCalls.Core
         }
 
         /// <summary>
-        /// Picks a mirror color. Choosing a color another person owns swaps the two, so four people can
-        /// reach four distinct colors without ever deadlocking.
+        /// Only the owner may keep an assigned color. Never change another player's choice.
         /// </summary>
         public LobbyRefusal SetColor(ulong clientId, int color)
         {
@@ -199,7 +206,7 @@ namespace NatureCalls.Core
             if (member.MeetingReady) return LobbyRefusal.AlreadyReady;
             if (color < 0 || color >= ColorCount) return LobbyRefusal.ColorTaken;
             var owner = ColorOwner(color);
-            if (owner != null && owner != member) owner.Color = member.Color;
+            if (owner != null && owner != member) return LobbyRefusal.ColorTaken;
             member.Color = color;
             return LobbyRefusal.None;
         }
@@ -212,7 +219,7 @@ namespace NatureCalls.Core
             if (Phase != LobbyFlowPhase.Meeting && Phase != LobbyFlowPhase.MapDoorUnlocked &&
                 Phase != LobbyFlowPhase.MapSelected)
                 return LobbyRefusal.WrongPhase;
-            if (ready && Count < LobbyRules.MinPlayers) return LobbyRefusal.NotEnoughPlayers;
+            if (ready && Count < minimumPlayers) return LobbyRefusal.NotEnoughPlayers;
             if (!ready)
             {
                 member.MeetingReady = false;
@@ -255,7 +262,7 @@ namespace NatureCalls.Core
             if (Phase != LobbyFlowPhase.MapSelected) return LobbyRefusal.WrongPhase;
             if (!IsHost(requester)) return LobbyRefusal.NotHost;
             if (SelectedMap == NoMap) return LobbyRefusal.NoMapSelected;
-            if (Count < LobbyRules.MinPlayers) return LobbyRefusal.NotEnoughPlayers;
+            if (Count < minimumPlayers) return LobbyRefusal.NotEnoughPlayers;
             if (!AllMeetingReady) return LobbyRefusal.NotReady;
             Phase = LobbyFlowPhase.Departing;
             return LobbyRefusal.None;
@@ -296,7 +303,7 @@ namespace NatureCalls.Core
         {
             for (int color = 0; color < ColorCount; color++)
                 if (ColorOwner(color) == null) return color;
-            return 0;
+            return -1;
         }
     }
 

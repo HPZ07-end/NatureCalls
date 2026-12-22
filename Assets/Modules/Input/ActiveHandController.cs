@@ -16,8 +16,30 @@ namespace NatureCalls.Input
         public static Vector3 TrajectoryPoint(Vector3 origin, Vector3 velocity, float seconds) =>
             origin + velocity * seconds + .5f * Physics.gravity * seconds * seconds;
 
+        internal void ShowReward(string label) => activeHandController?.Feedback($"任务奖励 · {label} 已落在脚前");
         internal void HandRejected(string reason) => activeHandController?.Feedback(reason);
 
+        internal bool LobbyCamera { get; set; }
+        internal bool WheelZoom => LobbyCamera || Map.MapRules.Current.Palace;
+
+        // Serialized Palace props include action verbs and some original model names.
+        internal static string PalaceItemName(Item item)
+        {
+            if (item is PalaceItem prop) return prop.Spec.label;
+            string label = item.PromptLabel;
+            if (string.IsNullOrWhiteSpace(label))
+                label = item is Wrench ? "扳手" : item is PaperRoll ? "卷纸" : item.name;
+            if (label.StartsWith("拾取") || label.StartsWith("搬起") || label.StartsWith("取出") ||
+                label.StartsWith("捡起") || label.StartsWith("拿取") || label.StartsWith("搬动"))
+                label = label.Substring(2);
+            return label switch
+            {
+                "Flowers" => "鲜花", "Teacup" => "茶杯", "Candelabrum" => "烛台",
+                "Desk" => "书桌", "CoffeeTable" => "茶几", "DiningTable" => "餐桌",
+                "Worktable" => "工作台", "StorageRack" => "置物架", "Bookcase" => "书架",
+                "Barrel" => "木桶", "Crate" => "木箱", _ => label
+            };
+        }
         public float PalaceZoom { get; private set; }
         public void AdjustPalaceZoom(float steps) => PalaceZoom = Mathf.Clamp01(PalaceZoom - steps * .125f);
 
@@ -30,6 +52,11 @@ namespace NatureCalls.Input
         {
             private readonly PlayerInput owner;
             private bool eHeld, facilityPress;
+            private IInteractable pressedTarget;
+            private IInteractable currentTarget;
+            private bool FacilityTarget => currentTarget != null && currentTarget is not Item;
+            private bool PickupTarget => HandPlacement.PickupTakesPriority(pickable, surfaceHit);
+            private bool HandsFull => owner.ItemInHand(true) != null && owner.ItemInHand(false) != null;
             internal bool ReplayFacility { get; private set; }
             private Item highlighted;
             private readonly Dictionary<Renderer, MaterialPropertyBlock> savedColors = new();
@@ -102,8 +129,8 @@ namespace NatureCalls.Input
                     bool choosing = Map.MapRules.Current.InteractionChoices &&
                         (owner.controls.Left.Target is PipeControl || owner.controls.Right.Target is PipeControl);
                     bool wheel = Mathf.Abs(intent.Scroll) > .01f && !choosing;
-                    if (intent.SwitchHand || (wheel && !Map.MapRules.Current.Palace)) owner.ToggleActiveHand();
-                    if (wheel && Map.MapRules.Current.Palace && !owner.posture.IsResting && !owner.movement.IsCrawling)
+                    if (intent.SwitchHand || (wheel && !owner.WheelZoom)) owner.ToggleActiveHand();
+                    if (wheel && owner.WheelZoom && !owner.posture.IsResting && !owner.movement.IsCrawling)
                         owner.AdjustPalaceZoom(Mathf.Sign(intent.Scroll));
                 }
                 UpdateTarget();
@@ -114,11 +141,21 @@ namespace NatureCalls.Input
                     return;
                 }
                 if (!CanUseHands()) { eHeld = false; return; }
+                if (!eHeld && UnityEngine.InputSystem.Keyboard.current?.gKey.wasPressedThisFrame == true &&
+                    Item.FindInSlot(owner.movement, owner.movement.ActiveHand) is PalaceItem prop)
+                {
+                    owner.RefreshFocus();
+                    if (owner.Online) owner.GetComponent<ItemSync>().UsePalaceItem(prop, owner.Focus);
+                    else if (!prop.Use(owner.movement, owner.Focus, PalaceItem.IsLocked(owner.Focus)))
+                        Feedback(prop.Spec.model == "Key" ? "请对准已关闭的门，检查钥匙剩余次数" : "长按 E 瞄准，松开投掷");
+                    return;
+                }
                 if (!eHeld && intent.Interact)
                 {
                     bool hasTarget = TargetType != CrosshairTargetType.None;
                     bool held = ActiveItem != null;
-                    facilityPress = FacilityPriority();
+                    facilityPress = FacilityTarget;
+                    pressedTarget = currentTarget;
                     // Task stations need the entire E hold, including when using a tool.
                     if (owner.Focus is NatureCalls.Tasks.PalaceTaskObject) return;
                     if (held || (hasTarget && !facilityPress))
@@ -143,7 +180,9 @@ namespace NatureCalls.Input
                 {
                     if (!ReachedThrowThreshold(heldFor, owner.ThrowAimHoldSeconds))
                     {
-                        if (facilityPress && FacilityPriority()) ReplayFacility = true;
+                        if (Map.MapRules.Current.Palace && !ReferenceEquals(pressedTarget, currentTarget))
+                            Feedback("目标已改变，操作取消");
+                        else if (facilityPress && FacilityTarget) ReplayFacility = true;
                         else ShortInteract();
                     }
                     eHeld = false;
@@ -186,12 +225,15 @@ namespace NatureCalls.Input
                 }
                 var ray = owner.movement.ViewRay;
                 HandPlacement.Trace(owner.movement, ray, owner.HandReach, out pickable, out surfaceHit);
-                HighlightItem(AimingThrow ? null : pickable);
+
                 bool both = pickable != null && surfaceHit.HasValue;
                 TargetType = both ? CrosshairTargetType.Both :
                     pickable != null ? CrosshairTargetType.Pickable :
                     surfaceHit.HasValue ? CrosshairTargetType.PlaceableSurface : CrosshairTargetType.None;
-                Highlight = TargetType != CrosshairTargetType.None;
+                currentTarget = !AimingThrow && FacilityPriority() ? owner.Focus : pickable;
+                Highlight = TargetType != CrosshairTargetType.None && (!Map.MapRules.Current.Palace ||
+                    !AimingThrow && !FacilityTarget && (PickupTarget ? !HandsFull : ActiveItem != null));
+                HighlightItem(AimingThrow || FacilityTarget || !Highlight ? null : pickable);
                 BuildHint(ray);
                 if (Time.unscaledTime < feedbackUntil && !string.IsNullOrEmpty(feedback) && !AimingThrow) Hint = feedback;
             }
@@ -206,11 +248,23 @@ namespace NatureCalls.Input
                     return;
                 }
                 bool places = TargetType is CrosshairTargetType.PlaceableSurface or CrosshairTargetType.Both or CrosshairTargetType.None;
-                if (FacilityPriority())
+                if (FacilityTarget)
                 {
                     var prompt = string.IsNullOrEmpty(owner.FocusPrompt) ? "E 操作设施" : owner.FocusPrompt;
                     Hint = active == null || owner.Focus is NatureCalls.Tasks.PalaceTaskObject
                         ? prompt : prompt + " · 长按 E 投掷";
+                    return;
+                }
+                if (Map.MapRules.Current.Palace && PickupTarget)
+                {
+                    if (HandsFull)
+                    {
+                        Hint = $"双手已满 · 对准空处短按 E 放置 · 长按 E 投掷{HandName(left)}物品";
+                        return;
+                    }
+                    string label = PalaceItemName(pickable);
+                    Hint = active == null ? $"短按 E 拾取{label} → {HandName(left)}"
+                        : $"短按 E 拾取{label} → {HandName(!left)}（自动切换） · 长按 E 投掷{HandName(left)}物品";
                     return;
                 }
                 if (active != null && places)
@@ -219,6 +273,12 @@ namespace NatureCalls.Input
                         out _, out _, out placementReason);
                 }
 
+                if (Map.MapRules.Current.Palace)
+                {
+                    Hint = active == null ? "" : (previewValid ? $"短按 E 放置{HandName(left)}物品" : placementReason)
+                        + " · 长按 E 投掷";
+                    return;
+                }
                 if (TargetType == CrosshairTargetType.Both)
                 {
                     Hint = active != null ? (previewValid ? $"E 放置 → {HandName(left)}" : placementReason)
@@ -245,13 +305,13 @@ namespace NatureCalls.Input
             {
                 bool left = owner.ActiveHand == HandSide.Left;
                 var active = ActiveItem;
-                if (TargetType == CrosshairTargetType.Both)
+                if (!PickupTarget && TargetType == CrosshairTargetType.Both)
                 {
                     if (active != null) PlaceActive(active);
                     else Feedback("准星同时命中物品和表面，请调整准星");
                     return;
                 }
-                if (TargetType == CrosshairTargetType.Pickable)
+                if (PickupTarget)
                 {
                     if (active == null) { if (!PickupInto(left)) Feedback("无法拾取，请检查距离和手部状态"); }
                     else if (owner.ItemInHand(!left) == null)
@@ -264,13 +324,13 @@ namespace NatureCalls.Input
                             Feedback("无法拾取该物品");
                         }
                     }
-                    else Feedback("双手已满，请先放置或投掷");
+                    else if (!Map.MapRules.Current.Palace) Feedback("双手已满，请先放置或投掷");
                     return;
                 }
                 if (TargetType == CrosshairTargetType.PlaceableSurface)
                 {
                     if (active != null) PlaceActive(active);
-                    else Feedback("空手无法放置");
+                    else if (!Map.MapRules.Current.Palace) Feedback("空手无法放置");
                     return;
                 }
                 if (active != null) PlaceActive(active);

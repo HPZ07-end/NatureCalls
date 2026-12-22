@@ -12,6 +12,8 @@ namespace NatureCalls.Facility
         public int StrongFlushSerial { get; private set; }
         private bool waterAuthority = true;
         private int plungerStrokes;
+        private static int RequiredStrokes => Map.MapRules.Current.Palace ? Mathf.Max(1, PalaceItemConfig.Current.strokes) : 4;
+        private static float StrokeInterval => Map.MapRules.Current.Palace ? Mathf.Max(0, PalaceItemConfig.Current.strokeInterval) : .65f;
         private float lastStroke = -999;
 
         private PlumbingNetwork Network => Plumbing != null && Plumbing.PlumbingSystem != null ? Plumbing.PlumbingSystem.Network : null;
@@ -125,9 +127,9 @@ namespace NatureCalls.Facility
         public bool Plunge(Movement player)
         {
             if (!waterAuthority || !Map.MapRules.Current.Network || NatureCalls.Map.Match.Frozen || !Blocked || Item.FindCarriedBy(player) is not Plunger ||
-                !Interaction.InReach(player, transform) || Time.time - lastStroke < .65f) return false;
+                !Interaction.InReach(player, transform) || Time.time - lastStroke < StrokeInterval) return false;
             lastStroke = Time.time;
-            if (++plungerStrokes >= 4)
+            if (++plungerStrokes >= RequiredStrokes)
             {
                 Unclog();
                 Water.Load=0;
@@ -163,6 +165,6 @@ namespace NatureCalls.Facility
             switch(index) { case 2: Water.Tank=value/100f;break; case 3:Water.Pollution=value/100f;break;case 4:Water.Load=value/100f;break;
             case 5:Water.Extra=value/100f;break;case 6:LidOpen=value!=0;break;case 7:StrongFlushSerial=value;break;case 8:plungerStrokes=value;break; }
         }
-        public string WaterPrompt => (Plumbing!=null?Plumbing.Diagnosis+" · "+Plumbing.DrainDiagnosis+" · ":"") + $"水箱 {Water.Tank:0.0}/6 L · {(Blocked ? "堵塞 · 压拔 " + plungerStrokes + "/4" : "排水正常")} · 碗内残留 {Water.Pollution:0}%";
+        public string WaterPrompt => (Plumbing!=null?Plumbing.Diagnosis+" · "+Plumbing.DrainDiagnosis+" · ":"") + $"水箱 {Water.Tank:0.0}/6 L · {(Blocked ? "堵塞 · 压拔 " + plungerStrokes + "/" + RequiredStrokes : "排水正常")} · 碗内残留 {Water.Pollution:0}%";
     }
 }

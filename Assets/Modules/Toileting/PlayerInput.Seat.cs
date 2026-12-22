@@ -112,22 +112,23 @@ namespace NatureCalls.Input
             !player.GetComponent<Posture>().IsResting && player.GetComponent<PlayerNeeds>() is { CanRelease: true, Vomiting: false } &&
             (!MapRules.Current.Clothing || player.GetComponent<PlayerAppearance>().PantsLowered);
 
-        internal bool BeginOutside()
+        internal bool BeginOutside(float grantedDuration = 0)
         {
             requested = -1;
             if (!CanReleaseOutside(movement) || (!Online && !needs.Reserve())) return false;
             toilet = null;
             Phase = Stage.Squatting;
-            accuracy = new Accuracy(BowelSeconds);
+            ReleaseDuration = grantedDuration > 0 ? grantedDuration : BowelSeconds / movement.PalaceEffects.Release(Time.time);
+            accuracy = new Accuracy(ReleaseDuration);
             shuffleOrigin = movement.transform.position;
             CurrentLanding = ButtLanding();
             needs.Toileting = true;
-            ReleaseDuration = releaseRemaining = BowelSeconds;
+            releaseRemaining = ReleaseDuration;
             AnnounceDrop();
             return true;
         }
 
-        public bool BeginToileting(Toilet target, bool splash)
+        public bool BeginToileting(Toilet target, bool splash, float grantedDuration = 0)
         {
             requested = -1;
             if (!CanBeginToileting(movement, target) || (!Online && !needs.Reserve())) return false;
@@ -137,12 +138,13 @@ namespace NatureCalls.Input
             // compat: Stage.Squatting is the legacy bowel-process label; the seated body posture remains Seated.
             Phase = Stage.Squatting;
             dropAnnounced = false;
-            accuracy = new Accuracy(BowelSeconds);
+            ReleaseDuration = grantedDuration > 0 ? grantedDuration : BowelSeconds / movement.PalaceEffects.Release(Time.time);
+            accuracy = new Accuracy(ReleaseDuration);
             shuffleOrigin = movement.transform.position;
             CurrentLanding = target.TargetCenter;
             needs.Toileting = true;
             HoldingBowel = false;
-            ReleaseDuration = releaseRemaining = BowelSeconds;
+            releaseRemaining = ReleaseDuration;
             AnnounceDrop();
             return true;
         }
@@ -151,7 +153,7 @@ namespace NatureCalls.Input
         {
             if (!IsToileting) return;
             TickLanding(seconds);
-            releaseRemaining = Mathf.Max(0, BowelSeconds - accuracy.Elapsed);
+            releaseRemaining = Mathf.Max(0, ReleaseDuration - accuracy.Elapsed);
             if (!accuracy.Complete) return;
             float result = ReleaseAccuracy();
             if (Online) facilities.GetComponent<ToiletingSync>().ReportResult(result, FloorUnder(CurrentLanding));

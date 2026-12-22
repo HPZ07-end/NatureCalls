@@ -187,6 +187,10 @@ namespace NatureCalls.Player
             reaching = hand;
             gestureDuration = animation switch { HandAnimation.Throw => .36f, HandAnimation.Place => .34f, HandAnimation.Open => .32f, _ => .28f };
             gestureUntil = Time.time + gestureDuration;
+            // The full reach clip swings across the local sight line and outlasts the compact hand pose.
+            // AnimateFeedback already drives this gesture for the first-person rig.
+            if (movement != null && movement.Controlled && Map.MapRules.Current.Palace &&
+                input != null && input.PalaceZoom < .35f && armMeshes.Arms != null) return;
             if (ActiveAnimator != null && posture != null && posture.State == PostureState.Standing && stunAmount <= 0f)
                 ActiveAnimator.SetTrigger(ReachParameter);
         }

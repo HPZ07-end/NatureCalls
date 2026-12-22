@@ -67,7 +67,11 @@ namespace NatureCalls.Tasks
                     nearest = candidate;
                     best = d;
                 }
+                var previous = fixture.transform.position;
                 fixture.Reuse(nearest, at, new Vector3(width, .32f, .28f));
+                // State overlays are siblings of their proxies, so they need the same translation.
+                foreach (var visual in fixture.Visuals)
+                    if (visual.Target != null) visual.Target.transform.position += fixture.transform.position - previous;
             }
             var stations = manager.GetComponentsInChildren<PalaceTaskStation>(true);
             foreach (var station in stations)

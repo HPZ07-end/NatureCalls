@@ -10,6 +10,9 @@ namespace NatureCalls.Facility
         public const float MaxDistance = 3.2f;
         private const float Gap = .008f;
 
+        internal static bool PickupTakesPriority(Item item, RaycastHit? surface) =>
+            item != null && (!surface.HasValue || Map.MapRules.Current.Palace);
+
         /// <summary>Collider envelope in the item's local space, so scale and child shapes stay honest.</summary>
         public static Bounds LocalBounds(Item item)
         {

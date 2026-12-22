@@ -164,7 +164,8 @@ namespace NatureCalls.Network
             var body = roll.GetComponent<Rigidbody>();
             return new ItemSnapshot
             {
-                Mode = mode, Carrier = carrier, Uses = roll.RemainingUses, Position = roll.transform.position,
+                Mode = mode, Carrier = carrier, Uses = roll is PalaceItem prop ? prop.ChargeMask : roll.RemainingUses,
+                Position = roll.transform.position,
                 Rotation = roll.transform.rotation, Hand = (byte)roll.HeldSide,
                 Velocity = body != null && !body.isKinematic ? body.linearVelocity : Vector3.zero
             };
@@ -291,6 +292,7 @@ namespace NatureCalls.Network
             {
                 var state = SharedItems[index];
                 if (items[index] is PaperRoll paper) paper.ApplyUses(state.Uses);
+                if (items[index] is PalaceItem prop) prop.RestoreCharges(state.Uses);
                 if (state.Mode == ItemSnapshot.Stored) { items[index].Store(state.Position); continue; }
                 if (state.Mode == ItemSnapshot.Carried)
                 {
