@@ -30,14 +30,12 @@ namespace NatureCalls.Input
                     if (owner.SpacePractice != null && owner.Focus is SpaceWallRepair repair && repair.CarryingPlate(owner.movement)) repair.AlignPlate(owner.Context());
                     else if (owner.Focus is not IHoldInteractable) owner.TryInteract();
                 }
+                // A lobby hold must start on the target, even if E was held while approaching.
+                if (owner.Focus is LobbyMapDoor or LobbyMirrorStation &&
+                    !intent.Interact && !ReferenceEquals(owner.heldInteract, owner.Focus))
+                    intent.HoldInteraction = false;
                 if (intent.Interact && owner.SpacePractice != null && owner.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
-                var hold = owner.Focus as IHoldInteractable;
-                bool lobbyTarget = hold is LobbyMapDoor or LobbyMirrorStation;
-                bool continueHold = intent.HoldInteraction && (!lobbyTarget || intent.Interact || owner.heldInteract == hold);
-                if (owner.heldInteract is LobbyMapDoor or LobbyMirrorStation &&
-                    (!continueHold || owner.heldInteract != hold) && !owner.heldInteractDone)
-                    LobbyRoom.PublishFeedback("长按已取消 · 重新按住 E");
-                owner.TickHeldInteraction(hold, continueHold, Time.deltaTime);
+                owner.TickHeldInteraction(owner.Focus as IHoldInteractable, intent.HoldInteraction, Time.deltaTime);
                 if (owner.SpacePractice != null && owner.HeldItem is SpaceVacuum vacuum && intent.HoldUse) vacuum.TrySuction(owner.movement);
                 if (intent.Use) { owner.RefreshFocus(); if (!(owner.HeldItem is Wrench || owner.HeldItem is Plunger || owner.SpacePractice != null && owner.HeldItem is SpaceVacuum)) owner.TryAction(); }
                 owner.ContinueToolAction(intent.HoldUse && (owner.HeldItem is Wrench || owner.HeldItem is Plunger));
@@ -72,6 +70,10 @@ namespace NatureCalls.Input
 
         private void TickHeldInteraction(IHoldInteractable hold, bool pressed, float deltaTime)
         {
+            if (heldInteract is LobbyMapDoor or LobbyMirrorStation &&
+                (!pressed || heldInteract != hold) && !heldInteractDone)
+                LobbyRoom.PublishFeedback("长按已取消 · 重新按住 E");
+
             if (pressed && hold != null)
             {
                 if (heldInteract != hold) { heldInteract = hold; heldInteractSeconds = 0; heldInteractDone = false; }
