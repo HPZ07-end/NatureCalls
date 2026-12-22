@@ -66,37 +66,36 @@ namespace NatureCalls.Tests
             Assert.That(tools.Length, Is.EqualTo(74));
             foreach (var tool in tools)
             {
-                var mesh = tool.GetComponent<MeshRenderer>();
-                float homeBottom = tool.HomePosition.y + mesh.localBounds.min.y * tool.transform.lossyScale.y;
+                float Bottom() => tool.GetComponentsInChildren<MeshRenderer>(true).Min(mesh => mesh.bounds.min.y);
+                float homeBottom = tool.HomePosition.y;
                 Assert.That(homeBottom, Is.GreaterThanOrEqualTo(tool.FloorY - .002f), tool.name);
-                Assert.That(mesh.bounds.min.y, Is.EqualTo(homeBottom).Within(.002f), tool.name);
+                Assert.That(Bottom(), Is.EqualTo(homeBottom).Within(.002f), tool.name);
                 tool.ApplySharedPickup(player);
                 tool.ReleaseTo(tool.HomePosition + Vector3.right);
-                Assert.That(mesh.bounds.min.y, Is.EqualTo(tool.FloorY).Within(.002f), tool.name);
+                Assert.That(Bottom(), Is.EqualTo(tool.FloorY).Within(.002f), tool.name);
                 tool.ResetToHome();
-                Assert.That(mesh.bounds.min.y, Is.EqualTo(homeBottom).Within(.002f), tool.name);
+                Assert.That(Bottom(), Is.EqualTo(homeBottom).Within(.002f), tool.name);
             }
         }
 
         [UnityTest]
         public IEnumerator PalaceDroppedToolStopsOnFloor()
         {
+            AssignFiveIncluding("DI-01");
             var tool = UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None)
                 .First(t => t.ToolId == "napkin");
-            // An unassigned supply is returned to storage when the round starts.
-            AssignFiveIncluding(tool.OwnerTaskIds.First());
-            Assert.That(tool.Stored, Is.False);
+            // Napkins start on the sideboard. Drop into the aisle, clear of its colliders.
+            var drop = new Vector3(tool.HomePosition.x, tool.FloorY + .6f, tool.HomePosition.z - 1.5f);
+            Assert.That(Physics.Raycast(drop, Vector3.down, out var hit, 1f, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore), Is.True);
+            Assert.That(hit.point.y, Is.EqualTo(tool.FloorY).Within(.025f), hit.collider.name);
             tool.ApplySharedPickup(player);
-            // The napkin now starts on a shelf. Drop over clear salon floor.
-            var start = new Vector3(0, tool.FloorY + .6f, 12);
-            Assert.That(Physics.Raycast(start, Vector3.down, out var floor, 1f,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), Is.True);
-            Assert.That(floor.point.y, Is.EqualTo(tool.FloorY).Within(.025f));
-            Assert.That(tool.Drop(player, start), Is.True);
-            yield return new WaitForSeconds(1);
+            Assert.That(tool.Drop(player, drop), Is.True);
             var body = tool.GetComponent<Rigidbody>();
-            Assert.That(tool.GetComponent<MeshRenderer>().bounds.min.y, Is.EqualTo(tool.FloorY).Within(.025f),
-                $"start={start}, end={tool.transform.position}, body={body.position}, home={tool.HomePosition}, stored={tool.Stored}, kinematic={body.isKinematic}");
+            Assert.That(Vector3.Distance(body.position, drop), Is.LessThan(.002f));
+            yield return new WaitForSeconds(1);
+            Assert.That(tool.GetComponentsInChildren<MeshRenderer>(true).Min(mesh => mesh.bounds.min.y),
+                Is.EqualTo(tool.FloorY).Within(.025f), $"drop={drop} body={body.position} transform={tool.transform.position} home={tool.HomePosition}");
             tool.ResetToHome();
             Assert.That(tool.GetComponent<Collider>().isTrigger, Is.True);
         }
@@ -106,12 +105,15 @@ namespace NatureCalls.Tests
         {
             void Check(Component part, string id)
             {
-                var mesh = part.GetComponent<MeshFilter>().sharedMesh;
-                Assert.That(mesh, Is.Not.Null, id);
-                Assert.That(mesh.name, Does.Contain(id));
-                var materials = part.GetComponent<MeshRenderer>().sharedMaterials;
-                Assert.That(materials.Length, Is.EqualTo(mesh.subMeshCount), id);
-                Assert.That(materials.All(m => m != null && m.shader.isSupported), Is.True, id);
+                var filters = part.GetComponentsInChildren<MeshFilter>(true);
+                Assert.That(filters, Is.Not.Empty, id);
+                foreach (var filter in filters)
+                {
+                    Assert.That(filter.sharedMesh, Is.Not.Null, id);
+                    var materials = filter.GetComponent<MeshRenderer>().sharedMaterials;
+                    Assert.That(materials.Length, Is.GreaterThanOrEqualTo(filter.sharedMesh.subMeshCount), id);
+                    Assert.That(materials.All(m => m != null && m.shader.isSupported), Is.True, id);
+                }
             }
             foreach (var fixture in UnityEngine.Object.FindObjectsByType<PalaceTaskObject>(FindObjectsSortMode.None))
             {
@@ -125,30 +127,17 @@ namespace NatureCalls.Tests
         }
 
         [Test]
-        public void PalaceStationBasesReachFloor()
+        public void PalaceStationFixturesUseModelVisualsInsteadOfBlocks()
         {
             var fixtures = UnityEngine.Object.FindObjectsByType<PalaceTaskObject>(FindObjectsSortMode.None);
             Assert.That(fixtures, Is.Not.Empty);
             foreach (var fixture in fixtures)
             {
-                var station = fixture.GetComponentInParent<PalaceTaskStation>();
-                AssignFiveIncluding(station.TaskId);
-                var floor = station.FloorY;
-                // Reused furniture hides the entire proxy, including its old plinth.
-                if (fixture.GetComponent<MeshRenderer>().forceRenderingOff)
-                {
-                    var hidden = fixture.transform.Find("Station base");
-                    if (hidden != null) Assert.That(hidden.GetComponent<Renderer>().forceRenderingOff, Is.True, fixture.ObjectId);
-                    continue;
-                }
-                var bottom = fixture.GetComponent<MeshRenderer>().bounds.min.y;
-                if (bottom <= floor + .002f) continue;
-                var support = fixture.transform.Find("Station base");
-                Assert.That(support, Is.Not.Null, fixture.ObjectId);
-                var bounds = support.GetComponent<MeshRenderer>().bounds;
-                Assert.That(bounds.min.y, Is.EqualTo(floor).Within(.002f), fixture.ObjectId);
-                Assert.That(bounds.max.y, Is.EqualTo(bottom).Within(.002f), fixture.ObjectId);
-                Assert.That(support.GetComponent<Collider>(), Is.Null);
+                Assert.That(fixture.transform.Find("Station base"), Is.Null, fixture.ObjectId + " must not use a primitive support block");
+                var meshes = fixture.GetComponentsInChildren<MeshFilter>(true);
+                Assert.That(meshes.Length, Is.GreaterThan(0), fixture.ObjectId + " needs a real model mesh");
+                Assert.That(meshes.All(mesh => mesh.sharedMesh == null || mesh.sharedMesh.name != "Cube"), Is.True, fixture.ObjectId + " uses a primitive cube");
+                Assert.That(fixture.GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.enabled), Is.True, fixture.ObjectId + " has no visible renderer");
             }
         }
 
@@ -235,7 +224,7 @@ namespace NatureCalls.Tests
             PlaceNear(target);
             var expected = target.Rules.First(rule => rule.RuleId == step.RuleId);
             int previous = target.Uses(expected);
-            Assert.That(target.Prompt(Context), Does.Contain("按住 E"), taskId);
+            Assert.That(target.Prompt(Context), Does.Contain(string.IsNullOrEmpty(step.ToolId) ? "按住 E" : "按住 F"), taskId);
             bool performed = target.Perform(Context);
             Assert.That(target.Uses(expected), Is.EqualTo(previous + 1), taskId + " " + step.RuleId);
             Assert.That(performed, Is.True, $"{taskId}: rule {step.RuleId} on {step.ObjectId} with tool '{step.ToolId}' failed. State: " + StateDump(taskId));
@@ -378,17 +367,15 @@ namespace NatureCalls.Tests
                     AssignFiveIncluding(id);
                     view.Refresh();
                     var station = stations.Single(s => s.TaskId == id);
-                    Assert.That(station.transform.Find("Task id " + id).GetComponent<Renderer>().enabled, Is.False, id);
+                    Assert.That(station.transform.Find("Task id " + id), Is.Null, id);
                     if (id == "BE-01" || id == "BE-02")
                     {
                         var fixture = station.GetComponentInChildren<PalaceTaskObject>();
-                        Assert.That(fixture.GetComponent<Renderer>().enabled, Is.True, id);
-                        Assert.That(fixture.GetComponent<MeshFilter>().sharedMesh.name, Does.Contain(fixture.ObjectId), id);
+                        Assert.That(fixture.transform.Find("Model").GetComponentInChildren<Renderer>(true).enabled, Is.True, id);
                         Assert.That(fixture.GetComponent<Collider>().enabled, Is.True, id);
-                        Assert.That(fixture.GetComponent<Renderer>().forceRenderingOff, Is.True, id);
-                        Assert.That(fixture.transform.Find("Station base").GetComponent<Renderer>().forceRenderingOff, Is.True, id);
+                        Assert.That(fixture.transform.Find("Station base"), Is.Null, id);
                         foreach (var visual in fixture.Visuals)
-                            Assert.That(visual.Target.GetComponent<MeshFilter>().sharedMesh.name, Does.Contain("_state"), id);
+                            Assert.That(visual.Target.GetComponentInChildren<MeshFilter>(true).sharedMesh, Is.Not.Null, id);
                     }
                     var first = definition.Steps[0];
                     var target = (Component)manager.GetObject(first.ObjectId);
@@ -404,7 +391,7 @@ namespace NatureCalls.Tests
                     Assert.That(label.enabled, Is.False);
                     view.ToggleLocation();
                     view.SendMessage("LateUpdate");
-                    Assert.That(label.isActiveAndEnabled, Is.True, id);
+                    Assert.That(label.isActiveAndEnabled, Is.True, $"{id} locating={view.Locating} point={camera.WorldToViewportPoint(point)}");
                     Assert.That(label.text, Does.Contain(definition.TaskName).And.Not.Contain("按住"), id);
                     view.TogglePanel();
                     view.SendMessage("LateUpdate");
@@ -697,16 +684,22 @@ namespace NatureCalls.Tests
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }
 
-        [TestCase("Laxative", 1.3f)]
-        [TestCase("Relief", .75f)]
-        public void PalaceItemsDoseChangesRealReleaseTimer(string model, float scale)
+        private static readonly string[] Doses = { "Laxative", "Relief" };
+
+        [UnityTest]
+        public IEnumerator PalaceItemsDoseChangesRealReleaseTimer([ValueSource(nameof(Doses))] string model)
         {
             var dose = UnityEngine.Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
                 .First(i => !i.Reward && i.Spec.model == model);
             dose.Take(player);
             Assert.That(dose.Use(player, null, false));
             Transit.Ready(player);
-            player.GetComponent<PlayerAppearance>().LowerPants();
+            float scale = model == "Laxative" ? 1.3f : .75f;
+            var appearance = player.GetComponent<PlayerAppearance>();
+            appearance.LowerPants();
+            Assert.That(input.TryToilet(), Is.False, "Release must wait for the clothing animation.");
+            yield return new WaitForSeconds(.75f);
+            Assert.That(appearance.PantsReady, Is.True);
             Assert.That(input.TryToilet());
             Assert.That(input.IsToileting);
             Assert.That(input.ReleaseDuration, Is.EqualTo(PlayerInput.BowelSeconds / scale).Within(.001f));
@@ -757,8 +750,12 @@ namespace NatureCalls.Tests
                 manager.Refresh();
                 Assert.That(tub.Value("DirtLevel"), Is.EqualTo(100));
                 Assert.That(tub.Value("WaterLevel"), Is.Zero);
-                Assert.That(stain.activeInHierarchy && !stain.GetComponent<Renderer>().forceRenderingOff);
-                Assert.That(Vector3.Distance(stain.transform.position, tub.transform.position), Is.LessThan(.4f));
+                Assert.That(stain.activeInHierarchy, Is.True);
+                Assert.That(stain.GetComponentsInChildren<MeshRenderer>().Any(part => part.enabled && !part.forceRenderingOff), Is.True);
+                var stainParts = stain.GetComponentsInChildren<MeshRenderer>();
+                var stainBounds = stainParts[0].bounds;
+                foreach (var part in stainParts) stainBounds.Encapsulate(part.bounds);
+                Assert.That(Vector3.Distance(stainBounds.center, tub.transform.position), Is.LessThan(.4f));
                 Assert.That(Snapshot(unrelated), Is.EquivalentTo(before));
                 Assert.That(manager.GetTask("BA-03").Completed);
             }

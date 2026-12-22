@@ -283,7 +283,7 @@ namespace NatureCalls.Tests
             view.SelectRow(0);
             yield return null;
             Assert.That(view.SelectedId, Is.EqualTo("BA-01"));
-            Assert.That(view.SelectedHint, Does.StartWith("下一步：").And.Contain("按住 E").And.Contain("线索："));
+            Assert.That(view.SelectedHint, Does.StartWith("下一步：").And.Contain("短按 E").And.Contain("按住 F").And.Contain("线索："));
             Assert.That(view.SelectedHint, Does.Not.Contain("detergent"), "The clue tells where to search without revealing the internal answer id.");
             Assert.That(view.PanelRect.sizeDelta.y, Is.GreaterThan(foldedHeight + 20f), "Selecting a large task expands its steps and current action.");
             view.TogglePanel();
@@ -304,6 +304,15 @@ namespace NatureCalls.Tests
             Assert.That(view.SelectedHint, Does.Contain("短按 E").And.Contain("旧印"));
         }
 
+        private static Bounds ToolBounds(PalaceTaskTool tool)
+        {
+            var parts = tool.GetComponentsInChildren<MeshRenderer>(true);
+            Assert.That(parts, Is.Not.Empty, tool.name);
+            var bounds = parts[0].bounds;
+            foreach (var part in parts) bounds.Encapsulate(part.bounds);
+            return bounds;
+        }
+
         [UnityTest]
         public IEnumerator KitchenCabinetsRestToolsAndFixturesOnRealSupports()
         {
@@ -313,18 +322,18 @@ namespace NatureCalls.Tests
             yield return null;
             foreach (var tool in Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None).Where(t => t.gameObject.activeInHierarchy && !t.Stored && !t.Installed))
             {
-                var renderer = tool.GetComponent<Renderer>();
-                Assert.That(renderer, Is.Not.Null, tool.name);
-                var bounds = renderer.bounds;
+                var bounds = ToolBounds(tool);
                 Assert.That(bounds.min.y, Is.GreaterThanOrEqualTo(1.795f), tool.name + " is embedded below the Palace floor.");
-                var support = supportedTop(bounds);
+                // The pot rests on a task trigger, checked against the stove below.
+                if (tool.ToolId == "pot") continue;
+                var support = SupportedTop(bounds, tool.transform);
                 Assert.That(support, Is.Not.Null, "No support found under " + tool.name);
                 Assert.That(bounds.min.y, Is.InRange(support.Value - .006f, support.Value + .03f), tool.name + " should rest on, not sink into, its support.");
             }
             var pot = Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None).First(t => t.ToolId == "pot");
             var stove = (PalaceTaskObject)manager.GetObject("ki02_stove");
             var stoveBounds = stove.GetComponent<Collider>().bounds;
-            var potBounds = pot.GetComponent<Renderer>().bounds;
+            var potBounds = ToolBounds(pot);
             Assert.That(potBounds.min.y, Is.InRange(stoveBounds.max.y - .008f, stoveBounds.max.y + .025f), "The pot starts on its stove top.");
             Assert.That(potBounds.center.x, Is.InRange(stoveBounds.min.x, stoveBounds.max.x));
             Assert.That(potBounds.center.z, Is.InRange(stoveBounds.min.z, stoveBounds.max.z));
@@ -338,20 +347,20 @@ namespace NatureCalls.Tests
                 Assert.That(renderers.Length, Is.GreaterThan(0), "Decor flowers have rendered parts.");
                 var b = renderers[0].bounds;
                 for (int i = 1; i < renderers.Length; i++) b.Encapsulate(renderers[i].bounds);
-                var top = supportedTop(b);
+                var top = SupportedTop(b, flowers.transform);
                 Assert.That(top, Is.Not.Null, "No support under " + flowers.transform.parent.name + " flowers");
                 Assert.That(b.min.y, Is.InRange(top.Value - .008f, top.Value + .022f), flowers.transform.parent.name + " flowers should sit on the cabinet, not sink into it.");
             }
         }
 
-        private static float? supportedTop(Bounds bounds)
+        private static float? SupportedTop(Bounds bounds, Transform item)
         {
             float origin = bounds.max.y + .6f;
             float top = float.NegativeInfinity;
             foreach (var hit in Physics.RaycastAll(new Ray(new Vector3(bounds.center.x, origin, bounds.center.z), Vector3.down),
                          origin - (bounds.min.y - .35f), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                if (hit.collider == null || hit.normal.y < .9f || hit.point.y > bounds.min.y + .32f || hit.point.y < bounds.min.y - .35f) continue;
+                if (hit.collider == null || hit.transform.IsChildOf(item) || hit.normal.y < .9f || hit.point.y > bounds.min.y + .32f || hit.point.y < bounds.min.y - .35f) continue;
                 top = Mathf.Max(top, hit.point.y);
             }
             return float.IsNegativeInfinity(top) ? null : top;

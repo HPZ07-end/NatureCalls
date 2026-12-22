@@ -11,46 +11,9 @@ namespace NatureCalls.Tasks
         public string Room;
         public float FloorY;
 
-        private void Start()
+        // Station models are authored in the scene. Only arrange the interactive roots here.
+        internal static void Arrange(PalaceTaskManager manager)
         {
-            // Replace the fixed, backwards-facing ID signs with the projected HUD.
-            var sign = transform.Find("Task id " + TaskId);
-            if (sign != null && sign.TryGetComponent<TextMesh>(out var text))
-                text.GetComponent<Renderer>().enabled = false;
-        }
-
-        // Mesh coordinates are baked into each original interaction volume.
-        // Swap geometry in place so held visuals, animation and task references stay intact.
-        internal static void ApplyModels(PalaceTaskManager manager)
-        {
-            var library = Resources.Load<GameObject>("PalaceTaskModels");
-            if (library == null) { Debug.LogError("Missing PalaceTaskModels", manager); return; }
-            var models = new Dictionary<string, MeshFilter>();
-            foreach (var source in library.GetComponentsInChildren<MeshFilter>(true))
-                models[source.name] = source;
-            var palette = new Dictionary<string, Material>();
-            foreach (var renderer in manager.GetComponentsInChildren<MeshRenderer>(true))
-                foreach (var material in renderer.sharedMaterials)
-                    if (material != null) palette.TryAdd(material.name, material);
-
-            void Fit(Transform part, string key)
-            {
-                if (!models.TryGetValue(key, out var source) || source.sharedMesh == null)
-                {
-                    Debug.LogError("Missing Palace task mesh " + key, part);
-                    return;
-                }
-                var target = part.GetComponent<MeshRenderer>();
-                var slots = source.GetComponent<MeshRenderer>().sharedMaterials;
-                for (int i = 0; i < slots.Length; i++)
-                {
-                    var name = slots[i] != null ? slots[i].name.Replace("Duty_", "") : "";
-                    slots[i] = palette.TryGetValue(name, out var material) ? material : target.sharedMaterial;
-                }
-                part.GetComponent<MeshFilter>().sharedMesh = source.sharedMesh;
-                target.sharedMaterials = slots;
-            }
-
             // A small task hit area beside the authored control leaves the original component intact.
             var anchors = manager.GetComponentsInChildren<Transform>(true);
             var tables = manager.GetComponentsInChildren<PlaceableItem>(true);
@@ -67,18 +30,13 @@ namespace NatureCalls.Tasks
                     nearest = candidate;
                     best = d;
                 }
-                var previous = fixture.transform.position;
                 fixture.Reuse(nearest, at, new Vector3(width, .32f, .28f));
-                // State overlays are siblings of their proxies, so they need the same translation.
-                foreach (var visual in fixture.Visuals)
-                    if (visual.Target != null) visual.Target.transform.position += fixture.transform.position - previous;
             }
             var stations = manager.GetComponentsInChildren<PalaceTaskStation>(true);
             foreach (var station in stations)
             {
                 foreach (var tool in station.GetComponentsInChildren<PalaceTaskTool>(true))
                 {
-                    Fit(tool.transform, tool.ToolId);
                     station.Stow(tool);
                     if (tool.HomePosition.y - tool.FloorY > .87f)
                         foreach (var table in tables)
@@ -90,11 +48,8 @@ namespace NatureCalls.Tasks
                             if (bounds.Contains(point)) { tool.RestOn(table); break; }
                         }
                 }
-                foreach (var prop in station.GetComponentsInChildren<PalaceTaskMovable>(true))
-                    Fit(prop.transform, prop.ObjectId);
                 foreach (var fixture in station.GetComponentsInChildren<PalaceTaskObject>(true))
                 {
-                    Fit(fixture.transform, fixture.ObjectId);
                     switch (fixture.ObjectId)
                     {
                         case "ba01_toilet": Anchor(fixture,"Toilet",7.04f,24.94f,.64f,.26f); break;
@@ -112,19 +67,6 @@ namespace NatureCalls.Tasks
                         case "ba08_disposal": fixture.transform.position = new Vector3(4.31f,2.15f,27.31f); break;
                         case "ha07_waste": fixture.transform.position = new Vector3(-5.28f,2.1f,16.50f); break;
                     }
-                    var support = fixture.transform.Find("Station base");
-                    var fixtureBottom = fixture.GetComponent<MeshRenderer>().bounds.min.y;
-                    if (fixtureBottom < station.FloorY - .003f)
-                    {
-                        fixture.transform.position += Vector3.up * (station.FloorY - fixtureBottom);
-                        Physics.SyncTransforms();
-                    }
-                    if (support != null)
-                    {
-                        var bottom = fixture.GetComponent<MeshRenderer>().bounds.min.y;
-                        if (bottom <= station.FloorY + .002f) support.GetComponent<MeshRenderer>().enabled = false;
-                        else Fit(support, "stand");
-                    }
                     foreach (var visual in fixture.Visuals)
                     {
                         if (visual.Target == null) continue;
@@ -141,25 +83,25 @@ namespace NatureCalls.Tasks
                             point.x = fixture.transform.position.x;
                             overlay.position = point;
                         }
-                        Fit(overlay, fixture.ObjectId + "_state");
                     }
                 }
             }
-            // Hard-coded shelf heights drifted as the procedural models changed. Resolve the real surface once,
-            // so kitchen tools, cloths and buckets rest on their counter/cabinet instead of sinking into them.
+            // Task tools detach when the manager resets them, so resolve their homes before that reset.
+            Physics.SyncTransforms();
             foreach (var station in stations)
             {
                 if (station.TaskId == null || !station.TaskId.StartsWith("KI-")) continue;
                 foreach (var tool in station.GetComponentsInChildren<PalaceTaskTool>(true))
-                    SnapToSupport(tool);
+                    if (tool.ToolId != "pot") SnapToSupport(tool);
             }
         }
 
         private static void SnapToSupport(PalaceTaskTool tool)
         {
-            var renderer = tool.GetComponent<MeshRenderer>();
-            if (renderer == null) return;
-            var bounds = renderer.bounds;
+            var parts = tool.GetComponentsInChildren<MeshRenderer>(true);
+            if (parts.Length == 0) return;
+            var bounds = parts[0].bounds;
+            for (int i = 1; i < parts.Length; i++) bounds.Encapsulate(parts[i].bounds);
             float originY = bounds.max.y + .6f;
             var hits = Physics.RaycastAll(new Ray(new Vector3(bounds.center.x, originY, bounds.center.z), Vector3.down),
                 originY - (bounds.min.y - .35f), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
@@ -188,8 +130,7 @@ namespace NatureCalls.Tasks
             copies[id] = i + 1;
             void Put(float x, float z, float height = 0)
             {
-                var bottom = tool.GetComponent<MeshRenderer>().bounds.min.y;
-                tool.HomePosition = new Vector3(x, tool.FloorY + height + tool.transform.position.y - bottom, z);
+                tool.HomePosition = new Vector3(x, tool.FloorY + height, z);
                 tool.transform.position = tool.HomePosition;
             }
             switch (TaskId)
@@ -212,7 +153,13 @@ namespace NatureCalls.Tasks
                 case "BA-10": Put(3.78f, 19.82f, 1.13f); break;
                 case "KI-01": Put(12.20f, id == "sponge" ? 24.07f : 24.49f, .96f); break;
                 case "KI-02":
-                    if (id == "pot") Put(13.65f, 26.15f, .9f);
+                    if (id == "pot")
+                    {
+                        var stove = GetComponentInChildren<PalaceTaskObject>(true);
+                        var box = stove.GetComponent<BoxCollider>();
+                        var top = box.transform.TransformPoint(box.center + Vector3.up * (box.size.y * .5f));
+                        Put(top.x, top.z, top.y - tool.FloorY);
+                    }
                     else Put(11.99f, id == "cloth" ? 25.24f : 25.56f);
                     break;
                 case "KI-03": Put(id == "ingredient_sugar" ? 12.89f : 13.23f, 19.07f); break;
@@ -402,10 +349,10 @@ namespace NatureCalls.Tasks
                     ? $"下一步：空手对准{fixture.DisplayName}，按住 E「{operation}」。"
                     : $"下一步：先腾空当前手（对准可放置处短按 E 放下，或长按 E 投掷），再对准{fixture.DisplayName}按住 E「{operation}」。";
             if (PalaceTaskObject.Matches(step.ToolId, active))
-                return $"下一步：用激活手对准{fixture.DisplayName}，按住 E「{operation}」。\n线索：手中的物件与{fixture.DisplayName}的痕迹相符。";
+                return $"下一步：用激活手对准{fixture.DisplayName}，按住 F「{operation}」。\n线索：手中的物件与{fixture.DisplayName}的痕迹相符。";
             if (PalaceTaskObject.Matches(step.ToolId, other))
-                return $"下一步：按 Tab 切换到另一只手，再对准{fixture.DisplayName}按住 E「{operation}」。\n线索：线索就在另一只手里。";
-            return $"下一步：找到合适的工具后对准它短按 E 拾取（每手一件）；按 Tab 选好激活手，再对准{fixture.DisplayName}按住 E「{operation}」。\n线索：{Clue(task.TaskId, step.ToolId)}";
+                return $"下一步：按 Tab 切换到另一只手，再对准{fixture.DisplayName}按住 F「{operation}」。\n线索：线索就在另一只手里。";
+            return $"下一步：找到合适的工具后对准它短按 E 拾取（每手一件）；按 Tab 选好激活手，再对准{fixture.DisplayName}按住 F「{operation}」。\n线索：{Clue(task.TaskId, step.ToolId)}";
         }
     }
 }

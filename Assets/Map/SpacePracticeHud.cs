@@ -67,7 +67,8 @@ namespace NatureCalls.Map
                 GUI.matrix = previousMatrix;
                 return;
             }
-            float right = width - 415;
+            float right = 24;
+            GUI.BeginGroup(new Rect(0, 228, 420, 202));
             GUI.Box(new Rect(right, 24, 390, 170), "");
             GUI.Label(new Rect(right + 18, 32, 350, 36), $"空气  {air:0.0} / 100", label);
             GUI.Box(new Rect(right + 18, 75, 238, 20), "");
@@ -85,6 +86,8 @@ namespace NatureCalls.Map
                 GUI.Box(new Rect(right + 18, 144, 238 * Mathf.Clamp01(health / SpacePracticeNeeds.MaximumHealth), 20), "");
                 GUI.color = previousColor;
             }
+            GUI.EndGroup();
+            right = width - 415;
             if (online)
             {
                 if (needs != null && needs.Incapacitated)
@@ -104,17 +107,17 @@ namespace NatureCalls.Map
                 if (shared.LeakingWall is SpaceWallRepair breach)
                 {
                     var task = breach.PlateAligned ? $"钢板已安装　维修 {breach.Progress:P0}" : "需要钢板";
-                    Box(new Rect(right, 302, 390, 56), $"{breach.name[0]} 舱漏气 · {task}");
+                    Box(new Rect(24, 490, 390, 56), $"{breach.name[0]} 舱漏气 · {task}");
                 }
                 if (input.RescueTarget && !needs.Incapacitated)
                     Box(new Rect(width * .5f - 340, height * .5f + 54, 680, 56), input.RescueHint);
                 if (input.HeldItem is SpaceAED)
-                    Box(new Rect(width * .5f - 350, height - 155, 700, 54), "携带 AED   ·   按 R 放下");
+                    Box(new Rect(width * .5f - 350, height - 155, 700, 54), "携带 AED   ·   按 E 放下");
                 else if (input.HeldItem is SpaceRepairItem tool)
                 {
                     string hint = tool is SpaceVacuum ? "长按 F 吸取   ·   " : "";
                     Box(new Rect(width * .5f - 350, height - 155, 700, 54),
-                        input.SpaceThrowCharging ? "松开 R 投掷" : hint + "按 R 放下   ·   长按 R 蓄力投掷");
+                        input.SpaceThrowCharging ? "松开 E 投掷" : hint + "按 E 放下   ·   长按 E 蓄力投掷");
                     if (input.SpaceThrowCharging) Bar(new Rect(width * .5f - 200, height - 92, 400, 20), input.SpaceThrowCharge);
                 }
                 GUI.matrix = previousMatrix;
@@ -169,12 +172,12 @@ namespace NatureCalls.Map
             }
             else if (input.HeldItem is SpaceVacuum)
             {
-                Box(new Rect(width * .5f - 390, height - 160, 780, 56), input.SpaceThrowCharging ? "松开 R 投出" : "长按 F 吸取   ·   按 R 放下   ·   长按 R 投掷");
+                Box(new Rect(width * .5f - 390, height - 160, 780, 56), input.SpaceThrowCharging ? "松开 E 投出" : "长按 F 吸取   ·   按 E 放下   ·   长按 E 投掷");
                 if (input.SpaceThrowCharging) Bar(new Rect(width * .5f - 200, height - 92, 400, 20), input.SpaceThrowCharge);
             }
             else if (input.HeldItem is SpaceRepairItem)
             {
-                Box(new Rect(width * .5f - 310, height - 160, 620, 56), input.SpaceThrowCharging ? "松开 R 投出" : "按 R 放下   ·   长按 R 蓄力投掷");
+                Box(new Rect(width * .5f - 310, height - 160, 620, 56), input.SpaceThrowCharging ? "松开 E 投出" : "按 E 放下   ·   长按 E 蓄力投掷");
                 if (input.SpaceThrowCharging) Bar(new Rect(width * .5f - 200, height - 92, 400, 20), input.SpaceThrowCharge);
             }
             else if (input.HeldItem != null)
@@ -182,6 +185,7 @@ namespace NatureCalls.Map
             GUI.matrix = previousMatrix;
         }
 
+        private bool returning;
         private void DrawResult(SpaceResult result, float width, float height, double seconds)
         {
             bool won = result.Outcome == SpaceOutcome.Survived;
@@ -207,8 +211,17 @@ namespace NatureCalls.Map
             Stat(0, "坚持时间", Core.RoundClock.Format(Mathf.FloorToInt(result.Elapsed)));
             Stat(1, "剩余空气", $"{result.Air:0.0}%");
             Stat(2, "可行动人数", $"{result.Active} / {result.Total}");
-            GUI.Label(new Rect(x, y + 395, 920, 56),
-                $"{System.Math.Max(0, System.Math.Ceiling(seconds))} 秒后返回准备房", centered);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            var back = new Rect(x + 180, y + 395, 560, 56);
+            bool clicked = GUI.Button(back, "");
+            GUI.Label(back, $"Enter 返回准备房 · {System.Math.Max(0, System.Math.Ceiling(seconds))} 秒后自动返回", centered);
+            if (!returning && (clicked || UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true))
+            {
+                returning = true;
+                if (Match.Mode == MatchMode.Networked) LobbyRoom.Current.ReturnFromSpaceRpc();
+                else Match.ReturnToDressingRoom(result.Message);
+            }
         }
 
         private void Box(Rect rect, string text) { GUI.Box(rect, ""); GUI.Label(rect, text, centered); }

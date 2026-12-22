@@ -36,6 +36,10 @@ namespace NatureCalls.Tests
             Assert.That(space.Urinate(), Is.False, "empty bladder cannot add urine");
             Assert.That(space.Relieve(), Is.False, "Capsule entry cannot bypass the outlet threshold.");
             Transit.Ready(player);
+            Assert.That(space.Relieve(), Is.False, "Dressed");
+            player.GetComponent<NatureCalls.Player.PlayerAppearance>().SetPants(true);
+            Assert.That(space.Relieve(), Is.False, "Still lowering");
+            yield return new WaitForSeconds(.75f);
             Assert.That(space.Relieve(), Is.True);
             Assert.That(round.CollectedUrine, Is.EqualTo(30).Within(.001f), "stool does not add urine");
             controller.enabled = false; player.transform.position = new Vector3(0, 2, 0); controller.enabled = true;
@@ -92,6 +96,10 @@ namespace NatureCalls.Tests
             Assert.That(Object.FindFirstObjectByType<SpaceWaste>(), Is.Null, "Inside relief must not leave outside waste.");
             Assert.That(space.Relieve(), Is.False, "Capsule entry cannot bypass the outlet threshold.");
             Transit.Ready(player);
+            Assert.That(space.Relieve(), Is.False, "Dressed");
+            player.GetComponent<NatureCalls.Player.PlayerAppearance>().SetPants(true);
+            Assert.That(space.Relieve(), Is.False, "Still lowering");
+            yield return new WaitForSeconds(.75f);
             Assert.That(space.Relieve(), Is.True);
             Assert.That(needs.Bowel, Is.Zero);
             space.Advance((100f - space.Bladder) * SpacePracticeNeeds.BladderFullSeconds / 100f);

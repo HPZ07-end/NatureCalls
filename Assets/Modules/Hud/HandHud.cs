@@ -9,7 +9,7 @@ namespace NatureCalls.UI
     public sealed class HandHud : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
-        private static void Install() => Hud.Register<HandHud>("Hand HUD", rules => !rules.Space && Hud.World?.SpacePractice != true);
+        private static void Install() => Hud.Register<HandHud>("Hand HUD", rules => true);
 
         private GUIStyle text, hint, title;
 
@@ -18,7 +18,7 @@ namespace NatureCalls.UI
             var world = Hud.World;
             var player = world != null && world.Camera != null ? world.Camera.Target : null;
             var input = player != null ? player.GetComponent<PlayerInput>() : null;
-            if (input == null || !input.isActiveAndEnabled || player == null || !player.Controlled) return;
+            if (Match.Frozen || input == null || !input.isActiveAndEnabled || player == null || !player.Controlled) return;
             if (input.CaptureMouse && !input.Captured) return;
             if (text == null)
             {
@@ -45,7 +45,7 @@ namespace NatureCalls.UI
             float width = MapRules.Current.Palace ? 182f : 150f;
             float y = Screen.height - height - 18f;
             title.normal.textColor = theme.Paper;
-            GUI.Label(new Rect(x, y - 24f, 320f, 22f), MapRules.Current.Palace
+            GUI.Label(new Rect(x, y - 24f, 320f, 22f), input.UsesMapControls
                 ? "滚轮缩放 · Tab 切换激活手" : "滚轮 / Tab 切换激活手", title);
             Slot(theme, input, true, x, y, width, height);
             Slot(theme, input, false, x + width + 10f, y, width, height);

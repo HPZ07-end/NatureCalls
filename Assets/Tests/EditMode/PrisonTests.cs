@@ -31,19 +31,18 @@ namespace NatureCalls.Tests
                 if (StoolRules.Roll(false,0,false,0,(i+.5f)/1000,cfg.LooseBonus) == StoolKind.Loose) count++;
             Assert.AreEqual(210,count);
         }
-        [Test] public void TimingTolerance()
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void UnevenStepsDoNotCauseImbalanceAtAnyDifficulty(int difficulty)
         {
-            float Balance(int difficulty)
-            {
-                var gait = new Player.GaitState();
-                gait.Tick(1,true,false,.01f,true,difficulty);
-                gait.Tick(-1,true,false,.35f,true,difficulty);
-                gait.Tick(1,true,false,.44f,true,difficulty);
-                return gait.Balance;
-            }
-            Assert.Zero(Balance(0));
-            Assert.Zero(Balance(1));
-            Assert.Positive(Balance(2));
+            var gait = new Player.GaitState();
+            gait.Tick(1,true,false,.01f,true,difficulty);
+            gait.Tick(-1,true,false,.35f,true,difficulty);
+            gait.Tick(1,true,false,.44f,true,difficulty);
+            Assert.That(gait.Steps, Is.EqualTo(3));
+            Assert.That(gait.Balance, Is.Zero);
+            Assert.That(gait.Falling, Is.False);
         }
         [Test] public void Lockdown()
         {
@@ -87,10 +86,24 @@ namespace NatureCalls.Tests
             CollectionAssert.AreEqual(new[]{crawl,cap,endurance,balance,dig,load,push},
                 new[]{b.Crawl,b.Capacity,b.Endurance,b.Imbalance,b.Dig,b.Load,b.Push});
         }
-        [TestCase(480,0,Escape.Failed)]
-        [TestCase(480,1,Escape.Partial)]
-        [TestCase(479,1,Escape.Playing)]
-        [TestCase(479,2,Escape.Won)]
+        [Test] public void ClockStopsWhenPausedAndCannotSettleTwice()
+        {
+            var state = new PrisonState(cfg) { Result = Escape.Playing };
+            for (int i = 0; i < 59999; i++) state.Advance(.01f);
+            state.Advance(0);
+            state.Advance(-1);
+            Assert.AreEqual(Escape.Playing, state.Evaluate(0, 2));
+            state.Advance(.02f);
+            Assert.AreEqual(Escape.Failed, state.Evaluate(0, 2));
+            Assert.AreEqual(Escape.Failed, state.Evaluate(2, 2));
+            Assert.AreEqual(600, state.Elapsed);
+        }
+
+        [TestCase(600,0,Escape.Failed)]
+        [TestCase(600,1,Escape.Partial)]
+        [TestCase(480,1,Escape.Playing)]
+        [TestCase(599,1,Escape.Playing)]
+        [TestCase(599,2,Escape.Won)]
         public void Result(float elapsed,int escaped,Escape result)
         {
             var state = new PrisonState(cfg){Elapsed=elapsed,Result=Escape.Playing};

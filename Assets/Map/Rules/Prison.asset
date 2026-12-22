@@ -16,7 +16,8 @@ MonoBehaviour:
   GaitDifficulty: 2
   PlayerPush: 1
   PrisonSettings:
-    Duration: 480
+    WalkSpeedScale: 1.2
+    Duration: 600
     Interval: 70
     Grace: 10
     Limit: 100
@@ -35,7 +36,6 @@ MonoBehaviour:
     StoneLoad: 30
     StoolLoad: 25
     BowelSeconds: 30
-    BladderSeconds: 25
     LooseBonus: 0.4
     Wet: 1.5
     Cart: 1.5
@@ -48,7 +48,6 @@ MonoBehaviour:
     Kick: 0.45
     Swift:
       Crawl: 1.4
-      Bladder: 1.2
       Endurance: 1
       Imbalance: 1
       Dig: 0.8
@@ -57,7 +56,6 @@ MonoBehaviour:
       Capacity: 2
     Balanced:
       Crawl: 1
-      Bladder: 1
       Endurance: 1.5
       Imbalance: 0.8
       Dig: 1
@@ -66,7 +64,6 @@ MonoBehaviour:
       Capacity: 3
     Tall:
       Crawl: 0.7
-      Bladder: 1
       Endurance: 1
       Imbalance: 1
       Dig: 1.5

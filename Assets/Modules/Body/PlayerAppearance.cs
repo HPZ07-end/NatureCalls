@@ -75,6 +75,7 @@ namespace NatureCalls.Player
         public bool PantsLowered { get; private set; }
         private readonly Clothing clothing = new();
         private float pantsAmount, crouchAmount;
+        public bool PantsReady => PantsLowered && pantsAmount >= .95f;
         public float PantsAmount => pantsAmount;
         public Renderer Legs => clothing.Legs;
         public Renderer Trousers => clothing.Trousers;
@@ -190,7 +191,7 @@ namespace NatureCalls.Player
             // The full reach clip swings across the local sight line and outlasts the compact hand pose.
             // AnimateFeedback already drives this gesture for the first-person rig.
             if (movement != null && movement.Controlled && Map.MapRules.Current.Palace &&
-                input != null && input.PalaceZoom < .35f && armMeshes.Arms != null) return;
+                input != null && input.CameraZoom < .35f && armMeshes.Arms != null) return;
             if (ActiveAnimator != null && posture != null && posture.State == PostureState.Standing && stunAmount <= 0f)
                 ActiveAnimator.SetTrigger(ReachParameter);
         }
@@ -206,6 +207,7 @@ namespace NatureCalls.Player
 
         private void LateUpdate()
         {
+            if (Map.MapRules.Current.Clothing) pantsAmount = Mathf.MoveTowards(pantsAmount, PantsLowered ? 1 : 0, Time.deltaTime / .65f);
             if (!HasRiggedBody) return;
             var position = transform.position;
             var delta = position - previousPosition;
@@ -233,7 +235,7 @@ namespace NatureCalls.Player
                 QueryTriggerInteraction.Ignore))
                 floorOffset = floor.point.y - position.y;
             body.localPosition = bodyOrigin + body.parent.InverseTransformVector(Vector3.up * floorOffset);
-            if (usesGait)
+            if (usesGait || Map.MapRules.Current.Clothing)
             {
                 var skin = OutfitRenderer as SkinnedMeshRenderer;
                 // Keep the original painted trousers on maps without removable clothing.
@@ -243,7 +245,7 @@ namespace NatureCalls.Player
                     armMeshes.Clear();
                     clothing.Bind(skin, leftLeg.Upper, rightLeg.Upper, leftLeg.End, rightLeg.End);
                 }
-                AnimateCrouch(dt);
+                if (usesGait) AnimateCrouch(dt);
             }
             if (localGait)
             {
@@ -253,7 +255,8 @@ namespace NatureCalls.Player
                 AnimateStep(dt);
             }
             else if (armMeshes.Arms != null) armMeshes.Clear();
-            if (usesGait) { if (Map.MapRules.Current.Clothing) AnimatePants(dt); AnimateGait(); }
+            if (Map.MapRules.Current.Clothing) AnimatePants();
+            if (usesGait) AnimateGait();
             AnimateFeedback(dt, localGait);
         }
 
@@ -510,9 +513,8 @@ namespace NatureCalls.Player
             rightLeg.End.rotation = rightRotation;
         }
 
-        private void AnimatePants(float seconds)
+        private void AnimatePants()
         {
-            pantsAmount = Mathf.MoveTowards(pantsAmount, PantsLowered ? 1 : 0, seconds / .65f);
             clothing.Animate(Mathf.SmoothStep(0, 1, pantsAmount));
             if (pantsAmount <= 0 || pantsAmount >= 1 || !leftLeg.Valid || !rightLeg.Valid) return;
             var left = Vector3.Lerp(leftLeg.Upper.position, leftLeg.End.position, pantsAmount);

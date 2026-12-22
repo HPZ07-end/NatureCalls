@@ -72,13 +72,13 @@ namespace NatureCalls.Tests
                 var from = world.Camera.Eye.position;
                 Wheel(-120f);
                 yield return new WaitForSecondsRealtime(.35f);
-                Assert.That(input.PalaceZoom, Is.GreaterThan(0));
+                Assert.That(input.CameraZoom, Is.GreaterThan(0));
                 Assert.That(input.ActiveHand, Is.EqualTo(hand));
                 Assert.That(Vector3.Distance(from, world.Camera.Eye.position), Is.GreaterThan(.02f));
                 Wheel(120f);
                 yield return null;
                 yield return null;
-                Assert.That(input.PalaceZoom, Is.Zero);
+                Assert.That(input.CameraZoom, Is.Zero);
                 lobby.OpenCompartmentPanel();
                 yield return new WaitForSecondsRealtime(1f);
                 var fov = world.Camera.Output.fieldOfView;
@@ -1115,7 +1115,9 @@ namespace NatureCalls.Tests
         {
             var player = world.OfflinePlayer;
             var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
-            Assert.That(input.TryInteract(), Is.False, "Nothing is in reach at the spawn point.");
+            // The compartment spawn has its own interactables. Test the mirror's distance gate directly.
+            Assert.That(mirror.Interact(player), Is.False, "The distant mirror must not open the outfit panel.");
+            Assert.That(lobby.IsOutfitPanelOpen, Is.False);
             yield return Teleport(player, mirror.StandingPoint.position);
             AimAt(player, mirror);
 

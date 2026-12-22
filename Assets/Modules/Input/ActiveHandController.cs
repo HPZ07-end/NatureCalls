@@ -20,7 +20,7 @@ namespace NatureCalls.Input
         internal void HandRejected(string reason) => activeHandController?.Feedback(reason);
 
         internal bool LobbyCamera { get; set; }
-        internal bool WheelZoom => LobbyCamera || Map.MapRules.Current.Palace;
+        internal bool WheelZoom => LobbyCamera || UsesMapControls;
 
         // Serialized Palace props include action verbs and some original model names.
         internal static string PalaceItemName(Item item)
@@ -40,8 +40,20 @@ namespace NatureCalls.Input
                 "Barrel" => "木桶", "Crate" => "木箱", _ => label
             };
         }
-        public float PalaceZoom { get; private set; }
-        public void AdjustPalaceZoom(float steps) => PalaceZoom = Mathf.Clamp01(PalaceZoom - steps * .125f);
+        internal bool UsesMapControls => Map.MapRules.Current.Palace || Map.MapRules.Current.Prison || Map.MapRules.Current.Space || SpacePractice != null;
+
+        private void NavigateHands(Intent intent)
+        {
+            bool choosing = Map.MapRules.Current.InteractionChoices &&
+                (controls.Left.Target is PipeControl || controls.Right.Target is PipeControl);
+            bool wheel = Mathf.Abs(intent.Scroll) > .01f && !choosing;
+            if (intent.SwitchHand || (wheel && !WheelZoom)) ToggleActiveHand();
+            if (wheel && WheelZoom && !posture.IsResting && !movement.IsCrawling)
+                AdjustCameraZoom(Mathf.Sign(intent.Scroll));
+        }
+
+        public float CameraZoom { get; private set; }
+        public void AdjustCameraZoom(float steps) => CameraZoom = Mathf.Clamp01(CameraZoom - steps * .125f);
 
         /// <summary>
         /// One shared E state machine for both hands. The hands are only slots; all item actions act on the
@@ -125,13 +137,7 @@ namespace NatureCalls.Input
                 OwnsThrow = false;
                 if (!AimingThrow && owner.movement.Controlled && !owner.movement.IsTraversing && !owner.IsToileting)
                 {
-                    // The wheel already selects multi-action facilities on a hand; leave that binding alone.
-                    bool choosing = Map.MapRules.Current.InteractionChoices &&
-                        (owner.controls.Left.Target is PipeControl || owner.controls.Right.Target is PipeControl);
-                    bool wheel = Mathf.Abs(intent.Scroll) > .01f && !choosing;
-                    if (intent.SwitchHand || (wheel && !owner.WheelZoom)) owner.ToggleActiveHand();
-                    if (wheel && owner.WheelZoom && !owner.posture.IsResting && !owner.movement.IsCrawling)
-                        owner.AdjustPalaceZoom(Mathf.Sign(intent.Scroll));
+                    if (!eHeld) owner.NavigateHands(intent);
                 }
                 UpdateTarget();
                 if (AimingThrow)
@@ -156,8 +162,7 @@ namespace NatureCalls.Input
                     bool held = ActiveItem != null;
                     facilityPress = FacilityTarget;
                     pressedTarget = currentTarget;
-                    // Task stations need the entire E hold, including when using a tool.
-                    if (owner.Focus is NatureCalls.Tasks.PalaceTaskObject) return;
+                    if (!held && owner.Focus is NatureCalls.Tasks.PalaceTaskObject) return;
                     if (held || (hasTarget && !facilityPress))
                     {
                         eHeld = true;
@@ -400,7 +405,7 @@ namespace NatureCalls.Input
                 aimYaw = Mathf.Clamp(aimYaw + delta.x * owner.movement.Sensitivity * 1.2f, -35f, 35f);
                 UpdateTrajectory(aimItem);
                 Hint = "投掷瞄准 · 松开 E 投出 · Esc 取消 · 鼠标调整落点";
-                bool confirm = intent.Throw;
+                bool confirm = !owner.UsesMapControls && intent.Throw;
                 if (confirm) OwnsThrow = true;
                 if (intent.InteractionReleased || !intent.HoldInteraction || confirm) ThrowAimed();
             }

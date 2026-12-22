@@ -5,6 +5,21 @@ namespace NatureCalls.Tests
 {
     public sealed class BowlTests
     {
+        [Test]
+        public void FootprintCountsOverlapsOncePerFloor()
+        {
+            var area = new Footprint();
+            var portion = new Portion(new Author(0), StoolKind.Soft, 3);
+            area.Cover(0, 0, 10, portion);
+            int first = area.Tiles;
+            Assert.That(first, Is.Positive);
+            area.Cover(0, 0, 10, portion);
+            Assert.That(area.Tiles, Is.EqualTo(first));
+            area.Cover(0, 3, 10, portion);
+            Assert.That(area.Tiles, Is.EqualTo(2 * first));
+            Assert.That(Footprint.TileArea, Is.EqualTo(.0025));
+        }
+
         [TestCase(0, 0, false)]
         [TestCase(1, 0, false)]
         [TestCase(2, 1, false)]

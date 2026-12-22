@@ -315,8 +315,8 @@ namespace NatureCalls.UI
             {
                 float wheel = Mouse.current.scroll.ReadValue().y;
                 var input = World.OfflinePlayer.GetComponent<NatureCalls.Input.PlayerInput>();
-                if (Mathf.Abs(wheel) > .01f) input.AdjustPalaceZoom(Mathf.Sign(wheel));
-                Camera.fieldOfView = Mathf.MoveTowards(Camera.fieldOfView, WaterFov + input.PalaceZoom * 12f,
+                if (Mathf.Abs(wheel) > .01f) input.AdjustCameraZoom(Mathf.Sign(wheel));
+                Camera.fieldOfView = Mathf.MoveTowards(Camera.fieldOfView, WaterFov + input.CameraZoom * 12f,
                     Time.unscaledDeltaTime * 40f);
             }
             Place(View.LobbyPanel); Place(View.MapPanel);

@@ -97,7 +97,7 @@ namespace NatureCalls.Network
         private void VacuumRpc(float pitch)
         {
             var host = ServerFacilities();
-            if (!host || !Map.MapRules.Current.Space || !host.Vacuum || host.Vacuum.PickedUpBy != movement ||
+            if (!host || !Map.MapRules.Current.Space || !host.Vacuum || host.Vacuum.PickedUpBy != movement || host.Vacuum.HeldSide != movement.ActiveHand ||
                 !float.IsFinite(pitch) || GetComponent<NeedsSync>().SpaceHealth <= 0) return;
             var tool = host.Vacuum;
             var direction = Quaternion.Euler(Mathf.Clamp(pitch, -movement.PitchLimit, movement.PitchLimit),
@@ -110,7 +110,7 @@ namespace NatureCalls.Network
             if (!IsSpawned || !IsOwner || !Map.MapRules.Current.Space || tool.PickedUpBy != movement) return;
             int index = Array.IndexOf(items, tool);
             if (index < 0) return;
-            var position = movement.ViewOrigin + movement.ViewRotation * new Vector3(.3f, -.3f, .65f);
+            var position = movement.ViewOrigin + movement.ViewRotation * new Vector3(tool.HeldSide == HandSide.Left ? -.3f : .3f, -.3f, .65f);
             var rotation = movement.ViewRotation * (tool.name == "Steel plate" ? Quaternion.Euler(90, 0, 0) :
                 tool.name == "Hammer" ? Quaternion.Euler(0, 90, 0) : Quaternion.identity);
             if (tool.TryGetComponent<HeldItemVisual>(out var visual) && visual.TryGetSpaceDropPose(out var point, out var pose))
@@ -126,7 +126,7 @@ namespace NatureCalls.Network
         {
             var host = ServerFacilities();
             if (!host || !Map.MapRules.Current.Space || index < 0 || index >= host.items.Length ||
-                host.items[index] is not Item tool || (tool is not SpaceRepairItem && tool is not SpaceAED) || tool.PickedUpBy != movement ||
+                host.items[index] is not Item tool || (tool is not SpaceRepairItem && tool is not SpaceAED) || tool.PickedUpBy != movement || tool.HeldSide != movement.ActiveHand ||
                 GetComponent<NeedsSync>().SpaceHealth <= 0 || !float.IsFinite(held) || !float.IsFinite(pitch) ||
                 !(Mathf.Abs(Quaternion.Dot(rotation, rotation) - 1f) < .01f)) return;
             var throwable = tool as SpaceRepairItem;
@@ -192,7 +192,7 @@ namespace NatureCalls.Network
             if (!wall || !wall.CanInteract(context) || GetComponent<NeedsSync>().SpaceHealth <= 0)
             { CancelSpaceRepair(); return; }
             if (align && wall.AlignPlate(context)) host.SpaceWallChanged();
-            if (!hammer || !wall.PlateAligned || wall.Hammer.PickedUpBy != movement)
+            if (!hammer || !wall.PlateAligned || wall.Hammer.PickedUpBy != movement || wall.Hammer.HeldSide != movement.ActiveHand)
             { CancelSpaceRepair(); return; }
             if (repairing != wall || Time.time - lastRepair > .4f) startedRepair = Time.time;
             repairing = wall;

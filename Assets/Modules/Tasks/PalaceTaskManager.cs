@@ -129,7 +129,7 @@ namespace NatureCalls.Tasks
             supplies = GetComponentsInChildren<PalaceTaskTool>(true);
             mapItems = FindObjectsByType<Item>(FindObjectsSortMode.None)
                 .Where(item => item.gameObject.scene == gameObject.scene && item is not IPalaceTaskObject).ToArray();
-            PalaceTaskStation.ApplyModels(this);
+            PalaceTaskStation.Arrange(this);
             PalaceItem.Install(this);
             BuildRegistry();
         }

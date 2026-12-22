@@ -104,6 +104,7 @@ namespace NatureCalls.Editor
             rules.Round = Map.RoundMode.Prison;
             rules.PlayerPush = true;
             rules.PrisonSettings ??= new Core.PrisonSettings();
+            rules.PrisonSettings.Duration = Core.RoundClock.MapSeconds;
             var catalog = AssetDatabase.LoadAssetAtPath<Map.MapCatalog>("Assets/Resources/MapCatalog.asset");
             var maps = Enumerable.Range(0,catalog.Count).Select(i => catalog[i]).ToList();
             var entry = maps.Find(m => m.ScenePath == ScenePath);

@@ -103,7 +103,7 @@ namespace NatureCalls.Tests
                 tool.ApplySharedPickup(player, input.ActiveHand);
                 Place(new Vector3(toilet.transform.position.x - .85f,1.8f,toilet.transform.position.z), toilet.AimPoint);
                 InputSystem.Update();
-                InputState.Change(keyboard, new KeyboardState(Key.E));
+                InputState.Change(keyboard, new KeyboardState(Key.F));
                 keyboard.MakeCurrent();
                 yield return WaitUntil(() => input.HoldCompleted || input.AimingThrow, 3f);
                 Assert.That(input.AimingThrow, Is.False);
@@ -176,11 +176,11 @@ namespace NatureCalls.Tests
                 Scroll(0f);
                 yield return null;
                 Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Left));
-                Assert.That(input.PalaceZoom, Is.GreaterThan(0f));
-                input.AdjustPalaceZoom(-40);
-                Assert.That(input.PalaceZoom, Is.EqualTo(1f));
-                input.AdjustPalaceZoom(40);
-                Assert.That(input.PalaceZoom, Is.Zero);
+                Assert.That(input.CameraZoom, Is.GreaterThan(0f));
+                input.AdjustCameraZoom(-40);
+                Assert.That(input.CameraZoom, Is.EqualTo(1f));
+                input.AdjustCameraZoom(40);
+                Assert.That(input.CameraZoom, Is.Zero);
                 Assert.That(input.ItemInHand(true), Is.SameAs(paper), "Switching hands never moves an item.");
                 Assert.That(input.ItemInHand(false), Is.SameAs(other));
             }

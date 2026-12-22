@@ -12,14 +12,15 @@ namespace NatureCalls.Map
     public sealed class PalaceRound : MonoBehaviour, ISharedState, ISharedStateAuthority
     {
         public static PalaceRound Current { get; private set; }
-        public const float Duration = 600;
+        public const float Duration = Core.RoundClock.MapSeconds;
         // First-pass tuning, exposed independently of the approved duration and failure limit.
         public float CollapsePerMess = 5;
         public float WearLimit = 8;
         public float FrequentUseWindow = 12;
         public PalaceRoundPhase Phase { get; private set; }
-        public float Elapsed { get; private set; }
-        public float Remaining => Mathf.Max(0, Duration - Elapsed);
+        private double elapsed, lastTick;
+        public float Elapsed => (float)elapsed;
+        public float Remaining => (float)Math.Max(0, Duration - elapsed);
         public float Collapse { get; private set; }
         public ushort FailureReason { get; private set; }
         public bool Ended => Phase == PalaceRoundPhase.Failed || Phase == PalaceRoundPhase.Succeeded;
@@ -66,7 +67,8 @@ namespace NatureCalls.Map
                 point.Completed += OnRepaired;
             }
             Phase = PalaceRoundPhase.Playing;
-            Elapsed = Collapse = 0;
+            lastTick = Time.timeAsDouble;
+            elapsed = Collapse = 0;
             FailureReason = 0;
             MatchContext.Phase = MatchPhase.Playing;
             MatchContext.Schedule = Core.UrgeSchedule.None;
@@ -102,10 +104,20 @@ namespace NatureCalls.Map
             CheckFailure();
         }
 
-        public void Advance(float seconds)
+        internal void Tick()
         {
-            if (!IsAuthority || Phase != PalaceRoundPhase.Playing) return;
-            Elapsed = Mathf.Min(Duration, Elapsed + Mathf.Max(0, seconds));
+            // Scaled time excludes pauses, pre-start time and duplicate ticks.
+            var now = Time.timeAsDouble;
+            AdvanceBy(now - lastTick);
+            lastTick = now;
+        }
+
+        public void Advance(float seconds) => AdvanceBy(seconds);
+
+        private void AdvanceBy(double seconds)
+        {
+            if (!IsAuthority || Phase != PalaceRoundPhase.Playing || !(seconds > 0) || double.IsInfinity(seconds)) return;
+            elapsed = Math.Min(Duration, elapsed + seconds);
             foreach (var entry in wear)
             {
                 if (entry.Point == null || entry.FirstFault || Elapsed < entry.FirstAt) continue;
@@ -113,7 +125,7 @@ namespace NatureCalls.Map
                 entry.Point.Break();
             }
             CheckFailure();
-            if (Phase == PalaceRoundPhase.Playing && Elapsed >= Duration) Phase = PalaceRoundPhase.Succeeded;
+            if (Phase == PalaceRoundPhase.Playing && elapsed >= Duration) Phase = PalaceRoundPhase.Succeeded;
             if (Ended) FreezePlayers();
         }
 
@@ -134,7 +146,7 @@ namespace NatureCalls.Map
         public SharedFacilityValue ReadShared(int index) => new((ushort)(index switch
         {
             0 => (int)Phase,
-            1 => Mathf.RoundToInt(Elapsed * 10),
+            1 => (int)(elapsed * 10),
             2 => Mathf.RoundToInt(Collapse * 100),
             _ => FailureReason
         }));
@@ -144,18 +156,22 @@ namespace NatureCalls.Map
             switch (index)
             {
                 case 0:
+                    if (Ended) return;
                     var previous = Phase;
                     Phase = (PalaceRoundPhase)value.State;
+                    if (Phase == PalaceRoundPhase.Succeeded) elapsed = Duration;
                     // Clients receive the start here, not through the authority's BeginRound.
                     // A full snapshot can repeat an already observed phase.
                     if (!IsAuthority && previous == PalaceRoundPhase.Waiting && Phase == PalaceRoundPhase.Playing)
                         PalaceTaskManager.Current?.BeginNewRound();
                     break;
-                case 1: Elapsed = value.State / 10f; break;
+                case 1:
+                    if (Phase != PalaceRoundPhase.Succeeded) elapsed = Math.Min(Duration, value.State / 10d);
+                    break;
                 case 2: Collapse = value.State / 100f; break;
                 case 3: FailureReason = value.State; break;
             }
-            if (Ended) FreezePlayers();
+            if (index == 0 && Ended) FreezePlayers();
         }
 
         public void ReleaseOwner(ulong clientId) { }

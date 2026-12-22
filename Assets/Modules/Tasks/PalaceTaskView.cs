@@ -6,7 +6,6 @@ using NatureCalls.Player;
 using NatureCalls.UI;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.InputSystem;
 
 namespace NatureCalls.Tasks
 {
@@ -227,15 +226,8 @@ namespace NatureCalls.Tasks
             instruction.enabled = false;
             pin.enabled = false;
             var player = Manager != null ? Manager.LocalAssignment?.Owner : null;
-            var keys = Keyboard.current;
-            if (keys != null && player != null && player.Controlled && !NatureCalls.Map.Match.Frozen)
-            {
-                if (keys.jKey.wasPressedThisFrame) TogglePanel();
-                for (int i = 0; i < rows.Count; i++)
-                    if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) SelectRow(i);
-                if (keys.lKey.wasPressedThisFrame && !Folded) ToggleLocation();
-                if (keys.backspaceKey.wasPressedThisFrame) SelectRow(-1);
-            }
+            if (player != null && player.Controlled && !NatureCalls.Map.Match.Frozen)
+                ObjectiveHud.ReadKeys(rows.Count, TogglePanel, SelectRow, () => { if (!Folded) ToggleLocation(); });
             if (selected?.Completed == true) Locating = false;
             header.text = Folded ? "侍从手记    J 展开" : selected == null ? "侍从手记    1–5 查阅    J 收起" :
                 Locating ? "侍从手记    L 停止定位    J 收起" : "侍从手记    L 定位    J 收起";
@@ -306,11 +298,10 @@ namespace NatureCalls.Tasks
             float distance = Vector3.Distance(player.transform.position, point);
             string direction = local.z < 0 ? "身后" : local.x < -local.z*.25f ? "左前" : local.x > local.z*.25f ? "右前" : "前方";
             row.AreaText.text += $"  ·  {direction} {distance:0.0} m";
-            var screen = camera.WorldToScreenPoint(point);
-            // Canvas is ScreenSpaceCamera: map the screen point in the canvas' own scaled rect instead of waiting
-            // for its render transform to be updated after this camera moved.
-            var pos = new Vector2(screen.x - Screen.width * .5f, screen.y - Screen.height * .5f) / Mathf.Max(.0001f, Canvas.scaleFactor);
-            if (screen.z <= 0 || !root.rect.Contains(pos)) return;
+            // The screen-space canvas transform can still reflect the previous camera pose in LateUpdate.
+            var viewport = camera.WorldToViewportPoint(point);
+            if (viewport.z <= 0 || viewport.x < 0 || viewport.x > 1 || viewport.y < 0 || viewport.y > 1) return;
+            var pos = Rect.NormalizedToPoint(root.rect, viewport);
             pin.enabled = true;
             pin.rectTransform.anchoredPosition = pos + Vector2.up * 12;
             instruction.enabled = true;

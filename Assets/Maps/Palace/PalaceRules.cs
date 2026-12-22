@@ -7,7 +7,7 @@ namespace NatureCalls.Map
     internal sealed class PalaceRules : IRoundRules
     {
         public double Duration(float reveal, float cleanup) => PalaceRound.Duration;
-        public void Advance(float seconds) => PalaceRound.Current?.Advance(seconds);
+        public void Advance(float seconds) => PalaceRound.Current?.Tick();
         public void Begin() => PalaceRound.Current.BeginRound();
         public MatchWinner Evaluate(double elapsed, float tidiness, bool expired, ref MatchPhase phase)
         {

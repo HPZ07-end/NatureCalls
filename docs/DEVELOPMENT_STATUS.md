@@ -1,5 +1,11 @@
 # 当前开发状态
 
+## 2026-12-22 PR #80 同步 dev
+
+在 f3a335b 上合入 dev 0543d0b。沿用 CameraZoom、AdjustCameraZoom 和 PalaceTaskStation.Arrange，移除 PalaceZoom、AdjustPalaceZoom 和 ApplyModels 的旧调用。任务手记按空手 E、持工具 F 提示。厨房工具按实际支撑面复位，浴缸状态层随模型移动。大厅地图门沿用[后续确认记录](records/lobby-2026-12-22.md)中的短按选图、长按出发。Semantic-Diff: changed，见 #80。
+
+Windows Unity 6000.3.26f1 EditMode 146/146。PlayMode 首轮 ActiveHandTests、DressingRoomTests、PalaceInteractionRegressionTests 和 PalaceTaskTests 共 107/115 通过。修复后复跑八项失败用例及工具落地回归，9/9 通过。未重新运行全组、macOS Unity 或独立多客户端联测。
+
 ## 2026-12-22 Palace 交互提示
 
 [Palace 拾取回归及 Semantic Diff](records/palace-pickup-2026-12-22.md)。短按 E 优先拾取支撑面上的物品，准星下显示物品、接收手和自动切换，双手已满时取消拾取高亮。门前物品按射线顺序处理，任务站保留长按。修复开柜动画挡住工具及任务工具释放位置问题。Unity PlayMode 专项 79/79，含选图和 37 项任务。此前 4 项旧鼠标手部测试失败另列，未跑双客户端。
@@ -9,6 +15,18 @@
 [大厅验收及 Semantic Diff](records/lobby-2026-12-22.md)。初始隔间恢复水面首页，保留创建、加入和单人离线测试。单人本地与 2–4 人联机均经房间准备、开门、镜前确认、短按选图及长按开门。分配和换色禁止占用他人颜色，镜旁提供矮、中、高按钮和准备灯，滚轮沿用 Palace 缩放。选图界面仅显示白金汉宫、监狱和太空，其他场景保留供回归。沿用 Palace 黏土材质与管线，调整灯光与面板层级。
 
 Unity 6000.3.26f1 大厅 EditMode 25/25，镜前及把手修改后 PlayMode 专项 6/6。四成员用例使用单进程测试成员，未验证四客户端、远程部署或持续帧率。
+
+## 2026-12-21 宫殿、监狱与太空统一操作
+
+基于 dev 19b3de5，main e43122a。三图常规时长共用 RoundClock.MapSeconds（600 秒）。保留宫殿崩坏、监狱警戒与逃脱、太空团队生存规则。地面空格跳跃，太空空格上升、Ctrl 下降。滚轮缩放、Tab 换手、E 拾放或投掷、F 使用工具。主动排便先检查脱裤完成，失禁沿用原判定。
+
+任务沿用各图进度与胜负规则，J、数字、L 共用。宫殿保留手记与面积地图，监狱和太空显示相对位置。结算可按 Enter 或点击回房。清洁差异暂留。Semantic-Diff: changed，见 GLOSSARY 同日修订。Windows Unity 6000.3.26f1 EditMode 145 项通过。三图 PlayMode 132/133，唯一失败为目录测试误用场景清理逻辑。隔离后目录和相机复测 5/5。联机双端与画面验收步骤见 [TESTING](TESTING.md)。
+
+## 2026-12-20 Palace 小地图面积与计时
+
+基于 dev 84729a4。小地图按原排出者身份色显示 Footprint 网格，随移动、倒灌和清理更新。计时使用开局后的缩放游戏时间，联机按已过的整十分之一秒同步。保留崩坏 100% 提前结算和手动回房。Semantic-Diff: none
+
+Windows Unity 6000.3.26f1 定向 PlayMode 8/8，脚本测试 51/51。2026-12-21 按 12 月 18 日手部操作简化修订更新监狱步态测试，三档难度均验证计步、平衡和摔倒状态，完整 EditMode 143/143。移除误跟踪的本地工作树引用，修复文档与历史快照链接。未验证 macOS 和 LAN 双端。
 
 ## 2026-12-20 Palace 道具与任务重置
 
@@ -40,6 +58,12 @@ Blender 回读、预览渲染和任务主体网格相交检查通过。Unity 自
 
 Semantic-Diff: changed。按本次用户要求调整 PalaceTask 定位入口及 Palace 的滚轮、俯仰行为，未增加任务类型或变更完成条件。
 
+### 2026-12-21 Palace 任务真实模型与交互（#75）
+
+保留真实模型和 E 拾放、Tab 换手。修复工具从柜面释放时的刚体位置和镜头变化后的定位投影。Windows Unity 6000.3.26f1 [定向 PlayMode](TESTING.md#palace-任务模型与交互) 63/63，覆盖全部 37 项任务，未测 LAN 与 macOS Unity。
+
+84f2a38 的 [PR 三平台仓库检查](https://github.com/HPZ07-end/NatureCalls/actions/runs/50792809210) 通过。原 PR 说明仍声明禁用 E 的旧方案，按已确认的交互更新后，[语义检查](https://github.com/HPZ07-end/NatureCalls/actions/runs/50792810433) 通过。Semantic-Diff: none
+
 ## 2026-12-18 Palace 地点提示
 
 [逐项走查](records/palace-task-coverage.md#地点提示走查)覆盖 37 项轮换任务。当局五项目标复用 HUD 投影，显示距离、方向和下一操作，完成后收起。截图中的 BE-01 与 BE-02 是内置 Cube 网格，运行时仅隐藏床铺、衣柜、对应底座和床铺平整度覆盖层的立方体渲染。保留判定、衣物和场景引用。旧固定编号改为动态提示。
@@ -54,7 +78,7 @@ Semantic-Diff: changed。按本次用户要求调整 PalaceTask 定位入口及 
 
 ## 2026-12-18 手部操作简化
 
-用户批准移除放置预览、鼠标手部控制与步态失衡摔倒。E 和设施准星交互保留，鼠标双键滑动继续穿脱裤。物品释放进入已有重力与服务器物理模拟。已保留先前双槽改动。定向验证进行中，见 [手部简化记录](records/hand-simplify.md)。
+用户批准移除放置预览、鼠标手部控制与步态失衡摔倒。E 和设施准星交互保留，鼠标双键滑动继续穿脱裤。物品释放进入已有重力与服务器物理模拟。已保留先前双槽改动。定向验证进行中，见 [手部操作简化修订](../GLOSSARY.md#2026-12-18-手部操作简化修订)。
 
 ## 2026-12-18 激活手与双手容量
 

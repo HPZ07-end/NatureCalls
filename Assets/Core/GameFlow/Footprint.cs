@@ -8,12 +8,14 @@ namespace NatureCalls.Core
     {
         private readonly HashSet<(int x, int floor, int z)> tiles = new();
         public int Tiles => tiles.Count;
-        public const double TileArea = .0025;
+        public IEnumerable<(int x, int floor, int z)> Cells => tiles;
+        public const int TilesPerMetre = 20;
+        public const double TileArea = 1d / (TilesPerMetre * TilesPerMetre);
 
         public void Cover(float x, float height, float z, Portion portion)
         {
             if (!portion.Present) return;
-            const int scale = 20;
+            const int scale = TilesPerMetre;
             double radiusSquared = portion.Area * scale * scale / Math.PI;
             int extent = (int)Math.Ceiling(Math.Sqrt(radiusSquared));
             int cx = (int)Math.Round(x * scale);

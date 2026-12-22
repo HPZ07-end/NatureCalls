@@ -85,7 +85,7 @@ namespace NatureCalls.Facility
         private void PositionSpaceVisual(Movement player)
         {
             var rotation = player.ViewRotation * (item.name == "Steel plate" ? Quaternion.Euler(90, 0, 0) : item.name == "Hammer" ? Quaternion.Euler(0, 90, 0) : Quaternion.identity);
-            var offset = new Vector3(.3f, -.3f, .65f);
+            var offset = new Vector3(item.HeldSide == HandSide.Left ? -.3f : .3f, -.3f, .65f);
             var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
             if (item.name == "Hammer" && input != null && input.Focus is NatureCalls.Map.SpaceWallRepair && input.SpaceRepairProgress > 0f)
             {

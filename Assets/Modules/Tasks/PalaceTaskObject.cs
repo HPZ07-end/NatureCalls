@@ -108,7 +108,10 @@ namespace NatureCalls.Tasks
             offset = point - source.position;
             transform.position = point;
             if (TryGetComponent<BoxCollider>(out var box))
-                box.size = Vector3.Scale(size, new Vector3(1 / transform.lossyScale.x, 1 / transform.lossyScale.y, 1 / transform.lossyScale.z));
+            {
+                box.center = Vector3.zero;
+                box.size = size;
+            }
         }
 
         internal void Present(bool visible)
@@ -117,7 +120,9 @@ namespace NatureCalls.Tasks
             bool hide = !visible || original != null;
             foreach (var part in GetComponentsInChildren<Renderer>(true)) part.forceRenderingOff = hide || ObjectId.EndsWith("_floor");
             foreach (var visual in Visuals)
-                if (visual.Target != null) visual.Target.GetComponent<Renderer>().forceRenderingOff = !visible;
+                if (visual.Target != null)
+                    foreach (var part in visual.Target.GetComponentsInChildren<Renderer>(true))
+                        part.forceRenderingOff = !visible;
             GetComponent<Collider>().enabled = visible;
         }
 
@@ -185,7 +190,7 @@ namespace NatureCalls.Tasks
         {
             if (context.Player == null) return DisplayName;
             var held = Item.FindInSlot(context.Player, context.Player.ActiveHand);
-            if (AvailableRule(held) != null) return DisplayName + " · 按住 E";
+            if (AvailableRule(held) != null) return DisplayName + (held == null ? " · 按住 E" : " · 按住 F");
             return DisplayName + " · " + (held == null ? "还缺些准备" : "手中物件似乎不合适");
         }
 
