@@ -93,6 +93,97 @@ namespace NatureCalls.Map
             Debug.Log($"MAP_SHOT_STAND|{player.transform.position}|room={bounds.size}");
         }
 
+        // The palace with and without PalaceVisibility: every room and doorway in eight directions must look the same,
+        // then the frame time of both, alternating, in a few rooms.
+        private static IEnumerator CompareCulling(Playground world, PalaceVisibility visibility, string picture)
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            var camera = world.Camera.Output;
+            var mirrors = FindObjectsByType<Facility.PlanarMirror>(FindObjectsSortMode.None);
+            world.Camera.Brain.enabled = false;
+            Time.timeScale = 0;
+            const int width = 480, height = 300;
+            var target = new RenderTexture(width, height, 24);
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            Color32[] Render(bool all)
+            {
+                PalaceVisibility.Suspended = all;
+                visibility.Refresh();
+                foreach (var mirror in mirrors) mirror.RenderIfSeen();
+                var previous = camera.targetTexture;
+                camera.targetTexture = target; camera.Render(); camera.targetTexture = previous;
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                RenderTexture.active = null;
+                return image.GetPixels32();
+            }
+            static int Apart(Color32 a, Color32 b) => Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Max(Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b)));
+            void Save(Color32[] pixels, string file) { image.SetPixels32(pixels); System.IO.File.WriteAllBytes(file, image.EncodeToPNG()); }
+            var spots = new System.Collections.Generic.List<(string Name, Vector3 At)>();
+            foreach (Transform room in visibility.transform)
+                if (room.Find("Floor") is { } floor && room.Find("Ceiling"))
+                {
+                    var bounds = floor.GetComponent<Renderer>().bounds;
+                    for (int i = 0; i < 3; i++)
+                        spots.Add(($"{room.name} {i}", new Vector3(Mathf.Lerp(bounds.min.x, bounds.max.x, .5f + (i - 1) * .32f), bounds.max.y + 1.55f, Mathf.Lerp(bounds.min.z, bounds.max.z, .5f + (i - 1) * .3f))));
+                }
+            foreach (Transform door in visibility.transform.Find("Door apertures")) spots.Add((door.name, door.position + new Vector3(.2f, 1.55f, .2f)));
+            int views = 0, changed = 0, saved = 0;
+            float hidden = 0, off = 0;
+            foreach (var (name, at) in spots)
+            {
+                if (Physics.CheckSphere(at, .12f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                for (int turn = 0; turn < 8; turn++)
+                {
+                    camera.transform.SetPositionAndRotation(at, Quaternion.Euler(turn % 2 == 0 ? 8 : -6, turn * 45, 0));
+                    Render(true);
+                    var before = Render(true);
+                    var culled = Render(false);
+                    hidden += visibility.HiddenPieces; off += visibility.LampsOff;
+                    var again = Render(true);
+                    int wrong = 0, worst = 0;
+                    for (int i = 0; i < before.Length; i++)
+                    {
+                        int apart = Apart(before[i], culled[i]);
+                        if (apart > 8 && Apart(before[i], again[i]) <= 3) { wrong++; worst = Mathf.Max(worst, apart); }
+                    }
+                    views++;
+                    if (wrong <= 4) continue;
+                    changed++;
+                    Debug.Log($"MAP_SHOT_CULL|changed|{name}|turn={turn * 45}|pixels={wrong}|worst={worst}|file={saved}");
+                    if (saved >= 30) continue;
+                    Save(before, picture.Replace(".png", $"-cull{saved:00}-a.png")); Save(culled, picture.Replace(".png", $"-cull{saved++:00}-b.png"));
+                }
+                yield return null;
+            }
+            Debug.Log($"MAP_SHOT_CULL|views={views}|changed={changed}|rooms={visibility.RoomCount}|portals={visibility.PortalCount}|pieces={visibility.PieceCount}|hidden={hidden / views:F0}|lamps={visibility.LampCount}|off={off / views:F1}");
+            Time.timeScale = 1;
+            var draws = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Draw Calls Count");
+            foreach (var (name, at, yaw) in new[] { ("salon", new Vector3(0, 3.35f, 9), 0f), ("ballroom", new Vector3(0, 3.35f, 34), 0f), ("gallery", new Vector3(9.5f, 3.35f, 8), 0f), ("guest", new Vector3(-25, 3.35f, 10), 90f) })
+            {
+                camera.transform.SetPositionAndRotation(at, Quaternion.Euler(5, yaw, 0));
+                var sums = new[] { new System.Collections.Generic.List<float>(), new System.Collections.Generic.List<float>() };
+                var calls = new long[2];
+                for (int round = 0; round < 12; round++)
+                {
+                    int side = round % 2;
+                    PalaceVisibility.Suspended = side == 0;
+                    for (int i = 0; i < 8; i++) yield return null;
+                    for (float t = 0; t < .8f; t += Time.unscaledDeltaTime) { yield return null; sums[side].Add(Time.unscaledDeltaTime * 1000); if (draws.LastValue > 0) calls[side] = draws.LastValue; }
+                }
+                foreach (var side in sums) side.Sort();
+                PalaceVisibility.Suspended = false;
+                long heap = System.GC.GetTotalMemory(false);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 20; i++) visibility.Refresh();
+                watch.Stop();
+                heap = (System.GC.GetTotalMemory(false) - heap) / 20;
+                Debug.Log($"MAP_SHOT_CULL|frame|{name}|all={sums[0][sums[0].Count / 2]:F1}ms|culled={sums[1][sums[1].Count / 2]:F1}ms|draws={calls[0]}>{calls[1]}|hidden={visibility.HiddenPieces}|off={visibility.LampsOff}|refresh={watch.Elapsed.TotalMilliseconds / 20:F2}ms|heap={heap}B");
+            }
+            draws.Dispose();
+        }
+
         private static IEnumerator MeasureFrames(int messes, string picture)
         {
             QualitySettings.vSyncCount = 0;
@@ -200,6 +291,8 @@ namespace NatureCalls.Map
             if (world != null && world.OfflinePlayer != null)
                 Debug.Log($"MAP_SHOT_PLAYER|pos={world.OfflinePlayer.transform.position}|spawns={string.Join(";", world.Spawns.Select(t => t.position.ToString()))}|grounded={world.OfflinePlayer.GetComponent<CharacterController>().isGrounded}");
             if (args.Contains("-map-shot-perf")) { int.TryParse(Argument(args, "-map-shot-mess"), out int messes); yield return MeasureFrames(messes, output); Application.Quit(); yield break; }
+            if (args.Contains("-map-shot-cull") && world && FindFirstObjectByType<PalaceVisibility>() is { } visibility)
+            { yield return CompareCulling(world, visibility, output); Application.Quit(); yield break; }
             void Capture(string file)
             {
                 if (!args.Contains("-map-shot-offscreen") || !world || !world.Camera.Output)

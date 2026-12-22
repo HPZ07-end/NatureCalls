@@ -15,6 +15,8 @@ namespace NatureCalls.Facility
         public Renderer Surface;
         public UnityEngine.Camera ViewerCamera;
         public Vector2 Size = new(.65f, .75f);
+        /// <summary>Set by the map when walls hide the glass; the last reflection stays on it.</summary>
+        public bool Occluded { get; internal set; }
 
         private RenderTexture runtimeTexture;
         private Material runtimeMaterial;
@@ -67,11 +69,13 @@ namespace NatureCalls.Facility
             if (ViewerCamera != null) ReflectionCamera.enabled = false;
         }
 
-        private void LateUpdate()
+        private void LateUpdate() => RenderIfSeen();
+
+        internal void RenderIfSeen()
         {
             // compat: fixed Playground mirrors keep their old cameras until their atlas UVs are migrated.
             // Remove this branch when those surfaces use the full-range mirror mesh and a ViewerCamera.
-            if (ViewerCamera == null || Surface == null || !Surface.enabled || !Surface.gameObject.activeInHierarchy) return;
+            if (Occluded || ViewerCamera == null || Surface == null || !Surface.enabled || !Surface.gameObject.activeInHierarchy) return;
             if (!GeometryUtility.TestPlanesAABB(GeometryUtility.CalculateFrustumPlanes(ViewerCamera), Surface.bounds)) return;
             RenderReflection();
         }
