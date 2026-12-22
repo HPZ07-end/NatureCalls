@@ -63,7 +63,7 @@ python scripts/room_e2e.py <player> --broker <host:port> --scene Prison --full-r
 
 本机宫殿双端检查五项任务分配和计时后，由主机推进至结算，客机请求回房。公网模式从 MapCatalog 读取场景编号，等待真实时钟、双方排名、客机请求返回、两人同处原房间、退出与空房回收。省略 `--full-round` 仅验证进图、外观与退出。遇到超时对照两端日志中的 `ROUND_SAMPLE` 和对应阶段的 marker，不能把进图成功记作整局通过。
 
-帧率诊断在真实窗口下追加 `-map-shot-perf`，约 35 秒后退出，日志 MAP_SHOT_PERF 依次给出默认设置和关闭抗锯齿、灯具阴影、全部阴影、降低渲染比例后的帧时间。测前关掉其他 Unity 进程，首尾两次 baseline 接近才可信。宫殿与监狱离屏截图可追加 `-map-shot-tour`，复核出生点、俯视和卷纸支架。检查镜头靠墙收回、转角与离墙恢复，工具初始位置、投掷落地、任务恢复和卷纸移走后的纸架。隔间测试用输入事件按 E 和点击，另查 `compartment-entry.png`、`compartment-room-overlay.png` 和 `toilet-lobby-room-page.png`。
+帧率诊断在真实窗口下追加 `-map-shot-perf`，约 45 秒后退出，日志 MAP_SHOT_PERF 依次给出默认设置（含渲染上限）、原生分辨率，以及关闭抗锯齿、灯具阴影、全部阴影、降低渲染比例后的帧时间。宫殿出生点随机，诊断固定站在最大房间。追加 `-map-shot-mess 120` 改测粪便堆积，约 65 秒，看交替的 shown 与 hidden 之差，并把画面存到 `-map-shot-out`。测前关掉其他 Unity 进程，首尾两次 baseline 接近才可信。宫殿与监狱离屏截图可追加 `-map-shot-tour`，复核出生点、俯视和卷纸支架。检查镜头靠墙收回、转角与离墙恢复，工具初始位置、投掷落地、任务恢复和卷纸移走后的纸架。隔间测试用输入事件按 E 和点击，另查 `compartment-entry.png`、`compartment-room-overlay.png` 和 `toilet-lobby-room-page.png`。
 
 ## 客户端渲染管线与启动检查
 

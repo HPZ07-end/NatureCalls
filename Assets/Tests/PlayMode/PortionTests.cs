@@ -71,9 +71,7 @@ namespace NatureCalls.Tests
             float slowed = needs.GetModifier(player).SpeedMultiplier;
             player.transform.position = edge + Vector3.right;
             Assert.That(slowed, Is.EqualTo(.55f * needs.GetModifier(player).SpeedMultiplier).Within(.001f));
-            var colors = new MaterialPropertyBlock();
-            ring.GetComponent<MeshRenderer>().GetPropertyBlock(colors);
-            Assert.AreEqual(LobbyPalette.ForAuthor(other), colors.GetColor("_BaseColor"));
+            Assert.AreEqual(LobbyPalette.ForAuthor(other), ring.GetComponent<MeshRenderer>().sharedMaterial.GetColor("_BaseColor"));
             player.transform.position = mess.transform.position - player.transform.forward * .7f;
             controller.enabled = true;
             int rewards = 0;
@@ -133,12 +131,7 @@ namespace NatureCalls.Tests
             Assert.That(returned.Length, Is.EqualTo(2));
             Assert.That(returned[0].Portion.Author.Id, Is.Zero);
             Assert.That(returned[1].Portion.Author.Id, Is.EqualTo(1));
-            Color Tint(Mess mess)
-            {
-                var block = new MaterialPropertyBlock();
-                mess.GetComponent<MessLook>().Look.GetComponent<MeshRenderer>().GetPropertyBlock(block);
-                return block.GetColor("_BaseColor");
-            }
+            Color Tint(Mess mess) => mess.GetComponent<MessLook>().Look.GetComponent<MeshRenderer>().sharedMaterial.GetColor("_BaseColor");
             Assert.That(Tint(returned[0]), Is.Not.EqualTo(Tint(returned[1])));
             var plunger = new GameObject("Plunger").AddComponent<Plunger>();
             plunger.Take(player);

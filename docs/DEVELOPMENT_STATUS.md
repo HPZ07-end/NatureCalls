@@ -6,6 +6,8 @@ Semantic-Diff: changed
 
 基于 fix/lobby-hud-audio fbe9b4a，origin/dev 26da0dd。用户试玩后要求。大厅马桶水面与水中按钮统一播放重新合成的 Ripple 落水声。RoomLoading 改为俯视马桶，水位即真实加载进度，本地玩家可操作时冲水退场，联机显示等待队友，超过 4 秒才显示用时。PlayerNeeds.GetModifier 按外裤脱下程度减速，倍率 TrousersDownSpeed 暂定 0.5。PlayerMapShot 新增 -map-shot-perf，逐项关闭渲染开销并记录帧时间。
 
+RenderBudget 把 3D 渲染限制在约 260 万像素，2940×1846 按约 69% 渲染，1920×1200 及以下不变，叠加界面保持原生分辨率。粪便堆积的绘制也已合并。同一玩家的沉积物与圈线共用着色材质，每处气味合成一个网格并在镜头外暂停，贴地的稀便、呕吐物和水渍不再投影。规则和联机数据不变。宫殿最大房间、120 处沉积物，显示与隐藏交替各 8 组，帧时间中位数的差由约 5.5 ms 降到约 1.8 ms，额外 SetPass 由约 430 降到约 8。该房间在机器有其他负载时，空场景仍约 25 ms，主要开销是灯具阴影和像素。
+
 macOS Unity 6000.3.26f1 筛选 PlayMode 42/42（LobbyWater、GameAudio、PalaceRound、HandFreedom、PrisonGameplay）。未验证双客户端、慢速网络下的加载页和真人听感。
 
 ## 2026-12-23 音频实现整理

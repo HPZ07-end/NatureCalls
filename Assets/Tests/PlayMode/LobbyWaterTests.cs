@@ -87,6 +87,15 @@ namespace NatureCalls.Tests
             Assert.That(SceneManager.GetActiveScene().path, Is.EqualTo(Palace));
         }
 
+        [TestCase(1280, 720, 1)]
+        [TestCase(1920, 1080, 1)]
+        [TestCase(1920, 1200, 1)]
+        [TestCase(2940, 1846, .692f)]
+        [TestCase(3840, 2160, .560f)]
+        [TestCase(0, 0, 1)]
+        public void OnlyHighResolutionWindowsDrawTheSceneSmaller(int width, int height, float expected) =>
+            Assert.That(NatureCalls.Camera.RenderBudget.Scale(width, height), Is.EqualTo(expected).Within(.001f));
+
         [UnityTest]
         public IEnumerator LoweredTrousersSlowWalkingUntilRaised()
         {
