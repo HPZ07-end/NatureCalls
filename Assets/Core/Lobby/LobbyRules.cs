@@ -1,7 +1,7 @@
 namespace NatureCalls.Core
 {
     /// <summary>
-    /// Room start rules from the Glossary Lobby entry: 2–4 players, every non-leader player ready.
+    /// Room start rules from the Glossary Lobby entry: 2–4 players, every player ready.
     /// </summary>
     public static class LobbyRules
     {
@@ -12,8 +12,7 @@ namespace NatureCalls.Core
 
         public static bool CanStart(int playerCount, int readyMembers)
         {
-            var others = playerCount - 1;
-            return playerCount >= MinPlayers && playerCount <= MaxPlayers && readyMembers >= others;
+            return playerCount >= MinPlayers && playerCount <= MaxPlayers && readyMembers == playerCount;
         }
     }
 }

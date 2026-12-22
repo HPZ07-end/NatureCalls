@@ -29,6 +29,10 @@ namespace NatureCalls.Input
                     owner.RefreshFocus();
                     if (owner.Focus is not IHoldInteractable && !(owner.Focus is RepairPoint && owner.HeldItem != null)) owner.TryInteract();
                 }
+                // A lobby hold must start on the target, even if E was held while approaching.
+                if (owner.Focus is LobbyMapDoor or LobbyMirrorStation &&
+                    !intent.Interact && !ReferenceEquals(owner.heldInteract, owner.Focus))
+                    intent.HoldInteraction = false;
                 if (intent.Interact && owner.SpacePractice != null && owner.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
                 bool toolTask = owner.Focus is SpaceWallRepair ||
                     owner.Focus is NatureCalls.Tasks.PalaceTaskObject && Item.FindInSlot(owner.movement, owner.ActiveHand) != null;
@@ -76,6 +80,10 @@ namespace NatureCalls.Input
 
         private void TickHeldInteraction(IHoldInteractable hold, bool pressed, float deltaTime)
         {
+            if (heldInteract is LobbyMapDoor or LobbyMirrorStation &&
+                (!pressed || heldInteract != hold) && !heldInteractDone)
+                LobbyRoom.PublishFeedback("长按已取消 · 重新按住 E");
+
             if (pressed && hold != null)
             {
                 if (heldInteract != hold) { heldInteract = hold; heldInteractSeconds = 0; heldInteractDone = false; }

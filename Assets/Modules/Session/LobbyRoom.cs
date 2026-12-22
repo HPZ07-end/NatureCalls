@@ -139,12 +139,24 @@ namespace NatureCalls.Network
             return false;
         }
 
-        /// <summary>Non-leader room-list readiness, from the Glossary Lobby start rule.</summary>
+        /// <summary>Each compartment slot owns one bit. Only the server writes the open state.</summary>
+        public NetworkVariable<byte> OpenCompartments = new();
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
+        public void SetCompartmentRpc(int slot, bool open, RpcParams rpc = default)
+        {
+            if (slot < 0 || slot >= LobbyFlow.SlotCount || !TryGetMember(rpc.Receive.SenderClientId, out _)) return;
+            if (Phase.Value != LobbyPhase.Meeting && Phase.Value != LobbyPhase.MapDoorUnlocked &&
+                Phase.Value != LobbyPhase.MapSelected) return;
+            int bit = 1 << slot;
+            OpenCompartments.Value = (byte)(open ? OpenCompartments.Value | bit : OpenCompartments.Value & ~bit);
+        }
+
         public int ReadyMembers()
         {
             int ready = 0;
             foreach (var member in Members)
-                if (member.ClientId != LeaderId && member.Ready) ready++;
+                if (member.Ready) ready++;
             return ready;
         }
 
@@ -174,7 +186,7 @@ namespace NatureCalls.Network
                 if (!IsLeader) return LobbyRefusal.NotHost;
                 if (Members.Count < LobbyRules.MinPlayers) return LobbyRefusal.NotEnoughPlayers;
                 if (Members.Count > LobbyRules.MaxPlayers) return LobbyRefusal.TooManyPlayers;
-                return ReadyMembers() >= Members.Count - 1 ? LobbyRefusal.None : LobbyRefusal.NotAllReady;
+                return ReadyMembers() == Members.Count ? LobbyRefusal.None : LobbyRefusal.NotAllReady;
             }
         }
 
@@ -321,6 +333,7 @@ namespace NatureCalls.Network
                 LobbyFlowPhase.InGame => LobbyPhase.InGame,
                 _ => LobbyPhase.Waiting
             };
+            if (Phase.Value == LobbyPhase.Waiting) OpenCompartments.Value = 0;
             SelectedMap.Value = flow.SelectedMap;
             for (int index = 0; index < Members.Count; index++)
             {
@@ -368,7 +381,7 @@ namespace NatureCalls.Network
         private void SetReadyRpc(bool ready, RpcParams rpc = default)
         {
             var refusal = flow.SetRoomReady(rpc.Receive.SenderClientId, ready);
-            if (refusal != LobbyRefusal.None && refusal != LobbyRefusal.HostDoesNotReady)
+            if (refusal != LobbyRefusal.None)
                 FeedbackRpc(LobbyText.Describe(refusal, PhaseKey(flow.Phase)), RpcTarget.Single(rpc.Receive.SenderClientId, RpcTargetUse.Temp));
             PublishFlow();
         }
@@ -710,7 +723,7 @@ namespace NatureCalls.Network
         private string StartReason(LobbyRefusal refusal) => refusal switch
         {
             LobbyRefusal.NotEnoughPlayers => $"至少需要 {LobbyRules.MinPlayers} 名玩家，当前 {Members.Count} 人。",
-            LobbyRefusal.NotAllReady => $"还有 {Members.Count - 1 - ReadyMembers()} 名玩家没有准备。",
+            LobbyRefusal.NotAllReady => $"还有 {Members.Count - ReadyMembers()} 名玩家没有准备。",
             LobbyRefusal.TooManyPlayers => $"房间最多 {LobbyRules.MaxPlayers} 名玩家。",
             _ => LobbyText.Describe(refusal, PhaseKey(flow.Phase))
         };

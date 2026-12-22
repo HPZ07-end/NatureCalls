@@ -36,7 +36,29 @@ namespace NatureCalls.UI
         private int candidate = -1;
         private int blockedMode = -1;
         private UnityEngine.Camera Camera => World.Camera.Output;
+        private Transform compartmentWater;
+        private Transform Surface => !Inside && compartmentWater != null ? compartmentWater : Water[Mode];
+
         private void Awake() => SetLettering(false);
+
+        private void Start()
+        {
+            var spawn = LobbySpawnPoint.ForSlot(0);
+            if (spawn == null) return;
+            var toilet = spawn.transform.parent.Find("Toilet 1");
+            if (toilet == null) return;
+            compartmentWater = Instantiate(Water[0], toilet.parent);
+            compartmentWater.position = toilet.position + new Vector3(0, .405f, -.112f);
+            compartmentWater.localScale = new Vector3(.33f, .004f, .395f);
+            compartmentWater.gameObject.SetActive(true);
+        }
+
+        public void FocusCompartment()
+        {
+            if (Focused || Transitioning) return;
+            Inside = false;
+            Focus(0);
+        }
         private void SetLettering(bool visible) { if (RoomLettering != null) foreach (var item in RoomLettering) if (item != null) item.enabled = visible; }
         public void Enter()
         {
@@ -58,7 +80,19 @@ namespace NatureCalls.UI
         }
         private void Update()
         {
-            if (!Inside || Focused || Transitioning || Time.unscaledTime < suppressUntil || World.OfflinePlayer == null) return;
+            if (Focused || Transitioning || Time.unscaledTime < suppressUntil || World.OfflinePlayer == null) return;
+            if (!Inside)
+            {
+                if (compartmentWater == null || LobbyRoom.Current != null || Lobby.IsLobbyOpen ||
+                    Lobby.IsOutfitPanelOpen || Lobby.OfflineFlow != null) return;
+                var walker = World.OfflinePlayer;
+                var toWater = compartmentWater.position - walker.ViewOrigin;
+                bool near = Vector3.ProjectOnPlane(toWater, Vector3.up).magnitude < .96f &&
+                    Vector3.Dot(walker.ViewRay.direction, toWater.normalized) > .82f;
+                if (!near) { dwell = 0; blockedMode = -1; }
+                else if (blockedMode < 0 && (dwell += Time.unscaledDeltaTime) >= .25f) FocusCompartment();
+                return;
+            }
             var player = World.OfflinePlayer;
             int found = -1;
             for (int index = 0; index < Water.Length; index++)
@@ -94,20 +128,24 @@ namespace NatureCalls.UI
             World.Camera.Brain.enabled = false;
             StartCoroutine(Blend(true));
         }
+        private Vector3 WaterView => Surface.position + Vector3.up * 1.2f +
+            Vector3.forward * (Inside ? .2f : .025f);
+        private float WaterFov => Inside ? 35f : 26f;
+
         private IEnumerator Blend(bool opening)
         {
             Transitioning = true;
             var start = Camera.transform.position; var rotation = Camera.transform.rotation; float fov = Camera.fieldOfView;
-            var target = opening ? Water[Mode].position + Vector3.up * 1.2f + Vector3.forward * .2f : originalPosition;
+            var target = opening ? WaterView : originalPosition;
             var targetRotation = opening ? Quaternion.Euler(90, 0, 0) : originalRotation;
-            for (float time = 0; time < .8f; time += Time.unscaledDeltaTime)
+            for (float time = 0; time < .65f; time += Time.unscaledDeltaTime)
             {
-                float t = Mathf.SmoothStep(0, 1, time / .8f);
+                float t = Mathf.SmoothStep(0, 1, time / .65f);
                 Camera.transform.SetPositionAndRotation(Vector3.Lerp(start, target, t), Quaternion.Slerp(rotation, targetRotation, t));
-                Camera.fieldOfView = Mathf.Lerp(fov, opening ? 35 : originalFov, t);
+                Camera.fieldOfView = Mathf.Lerp(fov, opening ? WaterFov : originalFov, t);
                 yield return null;
             }
-            Camera.transform.SetPositionAndRotation(target, targetRotation); Camera.fieldOfView = opening ? 35 : originalFov;
+            Camera.transform.SetPositionAndRotation(target, targetRotation); Camera.fieldOfView = opening ? WaterFov : originalFov;
             Transitioning = false;
             if (opening)
             {
@@ -126,7 +164,7 @@ namespace NatureCalls.UI
         public void CloseView()
         {
             if (Departing || !Focused) return;
-            if (LobbyRoom.Current != null || World.OfflinePlayer == null)
+            if (LobbyRoom.Current != null || Lobby.OfflineFlow != null || World.OfflinePlayer == null)
             {
                 ShowCompartment();
                 return;
@@ -169,32 +207,18 @@ namespace NatureCalls.UI
             {
                 var bg = panel.GetComponent<Image>() ?? panel.AddComponent<Image>();
                 bg.enabled = true;
-                bg.color = new Color(.055f, .092f, .105f, .98f);
+                bg.color = new Color(.18f, .155f, .145f, .98f);
                 ((RectTransform)panel.transform).sizeDelta = new Vector2(700, 680);
                 foreach (var button in panel.GetComponentsInChildren<Button>(true))
-                    if (button.image != null) button.image.color = new Color(.16f, .29f, .30f, .95f);
+                    if (button.image != null) button.image.color = new Color(.23f, .36f, .33f, .98f);
             }
+            // Both water canvases are authored at the same sorting order.
+            var mapCanvas = View.MapPanel.GetComponent<Canvas>();
+            mapCanvas.overrideSorting = true;
+            mapCanvas.sortingOrder = View.LobbyPanel.GetComponent<Canvas>().sortingOrder + 1;
             // Returning from the water can leave the input hidden or the join page active.
             if (View.EntryGroup.TryGetComponent<VerticalLayoutGroup>(out var entryLayout)) entryLayout.enabled = false;
             if (View.RoomGroup.TryGetComponent<VerticalLayoutGroup>(out var roomLayout)) roomLayout.enabled = false;
-            Centre(View.EntryGroup, 640, 620);
-            View.OfflineButton.gameObject.SetActive(true);
-            View.CreateButton.gameObject.SetActive(true);
-            View.JoinButton.gameObject.SetActive(true);
-            View.CodeInput.gameObject.SetActive(true);
-            View.CodeInput.placeholder.GetComponent<Text>().text = "房间号 / Relay 加入码 / IP:端口";
-            Item(View.OfflineButton, 0, 187, 510, 58, 29);
-            Item(View.CreateButton, 0, 116, 510, 58, 29);
-            if (View.CreateServerButton != null)
-            {
-                View.CreateServerButton.gameObject.SetActive(true);
-                Item(View.CreateServerButton, 0, 45, 510, 58, 29);
-            }
-            At((RectTransform)View.CodeInput.transform, 0, -39, 510, 58);
-            View.CodeInput.textComponent.fontSize = 26;
-            View.CodeInput.placeholder.GetComponent<Text>().fontSize = 24;
-            Item(View.JoinButton, 0, -110, 510, 58, 29);
-            Item(View.CloseButton, 0, -181, 510, 58, 27);
             Centre(View.RoomGroup, 640, 620);
             Label(View.LobbyPanel.transform.Find("Title").GetComponent<Text>(), 0, 275, 600, 65, 40);
             Label(View.RoomCode, 0, 202, 610, 64, 30);
@@ -204,7 +228,8 @@ namespace NatureCalls.UI
                     slot < 2 ? 106 : 10, 290, 90);
                 View.Slots[slot].fontSize = 28;
             }
-            Item(View.PrimaryButton, 0, -91, 530, 68, 33);
+            Item(View.PrimaryButton, -137, -91, 255, 68, 32);
+            Item(View.StartButton, 137, -91, 255, 68, 32);
             Item(View.LeaveButton, 0, -175, 530, 60, 28);
             Label(View.Status, 0, -265, 620, 98, 25);
             View.Status.resizeTextForBestFit = true;
@@ -246,7 +271,8 @@ namespace NatureCalls.UI
         public void Submit()
         {
             if (!Focused || Transitioning || !View.EntryGroup.activeSelf || !JoinPage) return;
-            Lobby.SubmitConnection(false, Mode == 0);
+            if (!Inside) Lobby.JoinRoom();
+            else Lobby.SubmitConnection(false, Mode == 0);
         }
         private bool CanSubmitByFlush => (View.EntryGroup.activeSelf && JoinPage) || Lobby.CanConfirmMap;
         public bool TryFlushFromPointer() => Mouse.current != null && TryFlush(Camera.ScreenPointToRay(Mouse.current.position.ReadValue()));
@@ -282,18 +308,22 @@ namespace NatureCalls.UI
             if (!Transitioning && World.Camera.Brain.enabled)
             {
                 World.Camera.Brain.enabled = false;
-                Camera.transform.SetPositionAndRotation(Water[Mode].position + Vector3.up * 1.2f +
-                    Vector3.forward * .2f, Quaternion.Euler(90, 0, 0));
-                Camera.fieldOfView = 35;
+                Camera.transform.SetPositionAndRotation(WaterView, Quaternion.Euler(90, 0, 0));
+                Camera.fieldOfView = WaterFov;
             }
             Place(View.LobbyPanel); Place(View.MapPanel);
-            UnderwaterText.ClipCenter = Water[Mode].position; UnderwaterText.ClipRadius = WaterRadius;
+            UnderwaterText.ClipCenter = Surface.position; UnderwaterText.ClipRadius = WaterRadius;
             if (Time.unscaledTime >= nextSubmerge) { Submerge(View.LobbyPanel); Submerge(View.MapPanel); nextSubmerge = Time.unscaledTime + .25f; }
             bool joining = JoinPage && View.EntryGroup.activeSelf;
             View.LobbyPanel.transform.Find("Title").GetComponent<Text>().text = joining ? "隔间大厅" : Mode == 0 ? "局域网联机" : "远程房间号联机";
             View.CodeInput.placeholder.GetComponent<Text>().text = Mode == 0 ? "输入房主 IP:端口，回车加入" : "输入房间号，回车加入";
             View.CodeInput.gameObject.SetActive(joining);
             ArrangePage(joining);
+            if (!Inside)
+            {
+                View.LobbyPanel.transform.Find("Title").GetComponent<Text>().text = joining ? "加入房间" : "联机大厅";
+                View.CodeInput.placeholder.GetComponent<Text>().text = "房间号 / IP:端口 · 回车加入";
+            }
             if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && !Transitioning)
                 RippleAt(Camera.ScreenPointToRay(Mouse.current.position.ReadValue()));
             var keyboard = Keyboard.current;
@@ -315,9 +345,10 @@ namespace NatureCalls.UI
             View.OfflineButton.gameObject.SetActive(!joining);
             View.CreateButton.gameObject.SetActive(!joining);
             View.JoinButton.gameObject.SetActive(!joining);
-            Item(View.OfflineButton, 0, 100, 300, 50, 26);
-            Item(View.CreateButton, -108, 25, 200, 60, 34);
-            Item(View.JoinButton, 108, 25, 200, 60, 34);
+            View.CloseButton.gameObject.SetActive(joining || Inside);
+            Item(View.OfflineButton, 0, Inside ? 100 : -50, 300, 60, 30);
+            Item(View.CreateButton, -108, Inside ? 25 : 48, 200, 60, 34);
+            Item(View.JoinButton, 108, Inside ? 25 : 48, 200, 60, 34);
             At(View.LanRooms, 0, 50, 430, 190);
             At(Lobby.ServerRooms, 0, 50, 430, 190);
             At((RectTransform)View.CodeInput.transform, 0, -78, 380, 60);
@@ -330,8 +361,12 @@ namespace NatureCalls.UI
             {
                 At((RectTransform)View.Slots[slot].transform.parent, slot % 2 == 0 ? -105 : 105, slot < 2 ? 70 : -8, 190, 70);
                 View.Slots[slot].fontSize = 23;
+                View.Slots[slot].resizeTextForBestFit = true;
+                View.Slots[slot].resizeTextMinSize = 14;
+                View.Slots[slot].resizeTextMaxSize = 23;
             }
-            Item(View.PrimaryButton, 0, -82, 260, 54, 32);
+            Item(View.PrimaryButton, -96, -82, 180, 52, 25);
+            if (View.StartButton != null) Item(View.StartButton, 96, -82, 180, 52, 25);
             Item(View.LeaveButton, 0, -136, 220, 44, 23);
 
             var map = View.MapPanel.transform;
@@ -340,6 +375,29 @@ namespace NatureCalls.UI
             Label(View.MapHint, 0, confirming ? 10 : 136, confirming ? 400 : 360, confirming ? 200 : 40, confirming ? 34 : 24);
             ArrangeMapOptions();
             Item(View.MapBack, 0, -176, 220, 46, 24);
+        }
+
+        public void ArrangeScreenMaps(bool confirming)
+        {
+            mapOptionsArranged = false;
+            Label(View.MapPanel.transform.Find("Title").GetComponent<Text>(), 0, 270, 610, 70, 40);
+            Label(View.MapHint, 0, confirming ? 50 : 197, 610, confirming ? 200 : 58, confirming ? 36 : 25);
+            Item(View.MapBack, 0, -277, 320, 58, 27);
+            At(View.MapOptions, 0, -34, 590, 385);
+            if (View.MapOptions.TryGetComponent<VerticalLayoutGroup>(out var layout)) layout.enabled = false;
+            int count = 0;
+            foreach (var option in Lobby.MapButtons)
+                if (option.gameObject.activeSelf) count++;
+            int rows = (count + 1) / 2;
+            float step = Mathf.Min(100f, 380f / Mathf.Max(1, rows));
+            int index = 0;
+            foreach (var option in Lobby.MapButtons)
+            {
+                if (!option.gameObject.activeSelf) continue;
+                var x = index % 2 == 1 ? 149 : index == count - 1 ? 0 : -149;
+                Item(option, x, ((rows - 1) * .5f - index / 2) * step, 278, step - 12, 28);
+                index++;
+            }
         }
 
         private bool mapOptionsArranged;
@@ -400,7 +458,7 @@ namespace NatureCalls.UI
         }
 
         /// <summary>World radius of the visible water in the bowl opening; text fades out before it.</summary>
-        public float WaterRadius => Water[Mode].TryGetComponent<Renderer>(out var surface) ? surface.bounds.extents.x * WaterOpening : .15f;
+        public float WaterRadius => Surface.TryGetComponent<Renderer>(out var surface) ? surface.bounds.extents.x * WaterOpening : .15f;
         // The water disc runs a little under the bowl rim; this is the share of it that is actually visible.
         private const float WaterOpening = 1f;
 
@@ -428,7 +486,7 @@ namespace NatureCalls.UI
         {
             panel.transform.SetParent(null, false);
             var canvas = panel.GetComponent<Canvas>(); canvas.renderMode = RenderMode.WorldSpace; canvas.worldCamera = Camera;
-            panel.transform.SetPositionAndRotation(Water[Mode].position + Vector3.up * .11f, Quaternion.Euler(90, 0, 0));
+            panel.transform.SetPositionAndRotation(Surface.position + Vector3.up * .11f, Quaternion.Euler(90, 0, 0));
             float ripple = Mathf.Sin(Time.unscaledTime * .9f) * .002f;
             // A click makes the floating text bob and tilt briefly, as if the water under it moved.
             float since = Time.unscaledTime - rippleKick;

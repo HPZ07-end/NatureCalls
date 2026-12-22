@@ -15,6 +15,26 @@ namespace NatureCalls.Map
         private RenderPipelineAsset previous;
         private int previousSamples;
 
+        private void Awake()
+        {
+            // Spread the warm pools of light away from the clay walls.
+            foreach (var lamp in GetComponentsInChildren<Light>())
+            {
+                if (lamp.name.StartsWith("Mirror Wall Light "))
+                {
+                    lamp.intensity = .64f;
+                    var position = lamp.transform.position;
+                    position.x = Mathf.Clamp(position.x, -4.1f, 4.1f);
+                    lamp.transform.position = position + Vector3.forward * .42f;
+                }
+                else if (lamp.name == "Map Door Light")
+                {
+                    lamp.intensity = .53f;
+                    lamp.transform.position += Vector3.left * .45f;
+                }
+            }
+        }
+
         private void OnEnable()
         {
             if (Pipeline == null || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
