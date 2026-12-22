@@ -1,3 +1,17 @@
+## 2026-12-23 建房返回与三图操作说明
+
+关闭同工程 Editor，运行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'ControlsOverlayTests;CompartmentLeaveRestoresOfflineCamera;CompartmentCreateOpensRoom;ToiletLobbyCreateOpensRoomPageWithCodeAndPlayers;LobbyExitInterruptsOpening' --timeout 1200`。
+
+建房后直接关闭面板应保留房间并控制联机角色。离房后立即关闭或回到入口再关闭，均应恢复原隔间视角和移动。宫殿、监狱、太空各按两次 Esc，检查操作说明完全遮挡玩家 UI，收起后恢复。手测时同时检查持物栏、任务提示和维修进度。
+
+## 2026-12-23 乐池与声音反馈
+
+关闭同工程 Editor。在有图形环境的 PowerShell 运行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'GameAudioTests;ToiletLobbyCreateOpensRoomPageWithCodeAndPlayers;ToiletingViewTests;ToiletLobbyLooksBlendToWaterAndReturnWithoutConnecting;PalaceInteractionFeedbackTests;SpaceAudioFollowsWarningsStormImpactAndBreach;EachCabinPlaysTransitInBothDirections' --timeout 1800`。
+
+- 核对资源解码、波形峰值与循环接缝，检查 ORCHESTRA_OUTPUT 记录。控制音效至零时仍应采到配乐。测试暂存并恢复本机音量偏好。
+- 按[清单](AUDIO.md)逐场试听。F4 面板不应解锁镜头或暂停，重启客户端后复查音量。按住移动、清扫并连续切换菜单，检查是否有堆音和爆音。
+- 双端分别准备、开门、拾物、冲水并重开两轮。检查本人操作只播一次，远处不放大，离房后不重复播放。检查并列第一和不同面积时各端选曲，太空提前结束也应等排名。测试点名、疼痛、末十秒和结算间的过渡。
+
 ## 2026-12-22 Palace 出生、补给和反馈
 
 - 关闭同工程 Editor，执行 `python scripts/unity.py test-editmode --timeout 1200`。在有图形环境的 PowerShell 执行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'PalaceTaskTests;PalaceInteractionRegressionTests;PalaceTaskAssignmentTests;PalaceControlsToggleOncePerEscapeAndBlockWalking;PortionTests;PalaceTests;PalaceRoundTests;PalaceActionTests' --timeout 1800`。
