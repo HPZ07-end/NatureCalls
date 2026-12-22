@@ -34,6 +34,7 @@ namespace NatureCalls.Network
         public NetworkVariable<bool> SharedHandsDirty = new(false);
         public NetworkVariable<int> SharedPaperRequired = new(0);
         private Map.SpacePracticeNeeds space;
+        internal readonly NetworkVariable<int> SpaceUrineCountdown = new(0);
         internal readonly NetworkVariable<float> SpaceBladder = new(0);
         public float SpaceHealth { get; private set; } = Map.SpacePracticeNeeds.MaximumHealth;
 
@@ -156,7 +157,11 @@ namespace NatureCalls.Network
         private void PublishNeeds()
         {
             if (!IsServer || needs == null) return;
-            if (space != null) SpaceBladder.Value = space.Bladder;
+            if (space != null)
+            {
+                SpaceBladder.Value = space.Bladder;
+                SpaceUrineCountdown.Value = space.UrineCountdown;
+            }
             transit.Value = new TransitSnapshot { State = needs.Transit, Kind = needs.NextStoolKind };
             SharedUnwiped.Value = needs.Unwiped;
             SharedHandsDirty.Value = needs.HandsDirty;

@@ -64,11 +64,15 @@ namespace NatureCalls.UI
                         .FirstOrDefault(w => w.Leaking);
                     var crew = FindObjectsByType<SpacePracticeNeeds>(FindObjectsSortMode.None)
                         .FirstOrDefault(p => p.Incapacitated && p.transform != player.transform);
-                    var waste = FindFirstObjectByType<SpaceWaste>();
+                    var pieces = FindObjectsByType<SpaceWasteBounce>(FindObjectsSortMode.None);
+                    var waste = pieces.FirstOrDefault(piece => !piece.Dry) ?? pieces.FirstOrDefault();
                     rows[0] = ("回收尿液制氧", FindFirstObjectByType<SpaceOxygenStation>()?.transform);
                     rows[1] = (wall ? $"修补漏气  {wall.Progress:P0}" : "无漏气", wall?.transform);
-                    rows[2] = (waste ? "吸走漂浮污染物" : "舱内洁净", waste?.transform);
-                    rows[3] = (crew ? "携带 AED 救援" : "无需救援", crew?.transform);
+                    string cleanup = !waste ? "舱内洁净" : waste.Dry ? "污渍已干，无法清理" :
+                        waste.Attached ? "用清洁刷刷洗污渍" :
+                        waste.GetComponentInParent<SpaceWaste>() is { IsUrine: true } ? "吸取漂浮尿液" : "吸取漂浮粪便";
+                    rows[2] = (cleanup, waste?.transform);
+                    rows[3] = (crew ? "携带 AED 救援队友" : round ? "AED 救援（单人练习）" : "AED 救援 · 暂无伤员", crew?.transform);
                 }
             }
             visible = true;
@@ -103,6 +107,14 @@ namespace NatureCalls.UI
                 var point = center + Vector2.ClampMagnitude(new Vector2(local.x, -local.z)*6, 68);
                 GUI.Label(new Rect(point.x - 8, point.y - 18, 40, 36), (i+1).ToString(), label);
                 if (!locating || selected != i) continue;
+                if (!MapRules.Current.Prison)
+                {
+                    var distance = new Rect(center.x - 106, 204, 212, 46);
+                    theme.Box(distance);
+                    GUI.Label(new Rect(distance.x + 12, distance.y + 4, 194, 38),
+                        $"任务 {i+1} · {delta.magnitude:0.0} m", label);
+                    continue;
+                }
                 var screen = Hud.World.Camera.Output.WorldToScreenPoint(anchor.position);
                 float x = screen.z > 0 ? screen.x / scale : local.x < 0 ? 0 : Screen.width / scale;
                 float y = screen.z > 0 ? (Screen.height - screen.y) / scale : Screen.height / scale / 2;
