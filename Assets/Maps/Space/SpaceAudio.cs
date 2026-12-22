@@ -17,7 +17,7 @@ namespace NatureCalls.Map
         private SpaceWallRepair[] walls;
         private SpaceWallRepair breach;
         private AudioSource ambient, eventLoop, leak, effects, thruster;
-        private AudioSource vacuum, charge, hammer, feedback;
+        private AudioSource brushMotor, vacuum, charge, hammer, feedback;
         private AudioClip grip, slurp, strike;
         private AudioSource recovery;
         internal void Recovery(bool play)
@@ -103,12 +103,41 @@ namespace NatureCalls.Map
 
         private static AudioClip Load(string path) => Resources.Load<AudioClip>("Audio/Space/" + path);
 
+        private static AudioClip BrushLoop()
+        {
+            const int rate = 24000;
+            var samples = new float[rate];
+            var random = new System.Random(314);
+            float smooth = 0;
+            for (int i = 0; i < rate; i++)
+            {
+                float phase = 2 * Mathf.PI * i / rate;
+                float noise = (float)random.NextDouble() * 2 - 1;
+                smooth += (noise - smooth) * .32f;
+                float rub = .55f + .35f * Mathf.Sin(4 * phase) + .1f * Mathf.Sin(13 * phase);
+                float edge = Mathf.Clamp01(Mathf.Min(i, rate-1-i) / 180f);
+                samples[i] = edge * (.13f * Mathf.Sin(142 * phase) + .055f * Mathf.Sin(284 * phase)
+                    + rub * (.8f * smooth + .15f * noise));
+            }
+            var clip = AudioClip.Create("Rotary brush", rate, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        private void OnDestroy()
+        {
+            if (brushMotor && brushMotor.clip) Destroy(brushMotor.clip);
+        }
+
         private void Awake()
         {
             world = GetComponent<Playground>();
             visuals = gameObject.AddComponent<SpaceEventEffects>();
             practice = GetComponent<SpacePracticeRound>();
             walls = FindObjectsByType<SpaceWallRepair>(FindObjectsSortMode.None);
+            brushMotor = Source("brush", true);
+            brushMotor.clip = BrushLoop();
+            brushMotor.volume = 0;
             vacuum = Source("vacuum", true);
             vacuum.clip = Load("Generated/Vacuum");
             vacuum.volume = 0;
@@ -221,6 +250,7 @@ namespace NatureCalls.Map
             held = item;
             gripping = attached;
 
+            Fade(brushMotor, active && item is SpaceBrush brush && brush.Brushing ? .31f : 0);
             Fade(vacuum, active && input.UsingVacuum && item is SpaceVacuum ? .21f : 0);
             if (needs && needs.SuctionCount != lastSuction)
             {
@@ -315,6 +345,7 @@ namespace NatureCalls.Map
         {
             foreach (var door in doors) if (door.Source) door.Source.Stop();
             if (visuals) visuals.enabled = false;
+            if (brushMotor) brushMotor.Stop();
             if (vacuum) vacuum.Stop();
             if (charge) charge.Stop();
             if (feedback) feedback.Stop();

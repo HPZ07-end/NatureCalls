@@ -24,7 +24,7 @@ namespace NatureCalls.Input
         private InputReader reader;
         internal SpacePracticeNeeds SpacePractice { get; set; }
         private float spaceThrowHeld;
-        private SpaceRepairItem spaceThrowItem;
+        private Item spaceThrowItem;
         private readonly GaitControls controls = new();
         private Gait gait;
         private readonly float[] pickupPendingUntil = new float[2];
@@ -213,7 +213,7 @@ namespace NatureCalls.Input
             // Esc cancels throw aim first; otherwise it closes the toilet sheet, cancels toileting aim or frees the mouse.
             if (intent.Release)
             {
-                if (spaceThrowItem != null) spaceThrowItem = null;
+                if (spaceThrowItem != null) { CancelSpaceThrow(); return; }
                 else if (AimingThrow) activeHandController.CancelThrowAim();
                 else if (GetComponent<UI.ToiletDetails>() is { Selected: not null } sheet) sheet.Close();
                 else if (IsToileting) CancelAim();
@@ -484,10 +484,15 @@ namespace NatureCalls.Input
                     return;
                 }
             }
+            bool space = SpacePractice != null || MapRules.Current.Space;
+            if (space && Item.FindInSlot(movement, ActiveHand))
+                context = Context(ActiveHand == HandSide.Right ? HandSide.Left : HandSide.Right);
             Focus = InteractionRegistry.Resolve(context, view);
-            if ((SpacePractice != null || MapRules.Current.Space) && HeldItem != null && Focus == null &&
-                InteractionRegistry.Resolve(Context(ActiveHand == HandSide.Left ? HandSide.Right : HandSide.Left), view) is Item pickup)
-                Focus = pickup;
+            if (space && view.HasValue && Focus == null && Item.CountCarriedBy(movement) >= Item.CarryCapacityPerPlayer)
+            {
+                HandPlacement.Trace(movement, view.Value, HandPlacement.MaxDistance, out var extra, out _);
+                if (extra is SpaceRepairItem or SpaceAED) Focus = extra;
+            }
             if (Focus == null && posture.IsSquatting && movement.Seat != null)
                 Focus = InteractionRegistry.All.Where(item => item is not ToiletFlushButton && item.CanInteract(context))
                     .OrderBy(item => Vector3.Distance(item.AimPoint, movement.transform.position)).FirstOrDefault();
@@ -502,6 +507,11 @@ namespace NatureCalls.Input
                     (cabinet == Facilities.Current.Vacuum?.PickupContainer || cabinet == Facilities.Current.AED?.PickupContainer)) &&
                 !(Focus is Door door && (SpacePracticeNeeds.IsCapsuleDoor(door) || Facilities.Current && door == Facilities.Current.ShelterDoor)))
                 Focus = null;
+            if (space && Focus is Item && Item.FindInSlot(movement, context.Hand))
+            {
+                FocusPrompt = "双手已满 · 请先放下一件工具";
+                return;
+            }
             FocusPrompt = Focus == null || (MapRules.Current.Palace && Focus is Item) ? "" : Focus.Prompt(context);
         }
 
@@ -582,13 +592,13 @@ namespace NatureCalls.Input
             }
             if (Focus == null) return false;
             if (needs != null && needs.Vomiting && Focus is not StallDoor && Focus is not Door && Focus is not Toilet) return false;
-            bool swap = (SpacePractice != null || MapRules.Current.Space) && Focus is Item && HeldItem != null;
-            if (swap && !ToggleActiveHand()) return false;
-            if (!Focus.Perform(Context()))
+            if ((SpacePractice != null || MapRules.Current.Space) && Focus is Item tool && Item.FindInSlot(movement, ActiveHand))
             {
-                if (swap) ToggleActiveHand();
-                return false;
+                var other = ActiveHand == HandSide.Left ? HandSide.Right : HandSide.Left;
+                if (Item.FindInSlot(movement, other) || !tool.Perform(Context(other))) return false;
+                SetActiveHand(other);
             }
+            else if (!Focus.Perform(Context())) return false;
             PlayFacilityReach();
             return true;
         }

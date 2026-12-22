@@ -25,6 +25,7 @@ namespace NatureCalls.Map
         public bool InteractionChoices, InteractionAudio;
         [Min(0)] public float NeedsRateScale = 1;
 
+        internal bool UsesClothing => Clothing || Space;
         public bool Gait => BodyControl == BodyControl.Gait;
         public bool Full => Toileting == ToiletingMode.Full;
         public bool Network => Plumbing == PlumbingMode.Network;

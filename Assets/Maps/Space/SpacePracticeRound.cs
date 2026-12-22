@@ -7,7 +7,7 @@ using NatureCalls.Player;
 
 namespace NatureCalls.Map
 {
-    internal enum SpaceOutcome : byte { Playing, Survived, OutOfAir, CrewDown, RescueIncomplete }
+    internal enum SpaceOutcome : byte { Playing, Survived, OutOfAir, CrewDown }
 
     internal readonly struct SpaceResult
     {
@@ -18,13 +18,12 @@ namespace NatureCalls.Map
         internal bool Ended => Outcome != SpaceOutcome.Playing;
         internal string Reason => Outcome switch
         {
-            SpaceOutcome.Survived => "任务时间结束，全员存活",
+            SpaceOutcome.Survived => "时间结束，剩余粪便面积最少者获胜",
             SpaceOutcome.OutOfAir => "空间站空气储备耗尽",
             SpaceOutcome.CrewDown => "全员倒地，无法继续救援",
-            SpaceOutcome.RescueIncomplete => "时间已到，仍有队友等待救援",
             _ => ""
         };
-        internal string Message => (Outcome == SpaceOutcome.Survived ? "团队胜利 · " : "团队失败 · ") + Reason;
+        internal string Message => (Outcome == SpaceOutcome.Survived ? "" : "任务失败 · ") + Reason;
 
         internal static SpaceOutcome Evaluate(float air, int active, int total, double remaining)
         {
@@ -32,7 +31,7 @@ namespace NatureCalls.Map
             if (air <= 0) return SpaceOutcome.OutOfAir;
             if (active == 0) return SpaceOutcome.CrewDown;
             if (remaining > 0) return SpaceOutcome.Playing;
-            return active == total ? SpaceOutcome.Survived : SpaceOutcome.RescueIncomplete;
+            return SpaceOutcome.Survived;
         }
 
         internal SpaceResult(SpaceOutcome outcome, int active, int total, float air, float elapsed, double returnAt)
@@ -50,11 +49,16 @@ namespace NatureCalls.Map
     public sealed class SpacePracticeRound : MonoBehaviour
     {
         internal SpaceResult Result { get; private set; }
+        internal double FinalArea { get; private set; }
         public const float Duration = Core.RoundClock.MapSeconds;
         public const float MaximumAir = 100f;
         // Temporary tuning values, in air points per second.
         public const float BaseAirPerSecond = .1f;
         public const float LeakAirPerSecond = .5f;
+        public const float ThrustAirPerSecond = .02f;
+        internal int ThrustCount { get; private set; }
+        internal static float AirRate(float pollution, int leaks, int jets) =>
+            BaseAirPerSecond + pollution * WasteAirPerSecond + leaks * LeakAirPerSecond + jets * ThrustAirPerSecond;
         public const float WasteAirPerSecond = .1f;
         public const float RadiationWarningSeconds = 15f;
         public const float RadiationStormSeconds = 10f;
@@ -85,6 +89,8 @@ namespace NatureCalls.Map
         public float Remaining => (float)remaining;
         public int LeakCount => repairs == null ? 0 : repairs.Count(item => item != null && item.Preview != null &&
             item.Preview.Broken != null && item.Preview.Broken.activeInHierarchy);
+        internal float Pollution => FindObjectsByType<SpaceWasteBounce>(FindObjectsSortMode.None)
+            .Where(piece => piece.gameObject.scene == gameObject.scene).Sum(piece => piece.Pollution);
         public int WastePieceCount => FindObjectsByType<SpaceWaste>(FindObjectsSortMode.None)
             .Where(waste => waste.gameObject.scene == gameObject.scene)
             .Sum(waste => waste.GetComponentsInChildren<Rigidbody>().Count(piece => !piece.isKinematic));
@@ -102,7 +108,7 @@ namespace NatureCalls.Map
             shelter = shelterObject != null ? shelterObject.transform : null;
             shelterDoor = shelterObject != null ? shelterObject.GetComponent<Door>() : null;
         }
-        private void Update()
+        private void LateUpdate()
         {
             if (Result.Ended)
             {
@@ -113,13 +119,17 @@ namespace NatureCalls.Map
             if (Keyboard.current?.f9Key.wasPressedThisFrame == true) StartRadiation();
             if (Keyboard.current?.f10Key.wasPressedThisFrame == true && !StartMeteor())
                 world?.OfflinePlayer?.GetComponent<SpacePracticeNeeds>()?.Notify("无法触发撞击：请先处理破洞或重新进入场景");
-            Advance(Time.deltaTime);
             var pilot = world?.OfflinePlayer;
+            ThrustCount = pilot && pilot.GetComponent<NatureCalls.Input.PlayerInput>().Thrusting ? 1 : 0;
+            Advance(Time.deltaTime);
             if (!pilot) return;
             var needs = pilot.GetComponent<SpacePracticeNeeds>();
             int active = needs.Incapacitated ? 0 : 1;
             var outcome = SpaceResult.Evaluate(Air, active, 1, Remaining);
             if (outcome == SpaceOutcome.Playing) return;
+            var rows = new System.Collections.Generic.List<Standing> { new() { Author = StoolOutput.AuthorOf(pilot) } };
+            var groups = FindObjectsByType<SpaceWaste>(FindObjectsSortMode.None).Where(w => w.gameObject.scene == gameObject.scene);
+            FinalArea = Standings.CalculateSpace(groups, rows)[0].Tiles * Standings.SpaceAreaUnit;
             Result = new SpaceResult(outcome, active, 1, Air, Duration - Remaining,
                 Time.unscaledTimeAsDouble + Core.MatchRules.SettlementSeconds);
             needs.FinishRound();
@@ -195,7 +205,7 @@ namespace NatureCalls.Map
                 AdvanceRadiation(step);
                 if (Meteor == MeteorStage.Impact && world != null && world.OfflinePlayer != null && !IsSheltered(world.OfflinePlayer))
                     world.OfflinePlayer.GetComponent<SpacePracticeNeeds>()?.ApplyDamage(step * MeteorDamagePerSecond);
-                supply.Advance(step, WastePieceCount, LeakCount);
+                supply.Advance(step, Pollution, LeakCount, ThrustCount);
                 remaining = System.Math.Max(endRemaining, remaining - step);
                 unprocessed -= step;
                 if (Meteor != MeteorStage.Idle)
@@ -264,10 +274,9 @@ namespace NatureCalls.Map
             if (!float.IsNaN(amount) && !float.IsInfinity(amount) && amount > 0f) CollectedUrine += amount;
         }
 
-        public void Advance(float seconds, int pieces, int leaks = 0)
+        public void Advance(float seconds, float pollution, int leaks = 0, int jets = 0)
         {
-            float rate = SpacePracticeRound.BaseAirPerSecond + pieces * SpacePracticeRound.WasteAirPerSecond
-                + leaks * SpacePracticeRound.LeakAirPerSecond;
+            float rate = SpacePracticeRound.AirRate(pollution, leaks, jets);
             float step = OxygenProcessing ? Mathf.Min(seconds, OxygenProcessRemaining) : seconds;
             Air = Mathf.Max(0, Air - rate * step);
             if (!OxygenProcessing) return;

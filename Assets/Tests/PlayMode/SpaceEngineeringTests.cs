@@ -14,6 +14,61 @@ namespace NatureCalls.Tests
     public sealed class SpaceEngineeringTests : SpaceSceneTests
     {
         [UnityTest]
+        public IEnumerator SpaceHandsSwitchCancelAndReleaseIndependently()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+            var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
+            var plate = Object.FindObjectsByType<SpaceRepairItem>(FindObjectsSortMode.None).Single(i => i.name == "Steel plate");
+            var hammer = Object.FindObjectsByType<SpaceRepairItem>(FindObjectsSortMode.None).Single(i => i.name == "Hammer");
+            hammer.ApplySharedPickup(player, NatureCalls.Player.HandSide.Right);
+            var controller = player.GetComponent<CharacterController>();
+            controller.enabled = false;
+            player.transform.position = plate.AimPoint - Vector3.forward * .8f - Vector3.up * 1.3f;
+            controller.enabled = true;
+            Physics.SyncTransforms();
+            TestAim.AimAt(player, plate);
+            Assert.That(input.TryInteract(), Is.True);
+            Assert.That(input.HeldItem, Is.EqualTo(plate));
+            Assert.That(input.ItemInHand(false), Is.EqualTo(hammer));
+            var press = new NatureCalls.Input.Intent { Interact = true, HoldInteraction = true };
+            input.TickSpaceThrow(ref press);
+            Assert.That(press.Interact, Is.True, "facility or pickup E must not start a throw");
+            controller.enabled = false;
+            player.transform.position = Vector3.up * 50;
+            controller.enabled = true;
+            Physics.SyncTransforms();
+            yield return null;
+            input.RefreshFocus();
+            Assert.That(input.Focus, Is.Null);
+            input.TickSpaceThrow(ref press);
+            Assert.That(input.ToggleActiveHand(), Is.False);
+            var cancel = new NatureCalls.Input.Intent { Release = true };
+            input.TickSpaceThrow(ref cancel);
+            Assert.That(input.ToggleActiveHand(), Is.True);
+            Assert.That(input.HeldItem, Is.EqualTo(hammer));
+            var tap = new NatureCalls.Input.Intent { Interact = true, InteractionReleased = true };
+            input.TickSpaceThrow(ref tap);
+            Assert.That(hammer.PickedUpBy, Is.Null);
+            Assert.That(plate.PickedUpBy, Is.EqualTo(player));
+            Assert.That(input.ToggleActiveHand(), Is.True);
+            var charge = new NatureCalls.Input.Intent { Interact = true, HoldInteraction = true };
+            input.TickSpaceThrow(ref charge);
+            for (int frame = 0; frame < 200 && !input.SpaceThrowCharging; frame++)
+            {
+                var hold = new NatureCalls.Input.Intent { HoldInteraction = true };
+                input.TickSpaceThrow(ref hold);
+            }
+            Assert.That(input.SpaceThrowCharging, Is.True);
+            var release = new NatureCalls.Input.Intent { InteractionReleased = true };
+            input.TickSpaceThrow(ref release);
+            Assert.That(plate.InFlight, Is.True);
+            Match.End();
+        }
+
+        [UnityTest]
         public IEnumerator OxygenStationShowsThenProcessesUrineWithoutOverfilling()
         {
             Match.End();
@@ -212,6 +267,7 @@ namespace NatureCalls.Tests
             yield return null;
             Physics.SyncTransforms();
             var vacuum = Object.FindFirstObjectByType<SpaceVacuum>();
+            Assert.That(GameObject.Find("Hammer fittings"), Is.Not.Null);
             var shape = vacuum.GetComponent<Collider>();
             Assert.That(vacuum.PickupContainer.Shape.bounds.Contains(shape.bounds.center), Is.True, "vacuum must start inside cabinet");
             foreach (var item in Object.FindObjectsByType<SpaceRepairItem>(FindObjectsSortMode.None).Where(item => item != vacuum))
@@ -275,7 +331,7 @@ namespace NatureCalls.Tests
             var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
             player.SetControl(true);
             var tools = Object.FindObjectsByType<SpaceRepairItem>(FindObjectsSortMode.None).Cast<Item>().ToArray();
-            Assert.That(tools, Has.Length.EqualTo(3));
+            Assert.That(tools, Has.Length.EqualTo(4));
             foreach (var tool in tools)
             {
                 tool.ApplySharedPickup(player);
@@ -415,7 +471,7 @@ namespace NatureCalls.Tests
             yield return null;
             var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
             var container = GameObject.Find("Engineering props preview").GetComponentInChildren<HingedContainer>();
-            var items = Object.FindObjectsByType<SpaceRepairItem>(FindObjectsSortMode.None).Where(item => item is not SpaceVacuum).OrderBy(item => item.name == "Hammer" ? 0 : 1).ToArray();
+            var items = Object.FindObjectsByType<SpaceRepairItem>(FindObjectsSortMode.None).Where(item => item is not SpaceVacuum && item is not SpaceBrush).OrderBy(item => item.name == "Hammer" ? 0 : 1).ToArray();
             Assert.That(items, Has.Length.EqualTo(2));
             Assert.That(container.OpenAngle, Is.EqualTo(90f));
             Assert.That(container.Hinges.All(hinge => Quaternion.Angle(hinge.localRotation, Quaternion.identity) < .1f), Is.True, "doors start closed");
@@ -436,7 +492,7 @@ namespace NatureCalls.Tests
             player.transform.position = items[0].AimPoint + Vector3.back * .5f + Vector3.down;
             controller.enabled = true;
             Assert.That(items[0].Pickup(player), Is.True);
-            Assert.That(items[1].Pickup(player), Is.False, "one item at a time");
+            Assert.That(items[1].Pickup(player), Is.False, "the same hand cannot take two tools");
             var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
             var method = typeof(NatureCalls.Input.PlayerInput).GetMethod("TryThrowCarriedItem", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
             Assert.That((bool)method.Invoke(input, null), Is.True);

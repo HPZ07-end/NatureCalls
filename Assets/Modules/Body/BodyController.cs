@@ -30,6 +30,7 @@ namespace NatureCalls.Input
                 owner.HoldingBowel = accept && intent.HoldBowel;
                 if (owner.GetComponent<SpacePracticeNeeds>()?.Incapacitated == true)
                 {
+                    owner.CancelSpaceThrow();
                     owner.Focus = null; owner.FocusPrompt = "";
                     owner.TickHeldInteraction(null, false, 0f);
                     if (accept) { owner.movement.Immobile = false; owner.movement.Look(delta); owner.movement.Immobile = true; }
@@ -55,17 +56,7 @@ namespace NatureCalls.Input
                     owner.handsController.Tick(intent, delta);
                     if (!(intent.Left.Held && intent.Right.Held)) owner.movement.Look(delta);
                     owner.RefreshFocus();
-                    if (intent.Toilet && !owner.GetComponent<PlayerAppearance>().PantsReady)
-                    {
-                        owner.GetComponent<SpacePracticeNeeds>()?.Notify("双键下拉脱裤，再按 C 排便");
-                        intent.Toilet = false;
-                    }
-                    if (!intent.Release && (owner.spaceThrowItem != null || intent.Interact && owner.HeldItem != null &&
-                        !owner.RescueTarget && (owner.Focus == null || owner.Focus is SpaceWallRepair)))
-                    {
-                        owner.TickSpaceThrow(intent);
-                        intent.Interact = intent.HoldInteraction = intent.Use = intent.HoldUse = false;
-                    }
+                    owner.TickSpaceThrow(ref intent);
                     if (intent.HoldUse && owner.HeldItem is SpaceVacuum) owner.vacuumFrame = Time.frameCount;
                     if (owner.SpacePractice != null)
                     {
@@ -87,6 +78,7 @@ namespace NatureCalls.Input
                         if (intent.Interact && !wall) owner.TryInteract();
                         if (owner.Rescue != null) return;
                         if (intent.HoldUse && owner.HeldItem is SpaceVacuum) tools.UseSpaceVacuum();
+                        else if (intent.HoldUse && owner.HeldItem is SpaceBrush) tools.UseSpaceBrush();
                         else if (intent.Use && !wall && owner.Unwiped && owner.HeldItem == null) owner.TryWipe(null);
                     }
                     if (intent.Interact && owner.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;

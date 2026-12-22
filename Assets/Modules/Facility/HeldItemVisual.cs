@@ -15,6 +15,8 @@ namespace NatureCalls.Facility
         private Vector3 previousGrip;
         private bool spaceView;
         private Vector3 spaceVisualCenter;
+        private Transform rotor;
+        private float motor, angle;
         public GameObject Visual=>visual;
         private void Awake()=>item=GetComponent<Item>();
         private void LateUpdate()
@@ -61,6 +63,7 @@ namespace NatureCalls.Facility
             {
                 var renderer=source.GetComponent<MeshRenderer>();if(renderer==null)continue;
                 var go=new GameObject(source.name);go.transform.SetParent(visual.transform,false);
+                if (source.name == Map.SpaceCleaningModel.Rotor) rotor = go.transform;
                 var matrix=Matrix4x4.TRS(Vector3.zero,item.transform.rotation,Vector3.one).inverse*source.transform.localToWorldMatrix;
                 go.transform.localPosition=Quaternion.Inverse(item.transform.rotation)*(source.transform.position-bounds.center);
                 go.transform.localRotation=matrix.rotation;go.transform.localScale=matrix.lossyScale;
@@ -87,6 +90,17 @@ namespace NatureCalls.Facility
             var rotation = player.ViewRotation * (item.name == "Steel plate" ? Quaternion.Euler(90, 0, 0) : item.name == "Hammer" ? Quaternion.Euler(0, 90, 0) : Quaternion.identity);
             var offset = new Vector3(item.HeldSide == HandSide.Left ? -.3f : .3f, -.3f, .65f);
             var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
+            if (item is Map.SpaceBrush brush && rotor)
+            {
+                motor = Mathf.MoveTowards(motor, brush.Brushing ? 1 : 0, 6 * Time.deltaTime);
+                angle = (angle + 590 * motor * Time.deltaTime) % 360;
+                rotor.localRotation = Quaternion.AngleAxis(angle, Vector3.forward);
+                float stroke = Mathf.Sin(Time.time * 12f);
+                offset += motor * new Vector3(.035f * stroke, .018f * Mathf.Cos(Time.time * 12f), .064f);
+                rotation *= Quaternion.Euler(-6 * motor, 0, stroke * 4 * motor);
+            }
+            if (item is Map.SpaceVacuum && input && input.UsingVacuum && input.HeldItem == item)
+                offset += new Vector3(0, .003f * Mathf.Sin(Time.time * 31), .024f);
             if (item.name == "Hammer" && input != null && input.Focus is NatureCalls.Map.SpaceWallRepair && input.SpaceRepairProgress > 0f)
             {
                 int corner = Mathf.Min(3, Mathf.FloorToInt(input.SpaceRepairProgress * 4));

@@ -86,6 +86,24 @@ namespace NatureCalls.Network
         }
 
         private float nextVacuum;
+        private float nextBrush;
+        internal void UseSpaceBrush()
+        {
+            if (!IsSpawned || !IsOwner || !Map.MapRules.Current.Space || Time.time < nextBrush) return;
+            nextBrush = Time.time + .1f;
+            BrushRpc(movement.Pitch);
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void BrushRpc(float pitch)
+        {
+            var host = ServerFacilities();
+            if (!host || !Map.MapRules.Current.Space || !float.IsFinite(pitch) ||
+                GetComponent<NeedsSync>().SpaceHealth <= 0 || Item.FindInSlot(movement, movement.ActiveHand) is not Map.SpaceBrush brush) return;
+            var direction = Quaternion.Euler(Mathf.Clamp(pitch, -movement.PitchLimit, movement.PitchLimit),
+                movement.transform.eulerAngles.y, 0) * Vector3.forward;
+            brush.TryClean(movement, new Ray(movement.ViewOrigin, direction), host);
+        }
         internal void UseSpaceVacuum()
         {
             if (!IsSpawned || !IsOwner || !Map.MapRules.Current.Space || Time.time < nextVacuum) return;

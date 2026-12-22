@@ -1601,6 +1601,8 @@ namespace NatureCalls.Tests
                 deadline = Time.realtimeSinceStartup + 10;
                 while (!Facilities.Current.Result.Ended && Time.realtimeSinceStartup < deadline) yield return null;
                 Assert.AreEqual(SpaceOutcome.Survived, Facilities.Current.Result.Outcome);
+                Assert.AreEqual(room.Members.Count, room.Results.Count);
+                Assert.That(Standings.Summary(), Does.Contain("m²"));
                 Assert.IsTrue(pilot.Immobile);
                 deadline = Time.realtimeSinceStartup + 12;
                 while (SceneManager.GetActiveScene().path != ScenePath && Time.realtimeSinceStartup < deadline)

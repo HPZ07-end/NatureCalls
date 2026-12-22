@@ -22,6 +22,7 @@ namespace NatureCalls.UI
         static readonly HudTheme ceramic = new(0x123641, 0x74dfcc, 0xfff6dd, 18);
         static readonly Dictionary<string,HudTheme> skins = new()
         {
+            ["SpaceMapV2Prototype"] = new(0x172f3b, 0x79e2ce, 0xfff3db, 10, metal:true),
             ["Prison"] = new(0x202c2e, 0xffad53, 0xffefd1, 7, metal:true),
             ["Palace"] = new(0x382035, 0xecca80, 0xfff0cc, 15, gilded:true),
             ["Gallery"] = new(0x282346, 0xf0a3ab, 0xfff2d7, 22, gilded:true),
@@ -41,6 +42,20 @@ namespace NatureCalls.UI
             image.sprite = plate;
             image.type = Image.Type.Sliced;
             image.color = Color.white;
+        }
+
+        // IMGUI equivalent of Frame(Image), using the same relief and nine-slice border.
+        GUIStyle frameStyle;
+        internal void Frame(Rect rect)
+        {
+            if (!plate) plate = Bake();
+            if (frameStyle == null || frameStyle.normal.background != plate.texture)
+            {
+                frameStyle = new GUIStyle { border = new RectOffset(24, 24, 24, 24) };
+                frameStyle.normal.background = plate.texture;
+            }
+            if (Event.current.type == EventType.Repaint)
+                frameStyle.Draw(rect, GUIContent.none, false, false, false, false);
         }
 
         Sprite Bake()

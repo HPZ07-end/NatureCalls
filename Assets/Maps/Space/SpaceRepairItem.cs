@@ -7,7 +7,16 @@ namespace NatureCalls.Facility
     {
         public override Vector3 AimPoint => GetComponent<Collider>() is Collider target ? target.bounds.center : base.AimPoint;
         protected override Vector3 PickupPosition => AimPoint;
-        protected override void Awake() { PickupHeightOffset = 1f; base.Awake(); }
+        private Map.SpaceCleaningModel fittings;
+        protected override void Awake()
+        {
+            PickupHeightOffset = 1f;
+            base.Awake();
+            if (name == "Hammer" && !Core.RuntimeMode.Dedicated && transform.Find("Hammer_Head"))
+                fittings = new Map.SpaceCleaningModel(transform);
+        }
+
+        protected virtual void OnDestroy() => fittings?.Release();
         internal bool InFlight => stopAt > 0;
         public override bool CanPickupForHand(NatureCalls.Player.Movement player) => !InFlight && base.CanPickupForHand(player);
         private Collider ignoredPlayer;
