@@ -319,6 +319,12 @@ namespace NatureCalls.Network
                 room.SpaceAir < 100 && room.SpaceAir > 97 && guestVitals.SharedUrgency.Value > 0 &&
                 localVitals.SpaceHealth == (host ? 100 : 90) && remoteVitals.SpaceHealth == (host ? 90 : 100));
             if (finished) yield break;
+            if (!host)
+            {
+                own.GetComponent<NatureCalls.Player.PlayerAppearance>().SetPants(true);
+                own.GetComponent<NatureCalls.Network.AvatarAppearance>().PublishPants(true);
+            }
+            yield return new WaitForSeconds(1f);
             yield return FacilityStep("space-bowel", !host, () => localVitals.RequestSpaceRelief(false),
                 () => guestVitals.SharedUrgency.Value < 5 &&
                     FindObjectsByType<Map.SpaceWaste>(FindObjectsSortMode.None).Any(w => !w.IsUrine));

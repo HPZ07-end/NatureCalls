@@ -79,14 +79,14 @@ namespace NatureCalls.UI
             {
                 if (!pose.Settled) prompt = pose.ExitPrompt;
                 else if (input.Unwiped)
-                    prompt = $"左手 · {input.HandPrompt(true)}    右手 · {input.HandPrompt(false)}";
+                    prompt = "E 取纸 · F 擦拭";
                 else if (!pose.CanStand()) prompt = pose.ExitPrompt;
-                else if (!prompt.Contains("起身")) prompt += " · 空手短点空白起身";
+                else if (!prompt.Contains("起身")) prompt += " · E 起身";
             }
             if (prompt.Length == 0 && outfit.PantsLowered)
                 prompt = outfit.PantsAmount < .95f ? "脱裤中…" : "已脱裤 · 便意达标按 C 排便 · 双键上拉提裤";
             if (prompt.Length == 0)
-                prompt = "左键 / 右键控制左右手 · 双键下拉脱裤 · 靠近马桶按 C 入座";
+                prompt = "空格跳跃 · Ctrl 下蹲 · 双键下拉脱裤 · 靠近马桶按 C 入座";
             controls.text = prompt;
             ShowHand(leftHand, input, true);
             ShowHand(rightHand, input, false);
@@ -116,11 +116,20 @@ namespace NatureCalls.UI
             if (cell == null) return;
             Model = new PrisonModel(map,cell);
             Render(Model);
-            if (map.Ended && UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true)
-            {
-                if (LobbyRoom.Current) LobbyRoom.Current.ReturnFromPrisonRpc();
-                else Match.ReturnToDressingRoom();
-            }
+            returnButton.gameObject.SetActive(map.Ended);
+            if (!map.Ended) return;
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) ReturnToRoom();
+        }
+
+        Button returnButton;
+        void ReturnToRoom()
+        {
+            if (!Prison.Current || !Prison.Current.Ended || !returnButton.interactable) return;
+            returnButton.interactable = false;
+            if (LobbyRoom.Current) LobbyRoom.Current.ReturnFromPrisonRpc();
+            else Match.ReturnToDressingRoom();
         }
 
         void Stripes(RectTransform parent,float x,float y,int count,Color tint)
@@ -188,7 +197,7 @@ namespace NatureCalls.UI
 
             var skin=HudTheme.For("Prison");
             var left=new Vector2(0,1);
-            var alert=Rect("Alert",root,left,left,new Vector2(24,-22),new Vector2(442,132));
+            var alert=Rect("Alert",root,left,left,new Vector2(24,-260),new Vector2(442,132));
             alertBack=Fill(alert,Ink);
             skin.Frame(alertBack);
             alertLabel=Label(Rect("Label",alert,left,left,new Vector2(23,-12),new Vector2(210,44)),30,Paper,TextAnchor.MiddleLeft);
@@ -202,19 +211,19 @@ namespace NatureCalls.UI
             callLabel=Label(Rect("Next roll call",alert,left,left,new Vector2(24,-85),new Vector2(395,32)),23,Paper,TextAnchor.MiddleLeft,FontStyle.Normal);
 
             // Roll call banner: hazard yellow, impossible to miss mid-poop.
-            var b = Rect("Roll call",root,top,top,new Vector2(0,-122),new Vector2(980,96));
+            var b = Rect("Roll call",root,top,top,new Vector2(0,-180),new Vector2(980,96));
             bannerBack = Fill(b,Hazard);
             bannerLabel = Label(Rect("Text",b,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(960,90)),46,new Color(.08f,.07f,.05f),TextAnchor.MiddleCenter);
             bannerLabel.GetComponent<Outline>().effectColor = new Color(1,1,1,.25f);
             banner = b.gameObject;
             banner.SetActive(false);
 
-            // Clock and prisoner badge, top right.
-            var right = new Vector2(1,1);
-            skin.Frame(Fill(Rect("Time plate",root,right,right,new Vector2(-24,-22),new Vector2(228,142)),Ink));
-            clockLabel = Label(Rect("Clock",root,right,right,new Vector2(-44,-29),new Vector2(260,60)),48,Paper,TextAnchor.MiddleRight);
-            escapedLabel = Label(Rect("Escaped",root,right,right,new Vector2(-44,-88),new Vector2(260,30)),24,Paper,TextAnchor.MiddleRight,FontStyle.Normal);
-            var badge = Rect("Badge",root,right,right,new Vector2(-44,-122),new Vector2(186,30));
+            // Clock and prisoner badge.
+            var right = top;
+            skin.Frame(Fill(Rect("Time plate",root,right,right,new Vector2(0,-22),new Vector2(228,142)),Ink));
+            clockLabel = Label(Rect("Clock",root,right,right,new Vector2(0,-29),new Vector2(260,60)),48,Paper,TextAnchor.MiddleCenter);
+            escapedLabel = Label(Rect("Escaped",root,right,right,new Vector2(0,-88),new Vector2(260,30)),24,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
+            var badge = Rect("Badge",root,right,right,new Vector2(0,-122),new Vector2(186,30));
             Fill(badge,Jumpsuit);
             badgeLabel = Label(Rect("Text",badge,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(184,28)),21,new Color(.1f,.06f,.03f),TextAnchor.MiddleCenter);
             badgeLabel.GetComponent<Outline>().effectColor = new Color(1,1,1,.2f);
@@ -253,6 +262,12 @@ namespace NatureCalls.UI
             Stripes(c,356,-128,13,Jumpsuit);
             cardTitle = Label(Rect("Title",c,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-30),new Vector2(820,100)),76,Paper,TextAnchor.MiddleCenter);
             cardBody = Label(Rect("Body",c,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-150),new Vector2(780,230)),30,Paper,TextAnchor.UpperCenter,FontStyle.Normal);
+            gameObject.AddComponent<GraphicRaycaster>();
+            var back = Rect("Return",c,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,12),new Vector2(310,48));
+            Fill(back,Jumpsuit).raycastTarget = true;
+            returnButton = back.gameObject.AddComponent<Button>();
+            returnButton.onClick.AddListener(ReturnToRoom);
+            Label(Rect("Caption",back,Vector2.one*.5f,Vector2.one*.5f,Vector2.zero,back.sizeDelta),24,Ink,TextAnchor.MiddleCenter).text = "Enter 返回准备房";
             card = c.gameObject;
             card.SetActive(false);
         }
@@ -289,7 +304,7 @@ namespace NatureCalls.UI
                 banner.transform.localScale = new Vector3(pulse,pulse,1);
             }
 
-            clockLabel.text = Clock(m.Remaining);
+            clockLabel.text = RoundClock.Format(m.Remaining);
             clockLabel.color = m.Remaining <= 60 ? Color.Lerp(Paper,Danger,.5f+.5f*Mathf.Sin(t*6)) : Paper;
             escapedLabel.text = $"已逃出  {m.Escaped} / {m.Players}";
             badgeLabel.text = $"囚号 {m.Slot}-1";
@@ -324,7 +339,7 @@ namespace NatureCalls.UI
             cardTitle.text = ended ? "个人剩余面积排名" : "你爬出来了";
             cardTitle.color = Jumpsuit;
             cardBack.color = Color.white;
-            cardBody.text = ended ? Map.Standings.Summary(showColors: true) + "\nEnter 返回准备房" :
+            cardBody.text = ended ? Map.Standings.Summary(showColors: true) :
                 $"已逃出 {m.Escaped} / {m.Players}    警戒 {m.Alert}\n在出口等队友……";
         }
     }

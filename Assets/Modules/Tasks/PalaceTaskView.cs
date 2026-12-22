@@ -6,7 +6,6 @@ using NatureCalls.Player;
 using NatureCalls.UI;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.InputSystem;
 
 namespace NatureCalls.Tasks
 {
@@ -225,15 +224,8 @@ namespace NatureCalls.Tasks
             instruction.enabled = false;
             pin.enabled = false;
             var player = Manager != null ? Manager.LocalAssignment?.Owner : null;
-            var keys = Keyboard.current;
-            if (keys != null && player != null && player.Controlled && !NatureCalls.Map.Match.Frozen)
-            {
-                if (keys.jKey.wasPressedThisFrame) TogglePanel();
-                for (int i = 0; i < rows.Count; i++)
-                    if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) SelectRow(i);
-                if (keys.lKey.wasPressedThisFrame && !Folded) ToggleLocation();
-                if (keys.backspaceKey.wasPressedThisFrame) SelectRow(-1);
-            }
+            if (player != null && player.Controlled && !NatureCalls.Map.Match.Frozen)
+                ObjectiveHud.ReadKeys(rows.Count, TogglePanel, SelectRow, () => { if (!Folded) ToggleLocation(); });
             if (selected?.Completed == true) Locating = false;
             header.text = Folded ? "侍从手记    J 展开" : selected == null ? "侍从手记    1–5 查阅    J 收起" :
                 Locating ? "侍从手记    L 停止定位    J 收起" : "侍从手记    L 定位    J 收起";

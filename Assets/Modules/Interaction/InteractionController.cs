@@ -27,16 +27,26 @@ namespace NatureCalls.Input
                 if (intent.Interact)
                 {
                     owner.RefreshFocus();
-                    if (owner.SpacePractice != null && owner.Focus is SpaceWallRepair repair && repair.CarryingPlate(owner.movement)) repair.AlignPlate(owner.Context());
-                    else if (owner.Focus is not IHoldInteractable) owner.TryInteract();
+                    if (owner.Focus is not IHoldInteractable && !(owner.Focus is RepairPoint && owner.HeldItem != null)) owner.TryInteract();
                 }
                 if (intent.Interact && owner.SpacePractice != null && owner.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
-                owner.TickHeldInteraction(owner.Focus as IHoldInteractable, intent.HoldInteraction, Time.deltaTime);
+                bool toolTask = owner.Focus is SpaceWallRepair ||
+                    owner.Focus is NatureCalls.Tasks.PalaceTaskObject && Item.FindInSlot(owner.movement, owner.ActiveHand) != null;
+                if (intent.Use && owner.Focus is SpaceWallRepair repair && repair.CarryingPlate(owner.movement))
+                    repair.AlignPlate(owner.Context());
+                owner.TickHeldInteraction(owner.Focus as IHoldInteractable, toolTask ? intent.HoldUse : intent.HoldInteraction, Time.deltaTime);
                 if (owner.SpacePractice != null && owner.HeldItem is SpaceVacuum vacuum && intent.HoldUse) vacuum.TrySuction(owner.movement);
-                if (intent.Use) { owner.RefreshFocus(); if (!(owner.HeldItem is Wrench || owner.HeldItem is Plunger || owner.SpacePractice != null && owner.HeldItem is SpaceVacuum)) owner.TryAction(); }
+                bool filling = MapRules.Current.Palace && owner.waterController.FillBucket(intent.HoldUse && !toolTask);
+                if (intent.Use && owner.Focus is RepairPoint repairPoint && owner.HeldItem != null)
+                    repairPoint.Perform(owner.Context());
+                else if (intent.Use && !toolTask && !filling)
+                {
+                    owner.RefreshFocus();
+                    if (owner.HeldItem is not (Wrench or Plunger) && (owner.SpacePractice == null || owner.HeldItem == null))
+                        owner.TryAction();
+                }
                 owner.ContinueToolAction(intent.HoldUse && (owner.HeldItem is Wrench || owner.HeldItem is Plunger));
-                if (owner.SpacePractice != null) owner.TickSpaceThrow(intent);
-                else if (intent.Throw) owner.TryThrowCarriedItem();
+                if (!owner.UsesMapControls && intent.Throw) owner.TryThrowCarriedItem();
             }
         }
 
@@ -45,13 +55,13 @@ namespace NatureCalls.Input
             if (HeldItem is not SpaceRepairItem item)
             {
                 spaceThrowItem = null;
-                if (intent.Throw) TryThrowCarriedItem();
+                if (intent.Interact) TryThrowCarriedItem();
                 return;
             }
-            if (intent.Throw) { spaceThrowItem = item; spaceThrowHeld = 0f; }
+            if (intent.Interact && spaceThrowItem == null) { spaceThrowItem = item; spaceThrowHeld = 0f; }
             if (spaceThrowItem != item) return;
-            if (intent.HoldThrow) spaceThrowHeld += Time.deltaTime;
-            if (!intent.ReleaseThrow) return;
+            if (intent.HoldInteraction) spaceThrowHeld += Time.deltaTime;
+            if (!intent.InteractionReleased) return;
             if (Online && MapRules.Current.Space)
                 GetComponent<ItemSync>().ReleaseSpaceTool(item, spaceThrowHeld);
             else if (spaceThrowHeld < .25f) TryThrowCarriedItem();

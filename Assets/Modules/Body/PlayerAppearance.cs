@@ -73,6 +73,7 @@ namespace NatureCalls.Player
         public bool PantsLowered { get; private set; }
         private readonly Clothing clothing = new();
         private float pantsAmount, crouchAmount;
+        public bool PantsReady => PantsLowered && pantsAmount >= .95f;
         public float PantsAmount => pantsAmount;
         public Renderer Legs => clothing.Legs;
         public Renderer Trousers => clothing.Trousers;
@@ -188,6 +189,7 @@ namespace NatureCalls.Player
 
         private void LateUpdate()
         {
+            if (Map.MapRules.Current.Clothing) pantsAmount = Mathf.MoveTowards(pantsAmount, PantsLowered ? 1 : 0, Time.deltaTime / .65f);
             if (!HasRiggedBody) return;
             var position = transform.position;
             var delta = position - previousPosition;
@@ -213,7 +215,7 @@ namespace NatureCalls.Player
                 QueryTriggerInteraction.Ignore))
                 floorOffset = floor.point.y - position.y;
             body.localPosition = bodyOrigin + body.parent.InverseTransformVector(Vector3.up * floorOffset);
-            if (usesGait)
+            if (usesGait || Map.MapRules.Current.Clothing)
             {
                 var skin = OutfitRenderer as SkinnedMeshRenderer;
                 // Keep the original painted trousers on maps without removable clothing.
@@ -223,7 +225,7 @@ namespace NatureCalls.Player
                     armMeshes.Clear();
                     clothing.Bind(skin, leftLeg.Upper, rightLeg.Upper, leftLeg.End, rightLeg.End);
                 }
-                AnimateCrouch(dt);
+                if (usesGait) AnimateCrouch(dt);
             }
             if (localGait)
             {
@@ -240,7 +242,8 @@ namespace NatureCalls.Player
                 float amount = Mathf.Sin(Mathf.PI * (handReachUntil - Time.time) / .28f);
                 if (arm.Valid) PoseHand(arm, arm.End.position + transform.forward * (.12f * amount), side);
             }
-            if (usesGait) { if (Map.MapRules.Current.Clothing) AnimatePants(dt); AnimateGait(); }
+            if (Map.MapRules.Current.Clothing) AnimatePants();
+            if (usesGait) AnimateGait();
         }
 
         // Furniture applies its pelvis offset after the base character animation.
@@ -388,9 +391,8 @@ namespace NatureCalls.Player
             rightLeg.End.rotation = rightRotation;
         }
 
-        private void AnimatePants(float seconds)
+        private void AnimatePants()
         {
-            pantsAmount = Mathf.MoveTowards(pantsAmount, PantsLowered ? 1 : 0, seconds / .65f);
             clothing.Animate(Mathf.SmoothStep(0, 1, pantsAmount));
             if (pantsAmount <= 0 || pantsAmount >= 1 || !leftLeg.Valid || !rightLeg.Valid) return;
             var left = Vector3.Lerp(leftLeg.Upper.position, leftLeg.End.position, pantsAmount);

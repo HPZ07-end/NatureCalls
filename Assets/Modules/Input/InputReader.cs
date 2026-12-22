@@ -26,7 +26,7 @@ namespace NatureCalls.Input
         internal Button Left, Right;
         internal bool Crouch, HoldBowel, Jump, Toilet, Interact, HoldInteraction, InteractionReleased, SwitchHand;
         internal bool Use, HoldUse, Throw, Release, Exit, Pointer;
-        internal bool SpaceUrinate, Ascend, Descend, ReleaseThrust, HoldThrow, ReleaseThrow;
+        internal bool SpaceUrinate, Ascend, Descend, ReleaseThrust;
         internal float Scroll;
     }
 
@@ -71,7 +71,7 @@ namespace NatureCalls.Input
                 Move = move.ReadValue<Vector2>(), Look = look.ReadValue<Vector2>(),
                 Left = new(mouse?.leftButton), Right = new(mouse?.rightButton), Pointer = mouse != null,
                 Scroll = mouse?.scroll.ReadValue().y ?? 0, Crouch = keys?.leftCtrlKey.isPressed == true,
-                HoldBowel = keys?.leftShiftKey.isPressed == true,
+                HoldBowel = keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true,
                 Jump = jump.WasPressedThisFrame(), Toilet = toggle.WasPressedThisFrame(),
                 Interact = interact.WasPressedThisFrame() || ePressedEdge,
                 HoldInteraction = interact.IsPressed() || eHeldNow,
@@ -80,8 +80,7 @@ namespace NatureCalls.Input
                 Use = action.WasPressedThisFrame(), HoldUse = action.IsPressed(), Throw = throwRoll.WasPressedThisFrame(),
                 SpaceUrinate = keys?.vKey.wasPressedThisFrame == true,
                 Ascend = jump.IsPressed(), ReleaseThrust = jump.WasReleasedThisFrame(),
-                Descend = keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true,
-                HoldThrow = throwRoll.IsPressed(), ReleaseThrow = throwRoll.WasReleasedThisFrame(),
+                Descend = keys?.leftCtrlKey.isPressed == true || keys?.rightCtrlKey.isPressed == true,
                 Release = release.WasPressedThisFrame() || escapePressedEdge, Exit = ExitHeld
             };
         }

@@ -12,7 +12,7 @@ namespace NatureCalls.Map
     public sealed class PalaceRound : MonoBehaviour, ISharedState, ISharedStateAuthority
     {
         public static PalaceRound Current { get; private set; }
-        public const float Duration = 600;
+        public const float Duration = Core.RoundClock.MapSeconds;
         // First-pass tuning, exposed independently of the approved duration and failure limit.
         public float CollapsePerMess = 5;
         public float WearLimit = 8;

@@ -21,10 +21,10 @@ namespace NatureCalls.Map
         public override bool CanInteract(InteractionContext context) => (!context.Online || MapRules.Current.Space) && !context.Busy && context.Player != null &&
             Preview != null && Preview.Broken.activeInHierarchy && HitArea != null &&
             Vector3.Distance(context.Player.ViewOrigin, HitArea.ClosestPoint(context.Player.ViewOrigin)) <= Distance;
-        private bool HammerHeld(Movement player) => Item.FindCarriedBy(player) == Hammer;
-        public bool CarryingPlate(Movement player) => Plate != null && Plate.PickedUpBy == player && !PlateAligned;
-        public override string Prompt(InteractionContext context) => CarryingPlate(context.Player) ? "按 E 对准钢板位置" :
-            !PlateAligned ? "请拿钢板对准破洞" : !HammerHeld(context.Player) ? "钢板已对准，请拿锤子" : "按住 E 维修（3 秒）";
+        private bool HammerHeld(Movement player) => Item.FindInSlot(player, player.ActiveHand) == Hammer;
+        public bool CarryingPlate(Movement player) => Plate != null && Item.FindInSlot(player, player.ActiveHand) == Plate && !PlateAligned;
+        public override string Prompt(InteractionContext context) => CarryingPlate(context.Player) ? "按 F 对准钢板位置" :
+            !PlateAligned ? "请拿钢板对准破洞" : !HammerHeld(context.Player) ? "钢板已对准，请拿锤子" : "按住 F 维修（3 秒）";
         public bool AlignPlate(InteractionContext context)
         {
             if (!CanInteract(context) || !CarryingPlate(context.Player)) return false;
