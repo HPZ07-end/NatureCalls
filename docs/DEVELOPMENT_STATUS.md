@@ -1,5 +1,13 @@
 # 当前开发状态
 
+## 2026-12-23 音频实现整理
+
+Semantic-Diff: none
+
+基于 fix/lobby-hud-audio 2cc0693，origin/dev 26da0dd。InteractionAudio 的逐类字典轮询改为通用 Watch，移除 Cue，音效名统一为 Sound。GameAudio 合并冷却与增益表，太空结束判断统一为 Hud.SpaceEnded。不改变触发条件、音量和网络协议。
+
+macOS Unity 6000.3.26f1 EditMode 141/141，筛选 PlayMode 30/30，脚本测试 51/51，仓库检查通过。未验证双客户端和真人听感。
+
 ## 2026-12-23 建房返回与三图操作说明
 
 Semantic-Diff: none

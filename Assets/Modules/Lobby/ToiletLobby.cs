@@ -305,10 +305,7 @@ namespace NatureCalls.UI
             if (!Focused || Departing) return;
             // Binding a newly spawned avatar re-enables Cinemachine. Keep the water page
             // under the cursor until the player exits or the room enters the meeting.
-            if (World.Camera.Brain.enabled)
-            {
-                World.Camera.Brain.enabled = false;
-            }
+            World.Camera.Brain.enabled = false;
             // Despawn may also reset the output transform while the brain is
             // disabled. Keep the water view anchored until the return blend.
             if (!Transitioning)
