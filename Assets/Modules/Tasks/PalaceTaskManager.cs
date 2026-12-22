@@ -90,14 +90,59 @@ namespace NatureCalls.Tasks
 
         private PalaceTaskTool[] supplies;
         private Item[] mapItems;
+        private BoxCollider[] roomFloors;
+        private PlaceableItem[] flowers;
+        private PalaceItem[] keys;
+        private Transform[] furniture;
+
+        internal string RoomAt(Vector3 point, string fallback)
+        {
+            foreach (var floor in roomFloors)
+            {
+                var b = floor.bounds;
+                if (point.x < b.min.x || point.x > b.max.x || point.z < b.min.z || point.z > b.max.z) continue;
+                return floor.transform.parent.name switch
+                {
+                    "Entrance hall" => "门厅", "Central salon" => "会客厅", "Library" => "书房",
+                    "Dining room" => "餐厅", "State dining" => "宴会厅", "Kitchen" => "厨房",
+                    "Pantry" => "食品储藏间", "WC" => "厕间", "Bathroom" => "浴室",
+                    "Wardrobe" => "更衣间", "Bedchamber" => "寝宫", "Royal suite" => "套房",
+                    "Guest one" => "客房一", "Guest two" => "客房二", "Guest three" => "客房三",
+                    "Guest four" => "客房四", "Second bedroom" => "次卧", "Winter garden" => "冬园",
+                    "Store room" => "库房", "Utility room" => "杂物间", "Scullery" => "洗涤间",
+                    "Plate room" => "餐具间", "Laundry" => "洗衣房", "Staff room" => "佣人房",
+                    "West gallery" => "西廊", "East gallery" => "东廊", "Ballroom" => "舞厅",
+                    "Throne room" => "王座厅", "Music room" => "音乐厅", "Chapel" => "礼拜堂",
+                    "North service corridor" => "北勤务廊", "West service corridor" => "西勤务廊",
+                    "East service corridor" => "东勤务廊", _ => fallback
+                };
+            }
+            return fallback;
+        }
+
+        internal Item AvailableKey() => keys.Where(k => k && !k.Stored && k.CanUnlock &&
+                (!k.IsPickedUp || k.PickedUpBy == LocalAssignment?.Owner) &&
+                (!k.PickupContainer || !k.PickupContainer.Locked || !k.transform.IsChildOf(k.PickupContainer.transform)))
+            .OrderByDescending(k => k.IsPickedUp).FirstOrDefault();
+
+        internal string SupplyName(string task, string id) =>
+            supplies.FirstOrDefault(t => t.ToolId == id && t.OwnedBy(task))?.DisplayName ?? id;
+
+
+        private static bool SharedTool(string id) =>
+            id is "detergent" or "cloth" or "spray_bottle" or "broom" or "mop";
 
         public Item Supply(string taskId, string toolId)
         {
             var source = supplies.FirstOrDefault(t => t != null && t.OwnedBy(taskId) && t.ToolId == toolId && !t.Installed);
             if (source == null) return null;
+            if (SharedTool(toolId) && LocalAssignment != null)
+                source = supplies.FirstOrDefault(t => t && t.ToolId == toolId && !t.Installed &&
+                    LocalAssignment.Tasks.Any(task => t.OwnedBy(task.TaskId))) ?? source;
             var existing = mapItems.Where(item => item != null && !item.Stored && item.isActiveAndEnabled &&
-                    PalaceTaskObject.Matches(toolId, item) && (!item.IsPickedUp || item.PickedUpBy == LocalAssignment?.Owner))
-                .OrderBy(item => (item.transform.position - source.HomePosition).sqrMagnitude).FirstOrDefault();
+                    PalaceTaskObject.Matches(toolId, item))
+                .OrderBy(item => item.IsPickedUp && item.PickedUpBy != LocalAssignment?.Owner)
+                .ThenBy(item => (item.transform.position - source.HomePosition).sqrMagnitude).FirstOrDefault();
             return existing != null ? existing : source;
         }
 
@@ -110,15 +155,15 @@ namespace NatureCalls.Tasks
                 if (only != null && !value.OwnedBy(only)) continue;
                 bool assigned = local.Tasks.Any(task => value.OwnedBy(task.TaskId));
                 if (value is PalaceTaskObject fixture) fixture.Present(assigned);
-                else if (!assigned && value is PalaceTaskMovable prop && !prop.Stored) prop.Store(prop.HomePosition);
+                else if (value is PalaceTaskMovable prop) prop.Present(assigned);
             }
             foreach (var tool in supplies)
             {
                 if (tool == null || (only != null && !tool.OwnedBy(only)) || tool.Installed || tool.IsPickedUp || tool.Stored) continue;
                 var task = local.Tasks.FirstOrDefault(t => tool.OwnedBy(t.TaskId));
-                // Shared items may leave with another client. Keep a local spare only online.
-                if (task == null || (NatureCalls.Network.Facilities.Current == null &&
-                        Supply(task.TaskId, tool.ToolId) is Item original && original is not PalaceTaskTool))
+                // Consumable sets retain their authored counts. A reusable tool has one physical owner.
+                if (task == null || (Supply(task.TaskId, tool.ToolId) is Item original &&
+                        (original is not PalaceTaskTool || SharedTool(tool.ToolId) && original != tool)))
                     tool.Store(tool.HomePosition);
             }
         }
@@ -129,8 +174,16 @@ namespace NatureCalls.Tasks
             supplies = GetComponentsInChildren<PalaceTaskTool>(true);
             mapItems = FindObjectsByType<Item>(FindObjectsSortMode.None)
                 .Where(item => item.gameObject.scene == gameObject.scene && item is not IPalaceTaskObject).ToArray();
+            roomFloors = GetComponentsInChildren<BoxCollider>(true).Where(c => c.name == "Floor").ToArray();
+            flowers = mapItems.OfType<PlaceableItem>().Where(t => t.name == "Flowers")
+                .OrderBy(t => t.transform.position.x).ThenBy(t => t.transform.position.z).ToArray();
             PalaceTaskStation.Arrange(this);
             PalaceItem.Install(this);
+            keys = GetComponentsInChildren<PalaceItem>(true).Where(k => k.Spec.model == "Key").ToArray();
+            furniture = GetComponentsInChildren<Transform>(true)
+                .Where(t => t.name == "Bed" && t.GetComponent<FurnitureSeat>() ||
+                            t.name == "Wardrobe" && t.GetComponent<HingedContainer>())
+                .OrderBy(t => PathOf(t)).ToArray();
             BuildRegistry();
         }
 
@@ -348,7 +401,27 @@ namespace NatureCalls.Tasks
             }
             assignments.Add(assignment);
             byPlayer[playerId] = assignment;
-            if (playerId == LocalPlayerId) PresentLocalTasks();
+            if (playerId == LocalPlayerId)
+            {
+                if (assignment.GetTask("HA-07") != null && GetObject("ha07_vase") is PalaceTaskObject vase)
+                {
+                    var reserved = assignment.GetTask("HA-06") == null ? null :
+                        (GetObject("ha06_vase") as PalaceTaskMovable)?.PhysicalItem;
+                    var available = flowers.Where(f => f && f != reserved && !f.Stored && !f.IsPickedUp).ToArray();
+                    if (available.Length > 0) vase.SelectFlower(available[new System.Random(seed).Next(available.Length)]);
+                }
+                void ChooseFurniture(string task, string id)
+                {
+                    if (assignment.GetTask(task) == null || GetObject(id) is not PalaceTaskObject target || !target.Source) return;
+                    var choices = furniture.Where(t => t && t.name == target.Source.name &&
+                        !t.GetComponentsInChildren<FurnitureSeat>().Any(seat => seat.IsUsed) &&
+                        (!t.TryGetComponent<HingedContainer>(out var door) || !door.Locked && !door.IsOpen)).ToArray();
+                    if (choices.Length > 0) target.SelectFurniture(choices[new System.Random(seed).Next(choices.Length)]);
+                }
+                ChooseFurniture("BE-01", "be01_bed");
+                ChooseFurniture("BE-02", "be02_wardrobe");
+                PresentLocalTasks();
+            }
             return assignment;
         }
 

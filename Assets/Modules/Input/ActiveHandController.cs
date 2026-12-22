@@ -163,7 +163,7 @@ namespace NatureCalls.Input
                     bool held = ActiveItem != null;
                     facilityPress = FacilityTarget;
                     pressedTarget = currentTarget;
-                    if (!held && owner.Focus is NatureCalls.Tasks.PalaceTaskObject) return;
+                    if (!held && currentTarget is Tasks.PalaceTaskObject) return;
                     if (held || (hasTarget && !facilityPress))
                     {
                         eHeld = true;
@@ -232,11 +232,21 @@ namespace NatureCalls.Input
                 var ray = owner.movement.ViewRay;
                 HandPlacement.Trace(owner.movement, ray, owner.HandReach, out pickable, out surfaceHit);
 
+                bool facility = !AimingThrow && FacilityPriority();
+                // Task tools are trigger pickups. The registry also resolves reachable targets
+                // within crosshair tolerance, unlike the placement ray's solid surface check.
+                if (Map.MapRules.Current.Palace && !AimingThrow)
+                {
+                    if (owner.Focus is Item taskItem && taskItem is Tasks.IPalaceTaskObject && (!pickable || pickable is PlaceableItem))
+                        pickable = taskItem;
+                    if (pickable is Tasks.IPalaceTaskObject && owner.Focus is Tasks.PalaceTaskObject fixture &&
+                        !fixture.ReadyFor(ActiveItem)) facility = false;
+                }
                 bool both = pickable != null && surfaceHit.HasValue;
                 TargetType = both ? CrosshairTargetType.Both :
                     pickable != null ? CrosshairTargetType.Pickable :
                     surfaceHit.HasValue ? CrosshairTargetType.PlaceableSurface : CrosshairTargetType.None;
-                currentTarget = !AimingThrow && FacilityPriority() ? owner.Focus : pickable;
+                currentTarget = facility ? owner.Focus : pickable;
                 Highlight = TargetType != CrosshairTargetType.None && (!Map.MapRules.Current.Palace ||
                     !AimingThrow && !FacilityTarget && (PickupTarget ? !HandsFull : ActiveItem != null));
                 HighlightItem(AimingThrow || FacilityTarget || !Highlight ? null : pickable);

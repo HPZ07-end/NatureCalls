@@ -425,4 +425,5 @@ def build():
     print('PALACE_TASK_MESHES',len(finished),sum(len(o.data.vertices) for o in finished))
 
 
-build()
+if __name__ == "__main__":
+    build()

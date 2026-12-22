@@ -385,8 +385,12 @@ namespace NatureCalls.Tests
                 ((IPalaceTaskObject)item).ResetTaskState();
             }
             Assert.That(tools.All(tool => tool.GetComponentsInChildren<MeshFilter>(true).Length > 0 && tool.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled)), Is.True, "every task tool uses a visible real model mesh");
-            Assert.That(taskObjects.All(value => value.GetComponentsInChildren<MeshFilter>(true).Length > 0 && value.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled)), Is.True, "every task object uses a visible real model mesh");
-            Assert.That(movables.All(value => value.GetComponentsInChildren<MeshFilter>(true).Length > 0 && value.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled)), Is.True, "every movable task prop uses a visible real model mesh");
+            Assert.That(taskObjects.All(value =>
+            {
+                var root = !value.Source ? value.transform : value.ObjectId == "ha03_chandelier" ? value.Source.parent : value.Source;
+                return root.GetComponentsInChildren<MeshFilter>(true).Length > 0 && root.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled);
+            }), Is.True, "every task object uses a visible real model mesh");
+            Assert.That(movables.All(value => value.PhysicalItem.GetComponentsInChildren<MeshFilter>(true).Length > 0 && value.PhysicalItem.GetComponentsInChildren<Renderer>(true).Any(r => r.enabled)), Is.True, "every movable task prop uses a visible real model mesh");
             var roots = taskObjects.Cast<Component>().Concat(tools).Concat(movables).ToArray();
             foreach (var filter in roots.SelectMany(component => component.GetComponentsInChildren<MeshFilter>(true)))
             {

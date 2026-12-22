@@ -30,7 +30,15 @@ namespace NatureCalls.Facility
         {
             if(!CanInteract(c))return false;
             if(c.Online)return c.Requests!=null && c.Requests.RequestInteract(this);
-            IsOn=!IsOn;Refresh();Map.PalaceRound.Current?.RecordUse(this);return true;
+            SetOn(!IsOn);Map.PalaceRound.Current?.RecordUse(this);return true;
+        }
+        internal event System.Action<bool> Changed;
+        internal void SetOn(bool value)
+        {
+            bool changed = IsOn != value;
+            IsOn = value;
+            Refresh();
+            if (changed) Changed?.Invoke(value);
         }
         private void LateUpdate()
         {
@@ -61,7 +69,7 @@ namespace NatureCalls.Facility
             foreach(var part in EmissiveParts)if(part!=null)part.enabled=on;
         }
         public SharedFacilityValue ReadShared(int index)=>new((ushort)(IsOn?1:0));
-        public void ApplyShared(int index,SharedFacilityValue v){IsOn=v.State!=0;Refresh();}
+        public void ApplyShared(int index,SharedFacilityValue v)=>SetOn(v.State!=0);
         public void ReleaseOwner(ulong id){}
     }
 }

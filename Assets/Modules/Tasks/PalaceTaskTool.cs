@@ -108,6 +108,7 @@ namespace NatureCalls.Tasks
                 HasHome = true;
             }
             ApplySharedRest(HomePosition, HomeRotation);
+            if (PickupContainer) transform.SetParent(PickupContainer.transform, true);
             Settle();
         }
 

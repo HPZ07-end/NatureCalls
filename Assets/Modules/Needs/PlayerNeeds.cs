@@ -265,6 +265,13 @@ namespace NatureCalls.Player
         {
             float scale = Transit.Pain ? .15f : Transit.Slowed ? .6f : 1f;
             if (Toileting && NextStoolKind != StoolKind.Loose) scale *= .4f;
+            var author = StoolOutput.AuthorOf(player);
+            foreach (var source in DirtField.Sources)
+                if (source is Mess mess && mess && mess.Slows(author, player.transform.position))
+                {
+                    scale *= .55f;
+                    break;
+                }
             return new MovementModifier(scale, 0, false, false);
         }
         public bool AppliesTo(Movement player) => player == GetComponent<Movement>();

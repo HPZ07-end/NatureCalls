@@ -283,7 +283,7 @@ namespace NatureCalls.Tests
             view.SelectRow(0);
             yield return null;
             Assert.That(view.SelectedId, Is.EqualTo("BA-01"));
-            Assert.That(view.SelectedHint, Does.StartWith("下一步：").And.Contain("短按 E").And.Contain("按住 F").And.Contain("线索："));
+            Assert.That(view.SelectedHint, Is.EqualTo("清洁剂 · 洗衣房"));
             Assert.That(view.SelectedHint, Does.Not.Contain("detergent"), "The clue tells where to search without revealing the internal answer id.");
             Assert.That(view.PanelRect.sizeDelta.y, Is.GreaterThan(foldedHeight + 20f), "Selecting a large task expands its steps and current action.");
             view.TogglePanel();
@@ -298,10 +298,10 @@ namespace NatureCalls.Tests
             Assert.That(view.SelectedId, Is.Null);
             view.SelectRow(1);
             yield return null;
-            Assert.That(view.SelectedHint, Does.Contain("下一步：").And.Contain("E").And.Contain("线索："));
+            Assert.That(view.SelectedHint, Does.Contain("锅具 · ").And.Not.Contain("下一步"));
             view.SelectRow(3);
             yield return null;
-            Assert.That(view.SelectedHint, Does.Contain("短按 E").And.Contain("旧印"));
+            Assert.That(view.SelectedHint, Is.EqualTo("餐桌椅A · 餐厅"));
         }
 
         private static Bounds ToolBounds(PalaceTaskTool tool)
@@ -464,6 +464,8 @@ namespace NatureCalls.Tests
             var dummyAppearance = dummy.GetComponent<PlayerAppearance>();
             var avatar = dummy.GetComponent<Avatar>();
             Assert.That(item.Throw(player, Vector3.forward), Is.True);
+            item.SendMessage("CheckMovingImpact");
+            Assert.IsFalse(avatar.IsStunned, "A distant target at the same elevation has not been hit.");
             for (int frame = 0; frame < 180 && !avatar.IsStunned; frame++)
             {
                 yield return null;
@@ -487,7 +489,9 @@ namespace NatureCalls.Tests
             Assert.That(Vector3.ProjectOnPlane(dummy.transform.position - start, Vector3.up).magnitude, Is.LessThan(.01f), "Real movement input is blocked while stunned.");
             float duration = avatar.LastStunDuration;
             Assert.That(duration, Is.InRange(Avatar.MinStunSeconds, Avatar.MaxStunSeconds));
-            yield return new WaitForSeconds(Mathf.Max(0f, duration - .15f));
+            // Observe the first recovered frame, even if scene loading made earlier waits overshoot.
+            float deadline = Time.time + duration + .5f;
+            while (avatar.IsStunned && Time.time < deadline) yield return null;
             Assert.That(avatar.IsStunned, Is.False);
             Assert.That(dummyMovement.Stunned, Is.False);
             Assert.That(avatar.StunEvents, Is.EqualTo(1));

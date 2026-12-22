@@ -32,11 +32,19 @@ namespace NatureCalls.Facility
                 model.transform.localScale = new Vector3(2 * Radius / diameter, model.transform.localScale.y, 2 * Radius / diameter);
         }
 
+        public float SlowRadius => 2f * Radius;
+        public bool Slows(Author author, Vector3 feet)
+        {
+            var delta = feet - transform.position;
+            return Portion.Present && !Portion.Author.Equals(author) && Mathf.Abs(delta.y) < 1f &&
+                delta.x * delta.x + delta.z * delta.z <= SlowRadius * SlowRadius;
+        }
+
         public bool Excludes(Author author, Vector3 position)
         {
             if (!Portion.Present || Portion.Author.Equals(author)) return false;
             var delta = position - transform.position;
-            return Mathf.Abs(delta.y) < 1 && new Vector2(delta.x, delta.z).magnitude < Radius + .46f;
+            return Mathf.Abs(delta.y) < 1 && new Vector2(delta.x, delta.z).magnitude < Radius;
         }
 
         public float CleaningSeconds => Portion.Present ? Portion.CleaningTime((float)(Now - DroppedAt)) : !Map.MapRules.Current.Network ? NeedsRules.CleaningSeconds : Kind == MessKind.Puddle ? 1.5f : Kind == MessKind.Backflow ? 4f : 3f;
@@ -77,7 +85,7 @@ namespace NatureCalls.Facility
             if (Dry || (!Portion.Present && Map.MapRules.Current.Network && Kind == MessKind.Backflow && !Rinsed)) return false;
             if (player == null || player.GaitFalling || !Mop.IsMop(Item.FindInSlot(player, player.ActiveHand))) return false;
             var delta = Vector3.ProjectOnPlane(transform.position - player.transform.position, Vector3.up);
-            return delta.magnitude <= NeedsRules.InteractionDistance && (delta.magnitude < .15f || Vector3.Dot(player.transform.forward, delta.normalized) >= NeedsRules.CleaningFacingCosine);
+            return Mathf.Abs(transform.position.y - player.transform.position.y) < 1.6f && delta.magnitude <= NeedsRules.InteractionDistance && (delta.magnitude < .15f || Vector3.Dot(player.transform.forward, delta.normalized) >= NeedsRules.CleaningFacingCosine);
         }
     }
 }

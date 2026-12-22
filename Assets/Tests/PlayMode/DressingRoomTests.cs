@@ -179,10 +179,12 @@ namespace NatureCalls.Tests
             var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
             try
             {
+                var beforeWalk = player.transform.position;
                 UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,
                     new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.W));
-                yield return null;
-                yield return null;
+                yield return new WaitForSeconds(.12f);
+                Assert.That(Vector3.Dot(player.transform.position - beforeWalk, player.transform.forward),
+                    Is.GreaterThan(.02f), "Walking must move the capsule, not only dismiss the map.");
                 Assert.That(lobby.IsMapPanelOpen, Is.False);
                 Assert.That(input.MapChooser, Is.Null);
                 Assert.That(player.Controlled, Is.True);
@@ -1780,7 +1782,8 @@ namespace NatureCalls.Tests
                 Assert.That(reliefInput.IsToileting,Is.True);
                 sync.GetComponent<ToiletingSync>().ReportResult(1,aligned);yield return null;
                 Assert.That(toilet.BowlStools,Is.Zero,"An early completion report is rejected.");
-                yield return new WaitForSeconds(5.2f);
+                Assert.That(reliefInput.ReleaseDuration, Is.EqualTo(5f).Within(.01f));
+                yield return new WaitForSeconds(reliefInput.ReleaseDuration + .2f);
                 Assert.That(toilet.Occupant,Is.SameAs(movement),"Relief does not release a seated player.");
                 Assert.That(toilet.BowlStools,Is.EqualTo(1));
                 var reliefNeeds=avatar.GetComponent<PlayerNeeds>();

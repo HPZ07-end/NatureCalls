@@ -99,6 +99,7 @@ namespace NatureCalls.Input
         private bool heldInteractDone;
         private float heldToolSeconds;
         private Mess cleaning;
+        private float sweepUntil;
         private bool Online => facilities != null && facilities.IsSpawned;
         public bool CaptureMouse = true;
         public bool Captured => Cursor.lockState == CursorLockMode.Locked;
@@ -147,12 +148,14 @@ namespace NatureCalls.Input
         private void Update()
         {
             var intent = reader.Read();
+            bool leavingMap = MapChooser != null && intent.Move.sqrMagnitude >= .01f;
             if (MapChooser != null)
             {
                 // Only the pointer belongs to the map. Walking away immediately restores normal input.
                 if (intent.Move.sqrMagnitude < .01f && !intent.Interact && !intent.Release) return;
                 MapChooser.BackFromMap();
-                if (intent.Interact || intent.Release) return;
+                if (!leavingMap) return;
+                intent.Interact = intent.Release = false;
             }
             if (Rescue != null)
             {
@@ -225,11 +228,20 @@ namespace NatureCalls.Input
                 else Unlock();
             }
 
+            // Keyboard movement can resume before Unity acknowledges the cursor lock.
+            bool lobbyWalk = intent.Move.sqrMagnitude >= .01f && movement.Controlled &&
+                (leavingMap || gameObject.scene.path == Match.DressingRoomScenePath ||
+                 UnityEngine.SceneManagement.SceneManager.GetActiveScene().path == Match.DressingRoomScenePath);
             bool wasCaptured = Captured;
+            if (lobbyWalk && CaptureMouse && !wasCaptured && Application.isFocused)
+            {
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+            }
             if (CaptureMouse && Application.isFocused && intent.Pointer && intent.Left.Pressed &&
                 !IsPointerOverUi())
             { Cursor.lockState = CursorLockMode.Locked; Cursor.visible = false; }
-            bool accept = !CaptureMouse || (Application.isFocused && Captured);
+            bool accept = !CaptureMouse || (Application.isFocused && (Captured || lobbyWalk));
             if (SpacePractice != null || MapRules.Current.Space)
             {
                 bodyController.TickFlight(intent, accept, wasCaptured);
@@ -243,7 +255,10 @@ namespace NatureCalls.Input
                 if (CaptureMouse && !wasCaptured) delta = Vector2.zero;
                 if (Map.MapRules.Current.Gait)
                 {
-                    if (!bodyController.Tick(intent, AimingThrow ? Vector2.zero : delta)) return;
+                    bool mopping = intent.HoldUse && Mop.IsMop(HeldItem) && !IsToileting && !AimingThrow;
+                    if (mopping && delta.sqrMagnitude >= 1f) sweepUntil = Time.time + .18f;
+                    if (!mopping) sweepUntil = 0;
+                    if (!bodyController.Tick(intent, AimingThrow || mopping ? Vector2.zero : delta)) return;
                     activeHandController.Tick(intent, delta);
                     var facilityIntent = FacilityIntent(intent);
                     if (MapRules.Current.Full && !IsToileting)
@@ -512,7 +527,7 @@ namespace NatureCalls.Input
         {
             if (Phase != Stage.None || mess == null || !mess.CanClean(movement)) return false;
             cleaning = mess; cleanElapsed = 0; Phase = Stage.Cleaning;
-            if (Online) facilities.GetComponent<CleaningSync>().RequestClean(mess.Index, true);
+            if (Online) facilities.GetComponent<CleaningSync>().RequestClean(mess.Index, true, sweepUntil > Time.time);
             nextCleanReport = Time.time + .1f;
             return true;
         }
@@ -520,15 +535,16 @@ namespace NatureCalls.Input
         {
             if (Phase != Stage.Cleaning) return;
             if (!held || cleaning == null || !cleaning.gameObject.activeSelf || !cleaning.CanClean(movement)) { CancelCleaning(); return; }
-            cleanElapsed = Mathf.Min(cleaning.CleaningSeconds, cleanElapsed + Mathf.Max(0, seconds) * (needs != null ? needs.CleaningSpeedMultiplier : 1f));
+            bool sweeping = sweepUntil > Time.time;
+            cleanElapsed = Mathf.Min(cleaning.CleaningSeconds, cleanElapsed + Mathf.Max(0, seconds) * (sweeping ? Mop.SweepSpeed : 1f) * (needs != null ? needs.CleaningSpeedMultiplier : 1f));
             if (Online)
             {
-                if (Time.time >= nextCleanReport) { facilities.GetComponent<CleaningSync>().RequestClean(cleaning.Index, true); nextCleanReport = Time.time + .1f; }
+                if (Time.time >= nextCleanReport) { facilities.GetComponent<CleaningSync>().RequestClean(cleaning.Index, true, sweepUntil > Time.time); nextCleanReport = Time.time + .1f; }
                 return; // Server removes the object; clients never award cleaning themselves.
             }
             if (cleanElapsed + .001f < cleaning.CleaningSeconds) return;
             var map = FindFirstObjectByType<Playground>();
-            if (!map || !map.Clean(cleaning.Index, movement)) { CancelCleaning(); return; }
+            if (!map || !Mop.Finish(map, cleaning, movement, sweeping)) { CancelCleaning(); return; }
             needs?.AddDisgust(NeedsRules.CleaningDisgust);
             CancelCleaning();
         }
@@ -536,7 +552,7 @@ namespace NatureCalls.Input
         {
             if (Phase != Stage.Cleaning) return;
             if (Online) facilities.GetComponent<CleaningSync>().RequestClean(-1, false);
-            cleaning = null; cleanElapsed = 0; Phase = Stage.None;
+            cleaning = null; cleanElapsed = sweepUntil = 0; Phase = Stage.None;
         }
 
         private InteractionContext Context(HandSide? hand = null) =>

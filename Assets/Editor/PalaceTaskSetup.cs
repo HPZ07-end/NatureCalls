@@ -203,6 +203,7 @@ namespace NatureCalls.Editor
             var manager = palace.GetComponent<PalaceTaskManager>();
             if (manager == null) manager = palace.gameObject.AddComponent<PalaceTaskManager>();
             manager.Catalog = catalog;
+            PalaceLayoutCorrections.Bind(manager);
             EditorUtility.SetDirty(manager);
             if (palace.GetComponent<PalaceTaskView>() == null) palace.gameObject.AddComponent<PalaceTaskView>();
 

@@ -670,7 +670,10 @@ namespace NatureCalls.Tests
                 Assert.That(toilet.BowlStools, Is.Zero);
                 player.SetPitch(70); yield return null;
                 Capture("palace-defecating");
-                yield return new WaitForSeconds(4.2f);
+                Assert.That(input.ReleaseDuration, Is.EqualTo(5f).Within(.01f));
+                yield return new WaitForSeconds(3f);
+                Assert.IsTrue(input.IsToileting, "Relief must still be in progress after four seconds.");
+                yield return new WaitForSeconds(1.2f);
                 Assert.That(input.IsToileting, Is.False);
                 Assert.That(toilet.Occupant, Is.SameAs(player),"Completion keeps the seat reserved.");
                 Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Seated));
@@ -880,6 +883,61 @@ namespace NatureCalls.Tests
             for(int i=0;i<4;i++){Assert.That(toilet.Plunge(player),Is.True);yield return new WaitForSeconds(.7f);}
             Assert.That(toilet.Water.Load,Is.Zero);Assert.That(toilet.Water.Pollution,Is.EqualTo(50),"Unclogging does not flush the contents.");
             Capture("water-and-unclogging");
+        }
+
+        [UnityTest]
+        public IEnumerator MouseSweepsCleanNearbyDroppingsButNotDistantOnes()
+        {
+            var input = player.GetComponent<PlayerInput>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var mouse = InputSystem.AddDevice<Mouse>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var oldStep = Time.captureDeltaTime;
+            try
+            {
+                settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+                Time.captureDeltaTime = .05f;
+                Place(new Vector3(0,1.84f,11),new Vector3(0,2.5f,13));
+                var mop = Object.FindFirstObjectByType<Mop>();
+                mop.Take(player, player.ActiveHand);
+                var origin = player.transform.position;
+                int a = world.AddMess(MessKind.Dropping, origin + Vector3.forward * .6f);
+                int b = world.AddMess(MessKind.Dropping, origin + Vector3.forward * .8f + Vector3.right * .35f);
+                int far = world.AddMess(MessKind.Dropping, origin + Vector3.forward * 4);
+                input.CaptureMouse = false;
+                input.enabled = true;
+                InputSystem.Update();
+                keyboard.MakeCurrent();
+                mouse.MakeCurrent();
+                yield return null;
+                float pitch = player.Pitch;
+                for (int frame = 0; frame < 20; frame++)
+                {
+                    InputSystem.Update();
+                    InputState.Change(keyboard, new KeyboardState(Key.F));
+                    InputState.Change(mouse, new MouseState { delta = (frame % 2 == 0 ? 20 : -20) *
+                        (frame % 4 < 2 ? Vector2.right : Vector2.up) });
+                    yield return null;
+                }
+                Assert.IsTrue(!world.Messes[a] && !world.Messes[b], $"Sweep: a={world.Messes[a]}, b={world.Messes[b]}, held={input.HeldItem}, phase={input.Phase}, progress={input.Elapsed}, feet={player.transform.position}, at={origin}, focus={input.Focus}, f={keyboard.fKey.isPressed}");
+                Assert.IsTrue(world.Messes[far]);
+                Assert.That(player.Pitch, Is.EqualTo(pitch).Within(.1f));
+            }
+            finally
+            {
+                input.enabled = false;
+                Time.captureDeltaTime = oldStep;
+                settings.updateMode = mode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                InputSystem.RemoveDevice(mouse);
+                InputSystem.RemoveDevice(keyboard);
+            }
         }
 
         [UnityTest]

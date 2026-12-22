@@ -675,10 +675,10 @@ namespace NatureCalls.UI
                 doorCanvas.worldCamera = Hud.World.Camera.Output;
                 var rect = (RectTransform)board.transform;
                 rect.SetParent(door.Leaf, false);
-                rect.localPosition = new Vector3(-.046f, 1.26f, .39f);
+                rect.localPosition = new Vector3(-.046f, 1.34f, .39f);
                 rect.localRotation = Quaternion.Euler(0, 90, 0);
-                rect.localScale = Vector3.one * .00124f;
-                rect.sizeDelta = new Vector2(360, 840);
+                rect.localScale = Vector3.one * .00108f;
+                rect.sizeDelta = new Vector2(360, 690);
                 view.MapOptions.SetParent(rect, false);
                 view.MapOptions.anchorMin = view.MapOptions.anchorMax = view.MapOptions.pivot = Vector2.one * .5f;
                 view.MapOptions.sizeDelta = rect.sizeDelta;
@@ -698,8 +698,8 @@ namespace NatureCalls.UI
                 if (!button.gameObject.activeSelf) continue;
                 var slot = (RectTransform)button.transform;
                 slot.anchorMin = slot.anchorMax = slot.pivot = Vector2.one * .5f;
-                slot.anchoredPosition3D = Vector3.up * (1 - row++) * 262;
-                slot.sizeDelta = Vector2.one * 224;
+                slot.anchoredPosition3D = Vector3.up * (1 - row++) * 214;
+                slot.sizeDelta = new Vector2(224, 184);
                 if (covers.ContainsKey(button)) continue;
                 var label = button.GetComponentInChildren<Text>(true);
                 label.fontSize = 36;
@@ -730,12 +730,12 @@ namespace NatureCalls.UI
                 }
                 var light = Color.Lerp(lid.color, Color.white, .32f);
                 var shade = Color.Lerp(lid.color, Color.black, .28f);
-                Trim(0, 102, 208, 5, light);
-                Trim(-102, 0, 5, 200, light);
-                Trim(0, -102, 208, 5, shade);
-                Trim(102, 0, 5, 200, shade);
-                Trim(0,-78,66,15,shade);
-                Trim(0,-73,62,12,new Color(1,.81f,.46f));
+                Trim(0, 82, 208, 5, light);
+                Trim(-102, 0, 5, 160, light);
+                Trim(0, -82, 208, 5, shade);
+                Trim(102, 0, 5, 160, shade);
+                Trim(0,-60,66,15,shade);
+                Trim(0,-55,62,12,new Color(1,.81f,.46f));
                 covers.Add(button, cover);
             }
             AnimateCovers(-1);

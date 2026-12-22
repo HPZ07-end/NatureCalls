@@ -27,13 +27,7 @@ namespace NatureCalls.Map
         private void Awake()
         {
             MapRules.Bind(gameObject.scene);
-            // Offline entry and server slot assignment share this scene-local permutation.
-            if (MapRules.Current.Palace && Spawns != null)
-                for (int i = Spawns.Length - 1; i > 0; i--)
-                {
-                    int j = UnityEngine.Random.Range(0, i + 1);
-                    (Spawns[i], Spawns[j]) = (Spawns[j], Spawns[i]);
-                }
+            if (MapRules.Current.Palace) ScatterSpawns();
             // Keep offline practice separate from the network preview.
             if (StartOffline && Match.Mode != MatchMode.Networked && !RuntimeMode.Dedicated &&
                 gameObject.scene.path == MapCatalog.SpaceScene)
@@ -252,10 +246,40 @@ namespace NatureCalls.Map
             actionOnRelease: ball => ball.SetActive(false),
             actionOnDestroy: Destroy,
             defaultCapacity: 8);
+        // Sample the actual floor slabs, so each room has a chance regardless of its area.
+        internal void ScatterSpawns()
+        {
+            if (Spawns == null || Spawns.Length == 0) return;
+            Physics.SyncTransforms();
+            var floors = FindObjectsByType<BoxCollider>(FindObjectsSortMode.None)
+                .Where(c => c.name == "Floor" && c.gameObject.scene == gameObject.scene &&
+                    c.enabled && !c.isTrigger && c.bounds.size.x > 1.6f && c.bounds.size.z > 1.6f).ToArray();
+            int count = 0;
+            for (int i = 0; i < floors.Length && count < Spawns.Length; i++)
+            {
+                int j = Random.Range(i, floors.Length);
+                (floors[i], floors[j]) = (floors[j], floors[i]);
+                var b = floors[i].bounds;
+                for (int attempt = 0; attempt < 32; attempt++)
+                {
+                    var p = new Vector3(Random.Range(b.min.x + .75f, b.max.x - .75f), b.max.y + .04f,
+                        Random.Range(b.min.z + .75f, b.max.z - .75f));
+                    if (Physics.CheckCapsule(p + Vector3.up * .5f, p + Vector3.up * 1.65f, .47f,
+                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                    if (Spawns.Take(count).Any(t => (t.position - p).sqrMagnitude < 2.25f)) continue;
+                    var facing = Vector3.ProjectOnPlane(b.center - p, Vector3.up);
+                    Spawns[count++].SetPositionAndRotation(p, facing.sqrMagnitude < .01f
+                        ? Quaternion.identity : Quaternion.LookRotation(facing));
+                    break;
+                }
+            }
+        }
+
         public void Practice()
         {
             if (RuntimeMode.Dedicated) return;
             StopPractice();
+            if (MapRules.Current.Palace) ScatterSpawns();
             var compartment = gameObject.scene.path == Match.DressingRoomScenePath ? LobbySpawnPoint.ForSlot(0) : null;
             var spawn = compartment != null ? compartment.transform : Spawns[0];
             var instance = Instantiate(PlayerPrefab, spawn.position, spawn.rotation);

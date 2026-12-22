@@ -57,6 +57,7 @@ namespace NatureCalls.Facility
         private const int Lock = 1, Unlock = 2;
         private int charges;
         internal int ChargeMask => charges;
+        internal bool CanUnlock => Spec.model == "Key" && (charges & Unlock) != 0;
         public override int RemainingUses => charges == (Lock | Unlock) ? 2 : charges == Unlock ? 1 : charges;
         internal void RestoreCharges(int value)
         {

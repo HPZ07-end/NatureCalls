@@ -66,6 +66,14 @@ namespace NatureCalls.UI
                 ShadowText(new Rect(Screen.width * .5f - 150, Screen.height * .5f + 18, 300, 34),
                     PlayerInput.PalaceItemName(target), hint);
             }
+            else if (!input.AimingThrow && input.Focus is Tasks.PalaceTaskObject)
+            {
+                hint.normal.textColor = theme.Paper;
+                string status = ReferenceEquals(input.HoldTarget, input.Focus) && input.HoldProgress > 0
+                    ? $"  {input.HoldProgress:P0}" : "";
+                ShadowText(new Rect(Screen.width * .5f - 220, Screen.height * .5f + 18, 440, 48),
+                    input.FocusPrompt + status, hint);
+            }
             var held = input.HeldItem;
             if (held == null)
             {
@@ -78,7 +86,7 @@ namespace NatureCalls.UI
             }
             string use = input.AimingThrow ? "松开 E 投出 · Esc 取消" :
                 Mop.IsMop(held) ? input.Phase == PlayerInput.Stage.Cleaning
-                    ? $"清理中  {input.CleaningProgress:P0}" : "对准污物 · 长按 F 清理" :
+                    ? $"清理中  {input.CleaningProgress:P0}" : "按住 F 移动鼠标 · 大范围清理" :
                 held is PaperRoll ? "长按 F 擦拭" :
                 held is Bucket ? "长按 F 接水 · F 倒水" :
                 held is Wrench or Plunger or Tasks.PalaceTaskTool ? "对准目标 · 长按 F 使用" :

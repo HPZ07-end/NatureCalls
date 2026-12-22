@@ -58,7 +58,7 @@ namespace NatureCalls.Player
             var capsule=player.GetComponent<CharacterController>();float radius=capsule.radius-.02f;
             var feet=player.transform.position;
             foreach(var hit in Physics.CapsuleCastAll(feet+Vector3.up*(radius+.04f),feet+Vector3.up*(player.StandingHeight-radius),radius,delta.normalized,delta.magnitude,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-                if(!hit.transform.IsChildOf(player.transform) && !hit.transform.IsChildOf(seatRoot))return false;
+                if(!hit.transform.IsChildOf(player.transform) && !hit.collider.transform.IsChildOf(seatRoot))return false;
             return true;
         }
         private bool ClearStanding(Vector3 point)
