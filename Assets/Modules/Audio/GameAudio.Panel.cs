@@ -33,7 +33,7 @@ namespace NatureCalls.Audio
                 Wire(selected);
         }
 
-        void Wire(Button button)
+        internal void Wire(Button button)
         {
             if (button.TryGetComponent<ButtonSound>(out _)) return;
             var cue = Sound.Click;
@@ -117,6 +117,12 @@ namespace NatureCalls.Audio
             cue = sound;
             button.onClick.AddListener(Click);
         }
-        void Click() => GameAudio.Play(cue);
+        // Lettering on the toilet water is pressed through the water, so it splashes instead of chiming.
+        // The ripple of the same click may already have played; its cooldown keeps the two as one.
+        void Click()
+        {
+            var lettering = GetComponentInChildren<UnderwaterText>(true);
+            GameAudio.Play(lettering && lettering.enabled ? Sound.Ripple : cue);
+        }
     }
 }

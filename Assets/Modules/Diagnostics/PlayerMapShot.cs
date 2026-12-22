@@ -70,6 +70,40 @@ namespace NatureCalls.Map
             }
         }
 
+        /// <summary>Uncapped frame times of this map, then again with one expensive URP feature removed at a time.</summary>
+        private static IEnumerator MeasureFrames()
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            var pipeline = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+            int msaa = pipeline.msaaSampleCount;
+            float scale = pipeline.renderScale, distance = pipeline.shadowDistance;
+            var lamps = FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.type != LightType.Directional && l.shadows != LightShadows.None).ToArray();
+            var modes = lamps.Select(l => l.shadows).ToArray();
+            void Restore()
+            {
+                pipeline.msaaSampleCount = msaa; pipeline.renderScale = scale; pipeline.shadowDistance = distance;
+                for (int i = 0; i < lamps.Length; i++) lamps[i].shadows = modes[i];
+            }
+            var cases = new (string Name, System.Action Apply)[]
+            {
+                ("baseline", () => { }), ("no-msaa", () => pipeline.msaaSampleCount = 1),
+                ("no-lamp-shadows", () => { foreach (var lamp in lamps) lamp.shadows = LightShadows.None; }),
+                ("no-shadows", () => pipeline.shadowDistance = 0), ("scale-0.7", () => pipeline.renderScale = .7f),
+                ("scale-0.25", () => pipeline.renderScale = .25f), ("baseline-again", () => { })
+            };
+            foreach (var (name, apply) in cases)
+            {
+                Restore(); apply();
+                for (float t = 0; t < 1; t += Time.unscaledDeltaTime) yield return null;
+                var frames = new System.Collections.Generic.List<float>();
+                for (float t = 0; t < 4; t += Time.unscaledDeltaTime) { yield return null; frames.Add(Time.unscaledDeltaTime * 1000); }
+                frames.Sort();
+                Debug.Log($"MAP_SHOT_PERF|{name}|{Screen.width}x{Screen.height}|frames={frames.Count}|avg={frames.Average():F1}ms|p50={frames[frames.Count / 2]:F1}ms|p99={frames[frames.Count * 99 / 100]:F1}ms|max={frames[^1]:F1}ms|msaa={pipeline.msaaSampleCount}|lampShadows={lamps.Length}");
+            }
+            Restore();
+        }
+
         private string scene, output;
 
         private IEnumerator Start()
@@ -84,6 +118,7 @@ namespace NatureCalls.Map
             Debug.Log($"MAP_SHOT_WORLD|playground={(world != null)}|player={(world != null && world.OfflinePlayer != null)}|rig={(world != null && world.Camera != null)}|output={(world != null && world.Camera != null && world.Camera.Output != null ? world.Camera.Output.name + ":" + world.Camera.Output.enabled : "none")}|brain={(world != null && world.Camera != null && world.Camera.Brain != null && world.Camera.Brain.enabled)}|bound={(world != null && world.Camera != null && world.Camera.Target != null)}");
             if (world != null && world.OfflinePlayer != null)
                 Debug.Log($"MAP_SHOT_PLAYER|pos={world.OfflinePlayer.transform.position}|spawns={string.Join(";", world.Spawns.Select(t => t.position.ToString()))}|grounded={world.OfflinePlayer.GetComponent<CharacterController>().isGrounded}");
+            if (args.Contains("-map-shot-perf")) { yield return MeasureFrames(); Application.Quit(); yield break; }
             void Capture(string file)
             {
                 if (!args.Contains("-map-shot-offscreen") || !world || !world.Camera.Output)

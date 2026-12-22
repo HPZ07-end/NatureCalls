@@ -178,7 +178,6 @@ cues = {
     'Dose': [(i*.071,.13,235+90*i,.55,'kick',530+115*i) for i in range(4)],
     'Switch': [(0,.06,730,.5,'snare'),(.042,.095,380,.7,'pluck',490)],
     'Jam': [(0,.3,184,.55,'reed',98),(.13,.35,190,.52,'brass',103),(.2,.57,0,.7,'water')],
-    'Ripple': [(0,.12,410,.64,'kick',815),(.068,.14,562,.27,'kick',1070)],
     'Hover': [(0,.065,810,.5,'bell')],
     'Click': [(0,.09,580,.8,'pluck',390),(.042,.08,1040,.42,'bell')],
     'Back': [(0,.15,550,.7,'pluck'),(.07,.16,367,.7,'pluck')],
@@ -208,6 +207,10 @@ cues = {
              [(.46+i*.119,.13,240+32*i,.19,'kick',500+48*i) for i in range(10)],
     'Royal': [(i*.13,.115 if i<3 else .59,f,.6,'brass') for i,f in enumerate([294,294,440,587])] +
              [(.39,.59,440,.43,'brass'),(.39,.59,293,.42,'brass')],
+    # A drop into the bowl: the surface breaks, then trapped air bubbles rise in pitch. Kept last so
+    # its noise does not shift the random stream of the cues above.
+    'Ripple': [(0,.36,0,.62,'water'),(.012,.12,430,.62,'kick',1020),
+               (.13,.1,650,.34,'kick',1320),(.235,.085,520,.2,'kick',980)],
 }
 for name, events in cues.items():
     tape = Tape(max(e[0]+e[1] for e in events)+.005)
