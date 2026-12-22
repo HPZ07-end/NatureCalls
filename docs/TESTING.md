@@ -1,13 +1,39 @@
+## 2026-12-22 Palace 出生、补给和反馈
+
+- 关闭同工程 Editor，执行 `python scripts/unity.py test-editmode --timeout 1200`。在有图形环境的 PowerShell 执行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'PalaceTaskTests;PalaceInteractionRegressionTests;PalaceTaskAssignmentTests;PalaceControlsToggleOncePerEscapeAndBlockWalking;PortionTests;PalaceTests;PalaceRoundTests;PalaceActionTests' --timeout 1800`。
+- 在单人和双端分别重开多轮，检查出生点分散、净空、主客端位置一致。检查床、衣柜和花瓶跨轮变化，重置单项时目标保持。核对冬园鲜花、杂物间架上水壶和浴室柜内卷纸，移走物品后复核定位。检查枯花移除、废物点出现花束、换花与摆正状态。
+- 无道具影响时主动排便计时 5 秒。观察单次蠕动波用时 1.2 秒，服用道具后核对原倍率。
+
+## 2026-12-22 Palace 原物件与任务复用
+
+- 关闭同工程 Editor，执行 `python scripts/unity.py test-playmode --test-filter "PalaceTaskTests;PalaceTaskAssignmentTests;PalaceInteractionRegressionTests;PalacePlantersAndThronesClearTheirNeighbours;CabinetsMoveActualPanelsAndTapControlsWater;PalaceTests" --timeout 1800`，需图形环境，PowerShell 先设 `$env:UNITY_NOGRAPHICS='0'`。
+- 检查 DI-03 椅面与椅背、占用、原位恢复，检查同局 KI-03、DI-04、DI-07 的柜锁、左右门扇、开关状态和提前关门后的提示。HA-06 需等实际摆件停止运动。地毯以露出家具的边缘为操作点。
+- 双端手测一人开关餐厅柜、操作吊灯和水龙头，另一人确认状态同步。分别重置本地任务，检查另一端持有的共享物品及占用座位不被移走。沿入口、冬园和王座两侧步行检查通道。
+
+## 2026-12-22 投掷接触、选图与 Palace 任务回归
+
+- 在 DressingRoom 执行 OfflineCompartmentToPalace。选图时按 W，检查角色沿前方发生位移。核对 door-maps.png 和 door-selected.png，三个翻盖都要入镜。补测贴门时后退、左右平移与选定后重新行走。
+- PalaceInteractionRegressionTests 检查同高度远处玩家、接触后的眩晕与去重。双端手测还需交换投手和被击者，分别从侧边掠过和正面命中。
+- PalaceTaskTests 按 34 个任务逐步选择工具、可移动道具与目标。检查视觉提示对应的触发器，验证不同纸张高度和定位标记层级。TaskKeyboardPicksUpAndUsesDetergent 用模拟键盘执行短按 E 拾取与长按 F 使用。
+- PalaceRoundTests 和 PortionTests 验证四向拖动、远近污物、停止和切手、跨楼层、作者豁免、减速倍率、圈色及清理回收。联机双端补测另一玩家观察清扫结果，检查不同身份色与断开后状态。
+- PalaceReliefRequiresPantsAndBodyAlignmentAndFinishesOnItsTimer 与 HostUsesPalacePropsThroughServerRequests 检查离线和主机计时。保留提前提交拒绝和道具倍率检查。
+
+## 2026-12-22 大厅、清理与马桶回归
+
+- 短按 E 选图，检查门上三个小方盖，WASD 离开或 Esc 取消，重选后长按 E 出发。检查十字准星、物品名、左右手框和右下角操作说明。
+- 分别用普通拖把、任务拖把长按 F 清理。中断、切手、清理后重复按键，检查清理结果与手中工具。联机复核主机验证。
+- 检查任务池共有 34 项，每人抽 5 项。验证浴缸清洁后可直接注水、马桶堵塞不影响其他设备、Map2 可往返竖井。本文早期排水管网和维修用例仅作历史记录。
+
 ## 三图统一交互回归
 
-1. 分别进 Palace、Prison 和 Space。确认初始倒计时为 10:00，监狱 08:00 已过仍能继续。暂停后恢复，切图重开，检查结算只出现一次。另测崩坏、警戒、逃出、缺氧和全员倒地等原有提前结束条件。
+1. 分别进 Palace、Prison 和 Space。确认初始倒计时为 10:00，监狱 08:00 已过仍能继续。暂停后恢复，切图重开，检查结算只出现一次。另测 Palace 多次排污仍持续至计时结束、监狱警戒、逃出、缺氧和全员倒地等原有提前结束条件。
 2. 地面按空格起跳，空中再按不连跳，坐下后不能跳。太空空格上升、Ctrl 下降，扶手保留蓄力。滚轮缩放，Tab 切手，短按 E 拾放，持可投物长按 E 再松开，Esc 取消。F 使用工具，松开中断清洁。
 3. 满足便意后穿裤按 C，允许入座但不排便。双键下拉时再按 C 仍应阻止排便，脱裤完成后再按 C。地面验证入桶、E 取纸、F 擦拭、E 起身和双键上拉。太空验证胶囊内外、V 排尿与制氧。
 4. 检查 J 收放、数字选择、L 定位、任务进度、左右手、风险与生理提示。联机两端各操作一次，尤其复核太空服务器拒绝未脱裤的请求、结算前拒绝回房请求，结束后 Enter 和按钮都可回房。
 
 ## Palace 任务模型与交互
 
-运行 `python scripts/unity.py test-playmode --test-filter "PalaceTask;HandFreedomTests;ActiveHandTests" --timeout 1800`。检查未分配道具隐藏、复位后子模型和材质可用、过道投放与地面接触、F 使用工具、空手 E 操作设施、Tab 换手、L 定位及 37 项任务验收。
+运行 `python scripts/unity.py test-playmode --test-filter "PalaceTask;HandFreedomTests;ActiveHandTests" --timeout 1800`。检查未分配道具隐藏、复位后子模型和材质可用、过道投放与地面接触、F 使用工具、空手 E 操作设施、Tab 换手、L 定位及 34 项任务验收。
 
 ## 宫殿、监狱与房间回归
 

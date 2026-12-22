@@ -19,7 +19,6 @@ namespace NatureCalls.Facility
             if (!CanInteract(context)) return false;
             if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
             SetOpen(!Open);
-            if (Open && !Map.MapRules.Current.Network) Pipe.TriggerBackflow();
             return true;
         }
 

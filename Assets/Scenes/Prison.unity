@@ -6439,7 +6439,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 295278570}
-  - component: {fileID: 295278571}
   m_Layer: 0
   m_Name: Drain
   m_TagString: Untagged
@@ -6463,18 +6462,6 @@ Transform:
   - {fileID: 104463525}
   m_Father: {fileID: 1049570369}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &295278571
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 295278569}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 17699915f13d94f69998ed8f8955acb7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: NatureCalls.Runtime::NatureCalls.Map.Drain
 --- !u!1001 &300137786
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -31602,7 +31589,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1519482920}
-  - component: {fileID: 1519482921}
   m_Layer: 0
   m_Name: Drain
   m_TagString: Untagged
@@ -31626,18 +31612,6 @@ Transform:
   - {fileID: 2091321696}
   m_Father: {fileID: 2091297864}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1519482921
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1519482919}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 17699915f13d94f69998ed8f8955acb7, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: NatureCalls.Runtime::NatureCalls.Map.Drain
 --- !u!1 &1521468576
 GameObject:
   m_ObjectHideFlags: 0

@@ -31,10 +31,10 @@ namespace NatureCalls.Facility
         public IEnumerable<IInteractable> Interactables { get { yield return this; } }
         public override Vector3 AimPoint => Anchor.position;
         public override bool CanInteract(InteractionContext context) => context.Player != null &&
-            (Occupant == context.Player || Occupant == null && sharedOwner == 0 && (bed == null || !bed.IsUsed) && (edge == null || !edge.IsUsed) && !context.Busy &&
+            (Occupant == context.Player || Shape.enabled && Occupant == null && sharedOwner == 0 && (bed == null || !bed.IsUsed) && (edge == null || !edge.IsUsed) && !context.Busy &&
             context.Player.GetComponent<Posture>().State == PostureState.Standing &&
             Vector3.Distance(context.Player.ViewOrigin,Shape.ClosestPoint(context.Player.ViewOrigin)) <= Distance && FurniturePose.ClearRoute(context.Player,Anchor.position,bed!=null?bed.transform:transform));
-        private bool IsUsed => Occupant != null || sharedOwner != 0;
+        internal bool IsUsed => Occupant != null || sharedOwner != 0;
         public override string Prompt(InteractionContext context) => Occupant == context.Player ? context.Player.GetComponent<FurniturePose>().ExitPrompt : LieDown ? "E  躺下" : "E  坐下";
         public override bool Perform(InteractionContext context)
         {
@@ -52,7 +52,7 @@ namespace NatureCalls.Facility
         private void SetOccupant(Movement value)
         {
             if (Occupant == value) return;
-            if (Occupant != null) { Occupant.GetComponent<FurniturePose>()?.Leave(); if(authority && BathPipe!=null && BathPipe.Water.Volume>0) BathPipe.AddWaste(NatureCalls.Plumbing.PlumbingConstants.BathWasteLoad, true); }
+            if (Occupant != null) { Occupant.GetComponent<FurniturePose>()?.Leave(); }
             Occupant=value;
             if(value!=null)
             {

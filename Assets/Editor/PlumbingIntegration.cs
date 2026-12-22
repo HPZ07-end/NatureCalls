@@ -60,7 +60,6 @@ namespace NatureCalls.Editor
                 else if (fixture is Urinal urinal) urinal.SetPipe(pipe);
                 else if (fixture is Sink sink) sink.SetPipe(pipe);
             }
-            foreach (var repair in scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Map2Repair>(true))) repair.SetPipes(new[] { pipe });
             ApplyVersus(world, scene, map2);
             foreach (var root in scene.GetRootGameObjects()) GameObjectUtility.RemoveMonoBehavioursWithMissingScript(root);
             EditorSceneManager.MarkSceneDirty(scene);

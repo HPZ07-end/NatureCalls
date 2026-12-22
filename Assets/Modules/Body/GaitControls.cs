@@ -368,7 +368,7 @@ namespace NatureCalls.Input
             var rotation = player.transform.rotation;
             var local = LimitOffset(hand, hand.Offset, armLength);
             var ray = new Ray(shoulder, rotation * local.normalized);
-            float toolReach = held is Mop ? 1.15f : held is Bucket ? .9f : held is Wrench or Plunger or Screwdriver ? .35f : 0;
+            float toolReach = Mop.IsMop(held) ? 1.15f : held is Bucket ? .9f : held is Wrench or Plunger or Screwdriver ? .35f : 0;
             float reach = Mathf.Min(armLength, local.magnitude + .15f) + toolReach;
             hand.Point = shoulder + rotation * local;
             hand.CleanTarget = null;
@@ -412,16 +412,16 @@ namespace NatureCalls.Input
                 point = hit.point - ray.direction * .04f;
                 selected = target;
                 rail = hitRail;
-                selectedMess = held is Mop && hit.collider.GetComponentInParent<Mess>() is { } mess && mess.CanClean(player) ? mess : null;
+                selectedMess = Mop.IsMop(held) && hit.collider.GetComponentInParent<Mess>() is { } mess && mess.CanClean(player) ? mess : null;
                 pourPoint = held is Bucket && target == null && hit.normal.y >= .95f &&
                     Vector3.Distance(Vector3.ProjectOnPlane(hit.point - player.transform.position, Vector3.up), Vector3.zero) <= 1.5f ? hit.point : null;
             }
-            if (held is Mop)
+            if (Mop.IsMop(held))
             {
                 // Pooled Mess deliberately has no collider; select its cleaning area without adding physics obstacles.
                 foreach (var mess in UnityEngine.Object.FindObjectsByType<Mess>(FindObjectsSortMode.None))
                 {
-                    if (!mess.CanClean(player) && !(held is Mop && (mess.Dry || mess.Kind == NatureCalls.Core.MessKind.Backflow && !mess.Rinsed))) continue;
+                    if (!mess.CanClean(player) && !(Mop.IsMop(held) && (mess.Dry || mess.Kind == NatureCalls.Core.MessKind.Backflow && !mess.Rinsed))) continue;
                     float along = Vector3.Dot(mess.transform.position - ray.origin, ray.direction);
                     if (along < 0 || along > reach || along > distance + .08f ||
                         Vector3.Distance(mess.transform.position, ray.GetPoint(along)) > .18f) continue;

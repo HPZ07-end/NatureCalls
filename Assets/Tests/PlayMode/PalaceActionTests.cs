@@ -220,6 +220,27 @@ namespace NatureCalls.Tests
             Assert.That(edge.Occupant,Is.Null);Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Standing));
         }
 
+        [Test]
+        public void PalacePlantersAndThronesClearTheirNeighbours()
+        {
+            var boxes = GameObject.Find("Palace").GetComponentsInChildren<BoxCollider>();
+            var props = boxes.Where(box => box.name is "OrangeryPot" or "Throne" ||
+                box.name == "Candelabrum" && box.transform.parent.name == "Throne room").ToArray();
+            Assert.AreEqual(22, props.Length);
+            foreach (var prop in props)
+            {
+                var bounds = prop.bounds;
+                bounds.Expand(-.01f);
+                foreach (var other in boxes)
+                {
+                    if (other == prop || !other.enabled || other.isTrigger ||
+                        other.name != "Wall" && !props.Contains(other)) continue;
+                    Assert.IsFalse(bounds.Intersects(other.bounds),
+                        $"{prop.name} {bounds.center} intersects {other.name} {other.bounds.center}");
+                }
+            }
+        }
+
         [UnityTest]
         public IEnumerator CabinetsMoveActualPanelsAndTapControlsWater()
         {
@@ -227,6 +248,11 @@ namespace NatureCalls.Tests
             {
                 var point=cabinet.transform.position+cabinet.transform.forward*.8f;point.y=cabinet.transform.position.y+.04f;
                 Place(point,cabinet.AimPoint);
+                if (cabinet.Locked)
+                {
+                    Assert.IsFalse(cabinet.Perform(Context), "Ordinary interaction must respect the lock");
+                    cabinet.ApplyShared(0, new SharedFacilityValue(0));
+                }
                 Assert.That(cabinet.Hinges.All(h=>h.GetComponentsInChildren<MeshRenderer>().Length>0),Is.True,"Door mesh parts exist.");
                 Assert.That(cabinet.Perform(Context),Is.True,cabinet.name+" feet="+player.transform.position+" box="+cabinet.Shape.bounds+" distance="+Vector3.Distance(player.ViewOrigin,cabinet.Shape.ClosestPoint(player.ViewOrigin)));yield return new WaitForSeconds(.5f);
                 Assert.That(cabinet.Hinges.All(h=>Quaternion.Angle(h.localRotation,Quaternion.identity)>100),Is.True);

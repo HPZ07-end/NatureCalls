@@ -19,7 +19,7 @@ namespace NatureCalls.Facility
 
             var root = new GameObject("Plumbing");
             root.transform.SetParent(world.transform, false);
-            PipeNode Node(Transform target, PipeNode parent, float capacity, float rate)
+            PipeNode Node(Transform target, PipeNode parent, float capacity)
             {
                 var go = new GameObject(target.name);
                 go.transform.SetParent(parent ? parent.transform : root.transform, false);
@@ -28,16 +28,15 @@ namespace NatureCalls.Facility
                 node.Parent = parent;
                 node.Level = parent ? parent.Level + 1 : 0;
                 node.Water.Capacity = node.Capacity = capacity;
-                node.Water.Rate = node.DrainRate = rate;
                 node.SpillPoint = target;
                 node.InteractionSurface = target;
                 return node;
             }
-            var main = Node(world.transform, null, 8, 8);
-            var branch = Node(world.transform, main, 8, 6);
+            var main = Node(world.transform, null, 8);
+            var branch = Node(world.transform, main, 8);
             foreach (var toilet in Components<Toilet>())
             {
-                var node = Node(toilet.transform, branch, 10, 4);
+                var node = Node(toilet.transform, branch, 10);
                 node.Toilet = toilet;
                 toilet.Plumbing = node;
                 if (!rules.InteractionChoices) continue;
@@ -52,14 +51,12 @@ namespace NatureCalls.Facility
             }
             foreach (var sink in Components<Sink>())
             {
-                var node = Node(sink.transform, branch, 2, 1.2f);
+                var node = Node(sink.transform, branch, 2);
                 node.Sink = sink;
                 node.Tap = sink.SupplySwitch;
                 node.ContinuousSupply = node.Tap == null;
                 sink.Plumbing = node;
             }
-            foreach (var drain in Components<Drain>())
-                drain.Pipe = Node(drain.transform, branch, 2, 1.2f);
             root.AddComponent<PlumbingSystem>();
         }
     }

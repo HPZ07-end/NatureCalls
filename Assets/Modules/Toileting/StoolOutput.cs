@@ -6,7 +6,7 @@ namespace NatureCalls.Facility
 {
     /// <summary>
     /// Authority-side entry for a bowel movement's result (GLOSSARY Mess/StoolKind): draws the kind, then puts it on the
-    /// floor (shared mess or hard-stool item) or into a toilet (pipe load, loose backflow). Called by toileting and loss of control.
+    /// floor (shared mess or hard-stool item) or into a toilet (local blockage). Called by toileting and loss of control.
     /// </summary>
     public static class StoolOutput
     {
@@ -64,14 +64,9 @@ namespace NatureCalls.Facility
             MessSinkRegistry.Current?.AddMess(kind == StoolKind.Hard ? MessKind.Dropping : StoolRules.FloorMess(kind), position, -1, player);
         }
 
-        /// <summary>A stool goes into a toilet: pipe load by kind; loose stool into an already blocked pipe backflows.</summary>
         public static void Bowl(Toilet toilet, StoolKind kind)
         {
-            var pipe = toilet != null ? toilet.ConnectedPipe : null;
-            if (pipe == null) return;
-            bool wasBlocked = pipe.IsBlocked;
-            pipe.AddLoad(StoolRules.PipeLoad(kind));
-            if (StoolRules.Backflows(kind, wasBlocked)) pipe.TriggerBackflow(toilet);
+            if (toilet != null) toilet.AddBlockage(StoolRules.PipeLoad(kind));
         }
     }
 }

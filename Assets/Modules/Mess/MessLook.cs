@@ -32,11 +32,58 @@ namespace NatureCalls.Facility
             pigment.SetColor("_Color",clay);
             target.SetPropertyBlock(pigment);
         }
+        private MeshRenderer perimeter;
+        private static Mesh dashes;
+        private static Material ink;
+
+        private void ShowRadius(Color color)
+        {
+            if (!dashes)
+            {
+                const int count = 32;
+                var vertices = new Vector3[count * 4];
+                var triangles = new int[count * 6];
+                for (int i = 0; i < count; i++)
+                {
+                    int v = i * 4;
+                    for (int j = 0; j < 4; j++)
+                    {
+                        float angle = (i + (j / 2) * .62f) * 2 * Mathf.PI / count;
+                        vertices[v + j] = new Vector3(Mathf.Sin(angle), 0, Mathf.Cos(angle)) * (j % 2 == 0 ? .97f : 1f);
+                    }
+                    int t = i * 6;
+                    triangles[t] = v; triangles[t+1] = v+1; triangles[t+2] = v+2;
+                    triangles[t+3] = v+2; triangles[t+4] = v+1; triangles[t+5] = v+3;
+                }
+                dashes = new Mesh { name = "Stool radius", vertices = vertices, triangles = triangles };
+            }
+            if (!ink) ink = new Material(Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Sprites/Default"));
+            if (!perimeter)
+            {
+                var node = new GameObject("Stool radius", typeof(MeshFilter), typeof(MeshRenderer));
+                node.transform.SetParent(transform, false);
+                node.GetComponent<MeshFilter>().sharedMesh = dashes;
+                perimeter = node.GetComponent<MeshRenderer>();
+                perimeter.sharedMaterial = ink;
+                perimeter.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+            perimeter.enabled = true;
+            perimeter.transform.position = (filter.sharedMesh ? Look.transform.position : transform.position - Vector3.up * .11f) + Vector3.up * .015f;
+            var scale = transform.lossyScale;
+            float radius = GetComponent<Mess>().SlowRadius;
+            perimeter.transform.localScale = new Vector3(radius / scale.x, 1, radius / scale.z);
+            pigment.Clear();
+            pigment.SetColor("_BaseColor", color);
+            pigment.SetColor("_Color", color);
+            perimeter.SetPropertyBlock(pigment);
+        }
+
         internal void Tint(Portion portion)
         {
             if (RuntimeMode.Dedicated || !meshRenderer) return;
             if (!portion.Present)
             {
+                if (perimeter) perimeter.enabled = false;
                 meshRenderer.SetPropertyBlock(null);
                 if (extra) extra.GetComponent<MeshRenderer>().SetPropertyBlock(null);
                 GetComponent<Renderer>().SetPropertyBlock(null);
@@ -44,6 +91,7 @@ namespace NatureCalls.Facility
             }
             var identity = LobbyPalette.ForAuthor(portion.Author);
             Paint(meshRenderer,identity);
+            ShowRadius(identity);
             if (extra && extra.activeSelf) Paint(extra.GetComponent<MeshRenderer>(),identity);
             if (!filter.sharedMesh) Paint(GetComponent<Renderer>(),identity);
         }

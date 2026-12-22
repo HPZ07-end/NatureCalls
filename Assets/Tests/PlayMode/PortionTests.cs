@@ -50,6 +50,14 @@ namespace NatureCalls.Tests
             Assert.That(toilet.Clogged, Is.False);
             Assert.That(mess.Excludes(cleaner, mess.transform.position), Is.True);
             Assert.That(mess.Excludes(other, mess.transform.position), Is.False);
+            var edge = mess.transform.position + Vector3.right * mess.Radius * 1.95f;
+            Assert.IsTrue(mess.Slows(cleaner, edge));
+            Assert.IsFalse(mess.Slows(other, edge));
+            Assert.IsFalse(mess.Slows(cleaner, edge + Vector3.up * 3));
+            Assert.IsFalse(mess.Slows(cleaner, mess.transform.position + Vector3.right * mess.Radius * 2.05f));
+            var ring = mess.transform.Find("Stool radius");
+            Assert.IsTrue(ring && ring.GetComponent<MeshRenderer>().enabled);
+            Assert.That(ring.lossyScale.x, Is.EqualTo(mess.Radius * 2).Within(.001f));
             var rows = new List<Standing> { new() { Author = other, Slot = 1 }, new() { Author = cleaner } };
             Standings.Calculate(world.Messes, rows);
             Assert.That(rows[0].Author, Is.EqualTo(cleaner));
@@ -58,6 +66,14 @@ namespace NatureCalls.Tests
             mop.Take(player);
             var controller = player.GetComponent<CharacterController>();
             controller.enabled = false;
+            var needs = player.GetComponent<PlayerNeeds>();
+            player.transform.position = edge;
+            float slowed = needs.GetModifier(player).SpeedMultiplier;
+            player.transform.position = edge + Vector3.right;
+            Assert.That(slowed, Is.EqualTo(.55f * needs.GetModifier(player).SpeedMultiplier).Within(.001f));
+            var colors = new MaterialPropertyBlock();
+            ring.GetComponent<MeshRenderer>().GetPropertyBlock(colors);
+            Assert.AreEqual(LobbyPalette.ForAuthor(other), colors.GetColor("_BaseColor"));
             player.transform.position = mess.transform.position - player.transform.forward * .7f;
             controller.enabled = true;
             int rewards = 0;
@@ -72,6 +88,7 @@ namespace NatureCalls.Tests
             int index = mess.Index;
             input.ContinueCleaning(true, 10);
             Assert.That(world.Messes[index], Is.Null);
+            Assert.IsFalse(ring.gameObject.activeInHierarchy);
             Assert.That(world.Clean(index, player), Is.False);
             Assert.That(rewards, Is.EqualTo(1));
             Assert.That(toilet.IsBackflow, Is.False);

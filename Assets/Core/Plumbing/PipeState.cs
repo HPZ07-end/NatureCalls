@@ -2,17 +2,17 @@ using System;
 
 namespace NatureCalls.Core
 {
-    /// <summary>Litres retained by one drain segment. Load is independent of retained water.</summary>
+    /// <summary>Water kept in a single fixture.</summary>
     public sealed class PipeState
     {
-        public float Volume, Load;
+        public float Volume;
         public bool Dirty;
-        public float Capacity, Rate;
-        public PipeState(float capacity, float rate) { Capacity = capacity; Rate = rate; }
-        public float Conductance => Load >= 100 ? 0 : Load >= 60 ? .4f : 1;
+        public float Capacity;
+        public PipeState(float capacity) { Capacity = capacity; }
         public float Add(float litres, bool dirty)
         {
             if (!float.IsFinite(litres) || litres <= 0) return 0;
+            litres = Math.Min(litres, Math.Max(0, Capacity - Volume));
             Volume += litres; Dirty |= dirty;
             return litres;
         }
@@ -23,18 +23,5 @@ namespace NatureCalls.Core
             if (Volume < .00001f) { Volume = 0; Dirty = false; }
             return taken;
         }
-        public float DrainTo(PipeState downstream, float seconds)
-        {
-            if (!float.IsFinite(seconds) || seconds <= 0) return 0;
-            float amount = Math.Min(Volume, Rate * Conductance * seconds);
-            if (downstream != null) amount = Math.Min(amount, Math.Max(0, downstream.Capacity - downstream.Volume));
-            bool dirty = Dirty;
-            Take(amount);
-            downstream?.Add(amount, dirty);
-            return amount;
-        }
-        public float Overflow() => Take(Math.Max(0, Volume - Capacity));
-        public void Clear() => Load = 0; // Repair never deletes stored water.
-        public static float SupplyScale(float demand, float available) => demand <= 0 ? 0 : Math.Clamp(available / demand, 0, 1);
     }
 }

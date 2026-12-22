@@ -55,21 +55,7 @@ namespace NatureCalls.UI
             if (world.OfflinePlayer != null && world.gameObject.scene.path == "Assets/Scenes/SpaceMapV2Prototype.unity") { Hide(); return; }
 
             var phase = input.Phase;
-            var focusPrompt = input.FocusPrompt;
-            var actionPrompt = input.FPrompt;
-            if (phase == PlayerInput.Stage.None && focusPrompt.Length == 0)
-            {
-                var toilet = StallDoor.Containing(target)?.Toilet;
-                if (toilet && (toilet.Blocked || toilet.IsBackflow || toilet.BowlStools > 0))
-                    focusPrompt = toilet.Status + (actionPrompt.Length == 0 ? "" : " · " + actionPrompt);
-            }
-            statusPanel.SetActive(phase != PlayerInput.Stage.None || focusPrompt.Length > 0 || actionPrompt.Length > 0);
-            if (phase == PlayerInput.Stage.None && (focusPrompt.Length > 0 || actionPrompt.Length > 0))
-            {
-                phaseLabel.text = focusPrompt.Length > 0 ? focusPrompt : actionPrompt;
-                progressFill.transform.parent.gameObject.SetActive(false);
-                accuracyLabel.gameObject.SetActive(false);
-            }
+            statusPanel.SetActive(phase != PlayerInput.Stage.None);
             if (phase != PlayerInput.Stage.None)
             {
                 phaseLabel.text = input.Releasing ? "正在排便" : Prompt(phase);
@@ -81,12 +67,7 @@ namespace NatureCalls.UI
             }
 
             unwipedWarning.SetActive(input.Unwiped);
-            var item = input.HeldItem;
-            itemLabel.gameObject.SetActive(item != null);
-            if (item is PaperRoll) itemLabel.text = $"手持：卷纸（还能擦 {input.PaperRemainingUses} 次）";
-            else if (item is Mop) itemLabel.text = "手持：拖把（对着污物长按 F 清理）";
-            else if (item != null) itemLabel.text = "手持：" + item.name;
-
+            itemLabel.gameObject.SetActive(false);
             DrawTarget(input, phase);
         }
 

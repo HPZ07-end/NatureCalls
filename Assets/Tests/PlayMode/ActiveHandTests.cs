@@ -91,7 +91,7 @@ namespace NatureCalls.Tests
         public IEnumerator PalaceToolHoldUsesStationOnceInsteadOfThrowing()
         {
             var tasks = Object.FindFirstObjectByType<NatureCalls.Tasks.PalaceTaskManager>();
-            tasks.BeginRoundWithTasks(0,player,new[] { "BA-01","BA-02","BA-03","BA-04","BA-05" });
+            tasks.BeginRoundWithTasks(0,player,new[] { "BA-01","BA-06","BA-03","BA-04","BA-05" });
             var toilet = Object.FindObjectsByType<NatureCalls.Tasks.PalaceTaskObject>(FindObjectsSortMode.None)
                 .First(value => value.ObjectId == "ba01_toilet");
             var tool = Object.FindObjectsByType<NatureCalls.Tasks.PalaceTaskTool>(FindObjectsSortMode.None)

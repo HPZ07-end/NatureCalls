@@ -21,7 +21,6 @@ namespace NatureCalls.Tasks
         public float StrikethroughWidth => StrikeImage != null ? StrikeImage.rectTransform.sizeDelta.x : 0f;
         public int AnimationPlays => Runtime != null ? Runtime.CompletionAnimationPlays : 0;
         internal PalaceTaskRuntime Runtime;
-        internal (int End,string Goal)[] Goals;
         internal GameObject Root;
         internal RectTransform NameRect;
         internal RectTransform StrikeRect;
@@ -66,8 +65,6 @@ namespace NatureCalls.Tasks
         private Text header;
         private Image pin;
         private Sprite paper;
-        private readonly Text[] entries = new Text[4];
-        private readonly Image[] strokes = new Image[4];
         private Text clue;
         public bool Folded { get; private set; }
         public void TogglePanel()
@@ -115,10 +112,10 @@ namespace NatureCalls.Tasks
             var canvasObject = new GameObject("Palace task HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             canvasObject.transform.SetParent(transform, false);
             Canvas = canvasObject.GetComponent<Canvas>();
-            Canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            Canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             Canvas.worldCamera = Hud.World != null ? Hud.World.Camera.Output : null;
             Canvas.planeDistance = .5f;
-            Canvas.sortingOrder = 151;
+            Canvas.sortingOrder = 30010;
             var scaler = canvasObject.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1280, 720);
@@ -163,6 +160,7 @@ namespace NatureCalls.Tasks
             instruction.rectTransform.sizeDelta = new Vector2(320,48);
             instruction.gameObject.AddComponent<Outline>().effectColor = Color.black;
             instruction.enabled = false;
+            PanelRect.SetAsLastSibling();
         }
 
         private Sprite Paper()
@@ -199,19 +197,6 @@ namespace NatureCalls.Tasks
 
         private void BuildDetails()
         {
-            for (int i = 0; i < entries.Length; i++)
-            {
-                var entry = entries[i] = CreateText(PanelRect,"Goal " + i,"",15,lineColor);
-                entry.rectTransform.anchorMin = entry.rectTransform.anchorMax = entry.rectTransform.pivot = Vector2.up;
-                entry.rectTransform.sizeDelta = new Vector2(265,22);
-                var stroke = strokes[i] = new GameObject("Done", typeof(RectTransform),typeof(Image)).GetComponent<Image>();
-                stroke.transform.SetParent(entry.transform,false);
-                stroke.raycastTarget = false;
-                stroke.color = checkColor;
-                stroke.rectTransform.anchorMin = stroke.rectTransform.anchorMax = stroke.rectTransform.pivot = Vector2.up;
-                stroke.rectTransform.anchoredPosition = new Vector2(18,-10);
-                entry.gameObject.SetActive(false);
-            }
             clue = CreateText(PanelRect,"Clue","",14,new Color(.41f,.21f,.10f));
             clue.rectTransform.anchorMin = clue.rectTransform.anchorMax = clue.rectTransform.pivot = Vector2.up;
             clue.rectTransform.sizeDelta = new Vector2(264,42);
@@ -247,47 +232,31 @@ namespace NatureCalls.Tasks
             }
             if (extra == 0)
             {
-                foreach (var entry in entries) entry.gameObject.SetActive(false);
                 clue.gameObject.SetActive(false);
             }
             PanelRect.sizeDelta = Folded ? new Vector2(191,41) : new Vector2(PanelWidth,PanelHeight+extra);
+            float available = ((RectTransform)Canvas.transform).rect.height + PanelRect.anchoredPosition.y - 12;
+            PanelRect.localScale = Vector3.one * Mathf.Clamp(available / PanelRect.sizeDelta.y, .1f, 1f);
         }
 
         private int Details(PalaceTaskRow row, Movement player, float top)
         {
             var task = row.Runtime.Definition;
             var steps = task.Steps;
-            int start = 0, next = -1, count = 0;
-            for (int n = 0; n < entries.Length; n++)
-            {
-                var entry = entries[n];
-                entry.gameObject.SetActive(n < row.Goals.Length);
-                if (n >= row.Goals.Length) continue;
-                var (end,goal) = row.Goals[n];
-                int done = 0;
-                for (int i = start; i < end && i < steps.Length; i++)
-                    if (row.Runtime.Completed || PalaceTaskHint.Done(Manager,steps,i)) done++;
-                    else if (next < 0) next = i;
-                bool complete = row.Runtime.Completed || (done == end-start && end < steps.Length);
-                if (complete) count++;
-                entry.rectTransform.anchoredPosition = new Vector2(42,top-n*21);
-                entry.text = (complete ? "✓  " : "·   ") + goal + (!complete && end-start>1 ? $"   {done}/{end-start}" : "");
-                entry.color = complete ? checkColor : lineColor;
-                strokes[n].enabled = complete;
-                if (complete) strokes[n].rectTransform.sizeDelta = new Vector2(Mathf.Max(10,entry.preferredWidth-16),1.5f);
-                start = end;
-            }
-            row.AreaText.text = $"{row.TaskArea}  ·  {count}/{row.Goals.Length}";
-            int height = row.Goals.Length * 21;
-            clue.gameObject.SetActive(next >= 0);
-            if (next < 0) return height+6;
+            int next = 0;
+            while (next < steps.Length && PalaceTaskHint.Done(Manager, steps, next)) next++;
+            bool show = !row.Runtime.Completed && next < steps.Length;
+            clue.gameObject.SetActive(show);
+            if (!show) return 0;
+            row.AreaText.text = "";
             var active = Item.FindInSlot(player, player.ActiveHand);
             var other = Item.FindInSlot(player, player.ActiveHand == HandSide.Left ? HandSide.Right : HandSide.Left);
             clue.text = PalaceTaskHint.Describe(Manager,task,next,active,other,out var point);
-            clue.rectTransform.sizeDelta = new Vector2(264,56);
-            clue.rectTransform.anchoredPosition = new Vector2(30,top-height-2);
+            int clueHeight = Mathf.Max(22, Mathf.CeilToInt(clue.preferredHeight) + 4);
+            clue.rectTransform.sizeDelta = new Vector2(264,clueHeight);
+            clue.rectTransform.anchoredPosition = new Vector2(30,top-2);
             if (Locating && Canvas.worldCamera != null) Locate(row,point,player);
-            return height+61;
+            return clueHeight + 8;
         }
 
         private void Locate(PalaceTaskRow row, Vector3 point, Movement player)
@@ -458,7 +427,6 @@ namespace NatureCalls.Tasks
             var row = new PalaceTaskRow
             {
                 Runtime = runtime,
-                Goals = PalaceTaskHint.Goals(definition.TaskId),
                 TaskId = definition.TaskId,
                 TaskName = definition.TaskName,
                 TaskArea = definition.Area,

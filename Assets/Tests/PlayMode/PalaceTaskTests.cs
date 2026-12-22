@@ -18,16 +18,16 @@ using PlayerInput = NatureCalls.Input.PlayerInput;
 namespace NatureCalls.Tests
 {
     /// <summary>
-    /// Executes every one of the 37 palace tasks through its real scene stations, tools and state objects.
+    /// Executes every one of the 34 palace tasks through its real scene stations, tools and state objects.
     /// Each case covers: normal completion, incomplete state, wrong operation, reset and duplicate trigger.
     /// </summary>
     public sealed class PalaceTaskTests
     {
         public static IEnumerable<string> TaskIds()
         {
-            yield return "BA-01"; yield return "BA-02"; yield return "BA-03"; yield return "BA-04"; yield return "BA-05";
-            yield return "BA-06"; yield return "BA-07"; yield return "BA-08"; yield return "BA-09"; yield return "BA-10";
-            yield return "KI-01"; yield return "KI-02"; yield return "KI-03"; yield return "KI-04"; yield return "KI-05";
+            yield return "BA-01"; yield return "BA-03"; yield return "BA-04"; yield return "BA-05";
+            yield return "BA-06"; yield return "BA-07"; yield return "BA-08"; yield return "BA-09";
+            yield return "KI-01"; yield return "KI-02"; yield return "KI-03"; yield return "KI-05";
             yield return "KI-06"; yield return "KI-07";
             yield return "DI-01"; yield return "DI-02"; yield return "DI-03"; yield return "DI-04"; yield return "DI-05";
             yield return "DI-06"; yield return "DI-07";
@@ -60,10 +60,84 @@ namespace NatureCalls.Tests
         }
 
         [Test]
+        public void TasksReuseAuthoredFurniture()
+        {
+            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player,
+                new[] { "DI-03", "DI-04", "DI-07", "KI-03", "BE-02" }, 32);
+            foreach (var id in new[] { "di03_chair_a", "di03_chair_b", "be06_carpet", "ha02_carpet", "ha06_vase", "ha06_candle" })
+            {
+                var movable = (PalaceTaskMovable)manager.GetObject(id);
+                Assert.That(movable.Source, Is.Not.Null, id);
+                Assert.That(movable.transform.Find("Model"), Is.Null, id);
+                if (id.StartsWith("di03")) Assert.That(movable.Source.GetComponent<FurnitureSeat>(), Is.Not.Null);
+            }
+            foreach (var fixture in manager.GetComponentsInChildren<PalaceTaskObject>(true))
+            {
+                if (fixture.ObjectId.EndsWith("_cabinet") || fixture.ObjectId.EndsWith("_wardrobe"))
+                {
+                    var door = fixture.Source.GetComponent<HingedContainer>();
+                    Assert.That(door.Hinges.Length, Is.EqualTo(2));
+                    Assert.That(door.Hinges.All(h => h != null), fixture.ObjectId);
+                }
+                else if (!fixture.ObjectId.EndsWith("_table") && !fixture.ObjectId.EndsWith("_stove")) continue;
+                Assert.That(fixture.Source, Is.Not.Null, fixture.ObjectId);
+                Assert.That(fixture.transform.Find("Model"), Is.Null, fixture.ObjectId);
+            }
+        }
+
+        [Test]
+        public void OriginalDiningChairsRemainSeatsBeforeAndAfterAssignment()
+        {
+            AssignFiveIncluding("DI-03");
+            var chairs = UnityEngine.Object.FindObjectsByType<FurnitureSeat>(FindObjectsSortMode.None)
+                .Where(s => s.name == "Chair").ToArray();
+            Assert.AreEqual(22, chairs.Length);
+            var movable = (PalaceTaskMovable)manager.GetObject("di03_chair_a");
+            var seat = movable.Source.GetComponent<FurnitureSeat>();
+            AimAtTask(seat, movable.FloorY, movable.ObjectId);
+            Assert.AreSame(seat, movable.SeatAt(player.ViewRay));
+            player.LookAt(movable.AimPoint);
+            input.RefreshFocus();
+            Assert.AreSame(movable, input.Focus);
+            AssignFiveIncluding("HA-01");
+            Assert.That(Vector3.Distance(seat.transform.position, movable.TargetPosition), Is.LessThan(.01f));
+            Assert.IsTrue(seat.Shape.enabled);
+            Assert.IsFalse(movable.CanPickupForHand(player));
+        }
+
+        [UnityTest]
+        public IEnumerator SharedDiningCabinetUsesBothOriginalHinges()
+        {
+            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player,
+                new[] { "DI-04", "DI-07", "KI-03", "BA-07", "BE-03" }, 33);
+            var food = (PalaceTaskObject)manager.GetObject("ki03_cabinet");
+            var plates = (PalaceTaskObject)manager.GetObject("di04_cabinet");
+            var drinks = (PalaceTaskObject)manager.GetObject("di07_cabinet");
+            Assert.AreSame(food.Source, plates.Source);
+            Assert.AreSame(food.Source, drinks.Source);
+            Assert.AreSame(manager.Supply("BA-07", "cloth"), manager.Supply("BE-03", "cloth"));
+            var door = food.Source.GetComponent<HingedContainer>();
+            PlaceNear(door);
+            Assert.IsTrue(door.Locked);
+            Assert.IsFalse(door.Perform(Context));
+            var closed = door.Hinges.Select(t => t.localRotation).ToArray();
+            ExecuteAction("KI-03", manager.GetDefinition("KI-03").Steps[0]);
+            yield return new WaitForSeconds(.65f);
+            Assert.AreEqual(1, plates.Value("IsOpen"));
+            Assert.AreEqual(1, drinks.Value("IsOpen"));
+            for (int i = 0; i < 2; i++) Assert.Greater(Quaternion.Angle(closed[i], door.Hinges[i].localRotation), 60f);
+            PlaceNear(door);
+            Assert.IsTrue(door.Perform(Context));
+            yield return new WaitForSeconds(.8f);
+            Assert.AreEqual(0, food.Value("CabinetOpen"));
+            for (int i = 0; i < 2; i++) Assert.Less(Quaternion.Angle(closed[i], door.Hinges[i].localRotation), 5f);
+        }
+
+        [Test]
         public void PalaceToolsRestOnTheirSupportAndReleaseToFloor()
         {
             var tools = UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None);
-            Assert.That(tools.Length, Is.EqualTo(74));
+            Assert.That(tools.Length, Is.EqualTo(69));
             foreach (var tool in tools)
             {
                 float Bottom() => tool.GetComponentsInChildren<MeshRenderer>(true).Min(mesh => mesh.bounds.min.y);
@@ -117,13 +191,19 @@ namespace NatureCalls.Tests
             }
             foreach (var fixture in UnityEngine.Object.FindObjectsByType<PalaceTaskObject>(FindObjectsSortMode.None))
             {
-                Check(fixture, fixture.ObjectId);
+                Check(ModelRoot(fixture), fixture.ObjectId);
                 foreach (var visual in fixture.Visuals) Check(visual.Target.transform, fixture.ObjectId + "_state");
             }
             foreach (var tool in UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None))
                 Check(tool, tool.ToolId);
             foreach (var prop in UnityEngine.Object.FindObjectsByType<PalaceTaskMovable>(FindObjectsSortMode.None))
-                Check(prop, prop.ObjectId);
+                Check(prop.PhysicalItem, prop.ObjectId);
+        }
+
+        private static Transform ModelRoot(PalaceTaskObject fixture)
+        {
+            if (!fixture.Source) return fixture.transform;
+            return fixture.ObjectId == "ha03_chandelier" ? fixture.Source.parent : fixture.Source;
         }
 
         [Test]
@@ -134,10 +214,12 @@ namespace NatureCalls.Tests
             foreach (var fixture in fixtures)
             {
                 Assert.That(fixture.transform.Find("Station base"), Is.Null, fixture.ObjectId + " must not use a primitive support block");
-                var meshes = fixture.GetComponentsInChildren<MeshFilter>(true);
+                var meshes = ModelRoot(fixture).GetComponentsInChildren<MeshFilter>(true);
                 Assert.That(meshes.Length, Is.GreaterThan(0), fixture.ObjectId + " needs a real model mesh");
-                Assert.That(meshes.All(mesh => mesh.sharedMesh == null || mesh.sharedMesh.name != "Cube"), Is.True, fixture.ObjectId + " uses a primitive cube");
-                Assert.That(fixture.GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.enabled), Is.True, fixture.ObjectId + " has no visible renderer");
+                // Original furniture can contain primitive collision and repair helpers.
+                Assert.That(fixture.GetComponentsInChildren<MeshFilter>(true)
+                    .All(mesh => mesh.sharedMesh == null || mesh.sharedMesh.name != "Cube"), Is.True, fixture.ObjectId + " uses a primitive cube");
+                Assert.That(ModelRoot(fixture).GetComponentsInChildren<Renderer>(true).Any(renderer => renderer.enabled), Is.True, fixture.ObjectId + " has no visible renderer");
             }
         }
 
@@ -155,7 +237,9 @@ namespace NatureCalls.Tests
         {
             var station = target.GetComponentInParent<PalaceTaskStation>();
             float floorY;
-            if (station != null) floorY = station.FloorY;
+            if (target is PalaceTaskObject vase && vase.ObjectId == "ha07_vase")
+                floorY = vase.Source.position.y < 1.8f ? 0 : 1.8f;
+            else if (station != null) floorY = station.FloorY;
             else if (target is PalaceTaskTool tool) floorY = tool.FloorY;
             else if (target is PalaceTaskMovable movable) floorY = movable.FloorY;
             else floorY = target.transform.position.y;
@@ -198,6 +282,27 @@ namespace NatureCalls.Tests
             }
         }
 
+        private void AimAtTask(Component target, float floor, string id)
+        {
+            var controller = player.GetComponent<CharacterController>();
+            var center = ((IInteractable)target).AimPoint;
+            for (int n = 0; n < 8; n++)
+            {
+                var offset = Quaternion.Euler(0, n * 45, 0) * Vector3.forward * .85f;
+                controller.enabled = false;
+                player.transform.position = new Vector3(center.x, floor, center.z) + offset;
+                controller.enabled = true;
+                player.LookAt(center);
+                Physics.SyncTransforms();
+                input.RefreshFocus();
+                if (ReferenceEquals(input.Focus, target)) return;
+            }
+            var hits = Physics.RaycastAll(player.ViewRay, input.HandReach, ~0, QueryTriggerInteraction.Collide);
+            Assert.Fail($"{id}: unreachable {target.name}, focus {input.Focus}, aim {center}, feet {player.transform.position}, " +
+                $"eligible={((IInteractable)target).CanInteract(Context)}, ray={player.ViewRay}, " +
+                string.Join(", ", hits.OrderBy(h => h.distance).Select(h => $"{h.collider.name} {h.distance:F2}")));
+        }
+
         private void Equip(string taskId, string toolId)
         {
             if (string.IsNullOrEmpty(toolId)) { ReleaseHeld(); return; }
@@ -212,6 +317,7 @@ namespace NatureCalls.Tests
                 Assert.That(tool.PickupContainer.Perform(Context), Is.True, taskId + " cabinet");
             }
             PlaceNear(tool);
+            AimAtTask(tool, player.transform.position.y, taskId);
             Assert.That(tool.Pickup(player), Is.True, taskId + " could not pick up " + toolId);
         }
 
@@ -221,11 +327,39 @@ namespace NatureCalls.Tests
             var target = manager.GetObject(step.ObjectId) as PalaceTaskObject;
             Assert.That(target, Is.Not.Null, taskId + " missing action target " + step.ObjectId);
             Equip(taskId, step.ToolId);
+            if (step.RuleId is "open_cabinet" or "close_cabinet" or "open_closet" or "close_closet")
+            {
+                var door = target.Source.GetComponent<HingedContainer>();
+                bool open = step.RuleId.StartsWith("open_");
+                Assert.That(door.IsOpen, Is.Not.EqualTo(open), taskId);
+                if (door.Locked)
+                {
+                    var key = UnityEngine.Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
+                        .First(i => !i.Reward && i.Spec.model == "Key");
+                    PlaceNear(key.PickupContainer);
+                    if (!key.PickupContainer.IsOpen) Assert.That(key.PickupContainer.Perform(Context));
+                    Assert.That(key.Pickup(player));
+                    PlaceNear(door);
+                    Assert.That(key.Use(player, door, true));
+                    ReleaseHeld();
+                }
+                else
+                {
+                    PlaceNear(door);
+                    Assert.That(door.Perform(Context), Is.True, taskId);
+                }
+                Assert.That(door.IsOpen, Is.EqualTo(open));
+                Assert.That(door.Shape.isTrigger, Is.EqualTo(open));
+                Assert.That(target.Uses(target.Rules.First(r => r.RuleId == step.RuleId)), Is.Positive);
+                manager.Refresh();
+                return;
+            }
             PlaceNear(target);
+            AimAtTask(target, player.transform.position.y, taskId);
             var expected = target.Rules.First(rule => rule.RuleId == step.RuleId);
             int previous = target.Uses(expected);
             Assert.That(target.Prompt(Context), Does.Contain(string.IsNullOrEmpty(step.ToolId) ? "按住 E" : "按住 F"), taskId);
-            bool performed = target.Perform(Context);
+            bool performed = input.TryInteract();
             Assert.That(target.Uses(expected), Is.EqualTo(previous + 1), taskId + " " + step.RuleId);
             Assert.That(performed, Is.True, $"{taskId}: rule {step.RuleId} on {step.ObjectId} with tool '{step.ToolId}' failed. State: " + StateDump(taskId));
         }
@@ -236,11 +370,12 @@ namespace NatureCalls.Tests
             var movable = UnityEngine.Object.FindObjectsByType<PalaceTaskMovable>(FindObjectsSortMode.None).FirstOrDefault(value => value.ObjectId == step.ObjectId);
             Assert.That(movable, Is.Not.Null, taskId + " missing movable " + step.ObjectId);
             ReleaseHeld();
-            PlaceNear(movable);
-            Assert.That(movable.Pickup(player), Is.True, taskId + " could not pick up movable " + step.ObjectId);
-            var shape = movable.GetComponent<BoxCollider>();
-            var half = Vector3.Scale(shape.size, movable.transform.lossyScale) * .5f;
-            var distance = Mathf.Max(.78f, Mathf.Max(half.x, half.z) + .51f);
+            PlaceNear(movable.PhysicalItem);
+            AimAtTask(movable.PhysicalItem, movable.FloorY, taskId);
+            Assert.That(movable.PhysicalItem.Pickup(player), Is.True, taskId + " could not pick up movable " + step.ObjectId);
+            var shape = movable.PhysicalItem.GetComponent<BoxCollider>();
+            var half = Vector3.Scale(shape.size, movable.PhysicalItem.transform.lossyScale) * .5f;
+            var distance = Mathf.Max(.78f, (movable.PhysicalItem is PlaceableItem ? half.z : Mathf.Max(half.x, half.z)) + .51f);
             var stand = movable.TargetPosition - movable.TargetRotation * Vector3.forward * distance;
             stand.y = movable.FloorY;
             var controller = player.GetComponent<CharacterController>();
@@ -248,8 +383,18 @@ namespace NatureCalls.Tests
             player.transform.SetPositionAndRotation(stand, movable.TargetRotation);
             controller.enabled = true;
             Physics.SyncTransforms();
-            Assert.That(movable.Place(player), Is.True, taskId + " placement blocked: " + step.ObjectId);
+            Assert.That(((IPlaceableItem)movable.PhysicalItem).Place(player), Is.True, taskId + " placement blocked: " + step.ObjectId);
             Physics.SyncTransforms();
+            manager.Refresh();
+        }
+
+        private IEnumerator WaitForDecorations(TaskDefinitionData definition)
+        {
+            // PlaceableItem releases to gravity. Completion must wait for both real bodies to settle.
+            var props = definition.Steps.Select(step => (PalaceTaskMovable)manager.GetObject(step.ObjectId)).ToArray();
+            float deadline = Time.time + 4f;
+            while (props.Any(p => !p.Resting) && Time.time < deadline) yield return new WaitForFixedUpdate();
+            foreach (var prop in props) Assert.That(prop.Resting, Is.True, prop.ObjectId);
             manager.Refresh();
         }
 
@@ -292,9 +437,9 @@ namespace NatureCalls.Tests
             }
             foreach (var movable in UnityEngine.Object.FindObjectsByType<PalaceTaskMovable>(FindObjectsSortMode.None).Where(value => value.OwnedBy(taskId)))
             {
-                Assert.That(movable.IsPickedUp, Is.False, taskId + " movable still held: " + movable.name);
-                Assert.That(Vector3.Distance(movable.transform.position, movable.HomePosition), Is.LessThan(.03f), taskId + " movable not at home: " + movable.name);
-                Assert.That(Quaternion.Angle(movable.transform.rotation, movable.HomeRotation), Is.LessThan(1f), taskId + " movable rotation not reset: " + movable.name);
+                Assert.That(movable.PhysicalItem.IsPickedUp, Is.False, taskId + " movable still held: " + movable.name);
+                Assert.That(Vector3.Distance(movable.PhysicalItem.transform.position, movable.HomePosition), Is.LessThan(.03f), taskId + " movable not at home: " + movable.name);
+                Assert.That(Quaternion.Angle(movable.PhysicalItem.transform.rotation, movable.HomeRotation), Is.LessThan(1f), taskId + " movable rotation not reset: " + movable.name);
             }
             foreach (var taskObject in UnityEngine.Object.FindObjectsByType<PalaceTaskObject>(FindObjectsSortMode.None).Where(value => value.OwnedBy(taskId)))
                 foreach (var field in taskObject.Fields)
@@ -302,12 +447,12 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator AllThirtySevenTaskDefinitionsBindToSceneStationsAndFields()
+        public IEnumerator AllTaskDefinitionsBindToSceneStationsAndFields()
         {
-            Assert.That(manager.TotalCount, Is.EqualTo(37));
+            Assert.That(manager.TotalCount, Is.EqualTo(34));
             Assert.That(manager.ValidateDefinitions(out var error), Is.True, error);
             var ids = manager.Catalog.Definitions.Select(definition => definition.TaskId).ToArray();
-            Assert.That(ids.Distinct().Count(), Is.EqualTo(37));
+            Assert.That(ids.Distinct().Count(), Is.EqualTo(34));
             var local = manager.LocalAssignment;
             Assert.That(local, Is.Not.Null, "The local player must receive five tasks at round start.");
             Assert.That(local.Tasks.Length, Is.EqualTo(5));
@@ -358,6 +503,7 @@ namespace NatureCalls.Tests
             var camera = view.Canvas.worldCamera;
             var stations = UnityEngine.Object.FindObjectsByType<PalaceTaskStation>(FindObjectsSortMode.None);
             var label = view.Canvas.transform.Find("Task instruction").GetComponent<UnityEngine.UI.Text>();
+            var heights = new HashSet<int>();
             var original = new Pose(camera.transform.position, camera.transform.rotation);
             try
             {
@@ -371,15 +517,23 @@ namespace NatureCalls.Tests
                     if (id == "BE-01" || id == "BE-02")
                     {
                         var fixture = station.GetComponentInChildren<PalaceTaskObject>();
-                        Assert.That(fixture.transform.Find("Model").GetComponentInChildren<Renderer>(true).enabled, Is.True, id);
+                        Assert.That(ModelRoot(fixture).GetComponentsInChildren<Renderer>(true).Any(r => r.enabled), Is.True, id);
                         Assert.That(fixture.GetComponent<Collider>().enabled, Is.True, id);
                         Assert.That(fixture.transform.Find("Station base"), Is.Null, id);
                         foreach (var visual in fixture.Visuals)
                             Assert.That(visual.Target.GetComponentInChildren<MeshFilter>(true).sharedMesh, Is.Not.Null, id);
                     }
-                    var first = definition.Steps[0];
-                    var target = (Component)manager.GetObject(first.ObjectId);
-                    var point = target.transform.position;
+                    foreach (var spot in station.GetComponentsInChildren<PalaceTaskObject>())
+                    {
+                        Assert.IsTrue(spot.GetComponent<Collider>().enabled, spot.name);
+                        foreach (var visual in spot.Visuals)
+                        foreach (var mesh in visual.Target.GetComponentsInChildren<MeshFilter>(true))
+                        {
+                            var shape = mesh.GetComponent<Collider>();
+                            Assert.IsTrue(shape && shape.enabled && spot.Owns(shape.transform), id + " " + mesh.name);
+                        }
+                    }
+                    PalaceTaskHint.Describe(manager, definition, 0, null, null, out var point);
                     camera.transform.position = point + new Vector3(0, .5f, -1.2f);
                     camera.transform.LookAt(point);
                     view.SendMessage("LateUpdate");
@@ -388,6 +542,12 @@ namespace NatureCalls.Tests
                     view.SelectRow(0);
                     view.SendMessage("LateUpdate");
                     Assert.That(view.SelectedId, Is.EqualTo(id));
+                    Assert.Greater(view.PanelRect.rect.height, PalaceTaskView.PanelHeight, id);
+                    heights.Add(Mathf.RoundToInt(view.PanelRect.rect.height));
+                    Assert.AreEqual(view.Canvas.transform.childCount - 1, view.PanelRect.GetSiblingIndex());
+                    Assert.Greater(view.Canvas.sortingOrder, 30000);
+                    var clue = view.PanelRect.Find("Clue").GetComponent<RectTransform>();
+                    Assert.LessOrEqual(-clue.anchoredPosition.y + clue.rect.height, view.PanelRect.rect.height, id);
                     Assert.That(label.enabled, Is.False);
                     view.ToggleLocation();
                     view.SendMessage("LateUpdate");
@@ -407,6 +567,7 @@ namespace NatureCalls.Tests
                     Assert.That(view.Locating, Is.False);
                     Assert.That(view.SelectedId, Is.Null);
                 }
+                Assert.That(heights.Count, Is.InRange(1, 2), "One compact hint per selection");
             }
             finally { camera.transform.SetPositionAndRotation(original.position, original.rotation); }
             yield return null;
@@ -431,7 +592,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator JournalTracksRepeatedStrokesAndResetsWithoutGivingAwayTheTool()
+        public IEnumerator JournalTracksNextSupplyAndReset()
         {
             const string id = "BA-01";
             var runtime = AssignFiveIncluding(id).GetTask(id);
@@ -439,27 +600,91 @@ namespace NatureCalls.Tests
             view.Refresh();
             view.SelectRow(0);
             yield return null;
-            var first = view.PanelRect.Find("Goal 0/Done").GetComponent<UnityEngine.UI.Image>();
-            var second = view.PanelRect.Find("Goal 1/Done").GetComponent<UnityEngine.UI.Image>();
-            var clue = view.PanelRect.Find("Clue").GetComponent<UnityEngine.UI.Text>();
-            Assert.That(clue.text, Does.Contain("北角").And.Not.Contain("detergent"));
-            Assert.That(first.enabled, Is.False);
-            ExecuteSteps(id, runtime.Definition, 3);
+            Assert.AreEqual("清洁剂 · 洗衣房", view.SelectedHint);
+            ExecuteSteps(id, runtime.Definition, 1);
             yield return null;
-            Assert.That(first.enabled, Is.True);
-            Assert.That(second.enabled, Is.False);
-            ExecuteAction(id, runtime.Definition.Steps[3]);
-            yield return null;
-            Assert.That(second.enabled, Is.True);
+            Assert.That(view.SelectedHint, Does.Contain("刷").And.Contain("厕间"));
             view.TogglePanel();
             yield return null;
-            Assert.That(second.gameObject.activeInHierarchy, Is.False);
+            Assert.IsEmpty(view.SelectedHint);
             view.TogglePanel();
-            yield return null;
-            Assert.That(second.isActiveAndEnabled, Is.True);
             manager.ResetTask(id);
             yield return null;
-            Assert.That(first.enabled || second.enabled, Is.False);
+            Assert.AreEqual("清洁剂 · 洗衣房", view.SelectedHint);
+        }
+
+        [Test]
+        public void PalaceSpawnsSampleBothFloorsAndSeparatedRooms()
+        {
+            var rooms = new HashSet<string>();
+            for (int n = 0; n < 96; n++)
+            {
+                world.ScatterSpawns();
+                var group = new HashSet<string>();
+                foreach (var spawn in world.Spawns)
+                {
+                    var p = spawn.position;
+                    Assert.IsTrue(Physics.Raycast(p + Vector3.up * .04f, Vector3.down, out var hit, .15f,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore));
+                    Assert.AreEqual("Floor", hit.collider.name);
+                    Assert.IsTrue(group.Add(hit.collider.transform.parent.name));
+                    rooms.Add(hit.collider.transform.parent.name);
+                }
+            }
+            Assert.Greater(rooms.Count, 24);
+            Assert.Contains("Entrance hall", rooms.ToList());
+            Assert.Contains("Winter garden", rooms.ToList());
+            Assert.AreEqual(5f, PlayerInput.BowelSeconds);
+        }
+
+        [Test]
+        public void FurnitureTargetsVaryBetweenRoundsAndSurviveReset()
+        {
+            foreach (var (task, id) in new[] { ("BE-01", "be01_bed"), ("BE-02", "be02_wardrobe") })
+            {
+                var fixture = (PalaceTaskObject)manager.GetObject(id);
+                var seen = new HashSet<Transform>();
+                var offset = fixture.Source.InverseTransformPoint(fixture.transform.position);
+                for (int seed = 1; seed <= 24; seed++)
+                {
+                    AssignFiveIncluding(task, seed);
+                    var source = fixture.Source;
+                    seen.Add(source);
+                    manager.ResetTask(task);
+                    Assert.AreSame(source, fixture.Source);
+                    Assert.Less(Vector3.Distance(source.TransformPoint(offset), fixture.transform.position), .001f);
+                }
+                Assert.Greater(seen.Count, 1);
+            }
+        }
+
+        [Test]
+        public void FlowerChoiceAndVisibleDisposalFollowTheAssignment()
+        {
+            var seen = new HashSet<Transform>();
+            var vase = (PalaceTaskObject)manager.GetObject("ha07_vase");
+            var waste = (PalaceTaskObject)manager.GetObject("ha07_waste");
+            for (int seed = 1; seed <= 24; seed++)
+            {
+                AssignFiveIncluding("HA-07", seed);
+                seen.Add(vase.Source);
+                Assert.IsTrue(vase.Visuals[0].Target.activeSelf);
+                Assert.IsFalse(vase.Visuals[1].Target.activeSelf);
+                Assert.IsFalse(waste.Visuals[0].Target.activeSelf);
+                Assert.IsTrue(vase.Source.GetComponentsInChildren<MeshRenderer>().Any(r => r.forceRenderingOff));
+            }
+            Assert.Greater(seen.Count, 8);
+            var original = vase.Source;
+            var task = manager.GetDefinition("HA-07");
+            ExecuteSteps("HA-07",task,2);
+            Assert.IsFalse(vase.Visuals[0].Target.activeSelf);
+            Assert.IsTrue(waste.Visuals[0].Target.activeSelf);
+            foreach (var step in task.Steps.Skip(2)) ExecuteAction("HA-07",step);
+            Assert.IsTrue(vase.Visuals[1].Target.activeSelf);
+            manager.ResetTask("HA-07");
+            Assert.AreSame(original, vase.Source);
+            Assert.IsTrue(vase.Visuals[0].Target.activeSelf);
+            Assert.IsFalse(waste.Visuals[0].Target.activeSelf);
         }
 
         private IEnumerator RunTaskChecks(string taskId)
@@ -484,6 +709,7 @@ namespace NatureCalls.Tests
             {
                 // 1. Normal completion through actual station rules and physical props.
                 ExecuteSteps(taskId, definition, definition.Steps.Length);
+                if (taskId == "HA-06") yield return WaitForDecorations(definition);
                 Assert.That(manager.AllConditionsMet(definition.Conditions), Is.True, taskId + " conditions not met after solution: " + StateDump(taskId));
                 Assert.That(runtime.Completed, Is.True, taskId);
                 Assert.That(completedEvents, Is.EqualTo(1), taskId + " completion must fire once.");
@@ -517,12 +743,14 @@ namespace NatureCalls.Tests
                 AssertSnapshot(initialSnapshot, definition, taskId + " reset condition");
                 AssertSceneToolsAndPropsRestored(taskId);
                 ExecuteSteps(taskId, definition, definition.Steps.Length);
+                if (taskId == "HA-06") yield return WaitForDecorations(definition);
                 Assert.That(runtime.Completed, Is.True, taskId + " cannot be completed again after reset: " + StateDump(taskId));
                 Assert.That(completedEvents, Is.EqualTo(2), taskId + " completion event after reset.");
 
                 // 2. Incomplete state: omitting the final necessary step must be rejected.
                 Assert.That(manager.ResetTask(taskId), Is.True);
                 ExecuteSteps(taskId, definition, definition.Steps.Length - 1);
+                if (taskId == "HA-06") yield return WaitForDecorations(definition);
                 Assert.That(manager.AllConditionsMet(definition.Conditions), Is.False, taskId + " incomplete solution should not satisfy all conditions.");
                 Assert.That(runtime.Completed, Is.False, taskId + " incomplete solution must not complete.");
                 Assert.That(completedEvents, Is.EqualTo(2), taskId + " incomplete solution fired completion.");
@@ -541,7 +769,7 @@ namespace NatureCalls.Tests
                     var target = (PalaceTaskObject)manager.GetObject(toolStep.ObjectId);
                     ReleaseHeld();
                     var wrongTool = UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None)
-                        .First(tool => tool != null && !tool.Stored && tool.ToolId != toolStep.ToolId && !tool.Installed && !tool.OwnedBy(taskId) && tool.gameObject.activeInHierarchy);
+                        .First(tool => tool != null && !tool.Stored && !tool.PickupContainer && tool.ToolId != toolStep.ToolId && !tool.Installed && !tool.OwnedBy(taskId) && tool.gameObject.activeInHierarchy);
                     PlaceNear(wrongTool);
                     Assert.That(wrongTool.Pickup(player), Is.True, taskId + " could not pick wrong tool for negative test.");
                     PlaceNear(target);
@@ -567,11 +795,11 @@ namespace NatureCalls.Tests
                         var moveStep = definition.Steps.First(step => step.Kind == TaskStepKind.Move);
                         var movable = UnityEngine.Object.FindObjectsByType<PalaceTaskMovable>(FindObjectsSortMode.None).First(value => value.ObjectId == moveStep.ObjectId);
                         ReleaseHeld();
-                        PlaceNear(movable);
-                        Assert.That(movable.Pickup(player), Is.True);
+                        PlaceNear(movable.PhysicalItem);
+                        Assert.That(movable.PhysicalItem.Pickup(player), Is.True);
                         var wrongPosition = movable.TargetPosition + Vector3.right * (movable.PositionTolerance * 3f + .5f);
                         var wrongRotation = movable.TargetRotation * Quaternion.Euler(0, movable.RotationTolerance * 3f + 30f, 0);
-                        movable.ApplySharedRest(wrongPosition, wrongRotation);
+                        movable.PhysicalItem.ApplySharedRest(wrongPosition, wrongRotation);
                         manager.Refresh();
                         Assert.That(manager.AllConditionsMet(definition.Conditions), Is.False, taskId + " wrong placement must not satisfy conditions.");
                     }
@@ -730,7 +958,7 @@ namespace NatureCalls.Tests
         [Test]
         public void PalaceItemsBathRefreshOnlyResetsItsOwnStateAndRewardsOnce()
         {
-            manager.BeginRoundWithTasks(0, player, new[] { "BA-09", "BA-03", "BA-01", "BA-02", "BA-04" });
+            manager.BeginRoundWithTasks(0, player, new[] { "BA-09", "BA-03", "BA-01", "BA-06", "BA-04" });
             var tub = (PalaceTaskObject)manager.GetObject("ba09_tub");
             var stain = tub.Visuals.Single().Target;
             int Rewards() => UnityEngine.Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
@@ -789,6 +1017,59 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator TaskKeyboardPicksUpAndUsesDetergent()
+        {
+            const string id = "BA-01";
+            AssignFiveIncluding(id);
+            var detergent = manager.Supply(id,"detergent");
+            var toilet = (PalaceTaskObject)manager.GetObject("ba01_toilet");
+            var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+            var settings = UnityEngine.InputSystem.InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            var step = Time.captureDeltaTime;
+            void Key(params UnityEngine.InputSystem.Key[] keys)
+            {
+                UnityEngine.InputSystem.InputSystem.Update();
+                UnityEngine.InputSystem.LowLevel.InputState.Change(keyboard, new UnityEngine.InputSystem.LowLevel.KeyboardState(keys));
+                keyboard.MakeCurrent();
+            }
+            try
+            {
+                Time.captureDeltaTime = .04f;
+                settings.updateMode = UnityEngine.InputSystem.InputSettings.UpdateMode.ProcessEventsManually;
+                input.CaptureMouse = false;
+                input.enabled = true;
+                Key();
+                yield return null;
+                StandAtStationAndLook(id, detergent);
+                Key(UnityEngine.InputSystem.Key.E);
+                yield return null;
+                var initial = $"pressed={keyboard.eKey.isPressed}, focus={input.Focus}, item={input.SelectedItem}, hint={input.HandHint}, pose={player.transform.position}";
+                Key();
+                yield return null;
+                Assert.That(input.HeldItem, Is.SameAs(detergent), initial + $" release={input.Focus}, {input.HandHint}");
+                StandAtStationAndLook(id, toilet);
+                Key(UnityEngine.InputSystem.Key.F);
+                yield return new WaitForSeconds(toilet.HoldDuration + .12f);
+                Key();
+                Assert.AreEqual(1, toilet.Value("AgentApplied"), input.FocusPrompt);
+            }
+            finally
+            {
+                input.enabled = false;
+                settings.updateMode = mode;
+                settings.backgroundBehavior = background;
+                settings.editorInputBehaviorInPlayMode = editor;
+                Time.captureDeltaTime = step;
+                UnityEngine.InputSystem.InputSystem.RemoveDevice(keyboard);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator PalaceTaskBA01CanBeDrivenThroughExistingPlayerInputAndInteractionRegistry()
         {
             const string taskId = "BA-01";
@@ -828,12 +1109,6 @@ namespace NatureCalls.Tests
         public IEnumerator PalaceTask_BA_01_CompletesAndPassesFiveChecks()
         {
             yield return RunTaskChecks("BA-01");
-        }
-
-        [UnityTest]
-        public IEnumerator PalaceTask_BA_02_CompletesAndPassesFiveChecks()
-        {
-            yield return RunTaskChecks("BA-02");
         }
 
         [UnityTest]
@@ -879,12 +1154,6 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator PalaceTask_BA_10_CompletesAndPassesFiveChecks()
-        {
-            yield return RunTaskChecks("BA-10");
-        }
-
-        [UnityTest]
         public IEnumerator PalaceTask_KI_01_CompletesAndPassesFiveChecks()
         {
             yield return RunTaskChecks("KI-01");
@@ -900,12 +1169,6 @@ namespace NatureCalls.Tests
         public IEnumerator PalaceTask_KI_03_CompletesAndPassesFiveChecks()
         {
             yield return RunTaskChecks("KI-03");
-        }
-
-        [UnityTest]
-        public IEnumerator PalaceTask_KI_04_CompletesAndPassesFiveChecks()
-        {
-            yield return RunTaskChecks("KI-04");
         }
 
         [UnityTest]

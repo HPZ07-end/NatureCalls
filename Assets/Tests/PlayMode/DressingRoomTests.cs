@@ -45,6 +45,13 @@ namespace NatureCalls.Tests
             foreach (var button in new[] { view.OfflineButton, view.CreateButton, view.JoinButton })
                 Assert.That(FloatingTarget(button, world.Camera.Output).target, Is.SameAs(button));
             Assert.That(view.EntryGroup.GetComponentsInChildren<Button>().Length, Is.EqualTo(3));
+            var create = (RectTransform)view.CreateButton.transform;
+            var join = (RectTransform)view.JoinButton.transform;
+            var offline = (RectTransform)view.OfflineButton.transform;
+            Assert.That(create.anchoredPosition.x, Is.EqualTo(join.anchoredPosition.x));
+            Assert.That(join.anchoredPosition.x, Is.EqualTo(offline.anchoredPosition.x));
+            Assert.That(create.anchoredPosition.y, Is.GreaterThan(join.anchoredPosition.y));
+            Assert.That(join.anchoredPosition.y, Is.GreaterThan(offline.anchoredPosition.y));
             CaptureRoom(world.Camera.Output, "compartment-entry.png");
             ClickFloating(view.JoinButton, world.Camera.Output);
             yield return null;
@@ -155,8 +162,47 @@ namespace NatureCalls.Tests
             yield return HoldAndRelease(input, .2f);
             Assert.That(lobby.IsMapPanelOpen, Is.True);
             Assert.That(lobby.MapButtons.Count(b => b.gameObject.activeInHierarchy), Is.EqualTo(3));
-            lobby.MapButtons[6].onClick.Invoke();
+            Assert.That(player.Controlled, Is.True);
+            Assert.That(player.GetComponent<CharacterController>().enabled, Is.True);
+            Assert.That(view.LobbyPanel.GetComponent<Image>().enabled, Is.False);
+            var choices = lobby.MapButtons.Where(b => b.gameObject.activeInHierarchy).ToArray();
+            Assert.That(view.MapHint.gameObject.activeInHierarchy, Is.False);
+            Assert.That(choices.All(b => b.transform.IsChildOf(mapDoor.Leaf)), Is.True);
+            Assert.That(choices.Select(b => b.transform.localPosition.y).Distinct().Count(), Is.EqualTo(3));
+            Assert.That(choices.All(b => b.GetComponent<RectTransform>().rect.width * b.transform.lossyScale.x < .30f));
+            CaptureRoom(world.Camera.Output, "door-maps.png");
+            var settings = UnityEngine.InputSystem.InputSystem.settings;
+            var prior = settings.editorInputBehaviorInPlayMode;
+            var background = settings.backgroundBehavior;
+            settings.editorInputBehaviorInPlayMode = UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            var keyboard = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+            try
+            {
+                var beforeWalk = player.transform.position;
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,
+                    new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.W));
+                yield return new WaitForSeconds(.12f);
+                Assert.That(Vector3.Dot(player.transform.position - beforeWalk, player.transform.forward),
+                    Is.GreaterThan(.02f), "Walking must move the capsule, not only dismiss the map.");
+                Assert.That(lobby.IsMapPanelOpen, Is.False);
+                Assert.That(input.MapChooser, Is.Null);
+                Assert.That(player.Controlled, Is.True);
+            }
+            finally
+            {
+                UnityEngine.InputSystem.InputSystem.RemoveDevice(keyboard);
+                settings.editorInputBehaviorInPlayMode = prior;
+                settings.backgroundBehavior = background;
+            }
+            lobby.OpenMapPanel();
             yield return null;
+            lobby.MapButtons[6].onClick.Invoke();
+            yield return new WaitForSecondsRealtime(.3f);
+            var lid = lobby.MapButtons[6].transform.Find("Cover");
+            Assert.That(lid.gameObject.activeInHierarchy, Is.True);
+            Assert.That(Quaternion.Angle(lid.localRotation, Quaternion.identity), Is.GreaterThan(80));
+            CaptureRoom(world.Camera.Output, "door-selected.png");
             Assert.That(player.Controlled, Is.True);
             yield return HoldAndRelease(input, .2f);
             Assert.That(lobby.OfflineFlow.Phase, Is.EqualTo(LobbyFlowPhase.MapSelected));
@@ -290,7 +336,7 @@ namespace NatureCalls.Tests
             Canvas.ForceUpdateCanvases();
             var rect = (RectTransform)palace.transform;
             var pointer = new PointerEventData(EventSystem.current)
-                { position = RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center)) };
+                { position = RectTransformUtility.WorldToScreenPoint(world.Camera.Output, rect.TransformPoint(rect.rect.center)) };
             var hits = new System.Collections.Generic.List<RaycastResult>();
             EventSystem.current.RaycastAll(pointer, hits);
             Assert.That(hits, Is.Not.Empty);
@@ -1335,25 +1381,6 @@ namespace NatureCalls.Tests
                 yield return new WaitForSeconds(1.8f);
                 Assert.That(person.transform.position.y, Is.GreaterThan(ladder.Landing.position.y + 1f));
 
-                var repair = Object.FindFirstObjectByType<Map2Repair>();
-                var point = repair.GetComponent<RepairPoint>();
-                Assert.That(point.StepIndex, Is.Zero);
-                Assert.That(repair.CanUse(1), Is.False, "The valve cannot be closed before inspection.");
-                var stations = repair.Interactables.ToArray();
-                foreach (int step in new[] { 0, 1, 2, 1, 3 })
-                {
-                    var station = stations[step];
-                    person.transform.position += station.Target.position - Interaction.ReachCenter(person);
-                    if (step == 2)
-                    {
-                        Assert.That(station.Perform(context), Is.False, "Clearing requires the plunger.");
-                        Object.FindFirstObjectByType<Plunger>().Take(person);
-                    }
-                    Assert.That(station.Perform(context), Is.True);
-                    Assert.That(point.ReadShared(0).State, Is.EqualTo((ushort)repair.RepairProgress));
-                }
-                Assert.That(repair.RepairProgress, Is.EqualTo(SewerRepairProgress.Confirmed));
-                Assert.That(point.State, Is.EqualTo(RepairState.Normal));
             }
             var exit = Object.FindFirstObjectByType<MatchExit>();
             Assert.That(exit, Is.Not.Null, "The map shows the top-left exit button.");
@@ -1757,7 +1784,8 @@ namespace NatureCalls.Tests
                 Assert.That(reliefInput.IsToileting,Is.True);
                 sync.GetComponent<ToiletingSync>().ReportResult(1,aligned);yield return null;
                 Assert.That(toilet.BowlStools,Is.Zero,"An early completion report is rejected.");
-                yield return new WaitForSeconds(5.2f);
+                Assert.That(reliefInput.ReleaseDuration, Is.EqualTo(5f).Within(.01f));
+                yield return new WaitForSeconds(reliefInput.ReleaseDuration + .2f);
                 Assert.That(toilet.Occupant,Is.SameAs(movement),"Relief does not release a seated player.");
                 Assert.That(toilet.BowlStools,Is.EqualTo(1));
                 var reliefNeeds=avatar.GetComponent<PlayerNeeds>();
@@ -1802,8 +1830,7 @@ namespace NatureCalls.Tests
                 Assert.That(sync.RequestInteract(flush),Is.True);yield return null;yield return null;
                 Assert.That(toilet.BowlPaper,Is.Zero);Assert.That(toilet.BowlStools,Is.Zero);
                 toilet.Water.Tank=6;toilet.Water.Pollution=100;
-                var localDrain = toilet.Plumbing.Local;
-                toilet.Plumbing.PlumbingSystem.Network.AddLoad(localDrain, 100 - localDrain.Load);
+                toilet.AddBlockage(100);
                 for(int charge=0;charge<11;charge++){sync.GetComponent<WaterSync>().RequestWater(flush,1);yield return new WaitForSeconds(.1f);}
                 sync.GetComponent<WaterSync>().RequestWater(flush,0);yield return null;yield return null;
                 Assert.That(toilet.Water.Load,Is.EqualTo(40));
@@ -1829,9 +1856,9 @@ namespace NatureCalls.Tests
                 Assert.That(MatchDirector.EventSerial,Is.Zero);
                 Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Playing));
                 Assert.That(Object.FindFirstObjectByType<NatureCalls.Tasks.PalaceTaskView>(),Is.Not.Null);
-                round.RecordMess();round.Advance(5);Facilities.Current.PublishShared();
+                round.Advance(5);Facilities.Current.PublishShared();
                 Assert.That(Facilities.Current.TryGetShared(round,1,out var elapsed),Is.True);Assert.That(elapsed.State,Is.GreaterThanOrEqualTo(50));
-                Assert.That(Facilities.Current.TryGetShared(round,2,out var collapse),Is.True);Assert.That(collapse.State,Is.GreaterThan(0));
+                Assert.That(round.SharedEntryCount, Is.EqualTo(2));
                 round.Advance(PalaceRound.Duration);
                 Assert.That(round.Phase,Is.EqualTo(PalaceRoundPhase.Succeeded));
                 yield return null;room.ReturnFromPalace();

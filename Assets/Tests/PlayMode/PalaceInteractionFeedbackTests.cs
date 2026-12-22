@@ -59,7 +59,7 @@ namespace NatureCalls.Tests
             yield return Load();var p=Object.FindFirstObjectByType<Playground>().OfflinePlayer;p.GetComponent<PlayerInput>().enabled=false;
             var controls=Object.FindObjectsByType<PipeControl>(FindObjectsSortMode.None);
             Assert.That(controls.All(c=>c.GetComponentsInChildren<Renderer>(true).Length==0),Is.True,"No physical interaction markers.");
-            var target=controls.First(c=>c.Action==PipeAction.Cover && !c.Internal && c.Pipe.Level==1);
+            var target=controls.First(c=>c.Action==PipeAction.Valve && !c.Internal && c.Pipe.Sink!=null);
             Place(p,target.AimPoint+Vector3.back*.5f-Vector3.up*.65f);
             var menu=p.gameObject.AddComponent<InteractionChoices>();var context=new InteractionContext(p,0,false,null);
             var first=menu.Resolve(target,context,0);var next=menu.Resolve(target,context,120);Assert.That(next,Is.Not.SameAs(first),"Wheel changes the manually selected action.");
