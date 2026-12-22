@@ -50,7 +50,7 @@ namespace NatureCalls.Map
     {
         internal SpaceResult Result { get; private set; }
         internal double FinalArea { get; private set; }
-        public const float Duration = 600f;
+        public const float Duration = Core.RoundClock.MapSeconds;
         public const float MaximumAir = 100f;
         // Temporary tuning values, in air points per second.
         public const float BaseAirPerSecond = .1f;
@@ -85,7 +85,8 @@ namespace NatureCalls.Map
         public float AvailableOxygen => supply.AvailableOxygen;
         public bool StartOxygenProduction() => Remaining > 0 && supply.StartOxygenProduction();
         public void AddCollectedUrine(float amount) => supply.AddCollectedUrine(amount);
-        public float Remaining { get; private set; } = Duration;
+        private double remaining = Duration;
+        public float Remaining => (float)remaining;
         public int LeakCount => repairs == null ? 0 : repairs.Count(item => item != null && item.Preview != null &&
             item.Preview.Broken != null && item.Preview.Broken.activeInHierarchy);
         internal float Pollution => FindObjectsByType<SpaceWasteBounce>(FindObjectsSortMode.None)
@@ -192,8 +193,10 @@ namespace NatureCalls.Map
 
         public void Advance(float seconds)
         {
-            float elapsed = Mathf.Min(Mathf.Max(0, seconds), Remaining);
-            float unprocessed = elapsed;
+            if (Result.Ended || !(seconds > 0) || float.IsInfinity(seconds)) return;
+            // Event slices use floats. Keep the clock independent of their rounding.
+            double endRemaining = System.Math.Max(0, remaining - seconds);
+            float unprocessed = Mathf.Min(seconds, Remaining);
             while (unprocessed > 0f)
             {
                 float step = Meteor == MeteorStage.Idle ? unprocessed : Mathf.Min(unprocessed, MeteorRemaining);
@@ -203,7 +206,7 @@ namespace NatureCalls.Map
                 if (Meteor == MeteorStage.Impact && world != null && world.OfflinePlayer != null && !IsSheltered(world.OfflinePlayer))
                     world.OfflinePlayer.GetComponent<SpacePracticeNeeds>()?.ApplyDamage(step * MeteorDamagePerSecond);
                 supply.Advance(step, Pollution, LeakCount, ThrustCount);
-                Remaining = Mathf.Max(0f, Remaining - step);
+                remaining = System.Math.Max(endRemaining, remaining - step);
                 unprocessed -= step;
                 if (Meteor != MeteorStage.Idle)
                 {
@@ -216,6 +219,7 @@ namespace NatureCalls.Map
                     case Hazard.Meteor: StartMeteor(); break;
                 }
             }
+            remaining = endRemaining;
         }
 
     }

@@ -6,7 +6,6 @@ using NatureCalls.Player;
 using NatureCalls.UI;
 using UnityEngine;
 using UnityEngine.UI;
-using UnityEngine.InputSystem;
 
 namespace NatureCalls.Tasks
 {
@@ -61,6 +60,7 @@ namespace NatureCalls.Tasks
         public IReadOnlyList<PalaceTaskRow> Rows => rows;
         public int RowCount => rows.Count;
         public bool HasAssignment => Manager != null && Manager.LocalAssignment != null;
+        public string SelectedHint => clue != null && clue.gameObject.activeSelf ? clue.text : "";
 
         private readonly List<PalaceTaskRow> rows = new List<PalaceTaskRow>();
         private Text header;
@@ -216,6 +216,7 @@ namespace NatureCalls.Tasks
             clue.rectTransform.anchorMin = clue.rectTransform.anchorMax = clue.rectTransform.pivot = Vector2.up;
             clue.rectTransform.sizeDelta = new Vector2(264,42);
             clue.horizontalOverflow = HorizontalWrapMode.Wrap;
+            clue.verticalOverflow = VerticalWrapMode.Overflow;
             clue.gameObject.SetActive(false);
         }
 
@@ -225,15 +226,8 @@ namespace NatureCalls.Tasks
             instruction.enabled = false;
             pin.enabled = false;
             var player = Manager != null ? Manager.LocalAssignment?.Owner : null;
-            var keys = Keyboard.current;
-            if (keys != null && player != null && player.Controlled && !NatureCalls.Map.Match.Frozen)
-            {
-                if (keys.jKey.wasPressedThisFrame) TogglePanel();
-                for (int i = 0; i < rows.Count; i++)
-                    if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) SelectRow(i);
-                if (keys.lKey.wasPressedThisFrame && !Folded) ToggleLocation();
-                if (keys.backspaceKey.wasPressedThisFrame) SelectRow(-1);
-            }
+            if (player != null && player.Controlled && !NatureCalls.Map.Match.Frozen)
+                ObjectiveHud.ReadKeys(rows.Count, TogglePanel, SelectRow, () => { if (!Folded) ToggleLocation(); });
             if (selected?.Completed == true) Locating = false;
             header.text = Folded ? "侍从手记    J 展开" : selected == null ? "侍从手记    1–5 查阅    J 收起" :
                 Locating ? "侍从手记    L 停止定位    J 收起" : "侍从手记    L 定位    J 收起";
@@ -290,9 +284,10 @@ namespace NatureCalls.Tasks
             var active = Item.FindInSlot(player, player.ActiveHand);
             var other = Item.FindInSlot(player, player.ActiveHand == HandSide.Left ? HandSide.Right : HandSide.Left);
             clue.text = PalaceTaskHint.Describe(Manager,task,next,active,other,out var point);
+            clue.rectTransform.sizeDelta = new Vector2(264,56);
             clue.rectTransform.anchoredPosition = new Vector2(30,top-height-2);
             if (Locating && Canvas.worldCamera != null) Locate(row,point,player);
-            return height+45;
+            return height+61;
         }
 
         private void Locate(PalaceTaskRow row, Vector3 point, Movement player)

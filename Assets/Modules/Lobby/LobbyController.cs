@@ -135,6 +135,8 @@ namespace NatureCalls.UI
             if (view.CreateServerButton != null) view.CreateServerButton.onClick.AddListener(CreateServerRoom);
             view.JoinButton.onClick.AddListener(() => { if (FocusedWaterLobby) toiletLobby.SelectJoin(); else JoinRoom(); });
             view.CloseButton.onClick.AddListener(() => { if (FocusedWaterLobby && toiletLobby.JoinPage) toiletLobby.ShowHome(); else CloseLobby(); });
+            view.StartButton = CloneOption(view.PrimaryButton, (RectTransform)view.PrimaryButton.transform.parent, "开始游戏");
+            view.StartButton.onClick.AddListener(PressStart);
             view.PrimaryButton.onClick.AddListener(PressPrimary);
             view.LeaveButton.onClick.AddListener(LeaveRoom);
             view.MapBack.onClick.AddListener(BackFromMap);
@@ -158,6 +160,7 @@ namespace NatureCalls.UI
 
         private void OnDestroy()
         {
+            if (LobbyLocal.OfflineController == this) LobbyLocal.OfflineController = null;
             LobbyPanelRequested -= OpenLobby;
             CompartmentPanelRequested -= OpenCompartmentPanel;
             MapPanelRequested -= OpenMapPanel;
@@ -247,9 +250,13 @@ namespace NatureCalls.UI
             OpenOverlay(toiletLobby != null && toiletLobby.Focused);
         }
 
-        /// <summary>The compartment wall panel: a plain screen-space sheet, no camera move.</summary>
         public void OpenCompartmentPanel()
         {
+            if (toiletLobby != null && Room == null && (OfflineFlow == null || OfflineFlow.Phase == LobbyFlowPhase.Waiting))
+            {
+                toiletLobby.FocusCompartment();
+                return;
+            }
             if (toiletLobby != null && view.LobbyPanel.transform.parent == null) toiletLobby.ShowCompartment();
             OpenOverlay(false);
         }
@@ -281,17 +288,63 @@ namespace NatureCalls.UI
 
         public void OpenMapPanel()
         {
+            if (OfflineFlow != null)
+            {
+                if (OfflineFlow.Phase != LobbyFlowPhase.MapDoorUnlocked) return;
+                offlineMapSelection = true;
+            }
             if (!view.LobbyPanel.activeSelf) OpenOverlay(FocusedWaterLobby);
             mapPanelRequested = true;
             view.MapPanel.SetActive(true);
+            RefreshPanels();
+            Canvas.ForceUpdateCanvases();
         }
+
+        internal LobbyFlow OfflineFlow { get; private set; }
 
         public void StartOffline()
         {
             if (InRoom || Busy) return;
-            pendingOfflineMap = -1;
-            offlineMapSelection = true;
-            message = "单人离线测试：请选择地图。";
+            // Legacy water-map regression fixtures exercise old catalog scenes directly.
+            if (LobbyRoom.AllowAllMapsForTests && toiletLobby != null && toiletLobby.Inside)
+            {
+                pendingOfflineMap = -1;
+                offlineMapSelection = true;
+                return;
+            }
+            OfflineFlow = new LobbyFlow(offline: true);
+            OfflineFlow.Join(0, out _);
+            LocalPlayer.GetComponent<PlayerAppearance>().ApplyIdentityColor(LobbyPalette.ColorOf(0));
+            LobbyLocal.OfflineController = this;
+        }
+
+        private void RefreshOfflineRoom()
+        {
+            var player = OfflineFlow.Find(0);
+            view.LobbyPanel.transform.Find("Title").gameObject.SetActive(true);
+            view.EntryGroup.SetActive(false);
+            view.RoomGroup.SetActive(true);
+            view.MapPanel.SetActive(false);
+            view.RoomCode.text = "单人离线测试";
+            for (int i = 0; i < view.Slots.Length; i++)
+                view.Slots[i].text = i == 0 ? $"玩家 1 · 房主\n{LobbyText.ReadyState(player.Ready)}" : "";
+            view.PrimaryButton.interactable = true;
+            view.PrimaryLabel.text = player.Ready ? "取消准备" : "准备";
+            view.StartButton.gameObject.SetActive(true);
+            view.StartButton.interactable = player.Ready;
+            view.StartButton.GetComponentInChildren<Text>().text = "开始游戏";
+            view.Status.text = player.Ready ? "点击开始游戏" : "请先准备";
+        }
+
+        internal void DepartOffline()
+        {
+            if (OfflineFlow.OpenMapDoor(0) != LobbyRefusal.None) return;
+            SetPlayerControl(false);
+            var index = OfflineFlow.SelectedMap;
+            void Begin() => Match.Begin(MatchMode.Offline, maps, index);
+            var departure = FindFirstObjectByType<LobbyDeparture>();
+            if (departure != null) departure.PlayDeparture(Begin);
+            else Begin();
         }
 
         public void SubmitConnection(bool creating, bool lan)
@@ -351,22 +404,39 @@ namespace NatureCalls.UI
             message = "正在创建服务器房间…"; _ = session.CreateServerRoomAsync();
         }
 
+
         public void PressPrimary()
         {
-            var room = Room;
-            if (room == null) return;
-            if (room.IsLeader)
+            if (OfflineFlow != null)
             {
-                var refusal = room.StartRefusal;
-                if (refusal != LobbyRefusal.None) { message = RefusalText(room, refusal); return; }
-                room.RequestStart();
+                OfflineFlow.SetRoomReady(0, !OfflineFlow.Find(0).Ready);
                 return;
             }
-            room.SetReady(!LocalMember(room).Ready);
+            var room = Room;
+            if (room != null && room.Phase.Value == LobbyPhase.Waiting)
+                room.SetReady(!LocalMember(room).Ready);
+        }
+
+        private void PressStart()
+        {
+            if (OfflineFlow != null)
+            {
+                if (OfflineFlow.Start(0) != LobbyRefusal.None) return;
+                CloseLobby();
+                LobbyRoom.PublishFeedback("转身按 E 开门 · 到对面镜子前选色");
+                return;
+            }
+            var room = Room;
+            if (room == null) return;
+            var refusal = room.StartRefusal;
+            if (refusal == LobbyRefusal.None) room.RequestStart();
+            else LobbyRoom.PublishFeedback(RefusalText(room, refusal));
         }
 
         public void LeaveRoom()
         {
+            OfflineFlow = null;
+            LobbyLocal.OfflineController = null;
             if (Session.Instance != null && Session.Instance.Active) _ = Session.Instance.LeaveAsync();
             message = "已离开房间。";
             wasInRoom = false;
@@ -381,6 +451,13 @@ namespace NatureCalls.UI
             if (maps == null) return;
             if (offlineMapSelection)
             {
+                if (OfflineFlow != null)
+                {
+                    if (!Offered(choice) || OfflineFlow.SelectMap(0, choice) != LobbyRefusal.None) return;
+                    CloseLobby();
+                    LobbyRoom.PublishFeedback($"已选择{MapDisplay(choice)} · 再次长按 E 开门，Esc 重选");
+                    return;
+                }
                 var index = choice == MapSelection.Random ? RandomCatalogMap() : choice;
                 if (index < 0 || index >= maps.Count) { message = "这张地图当前不可用。"; return; }
                 pendingOfflineMap = index;
@@ -398,6 +475,7 @@ namespace NatureCalls.UI
 
         public void BackFromMap()
         {
+            if (OfflineFlow != null) { CloseLobby(); return; }
             if (offlineMapSelection && pendingOfflineMap >= 0) { pendingOfflineMap = -1; return; }
             if (offlineMapSelection) { offlineMapSelection = false; message = ""; return; }
             mapPanelRequested = false;
@@ -427,8 +505,50 @@ namespace NatureCalls.UI
         {
             UpdateHoldBar();
             UpdateToast();
-            if (!view.LobbyPanel.activeSelf) return;
+            if (view.LobbyPanel.activeSelf || Room != null || OfflineFlow != null || mapPanelRequested)
+                RefreshPanels();
+        }
+
+        private void RefreshPanels()
+        {
+            if (OfflineFlow != null)
+            {
+                if (OfflineFlow.Phase == LobbyFlowPhase.MapSelected &&
+                    UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+                    OfflineFlow.CancelMap(0);
+                if (!view.LobbyPanel.activeSelf) return;
+                if (OfflineFlow.Phase == LobbyFlowPhase.Waiting) { RefreshOfflineRoom(); return; }
+            }
             var room = Room;
+            var phase = room != null ? room.Phase.Value : LobbyPhase.Waiting;
+            if (room != null && lastPhase != LobbyPhase.Waiting && phase == LobbyPhase.Waiting)
+            {
+                // A player left during the meeting. Put the remaining local owner back behind the lock.
+                var spawn = LobbySpawnPoint.ForSlot(LocalMember(room).Slot);
+                var walker = LocalPlayer;
+                if (spawn != null && walker != null)
+                {
+                    walker.SetControl(false);
+                    walker.transform.SetPositionAndRotation(spawn.transform.position, spawn.transform.rotation);
+                    walker.SetPitch(0);
+                }
+                messageUntil = 0;
+                mapPanelRequested = false;
+                OpenCompartmentPanel();
+            }
+            if (room != null && phase == LobbyPhase.MapSelected && room.IsLeader &&
+                !view.LobbyPanel.activeSelf && UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+                room.CancelMapSelection();
+            if (OfflineFlow == null && mapPanelRequested && (room == null || !room.IsLeader || phase == LobbyPhase.Meeting))
+                CloseLobby();
+            if (!view.LobbyPanel.activeSelf)
+            {
+                if (room != null && lastPhase != phase)
+                    LobbyRoom.PublishFeedback(phase == LobbyPhase.Meeting && lastPhase == LobbyPhase.Waiting
+                        ? "隔间门已解锁 · 转身按 E 开门，走向对面的镜子" : PhaseMessage(room));
+                lastPhase = phase;
+                return;
+            }
             var session = Session.Instance;
             bool inRoom = room != null;
             if (inRoom && session != null && session.Manager.LocalClient?.PlayerObject != null)
@@ -457,6 +577,8 @@ namespace NatureCalls.UI
             }
             lastPhase = inRoom ? room.Phase.Value : default;
 
+            if (!FocusedWaterLobby && view.LobbyPanel.TryGetComponent<Image>(out var backdrop))
+                backdrop.enabled = !selectingMap;
             view.EntryGroup.SetActive(!inRoom && !offlineMapSelection);
             view.RoomGroup.SetActive(inRoom && !selectingMap);
             view.MapPanel.SetActive(selectingMap || (mapPanelRequested && inRoom));
@@ -465,7 +587,7 @@ namespace NatureCalls.UI
             view.Status.gameObject.SetActive(!selectingMap || offlineMapSelection);
             for (int index = 0; index < mapButtons.Count; index++)
             {
-                bool offered = offlineMapSelection || (inRoom && (index >= maps.Count || room.IsAllowedCatalogMap(index)));
+                bool offered = Offered(index) || (LobbyRoom.AllowAllMapsForTests && OfflineFlow == null);
                 mapButtons[index].gameObject.SetActive(canChoose && offered);
             }
             view.MapOptions.gameObject.SetActive(!AwaitingMapConfirmation);
@@ -484,6 +606,8 @@ namespace NatureCalls.UI
                 view.MapHint.rectTransform.anchoredPosition = new Vector2(0, AwaitingMapConfirmation ? -220 : -80);
                 view.MapHint.rectTransform.sizeDelta = new Vector2(590, AwaitingMapConfirmation ? 180 : 70);
             }
+            if (selectingMap && !FocusedWaterLobby && toiletLobby != null)
+                toiletLobby.ArrangeScreenMaps(AwaitingMapConfirmation);
             view.MapBack.GetComponentInChildren<Text>().text = AwaitingMapConfirmation ? "重新选图" : "返回";
 
             bool busy = Busy;
@@ -527,7 +651,7 @@ namespace NatureCalls.UI
                     : "等待房主选择地图…";
             if (AwaitingMapConfirmation)
                 return $"{MapDisplay(room.SelectedMap.Value)}\n\n<size=30>长按地图门把手开门出发</size>";
-            return "房主选择本局地图 · 仅白金汉宫 / 监狱 / 太空";
+            return "请选择地图，再长按 E 开门";
         }
 
         private string MapDisplay(int catalogIndex)
@@ -536,6 +660,9 @@ namespace NatureCalls.UI
             var label = MapLabel(maps[catalogIndex].DisplayName);
             return string.IsNullOrEmpty(label) ? "地图已选择" : label;
         }
+
+        private bool Offered(int index) => index >= 0 && index < maps.Count &&
+            LobbyMapGate.IsOfferedPath(maps[index].ScenePath);
 
         private int RandomCatalogMap()
         {
@@ -673,40 +800,29 @@ namespace NatureCalls.UI
                     var host = member.ClientId == room.LeaderId;
                     var you = member.ClientId == room.LocalClientId ? "（你）" : "";
                     var color = LobbyPalette.NameOf(member.Color);
-                    var state = host
-                        ? (room.Phase.Value == LobbyPhase.Waiting ? "房主" : member.MeetingReady ? "房主 · 镜前已准备" : "房主 · 镜前未准备")
-                        : room.Phase.Value == LobbyPhase.Waiting
-                            ? (member.Ready ? "已准备" : "未准备")
-                            : member.MeetingReady ? $"已准备 · {color}" : $"未准备 · {color}";
-                    view.Slots[slot].text = $"玩家 {slot + 1}{you}\n{state}";
+                    var state = room.Phase.Value == LobbyPhase.Waiting
+                        ? LobbyText.ReadyState(member.Ready)
+                        : $"{color} · {LobbyText.ReadyState(member.MeetingReady)}";
+                    view.Slots[slot].text = $"玩家 {slot + 1}{you}{(host ? " · 房主" : "")}\n{state}";
                 }
             }
-            if (room.IsLeader)
-            {
-                view.PrimaryLabel.text = "开始游戏";
-                var refusal = room.StartRefusal;
-                view.PrimaryButton.interactable = refusal == LobbyRefusal.None;
-                if (room.Phase.Value != LobbyPhase.Waiting) message = PhaseMessage(room);
-                else if (refusal != LobbyRefusal.None) message = RefusalText(room, refusal);
-                else message = "全员已准备，可以开始游戏。";
-            }
-            else
-            {
-                bool ready = LocalMember(room).Ready;
-                bool meetingStage = room.Phase.Value == LobbyPhase.Meeting || room.Phase.Value == LobbyPhase.MapDoorUnlocked || room.Phase.Value == LobbyPhase.MapSelected;
-                view.PrimaryButton.interactable = room.Phase.Value == LobbyPhase.Waiting;
-                view.PrimaryLabel.text = meetingStage ? "请在镜子前准备" : ready ? "取消准备" : "准备";
-                message = room.Phase.Value == LobbyPhase.Waiting
-                    ? ready ? "已准备，等待房主开始。" : "准备好后点击「准备」。"
-                    : PhaseMessage(room);
-            }
+            bool waiting = room.Phase.Value == LobbyPhase.Waiting;
+            bool ready = LocalMember(room).Ready;
+            view.PrimaryButton.interactable = waiting;
+            view.PrimaryLabel.text = waiting ? ready ? "取消准备" : "准备" : "请在镜子前准备";
+            view.StartButton.gameObject.SetActive(waiting);
+            view.StartButton.interactable = room.StartRefusal == LobbyRefusal.None;
+            view.StartButton.GetComponentInChildren<Text>().text = room.IsLeader ? "开始游戏" : "仅房主可开始";
+            message = !waiting ? PhaseMessage(room)
+                : room.IsLeader ? view.StartButton.interactable ? "全员已准备，可以开始游戏。" : RefusalText(room, room.StartRefusal)
+                : ready ? "已准备，只有房主可以开始游戏。" : "点击准备，全部就绪后由房主开始。";
         }
 
         private string PhaseMessage(LobbyRoom room) => room.Phase.Value switch
         {
             LobbyPhase.Meeting => $"镜前准备：{room.MeetingReadyMembers()}/{room.Members.Count}。走到自己隔间对面的镜子，长按 E 准备；旁边台面换色。",
             LobbyPhase.MapDoorUnlocked => "全员镜前准备完成，左侧地图门已解锁。",
-            LobbyPhase.MapSelected => $"已选择 {MapDisplay(room.SelectedMap.Value)}。房主长按门把手开门。",
+            LobbyPhase.MapSelected => $"已选择 {MapDisplay(room.SelectedMap.Value)}。房主长按 E 开门，Esc 重选。",
             LobbyPhase.Departing => "地图门正在打开，准备进入地图。",
             _ => "游戏进行中。"
         };
@@ -714,7 +830,7 @@ namespace NatureCalls.UI
         private string RefusalText(LobbyRoom room, LobbyRefusal refusal)
         {
             if (refusal == LobbyRefusal.NotEnoughPlayers) return $"至少需要 {LobbyRules.MinPlayers} 名玩家，当前 {room.Members.Count} 人。";
-            if (refusal == LobbyRefusal.NotAllReady) return $"还有 {room.Members.Count - 1 - room.ReadyMembers()} 名玩家没有准备。";
+            if (refusal == LobbyRefusal.NotAllReady) return $"还有 {room.Members.Count - room.ReadyMembers()} 名玩家没有准备。";
             if (refusal == LobbyRefusal.NotReady) return $"还有 {room.Members.Count - room.MeetingReadyMembers()} 名玩家没有在镜子前准备。";
             return LobbyText.Describe(refusal, PhaseKey(room.Phase.Value));
         }
@@ -730,7 +846,7 @@ namespace NatureCalls.UI
         }
 
         private static LobbyRoom Room => LobbyRoom.Current;
-        private static bool InRoom => LobbyRoom.Current != null;
+        private bool InRoom => Room != null || OfflineFlow != null;
         private static bool Busy => Session.Instance != null && Session.Instance.Busy;
         private bool AnyPanelOpen => view.OutfitPanel.activeSelf || view.LobbyPanel.activeSelf;
 
@@ -884,9 +1000,7 @@ namespace NatureCalls.UI
             var fill = new GameObject("Fill", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             fill.transform.SetParent(root, false);
             fill.color = HudTheme.For("DressingRoom").Accent;
-            fill.type = Image.Type.Filled;
-            fill.fillMethod = Image.FillMethod.Horizontal;
-            fill.fillOrigin = 0;
+            // A sprite-less Image ignores fillAmount. Resize the rect inside the track.
             var rect = (RectTransform)fill.transform;
             rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = new Vector2(3, 3); rect.offsetMax = new Vector2(-3, -3);
             holdFill = fill;
@@ -928,11 +1042,16 @@ namespace NatureCalls.UI
             var player = LocalPlayer;
             var input = player != null ? player.GetComponent<PlayerInput>() : null;
             float progress = input != null ? input.HoldProgress : 0;
-            bool show = progress > 0 && input != null && input.HoldTarget is IHoldInteractable;
+            bool show = progress > 0 && !view.LobbyPanel.activeSelf &&
+                input.HoldTarget is LobbyMirrorStation or LobbyMapDoor;
             holdBar.gameObject.SetActive(show);
             if (!show) return;
-            holdFill.fillAmount = progress;
-            holdLabel.text = input.HoldCompleted ? "完成" : $"保持按住… {progress * 100f:0}%";
+            holdFill.rectTransform.anchorMax = new Vector2(progress, 1);
+            holdFill.rectTransform.offsetMax = new Vector2(3 - 6 * progress, -3);
+            var action = input.HoldTarget is LobbyMirrorStation
+                ? (OfflineFlow?.Find(0).MeetingReady ?? LobbyLocal.Member.MeetingReady) ? "取消准备" : "确认颜色并准备"
+                : OfflineFlow?.Phase == LobbyFlowPhase.MapSelected || Room != null && Room.Phase.Value == LobbyPhase.MapSelected ? "开门出发" : "拧动把手";
+            holdLabel.text = input.HoldCompleted ? "完成" : $"{action} · 按住 E  {progress * 100f:0}%";
         }
 
         private void UpdateToast()

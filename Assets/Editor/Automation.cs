@@ -159,7 +159,19 @@ namespace NatureCalls.Editor
             catalog.Default = Ensure("Default");
             catalog.DressingRoom = Ensure("DressingRoom");
             for (int i = 0; i < catalog.Count; i++)
-                catalog[i].Rules = Ensure(Path.GetFileNameWithoutExtension(catalog[i].ScenePath));
+            {
+                var entry = catalog[i];
+                var rules = entry.Rules = Ensure(entry.ScenePath == Map.MapCatalog.SpaceScene
+                    ? "Space" : Path.GetFileNameWithoutExtension(entry.ScenePath));
+                if (!rules.Palace && !rules.Prison && !rules.Space) continue;
+                entry.RoundSeconds = Core.RoundClock.MapSeconds;
+                if (rules.Palace || rules.Prison && rules.PrisonSettings.Duration == Core.RoundClock.MapSeconds ||
+                    rules.Space && rules.Clothing && rules.OverviewCamera) continue;
+                if (rules.Prison) rules.PrisonSettings.Duration = Core.RoundClock.MapSeconds;
+                if (rules.Space) rules.Clothing = rules.OverviewCamera = true;
+                EditorUtility.SetDirty(rules);
+                AssetDatabase.SaveAssetIfDirty(rules);
+            }
             EditorUtility.SetDirty(catalog);
             AssetDatabase.SaveAssetIfDirty(catalog);
             Validate();

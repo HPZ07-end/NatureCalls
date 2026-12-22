@@ -103,7 +103,7 @@ namespace NatureCalls.Tests
                 tool.ApplySharedPickup(player, input.ActiveHand);
                 Place(new Vector3(toilet.transform.position.x - .85f,1.8f,toilet.transform.position.z), toilet.AimPoint);
                 InputSystem.Update();
-                InputState.Change(keyboard, new KeyboardState(Key.E));
+                InputState.Change(keyboard, new KeyboardState(Key.F));
                 keyboard.MakeCurrent();
                 yield return WaitUntil(() => input.HoldCompleted || input.AimingThrow, 3f);
                 Assert.That(input.AimingThrow, Is.False);
@@ -176,11 +176,11 @@ namespace NatureCalls.Tests
                 Scroll(0f);
                 yield return null;
                 Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Left));
-                Assert.That(input.PalaceZoom, Is.GreaterThan(0f));
-                input.AdjustPalaceZoom(-40);
-                Assert.That(input.PalaceZoom, Is.EqualTo(1f));
-                input.AdjustPalaceZoom(40);
-                Assert.That(input.PalaceZoom, Is.Zero);
+                Assert.That(input.CameraZoom, Is.GreaterThan(0f));
+                input.AdjustCameraZoom(-40);
+                Assert.That(input.CameraZoom, Is.EqualTo(1f));
+                input.AdjustCameraZoom(40);
+                Assert.That(input.CameraZoom, Is.Zero);
                 Assert.That(input.ItemInHand(true), Is.SameAs(paper), "Switching hands never moves an item.");
                 Assert.That(input.ItemInHand(false), Is.SameAs(other));
             }
@@ -311,7 +311,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator BothNeverPicksAndShortPressReleasesOnlyTheActiveSlot()
+        public IEnumerator PalaceBothPicksIntoFreeHandAndShortPressReleasesOnlyTheActiveSlot()
         {
             Place(new Vector3(0, 1.84f, 12), new Vector3(0, 3.49f, 16));
             player.Sensitivity = 0;
@@ -345,6 +345,7 @@ namespace NatureCalls.Tests
                 platform.transform.localScale = new Vector3(.9f, .9f, .1f);
                 var pick = target.AddComponent<PlaceableItem>();
                 pick.PickupHeightOffset = 1.65f;
+                pick.PromptLabel = "搬起茶杯";
                 held.transform.localScale = Vector3.one * .12f;
                 var item = held.AddComponent<PlaceableItem>();
                 item.ApplySharedPickup(player, HandSide.Left);
@@ -353,16 +354,38 @@ namespace NatureCalls.Tests
                 Assert.That(Object.FindObjectsByType<Transform>(FindObjectsSortMode.None)
                     .Any(t => t.name == "Hand placement preview"), Is.False);
                 Assert.That(input.CrosshairTarget, Is.EqualTo(CrosshairTargetType.Both));
+                Assert.That(input.CrosshairHighlight, Is.True);
+                Assert.That(input.HandHint, Does.Contain("短按 E 拾取茶杯").And.Contain("右手"));
+                yield return Tap();
+                Assert.That(input.ItemInHand(false), Is.SameAs(pick));
+                pick.ApplySharedRest(ray.GetPoint(1), Quaternion.identity);
+                Physics.SyncTransforms();
+                input.SetActiveHand(HandSide.Left);
+                yield return null;
+                Assert.That(input.HandHint, Does.Contain("右手（自动切换）").And.Contain("长按 E 投掷左手物品"));
                 yield return Tap();
                 Assert.That(input.ActiveHand, Is.EqualTo(HandSide.Right));
-                Assert.That(pick.IsPickedUp, Is.False);
-                Assert.That(input.HandHint, Does.Contain("调整准星"));
+                Assert.That(input.ItemInHand(false), Is.SameAs(pick));
+                Assert.That(input.ItemInHand(true), Is.SameAs(item));
+                var third = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                try
+                {
+                    third.transform.position = ray.GetPoint(1);
+                    third.transform.localScale = Vector3.one * .3f;
+                    var extra = third.AddComponent<PlaceableItem>();
+                    extra.PickupHeightOffset = 1.65f;
+                    Physics.SyncTransforms();
+                    yield return null;
+                    Assert.That(input.CrosshairTarget, Is.EqualTo(CrosshairTargetType.Both));
+                    Assert.That(input.CrosshairHighlight, Is.False);
+                    Assert.That(input.HandHint, Does.Contain("双手已满").And.Contain("放置").And.Contain("投掷"));
+                    yield return Tap();
+                    Assert.That(extra.IsPickedUp, Is.False);
+                    Assert.That(input.ItemInHand(false), Is.SameAs(pick));
+                    Assert.That(input.ItemInHand(true), Is.SameAs(item));
+                }
+                finally { third.SetActive(false); Object.Destroy(third); }
                 input.SetActiveHand(HandSide.Left);
-                yield return Tap();
-                Assert.That(pick.IsPickedUp, Is.False);
-                Assert.That(item.IsPickedUp, Is.True);
-                Assert.That(input.HandHint, Does.Contain("阻挡"));
-                target.SetActive(false);
                 Physics.SyncTransforms();
                 yield return Tap();
                 Assert.That(item.IsPickedUp, Is.False);

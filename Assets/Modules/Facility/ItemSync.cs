@@ -31,6 +31,60 @@ namespace NatureCalls.Network
     public sealed class ItemSync : PlayerSync
     {
         private Item[] items => Facilities.Current != null ? Facilities.Current.items : null;
+        private int rewardsGranted;
+        internal void RequestPalaceReward(int index)
+        {
+            if (IsOwner) ClaimPalaceRewardRpc(index);
+        }
+
+        // Task progress is local by design. Limit claims to the five ordered slots.
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void ClaimPalaceRewardRpc(int index)
+        {
+            if (!Facilities.Current || Map.Match.Frozen || !Map.MapRules.Current.Palace ||
+                index != rewardsGranted || index >= Tasks.PalaceTaskManager.TasksPerPlayer) return;
+            if (PalaceItem.Grant(movement, index) is not PalaceItem reward) return;
+            rewardsGranted++;
+            RewardReceivedRpc(Array.IndexOf(items, reward));
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void RewardReceivedRpc(int index)
+        {
+            if (items != null && index >= 0 && index < items.Length && items[index] is PalaceItem reward)
+                GetComponent<Input.PlayerInput>()?.ShowReward(reward.Spec.label);
+        }
+
+        internal void UsePalaceItem(PalaceItem item, IInteractable target)
+        {
+            var host = Facilities.Current;
+            if (!IsOwner || !host || items == null) return;
+            UsePalaceItemRpc(Array.IndexOf(items, item), host.SharedInteractables.IndexOf(target),
+                PalaceItem.IsLocked(target));
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void UsePalaceItemRpc(int index, int door, bool unlock)
+        {
+            var host = ServerFacilities();
+            if (!host || !Map.MapRules.Current.Palace || index < 0 || index >= host.SharedItems.Count ||
+                items[index] is not PalaceItem item) return;
+            var state = host.SharedItems[index];
+            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId) return;
+            var target = door >= 0 && door < host.SharedInteractables.Count ? host.SharedInteractables[door] : null;
+            if (!item.Use(movement, target, unlock)) return;
+            host.SharedItems[index] = Facilities.Snapshot(item, item.Stored ? ItemSnapshot.Stored : ItemSnapshot.Carried, OwnerClientId);
+            host.PublishShared();
+            if (item.Spec.seconds > 0) DoseRpc(index);
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void DoseRpc(int index)
+        {
+            if (!IsServer && items != null && index >= 0 && index < items.Length && items[index] is PalaceItem item)
+                movement.PalaceEffects.Apply(item.Spec, Time.time);
+        }
+
         private float nextVacuum;
         private float nextBrush;
         internal void UseSpaceBrush()
@@ -45,7 +99,7 @@ namespace NatureCalls.Network
         {
             var host = ServerFacilities();
             if (!host || !Map.MapRules.Current.Space || !float.IsFinite(pitch) ||
-                GetComponent<NeedsSync>().SpaceHealth <= 0 || Item.FindCarriedBy(movement) is not Map.SpaceBrush brush) return;
+                GetComponent<NeedsSync>().SpaceHealth <= 0 || Item.FindInSlot(movement, movement.ActiveHand) is not Map.SpaceBrush brush) return;
             var direction = Quaternion.Euler(Mathf.Clamp(pitch, -movement.PitchLimit, movement.PitchLimit),
                 movement.transform.eulerAngles.y, 0) * Vector3.forward;
             brush.TryClean(movement, new Ray(movement.ViewOrigin, direction), host);
@@ -61,7 +115,7 @@ namespace NatureCalls.Network
         private void VacuumRpc(float pitch)
         {
             var host = ServerFacilities();
-            if (!host || !Map.MapRules.Current.Space || !host.Vacuum || host.Vacuum.PickedUpBy != movement ||
+            if (!host || !Map.MapRules.Current.Space || !host.Vacuum || host.Vacuum.PickedUpBy != movement || host.Vacuum.HeldSide != movement.ActiveHand ||
                 !float.IsFinite(pitch) || GetComponent<NeedsSync>().SpaceHealth <= 0) return;
             var tool = host.Vacuum;
             var direction = Quaternion.Euler(Mathf.Clamp(pitch, -movement.PitchLimit, movement.PitchLimit),
@@ -90,7 +144,7 @@ namespace NatureCalls.Network
         {
             var host = ServerFacilities();
             if (!host || !Map.MapRules.Current.Space || index < 0 || index >= host.items.Length ||
-                host.items[index] is not Item tool || (tool is not SpaceRepairItem && tool is not SpaceAED) || tool.PickedUpBy != movement ||
+                host.items[index] is not Item tool || (tool is not SpaceRepairItem && tool is not SpaceAED) || tool.PickedUpBy != movement || tool.HeldSide != movement.ActiveHand ||
                 GetComponent<NeedsSync>().SpaceHealth <= 0 || !float.IsFinite(held) || !float.IsFinite(pitch) ||
                 !(Mathf.Abs(Quaternion.Dot(rotation, rotation) - 1f) < .01f)) return;
             var throwable = tool as SpaceRepairItem;
@@ -156,7 +210,7 @@ namespace NatureCalls.Network
             if (!wall || !wall.CanInteract(context) || GetComponent<NeedsSync>().SpaceHealth <= 0)
             { CancelSpaceRepair(); return; }
             if (align && wall.AlignPlate(context)) host.SpaceWallChanged();
-            if (!hammer || !wall.PlateAligned || wall.Hammer.PickedUpBy != movement)
+            if (!hammer || !wall.PlateAligned || wall.Hammer.PickedUpBy != movement || wall.Hammer.HeldSide != movement.ActiveHand)
             { CancelSpaceRepair(); return; }
             if (repairing != wall || Time.time - lastRepair > .4f) startedRepair = Time.time;
             repairing = wall;
@@ -296,7 +350,7 @@ namespace NatureCalls.Network
                 var item = host.items[index];
                 var ray = new Ray(movement.ViewOrigin, direction);
                 HandPlacement.Trace(movement, ray, GetComponent<NatureCalls.Input.PlayerInput>().HandReach, out var pick, out var surface);
-                if (pick != null && !surface.HasValue) error = "准星已指向可拾取物，请重新瞄准";
+                if (HandPlacement.PickupTakesPriority(pick, surface)) error = "准星已指向可拾取物，请重新瞄准";
                 else if (!HandPlacement.TryCompute(item, movement, ray, surface, out var point, out var pose, out var reason))
                     error = reason;
                 else if (Vector3.Distance(position, point) <= .25f && Quaternion.Angle(rotation, pose) <= 12f)
@@ -396,6 +450,7 @@ namespace NatureCalls.Network
             {
                 var item = host.items[index];
                 if (!IsOwnedByServer) item.ApplySharedThrow(position, rotation, velocity, true);
+                item.GraceImpactFrom(movement);
                 host.TrackFallingItem(item);
             }
             else if (carried && IsOwnedByServer) host.items[index].ApplySharedPickup(movement, hand);

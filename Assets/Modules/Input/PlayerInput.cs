@@ -53,7 +53,8 @@ namespace NatureCalls.Input
         public Toilet CurrentToilet => toilet;
         public bool IsToileting => Phase == Stage.Squatting || Phase == Stage.Aiming;
         public bool Unwiped => needs != null && needs.Unwiped;
-        public Item HeldItem => SpacePractice != null || MapRules.Current.Space ? Item.FindInSlot(movement, ActiveHand) : Item.FindCarriedBy(movement);
+        public Item HeldItem => UsesMapControls
+            ? Item.FindInSlot(movement, ActiveHand) : Item.FindCarriedBy(movement);
         public HandSide ActiveHand => movement.ActiveHand;
         public HandSlotState HandState(bool left) => ItemInHand(left) != null ? HandSlotState.Holding : HandSlotState.Empty;
         public Item ItemInHand(bool left) => Item.FindInSlot(movement, left ? HandSide.Left : HandSide.Right);
@@ -157,6 +158,12 @@ namespace NatureCalls.Input
                 return;
             }
             if (NatureCalls.Map.Match.Frozen) { CancelInput(); return; }
+            if (GetComponent<Network.Avatar>()?.IsStunned == true)
+            {
+                CancelInput();
+                movement.Move(Vector2.zero, Time.deltaTime);
+                return;
+            }
             if (requested >= 0 && Time.time > requested + 2) requested = -1;
             RefreshAimPhase();
             if (Map.MapRules.Current.Gait && gait.Falling)
@@ -212,10 +219,11 @@ namespace NatureCalls.Input
                         else if (autoWipeLatched) CancelWipe();
                         if (intent.Interact && GetComponent<FurniturePose>() is { Settled: true, Toilet: { } seat })
                         {
-                            if (Unwiped && HeldItem is not PaperRoll && seat.GetComponentInChildren<PaperRoll>() is { } roll &&
-                                roll.CanInteract(Context())) roll.Perform(Context());
-                            else if (Online) facilities.GetComponent<ToiletingSync>().RequestSit(seat, true);
-                            else seat.Stand(movement);
+                            if (!Unwiped || HeldItem is PaperRoll || !TryTakePaper(seat))
+                            {
+                                if (Online) facilities.GetComponent<ToiletingSync>().RequestSit(seat, true);
+                                else seat.Stand(movement);
+                            }
                             facilityIntent.Interact = false;
                         }
                     }
@@ -228,9 +236,9 @@ namespace NatureCalls.Input
                     {
                         RefreshFocus();
                         interactionController.Tick(facilityIntent);
-                        if (Phase == Stage.Cleaning && facilityIntent.HoldUse)
+                        if (Phase == Stage.Cleaning)
                         {
-                            ContinueCleaning(true, Time.deltaTime);
+                            ContinueCleaning(facilityIntent.HoldUse, Time.deltaTime);
                             return;
                         }
                     }
@@ -414,7 +422,7 @@ namespace NatureCalls.Input
             var rest=movement.GetComponent<FurniturePose>();
             if(rest!=null && rest.Seat!=null){Focus=rest.Seat;FocusPrompt=rest.Seat.Prompt(context);return;}
             // First person: the crosshair (view ray). Seated, squatting, crawling or aiming: nearest by proximity.
-            Ray? view = (posture.State == PostureState.Standing || IsToileting) && !movement.IsCrawling
+            Ray? view = (posture.State == PostureState.Standing || movement.IsCrouching || IsToileting) && !movement.IsCrawling
                 ? movement.ViewRay : null;
             if (MapRules.Current.Space && Online && view.HasValue)
             {
@@ -457,6 +465,22 @@ namespace NatureCalls.Input
             FocusPrompt = Focus == null || (MapRules.Current.Palace && Focus is Item) ? "" : Focus.Prompt(context);
         }
 
+        private bool TryTakePaper(Toilet seat)
+        {
+            var other = ActiveHand == HandSide.Left ? HandSide.Right : HandSide.Left;
+            if (Item.FindInSlot(movement, other) is PaperRoll) return SetActiveHand(other);
+            bool swap = HeldItem != null;
+            if (swap && !ToggleActiveHand()) return false;
+            var context = Context();
+            var roll = seat.GetComponentInChildren<PaperRoll>();
+            if (!roll || !roll.CanInteract(context))
+                roll = InteractionRegistry.All.OfType<PaperRoll>().Where(r => r.CanInteract(context))
+                    .OrderBy(r => (r.transform.position - movement.transform.position).sqrMagnitude).FirstOrDefault();
+            if (roll && roll.Perform(context)) return true;
+            if (swap) ToggleActiveHand();
+            return false;
+        }
+
         public bool TryToilet() => toiletingController.TryToilet();
 
         public bool BeginCleaning(Mess mess)
@@ -496,6 +520,7 @@ namespace NatureCalls.Input
         /// <summary>E performs the facility selected by the crosshair (first person) or by proximity (seated, squatting, crawling, aiming).</summary>
         public bool TryInteract()
         {
+            if (GetComponent<Network.Avatar>()?.IsStunned == true) return false;
             if (SpacePractice != null && SpacePractice.Incapacitated) return false;
             if(NatureCalls.Map.Match.Frozen)return false;
             if (movement.IsTraversing) return false;
@@ -529,9 +554,10 @@ namespace NatureCalls.Input
 
         private void PlayFacilityReach()
         {
-            GetComponent<PlayerAppearance>()?.PlayReach();
+            var animation = Focus is Door || Focus is HingedContainer ? HandAnimation.Open : HandAnimation.Reach;
+            GetComponent<PlayerAppearance>()?.PlayGesture(animation, ActiveHand);
             var avatar = GetComponent<Network.Avatar>();
-            if (avatar != null && avatar.IsSpawned && avatar.IsOwner) avatar.PlayReachRpc();
+            if (avatar != null && avatar.IsSpawned && avatar.IsOwner) avatar.PlayHandAnimationRpc(animation, ActiveHand);
         }
 
         public bool TryAction()
@@ -584,7 +610,7 @@ namespace NatureCalls.Input
         private bool TryThrowCarriedItem()
         {
             if (needs != null && needs.Vomiting) return false;
-            var carried = Item.FindCarriedBy(movement);
+            var carried = HeldItem;
             if (Online && MapRules.Current.Space && carried is SpaceAED)
             {
                 GetComponent<ItemSync>().ReleaseSpaceTool(carried, 0);
@@ -609,8 +635,15 @@ namespace NatureCalls.Input
                 return released;
             }
             if (carried is IPlaceableItem placeable) return Online ? facilities.GetComponent<ItemSync>().RequestPlaceItem(carried) : placeable.Place(movement);
-            return carried != null && (facilities != null && facilities.IsSpawned
+            bool thrown = carried != null && (facilities != null && facilities.IsSpawned
                 ? facilities.GetComponent<ItemSync>().RequestThrow(carried, movement.transform.forward) : carried.Throw(movement, movement.transform.forward));
+            if (thrown)
+            {
+                GetComponent<PlayerAppearance>()?.PlayGesture(HandAnimation.Throw, ActiveHand);
+                var avatar = GetComponent<Network.Avatar>();
+                if (avatar != null && avatar.IsSpawned && avatar.IsOwner) avatar.PlayHandAnimationRpc(HandAnimation.Throw, ActiveHand);
+            }
+            return thrown;
         }
     }
 }

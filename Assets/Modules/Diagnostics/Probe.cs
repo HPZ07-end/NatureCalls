@@ -28,6 +28,8 @@ namespace NatureCalls.Network
             public bool hostFacilities, clientFacilities;
             public int alert, wall, rubble;
             public string[] palaceTasks;
+            public bool clientStunSynced, hostStunSynced;
+            public int hostStunEvents, clientStunEvents;
         }
         private string reportPath;
         private Report report;
@@ -319,7 +321,11 @@ namespace NatureCalls.Network
                 room.SpaceAir < 100 && room.SpaceAir > 97 && guestVitals.SharedUrgency.Value > 0 &&
                 localVitals.SpaceHealth == (host ? 100 : 90) && remoteVitals.SpaceHealth == (host ? 90 : 100));
             if (finished) yield break;
-            if (!host) own.GetComponent<AvatarAppearance>().PublishPants(true);
+            if (!host)
+            {
+                own.GetComponent<NatureCalls.Player.PlayerAppearance>().SetPants(true);
+                own.GetComponent<NatureCalls.Network.AvatarAppearance>().PublishPants(true);
+            }
             yield return FacilityStep("space-lower-pants", false, null, () =>
                 guest.GetComponent<PlayerAppearance>().PantsAmount >= .95f);
             if (finished) yield break;
@@ -658,6 +664,35 @@ namespace NatureCalls.Network
             if (finished) yield break;
             var assignment = view.Manager.LocalAssignment;
             report.palaceTasks = view.Rows.Select(row => row.TaskId).ToArray();
+            var ownAvatar = FindObjectsByType<Avatar>(FindObjectsSortMode.None).Single(a => a.IsOwner);
+            var peerAvatar = FindObjectsByType<Avatar>(FindObjectsSortMode.None).Single(a => !a.IsOwner);
+            var clientAvatar = host ? peerAvatar : ownAvatar;
+            var hostAvatar = host ? ownAvatar : peerAvatar;
+            if (host)
+            {
+                // Host-simulated moving item -> remote client victim; duplicate report must not re-trigger.
+                peerAvatar.ReportIncomingImpact(5.2f);
+                peerAvatar.ReportIncomingImpact(8f);
+            }
+            yield return FacilityStep("stun-client", false, null, () =>
+                clientAvatar.IsStunned && clientAvatar.StunEvents == 1 && clientAvatar.StunFeedbackPlays == 1);
+            if (finished) yield break;
+            report.clientStunSynced = clientAvatar.IsStunned && clientAvatar.StunEvents == 1;
+            yield return FacilityStep("stun-client-recovered", false, null, () => !clientAvatar.IsStunned &&
+                !clientAvatar.GetComponent<Movement>().Stunned && clientAvatar.StunEvents == 1);
+            if (finished) yield break;
+            // The opposite peer simulates the item and reports the host through the non-owner server RPC path.
+            yield return new WaitForSeconds(Avatar.StunGraceSeconds + .15f);
+            if (!host) peerAvatar.ReportIncomingImpact(5.2f);
+            yield return FacilityStep("stun-host", false, null, () =>
+                hostAvatar.IsStunned && hostAvatar.StunEvents == 1 && hostAvatar.StunFeedbackPlays == 1);
+            if (finished) yield break;
+            report.hostStunSynced = hostAvatar.IsStunned && hostAvatar.StunEvents == 1;
+            report.hostStunEvents = hostAvatar.StunEvents;
+            report.clientStunEvents = clientAvatar.StunEvents;
+            yield return FacilityStep("stun-host-recovered", false, null, () => !hostAvatar.IsStunned &&
+                !hostAvatar.GetComponent<Movement>().Stunned && hostAvatar.StunEvents == 1);
+            if (finished) yield break;
             report.ownership = assignment.Owner && assignment.Owner.Controlled && round.IsAuthority == host;
             var elapsed = round.Elapsed;
             yield return FacilityStep("palace-stable", false, null, () =>

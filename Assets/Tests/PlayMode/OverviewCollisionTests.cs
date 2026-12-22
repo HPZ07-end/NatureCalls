@@ -11,6 +11,26 @@ using UnityEngine.TestTools;
 
 namespace NatureCalls.Tests
 {
+    public sealed class MapCatalogRulesTests
+    {
+        [Test]
+        public void ThreeMapsUseTenMinutesAndSupportZoomAndClothing()
+        {
+            var catalog = Resources.Load<MapCatalog>("MapCatalog");
+            foreach (var mode in new[] { RoundMode.Palace, RoundMode.Prison, RoundMode.Space })
+            {
+                var entry = Enumerable.Range(0, catalog.Count).Select(i => catalog[i])
+                    .Single(map => map.Rules && map.Rules.Round == mode);
+                Assert.AreEqual(600, entry.RoundSeconds, entry.ScenePath);
+                Assert.IsTrue(entry.Rules.OverviewCamera && entry.Rules.Clothing, entry.ScenePath);
+                if (mode == RoundMode.Prison) Assert.AreEqual(600, entry.Rules.PrisonSettings.Duration);
+            }
+            Assert.AreEqual(600, PalaceRound.Duration);
+            Assert.AreEqual(600, SpacePracticeRound.Duration);
+        }
+
+    }
+
     public sealed class OverviewCollisionTests
     {
         [UnityTest] public IEnumerator PalaceOverviewStopsAtWalls() => Check("Palace");
@@ -37,7 +57,7 @@ namespace NatureCalls.Tests
             side.size = new Vector3(.1f, 4, 8);
             Physics.SyncTransforms();
             player.SetPitch(78);
-            if (scene == "Palace") player.GetComponent<NatureCalls.Input.PlayerInput>().AdjustPalaceZoom(-8);
+            player.GetComponent<NatureCalls.Input.PlayerInput>().AdjustCameraZoom(-8);
             float elapsed = 0;
             while (elapsed < 1.2f)
             {

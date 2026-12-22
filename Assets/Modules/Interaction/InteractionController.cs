@@ -14,6 +14,8 @@ namespace NatureCalls.Input
         private sealed class InteractionController
         {
             private readonly PlayerInput owner;
+            private LobbyMapDoor tapDoor;
+            private float tapStarted;
             internal InteractionController(PlayerInput owner) => this.owner = owner;
 
             internal void Tick(Intent intent)
@@ -27,16 +29,51 @@ namespace NatureCalls.Input
                 if (intent.Interact)
                 {
                     owner.RefreshFocus();
-                    if (owner.SpacePractice != null && owner.Focus is SpaceWallRepair repair && repair.CarryingPlate(owner.movement)) repair.AlignPlate(owner.Context());
-                    else if (owner.Focus is not IHoldInteractable) owner.TryInteract();
+                    if (owner.Focus is not IHoldInteractable && !(owner.Focus is RepairPoint && owner.HeldItem != null)) owner.TryInteract();
                 }
                 if (intent.Interact && owner.SpacePractice != null && owner.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
-                owner.TickHeldInteraction(owner.Focus as IHoldInteractable, intent.HoldInteraction, Time.deltaTime);
+                var hold = owner.Focus as IHoldInteractable;
+                if (intent.Interact && hold is LobbyMapDoor { Selecting: true } door)
+                {
+                    tapDoor = door;
+                    tapStarted = Time.unscaledTime;
+                }
+                if (tapDoor != null)
+                {
+                    var target = tapDoor;
+                    if (hold != target || !target.Selecting || !intent.HoldInteraction || intent.InteractionReleased)
+                    {
+                        tapDoor = null;
+                        if (intent.InteractionReleased && hold == target && target.Selecting)
+                        {
+                            if (Time.unscaledTime - tapStarted < target.HoldSeconds) target.Perform(owner.Context());
+                            else LobbyRoom.PublishFeedback("请短按 E 选择地图");
+                        }
+                    }
+                }
+                // Only a fresh press in the confirmation phase can start the long hold.
+                if (hold is LobbyMapDoor { Selecting: true }) hold = null;
+                if (hold is LobbyMapDoor or LobbyMirrorStation &&
+                    !intent.Interact && owner.heldInteract != hold)
+                    intent.HoldInteraction = false;
+                bool toolTask = owner.Focus is SpaceWallRepair ||
+                    owner.Focus is NatureCalls.Tasks.PalaceTaskObject && Item.FindInSlot(owner.movement, owner.ActiveHand) != null;
+                if (intent.Use && owner.Focus is SpaceWallRepair repair && repair.CarryingPlate(owner.movement))
+                    repair.AlignPlate(owner.Context());
+                owner.TickHeldInteraction(hold, toolTask ? intent.HoldUse : intent.HoldInteraction, Time.deltaTime);
                 if (owner.SpacePractice != null && owner.HeldItem is SpaceVacuum vacuum && intent.HoldUse) vacuum.TrySuction(owner.movement);
                 if (owner.SpacePractice != null && owner.HeldItem is SpaceBrush brush && intent.HoldUse) brush.TryClean(owner.movement, owner.movement.ViewRay, null);
-                if (intent.Use) { owner.RefreshFocus(); if (!(owner.HeldItem is Wrench || owner.HeldItem is Plunger || owner.SpacePractice != null && (owner.HeldItem is SpaceVacuum || owner.HeldItem is SpaceBrush))) owner.TryAction(); }
+                bool filling = MapRules.Current.Palace && owner.waterController.FillBucket(intent.HoldUse && !toolTask);
+                if (intent.Use && owner.Focus is RepairPoint repairPoint && owner.HeldItem != null)
+                    repairPoint.Perform(owner.Context());
+                else if (intent.Use && !toolTask && !filling)
+                {
+                    owner.RefreshFocus();
+                    if (owner.HeldItem is not (Wrench or Plunger) && (owner.SpacePractice == null || owner.HeldItem == null))
+                        owner.TryAction();
+                }
                 owner.ContinueToolAction(intent.HoldUse && (owner.HeldItem is Wrench || owner.HeldItem is Plunger));
-                if (owner.SpacePractice == null && intent.Throw) owner.TryThrowCarriedItem();
+                if (!owner.UsesMapControls && intent.Throw) owner.TryThrowCarriedItem();
             }
         }
 
@@ -93,6 +130,10 @@ namespace NatureCalls.Input
 
         private void TickHeldInteraction(IHoldInteractable hold, bool pressed, float deltaTime)
         {
+            if (heldInteract is LobbyMapDoor or LobbyMirrorStation &&
+                (!pressed || heldInteract != hold) && !heldInteractDone)
+                LobbyRoom.PublishFeedback("长按已取消 · 重新按住 E");
+
             if (pressed && hold != null)
             {
                 if (heldInteract != hold) { heldInteract = hold; heldInteractSeconds = 0; heldInteractDone = false; }

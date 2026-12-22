@@ -100,7 +100,11 @@ namespace NatureCalls.Facility
         public static IEnumerable<IInteractable> All => entries.Where(value => value != null && (!(value is UnityEngine.Object unity) || unity != null));
         public static IInteractable Resolve(InteractionContext context, Ray? view)
         {
-            var candidates = All.Where(value => value.CanInteract(context)).ToList();
+            // Keep the front item in the ray ordering even if the active slot is occupied.
+            // ActiveHandController chooses the free hand or reports full hands.
+            bool palaceHands = view.HasValue && Map.MapRules.Current.Palace;
+            var candidates = All.Where(value => palaceHands && value is Item item
+                ? item.CanPickupForHand(context.Player) : value.CanInteract(context)).ToList();
             if (candidates.Count == 0) return null;
             if (view.HasValue)
             {
@@ -118,6 +122,17 @@ namespace NatureCalls.Facility
                         .ThenBy(item=>item.Priority).FirstOrDefault();
                     if (target != null) return target;
                 }
+                // Open cabinet panels rotate away from the closed body box. Intersect their real renderer bounds
+                // as a fallback only after physical targets, so opened doors stay closeable without blocking contents.
+                IInteractable door = null;
+                float nearestDoor = float.MaxValue;
+                foreach (var value in candidates.OfType<HingedContainer>())
+                    if (value.OpenDoorIntersects(ray, out var hit) && hit < nearestDoor)
+                    {
+                        nearestDoor = hit;
+                        door = value;
+                    }
+                if (door != null) return door;
                 // Crosshair tolerance: about 6 degrees around the view ray, and only for targets already in reach
                 // (candidates passed CanInteract). Nothing off to the side or behind the player is picked any more.
                 const float cone = .9945f;

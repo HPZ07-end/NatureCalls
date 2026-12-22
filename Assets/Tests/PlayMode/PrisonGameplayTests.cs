@@ -265,6 +265,11 @@ namespace NatureCalls.Tests
             {
                 input.CaptureMouse = false;
                 input.enabled = true;
+                yield return null;
+                yield return PressKey(Key.Space);
+                Assert.IsTrue(player.Airborne, "Space jumps in prison");
+                yield return new WaitForSeconds(1f);
+                Assert.IsFalse(player.Airborne);
                 Mouse(Vector2.zero,true,false); yield return null;
                 Assert.IsFalse(input.TryGetHand(true,out _,out _,out _),"left");
                 Mouse(Vector2.zero,false,false); yield return null;

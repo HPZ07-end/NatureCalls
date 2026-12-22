@@ -28,8 +28,9 @@ namespace NatureCalls.Map
         public override string Prompt(InteractionContext context)
         {
             var room = LobbyLocal.Room;
+            if (LobbyLocal.Offline?.Phase is LobbyFlowPhase.Meeting or LobbyFlowPhase.MapDoorUnlocked or LobbyFlowPhase.MapSelected) return open ? "E 关门" : "E 开门";
             if (room == null) return "隔间门 · 已锁";
-            if (Unlocked(room)) return open ? "E 关上隔间门" : "E 转身开门";
+            if (Unlocked(room)) return open ? "E 关上隔间门" : "E 开门 · 走向对面镜子";
             return room.Phase.Value == LobbyPhase.Waiting
                 ? "隔间门 · 房主开始后解锁"
                 : "隔间门 · 已锁";
@@ -38,10 +39,13 @@ namespace NatureCalls.Map
         public override bool Perform(InteractionContext context)
         {
             var room = LobbyLocal.Room;
+            if (LobbyLocal.Offline?.Phase is LobbyFlowPhase.Meeting or LobbyFlowPhase.MapDoorUnlocked or LobbyFlowPhase.MapSelected)
+            {
+                if (motion == null) motion = StartCoroutine(Swing(open = !open));
+                return true;
+            }
             if (room == null || !Unlocked(room)) { LobbyRoom.PublishFeedback("房间还没开始，隔间门锁着。"); return true; }
-            open = !open;
-            if (motion != null) StopCoroutine(motion);
-            motion = StartCoroutine(Swing(open));
+            if (motion == null) room.SetCompartmentRpc(Slot, !open);
             return true;
         }
 
@@ -60,12 +64,18 @@ namespace NatureCalls.Map
                 yield return null;
             }
             Leaf.localRotation = to;
+            motion = null;
         }
 
         private void Update()
         {
             var room = LobbyLocal.Room;
-            if (room != null && !Unlocked(room) && open) { open = false; if (Leaf != null) Leaf.localRotation = Quaternion.identity; }
+            if (LobbyLocal.Offline != null) return;
+            bool target = room != null && (room.OpenCompartments.Value & (1 << Slot)) != 0;
+            if (open == target) return;
+            open = target;
+            if (motion != null) StopCoroutine(motion);
+            motion = StartCoroutine(Swing(open));
         }
     }
 }

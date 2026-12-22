@@ -32,7 +32,8 @@ namespace NatureCalls.Tasks
                 }
                 fixture.Reuse(nearest, at, new Vector3(width, .32f, .28f));
             }
-            foreach (var station in manager.GetComponentsInChildren<PalaceTaskStation>(true))
+            var stations = manager.GetComponentsInChildren<PalaceTaskStation>(true);
+            foreach (var station in stations)
             {
                 foreach (var tool in station.GetComponentsInChildren<PalaceTaskTool>(true))
                 {
@@ -85,6 +86,38 @@ namespace NatureCalls.Tasks
                     }
                 }
             }
+            // Task tools detach when the manager resets them, so resolve their homes before that reset.
+            Physics.SyncTransforms();
+            foreach (var station in stations)
+            {
+                if (station.TaskId == null || !station.TaskId.StartsWith("KI-")) continue;
+                foreach (var tool in station.GetComponentsInChildren<PalaceTaskTool>(true))
+                    if (tool.ToolId != "pot") SnapToSupport(tool);
+            }
+        }
+
+        private static void SnapToSupport(PalaceTaskTool tool)
+        {
+            var parts = tool.GetComponentsInChildren<MeshRenderer>(true);
+            if (parts.Length == 0) return;
+            var bounds = parts[0].bounds;
+            for (int i = 1; i < parts.Length; i++) bounds.Encapsulate(parts[i].bounds);
+            float originY = bounds.max.y + .6f;
+            var hits = Physics.RaycastAll(new Ray(new Vector3(bounds.center.x, originY, bounds.center.z), Vector3.down),
+                originY - (bounds.min.y - .35f), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            bool found = false;
+            float top = float.NegativeInfinity;
+            foreach (var hit in hits)
+            {
+                if (hit.collider == null || hit.transform.IsChildOf(tool.transform) || hit.normal.y < .9f) continue;
+                if (hit.point.y > bounds.min.y + .32f || hit.point.y < bounds.min.y - .35f) continue;
+                if (hit.point.y > top) { top = hit.point.y; found = true; }
+            }
+            if (!found) return;
+            float lift = top + .002f - bounds.min.y;
+            if (Mathf.Abs(lift) <= .0005f) return;
+            tool.HomePosition += Vector3.up * lift;
+            tool.transform.position += Vector3.up * lift;
         }
 
         private readonly Dictionary<string, int> copies = new();
@@ -120,7 +153,13 @@ namespace NatureCalls.Tasks
                 case "BA-10": Put(3.78f, 19.82f, 1.13f); break;
                 case "KI-01": Put(12.20f, id == "sponge" ? 24.07f : 24.49f, .96f); break;
                 case "KI-02":
-                    if (id == "pot") Put(12.12f, 23.46f);
+                    if (id == "pot")
+                    {
+                        var stove = GetComponentInChildren<PalaceTaskObject>(true);
+                        var box = stove.GetComponent<BoxCollider>();
+                        var top = box.transform.TransformPoint(box.center + Vector3.up * (box.size.y * .5f));
+                        Put(top.x, top.z, top.y - tool.FloorY);
+                    }
                     else Put(11.99f, id == "cloth" ? 25.24f : 25.56f);
                     break;
                 case "KI-03": Put(id == "ingredient_sugar" ? 12.89f : 13.23f, 19.07f); break;
@@ -277,15 +316,16 @@ namespace NatureCalls.Tasks
             if (step.Kind == TaskStepKind.Wait)
             {
                 point = ((Component)manager.GetObject(task.Steps[i+1].ObjectId)).transform.position;
-                return task.TaskId == "BA-09" ? "水声未止，留意水位。" : "炉火正旺，沸水才出茶香。";
+                return "下一步：等待过程自行完成，无需按键。\n线索：" +
+                    (task.TaskId == "BA-09" ? "水声未止，留意水位。" : "炉火正旺，沸水才出茶香。");
             }
             var target = manager.GetObject(step.ObjectId);
             if (target is PalaceTaskMovable prop)
             {
                 bool carrying = active == prop || other == prop;
                 point = carrying ? prop.TargetPosition : prop.transform.position;
-                if (!carrying) return prop.DisplayName + "与周围的摆设不太协调。";
-                if (other == prop) return "要调整的物件在另一只手。";
+                if (!carrying) return $"下一步：走到{prop.DisplayName}旁，对准它短按 E 拾取；再搬到地面旧印处面向标记，短按 E 放下。\n线索：{prop.DisplayName}与周围的摆设不太协调。";
+                if (other == prop) return $"下一步：按 Tab 切换到另一只手，再面向地面旧印，短按 E 放下{prop.DisplayName}。";
                 var forward = prop.TargetRotation * Vector3.forward;
                 var player = prop.PickedUpBy.transform;
                 var stand = point - forward * prop.PlacementDistance;
@@ -293,18 +333,26 @@ namespace NatureCalls.Tasks
                 if (Vector3.Distance(player.position, stand) > prop.PositionTolerance * .65f)
                 {
                     point = stand;
-                    return "地面留有旧印，试着从正面靠近。";
+                    return $"下一步：面向旧印从正面靠近{prop.DisplayName}的落点，对准地面短按 E 放下，再调整站位与朝向。\n线索：地面留有旧印。";
                 }
                 var angle = Vector3.SignedAngle(player.forward, forward, Vector3.up);
-                return Mathf.Abs(angle) > 5 ? (angle > 0 ? "纹路偏向右边。" : "纹路偏向左边。") : "边缘和旧印对齐了。";
+                if (Mathf.Abs(angle) > 5)
+                    return $"下一步：微调站位与朝向（{prop.DisplayName}需与旧印对齐）。\n线索：{(angle > 0 ? "纹路偏向右边。" : "纹路偏向左边。")}";
+                return $"下一步：对准地面旧印短按 E 放下{prop.DisplayName}，保持纹路与边缘对齐。\n线索：边缘和旧印已对齐。";
             }
             var fixture = (PalaceTaskObject)target;
             point = fixture.transform.position;
+            var rule = System.Array.Find(fixture.Rules, r => r.RuleId == step.RuleId);
+            var operation = rule != null && !string.IsNullOrEmpty(rule.Prompt) ? rule.Prompt : "完成这一步";
             if (string.IsNullOrEmpty(step.ToolId))
-                return active != null ? "这一步需要腾出手。" : "留意" + fixture.DisplayName + "的状态。";
-            if (PalaceTaskObject.Matches(step.ToolId, active)) return "手中的物件与" + fixture.DisplayName + "的痕迹相符。";
-            if (PalaceTaskObject.Matches(step.ToolId, other)) return "线索就在另一只手里。";
-            return Clue(task.TaskId, step.ToolId);
+                return active == null
+                    ? $"下一步：空手对准{fixture.DisplayName}，按住 E「{operation}」。"
+                    : $"下一步：先腾空当前手（对准可放置处短按 E 放下，或长按 E 投掷），再对准{fixture.DisplayName}按住 E「{operation}」。";
+            if (PalaceTaskObject.Matches(step.ToolId, active))
+                return $"下一步：用激活手对准{fixture.DisplayName}，按住 F「{operation}」。\n线索：手中的物件与{fixture.DisplayName}的痕迹相符。";
+            if (PalaceTaskObject.Matches(step.ToolId, other))
+                return $"下一步：按 Tab 切换到另一只手，再对准{fixture.DisplayName}按住 F「{operation}」。\n线索：线索就在另一只手里。";
+            return $"下一步：找到合适的工具后对准它短按 E 拾取（每手一件）；按 Tab 选好激活手，再对准{fixture.DisplayName}按住 F「{operation}」。\n线索：{Clue(task.TaskId, step.ToolId)}";
         }
     }
 }

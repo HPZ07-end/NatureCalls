@@ -60,9 +60,30 @@ namespace NatureCalls.Input
                 }
                 return false;
             }
+            private IInteractable filling;
+            private float nextReport;
+            internal bool FillBucket(bool held)
+            {
+                var target = owner.Focus;
+                var context = owner.Context();
+                bool fill = held && owner.HeldItem is Bucket && (target is Sink || target is Toilet) &&
+                    WaterAction.CanHold(target, context);
+                if (filling != null && (!fill || filling != target)) Cancel();
+                if (!fill) return false;
+                if (!owner.Online) WaterAction.Advance(target, context, Time.deltaTime);
+                else if (filling == null || Time.time >= nextReport)
+                {
+                    owner.facilities.GetComponent<WaterSync>().RequestWater(target, 1);
+                    nextReport = Time.time + .1f;
+                }
+                filling = target;
+                return true;
+            }
+
             internal void Cancel()
             {
-                if (owner.Online && (owner.controls.Left.WaterTarget != null || owner.controls.Right.WaterTarget != null)) owner.facilities.GetComponent<WaterSync>().RequestWater(null, 2);
+                if (owner.Online && (filling != null || owner.controls.Left.WaterTarget != null || owner.controls.Right.WaterTarget != null)) owner.facilities.GetComponent<WaterSync>().RequestWater(null, 2);
+                filling = null;
                 owner.controls.Left.WaterTarget = owner.controls.Right.WaterTarget = null;
             }
         }

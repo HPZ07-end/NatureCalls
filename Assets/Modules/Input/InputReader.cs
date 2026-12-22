@@ -71,7 +71,7 @@ namespace NatureCalls.Input
                 Move = move.ReadValue<Vector2>(), Look = look.ReadValue<Vector2>(),
                 Left = new(mouse?.leftButton), Right = new(mouse?.rightButton), Pointer = mouse != null,
                 Scroll = mouse?.scroll.ReadValue().y ?? 0, Crouch = keys?.leftCtrlKey.isPressed == true,
-                HoldBowel = keys?.leftShiftKey.isPressed == true,
+                HoldBowel = keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true,
                 Jump = jump.WasPressedThisFrame(), Toilet = toggle.WasPressedThisFrame(),
                 Interact = interact.WasPressedThisFrame() || ePressedEdge,
                 HoldInteraction = interact.IsPressed() || eHeldNow,
@@ -80,7 +80,7 @@ namespace NatureCalls.Input
                 Use = action.WasPressedThisFrame(), HoldUse = action.IsPressed(), Throw = throwRoll.WasPressedThisFrame(),
                 SpaceUrinate = keys?.vKey.wasPressedThisFrame == true,
                 Ascend = jump.IsPressed(), ReleaseThrust = jump.WasReleasedThisFrame(),
-                Descend = keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true,
+                Descend = keys?.leftCtrlKey.isPressed == true || keys?.rightCtrlKey.isPressed == true,
                 Release = release.WasPressedThisFrame() || escapePressedEdge, Exit = ExitHeld
             };
         }

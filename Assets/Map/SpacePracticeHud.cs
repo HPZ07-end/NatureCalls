@@ -203,6 +203,7 @@ namespace NatureCalls.Map
             if (input.SpaceThrowCharging) Bar(new Rect(width * .5f - 200, height - 92, 400, 20), input.SpaceThrowCharge);
         }
 
+        private bool returning;
         private void DrawResult(SpaceResult result, float width, float height, double seconds)
         {
             bool survived = result.Outcome == SpaceOutcome.Survived;
@@ -239,8 +240,17 @@ namespace NatureCalls.Map
             Stat(0, "坚持时间", Core.RoundClock.Format(Mathf.FloorToInt(result.Elapsed)));
             Stat(1, "剩余空气", $"{result.Air:0.0}%");
             Stat(2, "可行动人数", $"{result.Active} / {result.Total}");
-            Theme.Frame(new Rect(x + 245, y + 594, 410, 66));
-            Line(594, 66, $"{System.Math.Max(0, System.Math.Ceiling(seconds))} 秒后返回准备房", centered);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+            var back = new Rect(x + 70, y + 594, 760, 66);
+            bool clicked = GUI.Button(back, "");
+            GUI.Label(back, $"Enter 返回准备房 · {System.Math.Max(0, System.Math.Ceiling(seconds))} 秒后自动返回", centered);
+            if (!returning && (clicked || UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true))
+            {
+                returning = true;
+                if (Match.Mode == MatchMode.Networked) LobbyRoom.Current.ReturnFromSpaceRpc();
+                else Match.ReturnToDressingRoom(result.Message);
+            }
         }
 
         private void Box(Rect rect, string text)

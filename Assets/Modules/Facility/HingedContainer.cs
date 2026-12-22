@@ -9,6 +9,7 @@ namespace NatureCalls.Facility
         public Collider Shape;
         public float OpenAngle = 105f;
         public bool ReverseOpenDirection;
+        public bool Locked { get; internal set; }
         public bool IsOpen {get;private set;}
         public int SharedEntryCount=>1;
         // The coarse body collider must not intercept clicks on contents after opening.
@@ -16,7 +17,7 @@ namespace NatureCalls.Facility
         {
             if (!IsOpen) return base.Owns(hit);
             foreach (var hinge in Hinges)
-                if (hinge != null && hit.IsChildOf(hinge)) return true;
+                if (hinge != null && (hit == hinge || hit.IsChildOf(hinge))) return true;
             return false;
         }
         private void Start()
@@ -37,13 +38,32 @@ namespace NatureCalls.Facility
             }
         }
         public IEnumerable<IInteractable> Interactables {get{yield return this;}}
-        public override bool CanInteract(InteractionContext c)=>c.Player!=null && !c.Busy && Vector3.Distance(c.Player.ViewOrigin,Shape.ClosestPoint(c.Player.ViewOrigin))<=Distance;
-        public override string Prompt(InteractionContext c)=>IsOpen ? "E  关柜门" : "E  开柜门";
+        internal void SetOpen(bool value)
+        {
+            IsOpen=value;
+            // Closed, the body is solid. Open, it stops intercepting the crosshair/items while the door panels stay aimable.
+            if(Shape!=null)Shape.isTrigger=value;
+            Physics.SyncTransforms();
+        }
+        public override bool CanInteract(InteractionContext c)=>c.Player!=null && !c.Busy && Shape!=null && Vector3.Distance(c.Player.ViewOrigin,Shape.ClosestPoint(c.Player.ViewOrigin))<=Distance;
+        public bool OpenDoorIntersects(Ray ray,out float distance)
+        {
+            distance=float.MaxValue;
+            if(!IsOpen || Hinges==null)return false;
+            foreach(var hinge in Hinges)
+            {
+                if(hinge==null)continue;
+                foreach(var part in hinge.GetComponentsInChildren<Renderer>(true))
+                    if(part!=null && part.bounds.IntersectRay(ray,out var hit) && hit>=0f && hit<distance)distance=hit;
+            }
+            return distance<float.MaxValue;
+        }
+        public override string Prompt(InteractionContext c) => Locked ? "已锁 · 万能钥匙 G 开锁" : IsOpen ? "E  关柜门" : "E  开柜门";
         public override bool Perform(InteractionContext c)
         {
-            if(!CanInteract(c))return false;
+            if (Locked || !CanInteract(c))return false;
             if(c.Online)return c.Requests!=null && c.Requests.RequestInteract(this);
-            IsOpen=!IsOpen;Map.PalaceRound.Current?.RecordUse(this);return true;
+            SetOpen(!IsOpen);Map.PalaceRound.Current?.RecordUse(this);return true;
         }
         private PalaceSpring left, right;
         private void Update()
@@ -64,8 +84,12 @@ namespace NatureCalls.Facility
             for(int i=0;i<Hinges.Length;i++)Hinges[i].localRotation=Quaternion.RotateTowards(Hinges[i].localRotation,
                 Quaternion.Euler(0,IsOpen ? (i==0 ? -OpenAngle : OpenAngle) * (ReverseOpenDirection ? -1 : 1) : 0,0),260*Time.deltaTime);
         }
-        public SharedFacilityValue ReadShared(int index)=>new((ushort)(IsOpen?1:0));
-        public void ApplyShared(int index,SharedFacilityValue v)=>IsOpen=v.State!=0;
+        public SharedFacilityValue ReadShared(int index)=>new((ushort)(Locked ? 2 : IsOpen ? 1 : 0));
+        public void ApplyShared(int index,SharedFacilityValue v)
+        {
+            Locked = v.State == 2;
+            SetOpen(v.State == 1);
+        }
         public void ReleaseOwner(ulong id){}
     }
 }

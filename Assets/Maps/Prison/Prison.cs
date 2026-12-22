@@ -42,6 +42,7 @@ namespace NatureCalls.Map
         Playground world;
         Transform cart, shower;
         Collider yard, exit;
+        internal Transform ExitPoint => exit ? exit.transform : null;
         Collider[] hidden;
         Toilet[] toilets;
         Drain[] drains;
@@ -129,7 +130,7 @@ namespace NatureCalls.Map
         public void Advance(float seconds)
         {
             if (!authority || State.Result != Escape.Playing) return;
-            State.Elapsed += seconds;
+            State.Advance(seconds);
             foreach (var c in cells)
             {
                 if (!c.Player || c.Escaped) continue;

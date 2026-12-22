@@ -22,6 +22,9 @@ namespace NatureCalls.Player
         public bool Airborne { get; private set; }
         public bool Aiming { get; set; }
         public bool Immobile { get; set; }
+        /// <summary>Set by Avatar while the player is hit-stunned; movement, looking and posture changes recover together.</summary>
+        public Facility.PalaceEffects PalaceEffects { get; } = new();
+        public bool Stunned { get; set; }
         /// <summary>The active hand slot. Shared through Avatar so item rules can prefer the active hand.</summary>
         public HandSide ActiveHand { get; set; } = HandSide.Right;
         public bool GaitFalling => GetComponent<Gait>()?.Falling == true;
@@ -102,7 +105,7 @@ namespace NatureCalls.Player
         public void SetControl(bool value) { Controlled = value; controller.enabled = value; }
         public void Look(Vector2 delta)
         {
-            if (!Controlled || (posture.IsSquatting && !IsCrouching) || Immobile || GaitFalling) return;
+            if (!Controlled || (posture.IsSquatting && !IsCrouching) || Immobile || Stunned || GaitFalling) return;
             if (posture.IsResting) RestLookYaw = Mathf.Clamp(RestLookYaw + delta.x * Sensitivity,-80,80);
             else { RestLookYaw = 0; transform.Rotate(Vector3.up, delta.x * Sensitivity, Space.World); }
             Pitch = Mathf.Clamp(Pitch - delta.y * Sensitivity, -PitchLimit, PitchLimit);
@@ -121,7 +124,7 @@ namespace NatureCalls.Player
         /// <summary>Local practice flight with immediate stopping and ordinary character collision.</summary>
         public void MoveZeroGravity(Vector2 direction, float vertical, float deltaTime)
         {
-            if (!Controlled || !controller.enabled || IsTraversing || posture.IsResting || posture.IsSquatting || Immobile || GaitFalling) return;
+            if (!Controlled || !controller.enabled || IsTraversing || posture.IsResting || posture.IsSquatting || Immobile || Stunned || GaitFalling) return;
             LastMoveInput = direction;
             LastInputMagnitude = direction.magnitude;
             var velocity = transform.TransformDirection(new Vector3(direction.x, 0, direction.y)) + Vector3.up * vertical;
@@ -144,9 +147,10 @@ namespace NatureCalls.Player
         private void Move(Vector2 direction, float deltaTime, float speedOverride)
         {
             if (!Controlled || !controller.enabled || IsTraversing || posture.IsResting) return;
+            if (Stunned) direction = Vector2.zero;
             LastMoveInput = direction; LastInputMagnitude = direction.magnitude;
             RefreshVentPosture();
-            if (MovementEffectRegistry.ForcedInput(this, ref direction))
+            if (!Stunned && MovementEffectRegistry.ForcedInput(this, ref direction))
             {
                 if (LastInputMagnitude == 0 && direction.sqrMagnitude > 0) speedOverride = Speed;
                 LastMoveInput = direction;
@@ -155,7 +159,7 @@ namespace NatureCalls.Player
             var startPosition = transform.position;
             var effect = MovementEffectRegistry.Combine(this);
             var movement = (posture.IsSquatting && !IsCrouching || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
-            var speed = (posture.IsCrawling ? CrawlingSpeed * (Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.Body(GetComponent<PlayerAppearance>().BodyType).Crawl : 1) : speedOverride) * Profile.MoveSpeedScale * effect.SpeedMultiplier;
+            var speed = (posture.IsCrawling ? CrawlingSpeed * (Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.Body(GetComponent<PlayerAppearance>().BodyType).Crawl : 1) : speedOverride) * Profile.MoveSpeedScale * effect.SpeedMultiplier * PalaceEffects.Move(Time.time);
             movement = Vector3.ClampMagnitude(movement, 1) * speed;
             planarVelocity = effect.Acceleration > 0 && (!posture.IsSquatting || IsCrouching) && !Immobile && !GaitFalling
                 ? Vector3.MoveTowards(planarVelocity, movement, effect.Acceleration * deltaTime) : movement;
@@ -171,7 +175,7 @@ namespace NatureCalls.Player
         public bool Jump()
         {
             RefreshVentPosture();
-            if (!Controlled || !controller.enabled || posture.State != PostureState.Standing || Immobile || GaitFalling || !controller.isGrounded) return false;
+            if (!Controlled || !controller.enabled || posture.State != PostureState.Standing || Immobile || Stunned || GaitFalling || !controller.isGrounded) return false;
             verticalSpeed = JumpSpeed;
             Airborne = true;
             GameplayLog.Jump(this, JumpSpeed);
@@ -180,7 +184,7 @@ namespace NatureCalls.Player
 
         internal bool Traverse(Vector3[] route, float seconds)
         {
-            if (!Controlled || IsTraversing || Immobile || GaitFalling || posture.State != PostureState.Standing && !posture.IsCrawling) return false;
+            if (!Controlled || IsTraversing || Immobile || Stunned || GaitFalling || posture.State != PostureState.Standing && !posture.IsCrawling) return false;
             StartCoroutine(FollowTraversal(route, seconds));
             return true;
         }
@@ -266,7 +270,7 @@ namespace NatureCalls.Player
 
         internal void SetCrouching(bool crouching)
         {
-            if (!Controlled || IsTraversing || Immobile || GaitFalling || posture.IsResting || Seat != null) return;
+            if (!Controlled || IsTraversing || Immobile || Stunned || GaitFalling || posture.IsResting || Seat != null) return;
             if (crouching && posture.State == PostureState.Standing)
             {
                 walkingCrouch = true;
@@ -285,6 +289,16 @@ namespace NatureCalls.Player
                 if (!hit.transform.IsChildOf(transform) && !Physics.GetIgnoreCollision(controller, hit))
                     return false;
             return true;
+        }
+
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (hit == null || hit.collider == null || hit.rigidbody == null) return;
+            var item = hit.collider.GetComponentInParent<Facility.Item>();
+            if (item == null || item.IsPickedUp || item.Stored || item.IgnoresImpactBy(this)) return;
+            var speed = item.CurrentVelocity.magnitude;
+            if (speed < Network.Avatar.MinImpactSpeed) return;
+            GetComponent<Network.Avatar>()?.ReportImpact(speed);
         }
     }
 }

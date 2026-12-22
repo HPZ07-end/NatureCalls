@@ -50,7 +50,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator SpaceAndShiftFlyWithoutStartingGaitOrChangingCatalogDefaults()
+        public IEnumerator SpaceAndCtrlFlyWhileShiftKeepsAltitudeAndTabSwitchesHands()
         {
             Match.End();
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
@@ -104,6 +104,11 @@ namespace NatureCalls.Tests
                 Assert.AreEqual(0, world.GetComponent<SpacePracticeRound>().ThrustCount);
                 Assert.Less(Quaternion.Angle(world.Camera.Eye.rotation, player.ViewRotation), .01f);
                 Keys(Key.LeftShift);
+                yield return null;
+                yield return null;
+                Assert.That(input.HoldingBowel, Is.True);
+                Assert.That(player.transform.position.y, Is.EqualTo(raised).Within(.01f));
+                Keys(Key.LeftCtrl);
                 yield return new WaitForSeconds(.1f);
                 Assert.That(player.transform.position.y, Is.LessThan(raised - .05f));
                 Assert.Greater(jet.volume, 0);
@@ -122,6 +127,22 @@ namespace NatureCalls.Tests
                 Keys();
                 Assert.That(space.Bladder, Is.LessThan(1f), "V only drains the space bladder.");
                 Assert.That(input.IsToileting, Is.False);
+                yield return null;
+                var tool = Object.FindObjectsByType<NatureCalls.Facility.SpaceRepairItem>(FindObjectsSortMode.None)
+                    .First(item => item.name == "Hammer");
+                tool.Take(player, HandSide.Right);
+                Keys(Key.Tab); yield return null;
+                Assert.AreEqual(HandSide.Left, input.ActiveHand);
+                Assert.IsNull(input.HeldItem);
+                Keys(); yield return null;
+                Keys(Key.Tab); yield return null;
+                Assert.AreSame(tool, input.HeldItem);
+                Keys(Key.E); yield return new WaitForSeconds(.45f);
+                Assert.IsTrue(input.SpaceThrowCharging, $"Focus={input.Focus}, held={input.HeldItem}");
+                Keys(Key.E, Key.Escape); yield return null;
+                Keys(); yield return null;
+                Assert.IsFalse(input.SpaceThrowCharging);
+                Assert.AreSame(tool, input.HeldItem);
             }
             finally
             {

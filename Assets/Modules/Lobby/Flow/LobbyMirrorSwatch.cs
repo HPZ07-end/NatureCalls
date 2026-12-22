@@ -23,6 +23,8 @@ namespace NatureCalls.Map
         public override string Prompt(InteractionContext context)
         {
             var room = LobbyLocal.Room;
+            if (LobbyLocal.Offline != null && Station.Slot == 0)
+                return LobbyLocal.Offline.Find(0).MeetingReady ? "长按镜子取消准备后换色" : "E 换色";
             if (room == null) return "色块 · 先创建或加入房间";
             var member = LobbyLocal.Member;
             if (!LobbyLocal.HasMember || Station == null || member.Slot != Station.Slot)
@@ -35,12 +37,29 @@ namespace NatureCalls.Map
         public override bool Perform(InteractionContext context)
         {
             var room = LobbyLocal.Room;
+            if (LobbyLocal.Offline is { } flow && Station.Slot == 0)
+            {
+                int selected = LobbyPalette.Next(flow.Find(0).Color);
+                if (flow.SetColor(0, selected) == LobbyRefusal.None)
+                    context.Player.GetComponent<PlayerAppearance>().ApplyIdentityColor(LobbyPalette.ColorOf(selected));
+                return true;
+            }
             if (room == null) { LobbyRoom.PublishFeedback("先创建或加入房间。"); return true; }
             var member = LobbyLocal.Member;
             if (Station == null || !LobbyLocal.HasMember || member.Slot != Station.Slot)
             { LobbyRoom.PublishFeedback("只有这个隔间的主人能换色。"); return true; }
             if (member.MeetingReady) { LobbyRoom.PublishFeedback("长按镜子取消准备后才能换色。"); return true; }
-            room.SetColor(LobbyPalette.Next(member.Color));
+            if (room.Phase.Value != LobbyPhase.Meeting) return true;
+            var next = LobbyPalette.Next(member.Color);
+            while (next != member.Color)
+            {
+                bool occupied = false;
+                foreach (var other in room.Members)
+                    if (other.Color == next) occupied = true;
+                if (!occupied) { room.SetColor(next); return true; }
+                next = LobbyPalette.Next(next);
+            }
+            LobbyRoom.PublishFeedback("其他颜色已占用，保留当前颜色即可准备。");
             return true;
         }
 
@@ -52,6 +71,7 @@ namespace NatureCalls.Map
             if (Swatch == null) return;
             var room = LobbyLocal.Room;
             int color = room != null && Station != null ? ColorOf(room, Station.Slot) : 0;
+            if (LobbyLocal.Offline != null && Station.Slot == 0) color = LobbyLocal.Offline.Find(0).Color;
             block ??= new MaterialPropertyBlock();
             Swatch.GetPropertyBlock(block);
             block.SetColor(BaseColor, LobbyPalette.ColorOf(color));

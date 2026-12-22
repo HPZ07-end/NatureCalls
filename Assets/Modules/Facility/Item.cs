@@ -51,6 +51,20 @@ namespace NatureCalls.Facility
         private Quaternion followRotation;
         private float followReceived;
         public bool IsPickedUp => PickedUpBy != null;
+        private Movement lastReleasedBy;
+        private float impactGraceUntil;
+        internal bool IgnoresImpactBy(Movement player) => player != null && player == lastReleasedBy && Time.time < impactGraceUntil;
+        internal void GraceImpactFrom(Movement player) { lastReleasedBy = player; impactGraceUntil = Time.time + .2f; }
+        /// <summary>Current rigidbody or replicated flight speed, used by the player hit check.</summary>
+        public Vector3 CurrentVelocity
+        {
+            get
+            {
+                if (IsFollowing) return followVelocity;
+                var body = GetComponent<Rigidbody>();
+                return body != null && !body.isKinematic ? body.linearVelocity : Vector3.zero;
+            }
+        }
         protected virtual Vector3 PickupPosition => transform.position;
 
         public virtual bool CanPickup(Movement player) => CanPickupForHand(player) && CountCarriedBy(player) < CarryCapacityPerPlayer;
@@ -153,6 +167,7 @@ namespace NatureCalls.Facility
 
             var position = player.transform.position + Vector3.up + forward * .65f;
             var velocity = forward * ThrowSpeed + Vector3.up * ThrowUpwardSpeed;
+            GraceImpactFrom(player);
             ApplySharedThrow(position, transform.rotation, velocity, true);
             GameplayLog.Throw(this, player, velocity);
             return true;
@@ -161,6 +176,7 @@ namespace NatureCalls.Facility
         public bool ThrowWithVelocity(Movement player, Vector3 position, Vector3 velocity)
         {
             if (player == null || PickedUpBy != player || !float.IsFinite(velocity.x) || !float.IsFinite(velocity.y) || !float.IsFinite(velocity.z)) return false;
+            GraceImpactFrom(player);
             ApplySharedThrow(position, transform.rotation, velocity, true);
             GameplayLog.Throw(this, player, velocity);
             return true;
@@ -169,6 +185,7 @@ namespace NatureCalls.Facility
         public bool Drop(Movement player, Vector3 position, Vector3 velocity = default)
         {
             if (player == null || PickedUpBy != player) return false;
+            GraceImpactFrom(player);
             ApplySharedThrow(position, transform.rotation, velocity, true);
             return true;
         }
@@ -208,11 +225,39 @@ namespace NatureCalls.Facility
 
         private void Update()
         {
-            if (!IsFollowing) return;
+            if (!IsFollowing) { CheckMovingImpact(); return; }
             var elapsed = Mathf.Min(Time.time - followReceived, .15f);
             var predicted = followPosition + followVelocity * elapsed + .5f * Physics.gravity * elapsed * elapsed;
             var blend = 1 - Mathf.Exp(-20 * Time.deltaTime);
             transform.SetPositionAndRotation(Vector3.Lerp(transform.position, predicted, blend), Quaternion.Slerp(transform.rotation, followRotation, blend));
+        }
+
+        private void CheckMovingImpact()
+        {
+            if (PickedUpBy != null || Stored || Map.MapRules.Current.Space) return;
+            var body = GetComponent<Rigidbody>();
+            if (body == null || body.isKinematic || body.IsSleeping()) return;
+            float speed = body.linearVelocity.magnitude;
+            if (speed < Network.Avatar.MinImpactSpeed) return;
+            var shapes = GetComponentsInChildren<Collider>(true);
+            if (shapes.Length == 0) return;
+            var bounds = shapes[0].bounds;
+            for (int i = 1; i < shapes.Length; i++) bounds.Encapsulate(shapes[i].bounds);
+            foreach (var avatar in FindObjectsByType<Network.Avatar>(FindObjectsSortMode.None))
+            {
+                var target = avatar.GetComponent<Movement>();
+                var controller = target != null ? target.GetComponent<CharacterController>() : null;
+                if (controller == null || avatar.IsStunned || IgnoresImpactBy(target)) continue;
+                var feet = target.transform.position;
+                float radius = controller.radius;
+                float height = Mathf.Max(controller.height, radius * 2f);
+                var axisPoint = new Vector3(bounds.center.x, Mathf.Clamp(feet.y + height * .55f, feet.y + radius, feet.y + height - radius), bounds.center.z);
+                var closest = bounds.ClosestPoint(axisPoint);
+                float clearance = radius + .075f;
+                if ((closest - axisPoint).sqrMagnitude > clearance * clearance) continue;
+                avatar.ReportIncomingImpact(speed);
+                break;
+            }
         }
 
         public virtual void ApplySharedThrow(Vector3 position, Quaternion rotation, Vector3 velocity, bool simulate)
