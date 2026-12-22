@@ -15,7 +15,7 @@ namespace NatureCalls.Player
             : Mathf.Abs(Balance) >= 60 ? "步态不稳 · 稳住脚步，或松键站稳" : "";
         public bool Eligible => Map.MapRules.Current.Gait && !NatureCalls.Map.Match.Frozen &&
             GetComponent<Posture>().State == PostureState.Standing && !GetComponent<Movement>().IsTraversing &&
-            !GetComponent<Movement>().Immobile && !GetComponent<Movement>().Airborne && GetComponent<PlayerNeeds>()?.Toileting != true;
+            !GetComponent<Movement>().Immobile && !GetComponent<Movement>().Stunned && !GetComponent<Movement>().Airborne && GetComponent<PlayerNeeds>()?.Toileting != true;
         // Crouch and crawl still have footfalls even though they suspend balance checks.
         int lowSteps, lastSample;
         public int Steps => State.Steps + lowSteps;

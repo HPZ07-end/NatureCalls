@@ -34,12 +34,13 @@ namespace NatureCalls.Network
             if (Map.Match.Frozen || Active || posture.IsCrawling || needs.Vomiting || !needs.CanRelease ||
                 Map.MapRules.Current.Full && !needs.Reserve()) return;
             activeMode = Use.Seat; activeIndex = index; began = Time.time;
+            fullDuration = Input.PlayerInput.BowelSeconds / movement.PalaceEffects.Release(began);
             needs.Toileting = true;
             toilet.ApplySharedOccupant(movement);
             Map.PalaceRound.Current?.RecordUse(toilet);
             host.PublishShared();
             buttSplash = UnityEngine.Random.value < Input.ToiletingFx.ButtSplashChance;
-            SeatGrantedRpc(index, buttSplash);
+            SeatGrantedRpc(index, buttSplash, fullDuration);
         }
         private bool buttSplash;
         public void RequestCancelToileting()
@@ -53,11 +54,11 @@ namespace NatureCalls.Network
         }
 
         [Rpc(SendTo.Owner)]
-        private void SeatGrantedRpc(int index, bool splash)
+        private void SeatGrantedRpc(int index, bool splash, float duration)
         {
             if (Map.MapRules.Current.Full)
             {
-                if (toilets != null && index >= 0 && index < toilets.Length) GetComponent<Input.PlayerInput>().BeginToileting(toilets[index], splash);
+                if (toilets != null && index >= 0 && index < toilets.Length) GetComponent<Input.PlayerInput>().BeginToileting(toilets[index], splash, duration);
                 return;
             }
             if (toilets == null || index < 0 || index >= toilets.Length || posture.IsSquatting) return;
@@ -75,7 +76,7 @@ namespace NatureCalls.Network
         private enum Use : byte { None, Seat, Floor }
         private Use activeMode;
         private int activeIndex = -1;
-        private float began;
+        private float began, fullDuration;
         public bool RequestOutside()
         {
             if (!IsSpawned || !IsOwner) return false;
@@ -91,15 +92,16 @@ namespace NatureCalls.Network
                 !Input.PlayerInput.CanReleaseOutside(movement) || Map.MapRules.Current.Full && !needs.Reserve()) return;
             activeMode = Use.Floor;
             began = Time.time;
+            fullDuration = Input.PlayerInput.BowelSeconds / movement.PalaceEffects.Release(began);
             needs.Toileting = true;
-            OutsideGrantedRpc();
+            OutsideGrantedRpc(fullDuration);
         }
 
         [Rpc(SendTo.Owner)]
-        private void OutsideGrantedRpc()
+        private void OutsideGrantedRpc(float duration)
         {
             var input = GetComponent<Input.PlayerInput>();
-            if (Map.MapRules.Current.Full) input.BeginOutside();
+            if (Map.MapRules.Current.Full) input.BeginOutside(duration);
             else input.BeginGranted(null);
         }
 
@@ -130,7 +132,7 @@ namespace NatureCalls.Network
             var host = ServerFacilities();
             if (Map.Match.Frozen || host == null || rpc.Receive.SenderClientId != OwnerClientId || activeMode == 0 || !float.IsFinite(accuracy) || accuracy < 0 || accuracy > 1 ||
                 !float.IsFinite(position.x) || !float.IsFinite(position.y) || !float.IsFinite(position.z)) return;
-            float duration = Map.MapRules.Current.Full ? Input.PlayerInput.BowelSeconds : StoolRules.ReleaseSeconds(GetComponent<PlayerNeeds>().NextStoolKind);
+            float duration = Map.MapRules.Current.Full ? fullDuration : StoolRules.ReleaseSeconds(GetComponent<PlayerNeeds>().NextStoolKind);
             if (Time.time - began < duration - .1f || Vector3.Distance(position, movement.transform.position) > 3.5f) return;
             Toilet toilet = activeMode == Use.Seat ? host.toilets[activeIndex] : null;
             if (toilet != null && (!toilet.IsOccupied || toilet.Occupant != movement || !toilet.Contains(movement))) return;

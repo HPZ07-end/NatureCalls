@@ -564,7 +564,14 @@ namespace NatureCalls.Editor
         }
 
         private static void Prop(Transform parent,string model,float x,float z,float yaw=0,float elevation=UpperLevel)
-            => Place(parent,model,new Vector3(x,elevation,z),yaw);
+        {
+            var placed = Place(parent,model,new Vector3(x,elevation,z),yaw);
+            if (model == "Flowers" && placed.TryGetComponent<Item>(out var item))
+            {
+                Physics.SyncTransforms();
+                PalaceLayoutCorrections.SnapToSupport(item);
+            }
+        }
 
         private static void Rug(Transform parent,string pattern,float x,float z,float width,float depth,float elevation=UpperLevel)
         {

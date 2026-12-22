@@ -76,17 +76,18 @@ namespace NatureCalls.Tests
         }
 
         [Test]
-        public void MirrorColorsAreDistinctAndChooseSwapsInsteadOfDeadlocking()
+        public void OccupiedColorsAreRejectedWithoutChangingEitherPlayer()
         {
             var flow = Room(1, 2);
             flow.SetRoomReady(2, true);
             flow.SetRoomReady(1, true);
             flow.Start(1);
             Assert.That(flow.ColorOwner(0).ClientId, Is.EqualTo(1));
-            Assert.That(flow.SetColor(2, 0), Is.EqualTo(LobbyRefusal.None));
-            Assert.That(flow.ColorOwner(0).ClientId, Is.EqualTo(2));
-            Assert.That(flow.ColorOwner(1).ClientId, Is.EqualTo(1), "The old owner takes the swapped color.");
-            Assert.That(flow.ColorOwner(0).ClientId, Is.Not.EqualTo(flow.ColorOwner(1).ClientId));
+            Assert.That(flow.SetColor(2, 0), Is.EqualTo(LobbyRefusal.ColorTaken));
+            Assert.That(flow.ColorOwner(0).ClientId, Is.EqualTo(1));
+            Assert.That(flow.ColorOwner(1).ClientId, Is.EqualTo(2));
+            Assert.That(flow.SetColor(2, 3), Is.EqualTo(LobbyRefusal.None));
+            Assert.That(flow.ColorOwner(3).ClientId, Is.EqualTo(2));
             flow.SetMeetingReady(2, true);
             Assert.That(flow.SetColor(2, 3), Is.EqualTo(LobbyRefusal.AlreadyReady));
             Assert.That(flow.SetColor(5, 3), Is.EqualTo(LobbyRefusal.NotInRoom));

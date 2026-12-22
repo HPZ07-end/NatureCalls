@@ -53,6 +53,48 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator LobbyWheelZoom()
+        {
+            var input = world.OfflinePlayer.GetComponent<NatureCalls.Input.PlayerInput>();
+            input.enabled = true;
+            input.CaptureMouse = false;
+            var settings = UnityEngine.InputSystem.InputSystem.settings;
+            var prior = settings.editorInputBehaviorInPlayMode;
+            var background = settings.backgroundBehavior;
+            settings.editorInputBehaviorInPlayMode = UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior = UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            var mouse = UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Mouse>();
+            void Wheel(float y) => UnityEngine.InputSystem.InputSystem.QueueStateEvent(mouse,
+                new UnityEngine.InputSystem.LowLevel.MouseState { scroll = Vector2.up * y });
+            try
+            {
+                var hand = input.ActiveHand;
+                var from = world.Camera.Eye.position;
+                Wheel(-120f);
+                yield return new WaitForSecondsRealtime(.35f);
+                Assert.That(input.CameraZoom, Is.GreaterThan(0));
+                Assert.That(input.ActiveHand, Is.EqualTo(hand));
+                Assert.That(Vector3.Distance(from, world.Camera.Eye.position), Is.GreaterThan(.02f));
+                Wheel(120f);
+                yield return null;
+                yield return null;
+                Assert.That(input.CameraZoom, Is.Zero);
+                lobby.OpenCompartmentPanel();
+                yield return new WaitForSecondsRealtime(1f);
+                var fov = world.Camera.Output.fieldOfView;
+                Wheel(-120f);
+                yield return new WaitForSecondsRealtime(.2f);
+                Assert.That(world.Camera.Output.fieldOfView, Is.GreaterThan(fov));
+            }
+            finally
+            {
+                UnityEngine.InputSystem.InputSystem.RemoveDevice(mouse);
+                settings.editorInputBehaviorInPlayMode = prior;
+                settings.backgroundBehavior = background;
+            }
+        }
+
+        [UnityTest]
         public IEnumerator OfflineCompartmentToPalace()
         {
             LobbyRoom.AllowAllMapsForTests = false;
@@ -87,19 +129,37 @@ namespace NatureCalls.Tests
             player.transform.rotation = station.StandingPoint.rotation;
             player.SetPitch(0);
             var swatch = Object.FindObjectsByType<LobbyMirrorSwatch>(FindObjectsSortMode.None).First(s => s.Station == station);
-            swatch.Perform(new InteractionContext(player, 0, false, null));
+            var buttons = station.GetComponentsInChildren<LobbyBodyButton>();
+            Assert.That(buttons.Length, Is.EqualTo(3));
+            var context = new InteractionContext(player, 0, false, null);
+            foreach (var button in buttons)
+            {
+                LookAt(player, button.transform.position);
+                input.RefreshFocus();
+                Assert.That(input.Focus, Is.SameAs(button));
+                Assert.That(input.TryInteract(), Is.True);
+                Assert.That(player.GetComponent<PlayerAppearance>().BodyType, Is.EqualTo(LocalProfile.BodyType));
+            }
+            player.transform.rotation = station.StandingPoint.rotation;
+            player.SetPitch(0);
+            var lamp = station.ReadyMark.GetComponent<Light>();
+            Assert.That(lamp.isActiveAndEnabled, Is.False);
+            swatch.Perform(context);
             yield return HoldAndRelease(input, 1.2f);
-            Assert.That(station.ReadyMark.gameObject.activeSelf, Is.True);
+            Assert.That(lamp.isActiveAndEnabled, Is.True);
+            Assert.That(buttons[0].Perform(context), Is.False);
             var mapDoor = Object.FindFirstObjectByType<LobbyMapDoor>();
             yield return Teleport(player, mapDoor.transform.position + new Vector3(-1.5f, .05f, .9f));
             player.transform.rotation = Quaternion.Euler(0, 90, 0);
             player.SetPitch(14);
-            yield return HoldAndRelease(input, 1.2f);
+            yield return HoldAndRelease(input, .2f);
             Assert.That(lobby.IsMapPanelOpen, Is.True);
             Assert.That(lobby.MapButtons.Count(b => b.gameObject.activeInHierarchy), Is.EqualTo(3));
             lobby.MapButtons[6].onClick.Invoke();
             yield return null;
             Assert.That(player.Controlled, Is.True);
+            yield return HoldAndRelease(input, .2f);
+            Assert.That(lobby.OfflineFlow.Phase, Is.EqualTo(LobbyFlowPhase.MapSelected));
             yield return HoldAndRelease(input, 1.15f);
             yield return AwaitPlayableMap("Assets/Scenes/Palace.unity");
             Assert.That(Match.Mode, Is.EqualTo(MatchMode.Offline));
@@ -192,6 +252,7 @@ namespace NatureCalls.Tests
             Assert.That(stall.IsOpen, Is.True);
             Assert.That(room.OpenCompartments.Value, Is.EqualTo(1));
             room.SetColor(1);
+            Assert.That(new[] { room.Members[0].Color, room.Members[1].Color, room.Members[2].Color, room.Members[3].Color }.Distinct().Count(), Is.EqualTo(4));
             var player = NetworkManager.Singleton.LocalClient.PlayerObject.GetComponent<Movement>();
             var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
             var localMirror = Object.FindObjectsByType<LobbyMirrorStation>(FindObjectsSortMode.None).Single(s => s.Slot == 0);
@@ -199,12 +260,17 @@ namespace NatureCalls.Tests
             player.transform.rotation = localMirror.StandingPoint.rotation;
             player.SetPitch(0);
             input.CaptureMouse = false;
+            room.SetAppearance(PlayerBodyType.Tall, LocalProfile.OutfitIndex);
+            yield return null;
+            Assert.That(player.GetComponent<PlayerAppearance>().BodyType, Is.EqualTo(PlayerBodyType.Tall));
             input.RefreshFocus();
             Assert.That(input.Focus, Is.SameAs(localMirror), input.FocusPrompt);
             yield return HoldAndRelease(input, .3f);
             Assert.That(room.MeetingReadyMembers(), Is.Zero);
             yield return HoldAndRelease(input, 1.2f);
             Assert.That(room.MeetingReadyMembers(), Is.EqualTo(1));
+            room.SetAppearance(PlayerBodyType.Swift, LocalProfile.OutfitIndex);
+            Assert.That(room.Members[0].BodyType, Is.EqualTo(PlayerBodyType.Tall));
             for (ulong id = 101; id <= 103; ++id) room.ServerSetMeetingReady(id, true);
             yield return null;
             foreach (var station in Object.FindObjectsByType<LobbyMirrorStation>(FindObjectsSortMode.None))
@@ -216,9 +282,9 @@ namespace NatureCalls.Tests
             player.SetPitch(14);
             input.RefreshFocus();
             Assert.That(input.Focus, Is.SameAs(mapDoor), input.FocusPrompt);
-            yield return HoldAndRelease(input, .3f);
-            Assert.That(lobby.IsLobbyOpen, Is.False);
             yield return HoldAndRelease(input, 1.2f);
+            Assert.That(lobby.IsLobbyOpen, Is.False);
+            yield return HoldAndRelease(input, .2f);
             Assert.That(view.MapPanel.activeInHierarchy, Is.True);
             var palace = lobby.MapButtons[6];
             Canvas.ForceUpdateCanvases();
@@ -228,7 +294,7 @@ namespace NatureCalls.Tests
             var hits = new System.Collections.Generic.List<RaycastResult>();
             EventSystem.current.RaycastAll(pointer, hits);
             Assert.That(hits, Is.Not.Empty);
-            Assert.That(hits[0].gameObject.GetComponentInParent<Button>(), Is.SameAs(palace));
+            Assert.That(hits[0].gameObject.GetComponentInParent<Button>(), Is.SameAs(palace), string.Join(", ", hits.Select(h => h.gameObject.name)));
             palace.onClick.Invoke();
             Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.MapSelected));
             room.ServerRemoveMemberForTests(101);
@@ -254,7 +320,7 @@ namespace NatureCalls.Tests
                 UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,
                     new UnityEngine.InputSystem.LowLevel.KeyboardState(UnityEngine.InputSystem.Key.E));
                 yield return new WaitForSeconds(seconds);
-                if (seconds < 1f) Assert.That(input.HoldProgress, Is.GreaterThan(0f), input.FocusPrompt);
+                if (seconds < 1f && input.Focus is not LobbyMapDoor) Assert.That(input.HoldProgress, Is.GreaterThan(0f), input.FocusPrompt);
                 UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard, new UnityEngine.InputSystem.LowLevel.KeyboardState());
                 yield return null;
                 yield return null;
@@ -1049,7 +1115,9 @@ namespace NatureCalls.Tests
         {
             var player = world.OfflinePlayer;
             var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
-            Assert.That(input.TryInteract(), Is.False, "Nothing is in reach at the spawn point.");
+            // The compartment spawn has its own interactables. Test the mirror's distance gate directly.
+            Assert.That(mirror.Interact(player), Is.False, "The distant mirror must not open the outfit panel.");
+            Assert.That(lobby.IsOutfitPanelOpen, Is.False);
             yield return Teleport(player, mirror.StandingPoint.position);
             AimAt(player, mirror);
 

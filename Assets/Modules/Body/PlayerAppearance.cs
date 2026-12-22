@@ -4,6 +4,8 @@ using UnityEngine;
 
 namespace NatureCalls.Player
 {
+    public enum HandAnimation : byte { Reach = 0, Open = 1, Pickup = 2, Place = 3, Throw = 4 }
+
     [DisallowMultipleComponent]
     public sealed class PlayerAppearance : MonoBehaviour
     {
@@ -172,19 +174,35 @@ namespace NatureCalls.Player
         public void LowerPants() => SetPants(true);
         public void SetPants(bool lowered) => PantsLowered = lowered;
 
-        private float handReachUntil;
         private HandSide reaching;
+        private HandAnimation gesture;
+        private float gestureUntil, gestureDuration;
+        private float stunAmount;
+        private Quaternion feedbackRotation = Quaternion.identity;
+        public HandAnimation ActiveAnimation => Time.time < gestureUntil ? gesture : HandAnimation.Reach;
+        public float StunAmount => stunAmount;
+        public void SetStunned(bool value) => stunAmount = value ? Mathf.Max(stunAmount, .001f) : stunAmount;
+        public void PlayGesture(HandAnimation animation, HandSide hand)
+        {
+            gesture = animation;
+            reaching = hand;
+            gestureDuration = animation switch { HandAnimation.Throw => .36f, HandAnimation.Place => .34f, HandAnimation.Open => .32f, _ => .28f };
+            gestureUntil = Time.time + gestureDuration;
+            // The full reach clip swings across the local sight line and outlasts the compact hand pose.
+            // AnimateFeedback already drives this gesture for the first-person rig.
+            if (movement != null && movement.Controlled && Map.MapRules.Current.Palace &&
+                input != null && input.CameraZoom < .35f && armMeshes.Arms != null) return;
+            if (ActiveAnimator != null && posture != null && posture.State == PostureState.Standing && stunAmount <= 0f)
+                ActiveAnimator.SetTrigger(ReachParameter);
+        }
         public void PlayHandReach(HandSide hand)
         {
-            reaching = hand;
-            handReachUntil = Time.time + .28f;
-            PlayReach();
+            PlayGesture(HandAnimation.Pickup, hand);
         }
 
         public void PlayReach()
         {
-            if (ActiveAnimator != null && posture.State == PostureState.Standing)
-                ActiveAnimator.SetTrigger(ReachParameter);
+            PlayGesture(HandAnimation.Open, HandSide.Right);
         }
 
         private void LateUpdate()
@@ -203,6 +221,8 @@ namespace NatureCalls.Player
             var targetSpeed = squatting || posture.IsResting || delta.sqrMagnitude > .25f || dt <= 0 ? 0 : delta.magnitude / dt;
             speed = Mathf.Lerp(speed, Mathf.Min(movement.Speed, targetSpeed), 1 - Mathf.Exp(-18 * dt));
             var animator = ActiveAnimator;
+            body.localRotation *= Quaternion.Inverse(feedbackRotation);
+            feedbackRotation = Quaternion.identity;
             bool localGait = usesGait && input != null && movement.Controlled;
             animator.SetFloat(SpeedParameter, ((localGait && input.isActiveAndEnabled) || GetComponent<Map.SpaceDriftPose>() != null) ? 0f : speed / movement.Speed);
             animator.SetBool(GroundedParameter, !airborne);
@@ -235,16 +255,118 @@ namespace NatureCalls.Player
                 AnimateStep(dt);
             }
             else if (armMeshes.Arms != null) armMeshes.Clear();
-            if (Time.time < handReachUntil && posture.State == PostureState.Standing)
-            {
-                int side = reaching == HandSide.Left ? -1 : 1;
-                var arm = side < 0 ? leftArm : rightArm;
-                float amount = Mathf.Sin(Mathf.PI * (handReachUntil - Time.time) / .28f);
-                if (arm.Valid) PoseHand(arm, arm.End.position + transform.forward * (.12f * amount), side);
-            }
             if (Map.MapRules.Current.Clothing) AnimatePants();
             if (usesGait) AnimateGait();
+            AnimateFeedback(dt, localGait);
         }
+
+        private void AnimateFeedback(float dt, bool firstPersonArms)
+        {
+            bool stunned = GetComponent<Network.Avatar>()?.IsStunned == true;
+            stunAmount = Mathf.MoveTowards(stunAmount, stunned ? 1f : 0f, dt / (stunned ? .12f : .32f));
+            if (stunAmount > 0f)
+            {
+                float sway = Mathf.SmoothStep(0f, 1f, stunAmount);
+                float time = Time.time;
+                body.position += transform.right * (Mathf.Sin(time * 11f) * .045f * sway)
+                    + transform.forward * (Mathf.Cos(time * 8f) * .025f * sway);
+                feedbackRotation = Quaternion.Euler(Mathf.Sin(time * 8.5f) * 12f * sway, 0f, Mathf.Cos(time * 10.5f) * 13f * sway);
+                body.localRotation *= feedbackRotation;
+                if (leftArm.Valid && rightArm.Valid)
+                {
+                    float stagger = Mathf.Sin(time * 10f);
+                    if (firstPersonArms)
+                    {
+                        // The extracted first-person arms sit beside the camera. Keep their stagger small so feedback
+                        // cannot cover the crosshair or the item that was just thrown.
+                        PoseHand(leftArm, leftArm.End.position + transform.right * (.025f * stagger) - transform.up * (.05f * sway) + transform.forward * (.03f * sway), -1);
+                        PoseHand(rightArm, rightArm.End.position - transform.right * (.025f * stagger) - transform.up * (.05f * sway) + transform.forward * (.03f * sway), 1);
+                    }
+                    else
+                    {
+                        PoseHand(leftArm, leftArm.Upper.position + Vector3.up * (.19f + stagger * .06f) + transform.forward * .14f - transform.right * .04f, -1);
+                        PoseHand(rightArm, rightArm.Upper.position + Vector3.up * (.19f - stagger * .06f) + transform.forward * .14f + transform.right * .04f, 1);
+                    }
+                }
+                return;
+            }
+            if (Time.time >= gestureUntil) return;
+            float progress = Mathf.Clamp01(1f - (gestureUntil - Time.time) / Mathf.Max(.01f, gestureDuration));
+            float amount = Mathf.Sin(progress * Mathf.PI);
+            bool left = reaching == HandSide.Left;
+            int side = left ? -1 : 1;
+            var arm = left ? leftArm : rightArm;
+            if (!arm.Valid) return;
+            Vector3 shoulder = arm.Upper.position;
+            Vector3 firstPersonRest = arm.End.position;
+            Vector3 target;
+            if (firstPersonArms)
+            {
+                // Local first-person arms animate close to the camera. Use compact offsets around their resting hand
+                // instead of the full third-person reach, preserving distinct gestures without occluding the throw.
+                switch (gesture)
+                {
+                    case HandAnimation.Pickup:
+                        target = firstPersonRest + transform.forward * (.10f * amount) - Vector3.up * (.11f * amount) + transform.right * side * (.02f * amount);
+                        feedbackRotation = Quaternion.Euler(2f * amount, 0f, 0f);
+                        break;
+                    case HandAnimation.Place:
+                        target = firstPersonRest + transform.forward * (.14f * amount) - Vector3.up * (.075f * amount) + transform.right * side * (.025f * amount);
+                        feedbackRotation = Quaternion.Euler(3f * amount, 0f, 0f);
+                        break;
+                    case HandAnimation.Throw:
+                        float firstSweep = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.28f, .72f, progress));
+                        target = firstPersonRest + transform.forward * (Mathf.Lerp(-.05f, .15f, firstSweep) * amount) + transform.up * (.035f * amount) + transform.right * side * (.02f * amount);
+                        feedbackRotation = Quaternion.Euler(-1.5f * Mathf.Sin(firstSweep * Mathf.PI), 0f, 0f);
+                        break;
+                    case HandAnimation.Open:
+                        target = firstPersonRest + transform.forward * (.13f * amount) + transform.up * (.035f * amount) + transform.right * side * (.02f * amount);
+                        feedbackRotation = Quaternion.identity;
+                        break;
+                    default:
+                        target = firstPersonRest + transform.forward * (.10f * amount) + transform.up * (.025f * amount);
+                        feedbackRotation = Quaternion.identity;
+                        break;
+                }
+            }
+            else switch (gesture)
+            {
+                case HandAnimation.Pickup:
+                    target = shoulder + transform.forward * (.34f + .08f * amount) - Vector3.up * (.30f * amount) + transform.right * side * .05f;
+                    feedbackRotation = Quaternion.Euler(6f * amount, 0f, 0f);
+                    break;
+                case HandAnimation.Place:
+                    target = shoulder + transform.forward * (.43f - .08f * amount) - Vector3.up * (.18f + .13f * amount) + transform.right * side * .06f;
+                    feedbackRotation = Quaternion.Euler(9f * amount, 0f, 0f);
+                    break;
+                case HandAnimation.Throw:
+                    float sweep = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(.28f, .72f, progress));
+                    var windup = shoulder - transform.forward * .06f + Vector3.up * .28f + transform.right * side * .16f;
+                    var release = shoulder + transform.forward * .53f + Vector3.up * (.10f + .12f * sweep) + transform.right * side * .03f;
+                    target = Vector3.Lerp(windup, release, sweep);
+                    feedbackRotation = Quaternion.Euler(-4f * Mathf.Sin(sweep * Mathf.PI), 0f, 0f);
+                    break;
+                case HandAnimation.Open:
+                    target = shoulder + transform.forward * (.30f + .23f * amount) + Vector3.up * (.04f + .05f * amount) + transform.right * side * .04f;
+                    feedbackRotation = Quaternion.Euler(2f * amount, 0f, 0f);
+                    break;
+                default:
+                    target = shoulder + transform.forward * (.25f + .12f * amount) + Vector3.up * .08f + transform.right * side * .04f;
+                    break;
+            }
+            body.localRotation *= feedbackRotation;
+            PoseHand(arm, target, side);
+            if (gesture == HandAnimation.Throw && otherArmValid(left))
+            {
+                var other = left ? rightArm : leftArm;
+                if (firstPersonArms)
+                    PoseHand(other, other.End.position - transform.forward * (.035f * amount) + Vector3.up * (.015f * amount), -side);
+                else
+                    PoseHand(other, other.Upper.position - transform.forward * (.12f * amount) + Vector3.up * .04f, -side);
+            }
+        }
+
+        private bool otherArmValid(bool left) => (left ? rightArm : leftArm).Valid;
 
         // Furniture applies its pelvis offset after the base character animation.
         // Resolve hands again so a seated hand stays at the input interaction point.

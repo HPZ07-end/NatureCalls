@@ -138,7 +138,9 @@ namespace NatureCalls.Core
             if (Count >= SlotCount) return LobbyRefusal.RoomFull;
             slot = preferredSlot >= 0 && preferredSlot < SlotCount && Slot(preferredSlot) == null
                 ? preferredSlot : FirstFreeSlot();
-            members.Add(new LobbyParticipant { ClientId = clientId, Slot = slot, Color = FirstFreeColor() });
+            var color = FirstFreeColor();
+            if (color < 0) { slot = -1; return LobbyRefusal.ColorTaken; }
+            members.Add(new LobbyParticipant { ClientId = clientId, Slot = slot, Color = color });
             if (Phase == LobbyFlowPhase.Entry) Phase = LobbyFlowPhase.Waiting;
             return LobbyRefusal.None;
         }
@@ -194,8 +196,7 @@ namespace NatureCalls.Core
         }
 
         /// <summary>
-        /// Picks a mirror color. Choosing a color another person owns swaps the two, so four people can
-        /// reach four distinct colors without ever deadlocking.
+        /// Only the owner may keep an assigned color. Never change another player's choice.
         /// </summary>
         public LobbyRefusal SetColor(ulong clientId, int color)
         {
@@ -205,8 +206,7 @@ namespace NatureCalls.Core
             if (member.MeetingReady) return LobbyRefusal.AlreadyReady;
             if (color < 0 || color >= ColorCount) return LobbyRefusal.ColorTaken;
             var owner = ColorOwner(color);
-            if (owner != member && owner?.MeetingReady == true) return LobbyRefusal.ColorTaken;
-            if (owner != null && owner != member) owner.Color = member.Color;
+            if (owner != null && owner != member) return LobbyRefusal.ColorTaken;
             member.Color = color;
             return LobbyRefusal.None;
         }
@@ -303,7 +303,7 @@ namespace NatureCalls.Core
         {
             for (int color = 0; color < ColorCount; color++)
                 if (ColorOwner(color) == null) return color;
-            return 0;
+            return -1;
         }
     }
 

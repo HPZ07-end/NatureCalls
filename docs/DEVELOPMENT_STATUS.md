@@ -1,9 +1,20 @@
 # 当前开发状态
+
+## 2026-12-22 PR #80 同步 dev
+
+在 f3a335b 上合入 dev 0543d0b。沿用 CameraZoom、AdjustCameraZoom 和 PalaceTaskStation.Arrange，移除 PalaceZoom、AdjustPalaceZoom 和 ApplyModels 的旧调用。任务手记按空手 E、持工具 F 提示。厨房工具按实际支撑面复位，浴缸状态层随模型移动。大厅地图门沿用[后续确认记录](records/lobby-2026-12-22.md)中的短按选图、长按出发。Semantic-Diff: changed，见 #80。
+
+Windows Unity 6000.3.26f1 EditMode 146/146。PlayMode 首轮 ActiveHandTests、DressingRoomTests、PalaceInteractionRegressionTests 和 PalaceTaskTests 共 107/115 通过。修复后复跑八项失败用例及工具落地回归，9/9 通过。未重新运行全组、macOS Unity 或独立多客户端联测。
+
+## 2026-12-22 Palace 交互提示
+
+[Palace 拾取回归及 Semantic Diff](records/palace-pickup-2026-12-22.md)。短按 E 优先拾取支撑面上的物品，准星下显示物品、接收手和自动切换，双手已满时取消拾取高亮。门前物品按射线顺序处理，任务站保留长按。修复开柜动画挡住工具及任务工具释放位置问题。Unity PlayMode 专项 79/79，含选图和 37 项任务。此前 4 项旧鼠标手部测试失败另列，未跑双客户端。
+
 ## 2026-12-22 水面大厅与两次准备
 
-[大厅验收及 Semantic Diff](records/lobby-2026-12-22.md)。初始隔间恢复水面首页，保留创建、加入和单人离线测试。单人本地与 2–4 人联机均经房间准备、开门、镜前确认及地图门两次长按。选图界面仅显示白金汉宫、监狱和太空，其他场景保留供回归。沿用 Palace 黏土材质与管线，调整灯光与面板层级。
+[大厅验收及 Semantic Diff](records/lobby-2026-12-22.md)。初始隔间恢复水面首页，保留创建、加入和单人离线测试。单人本地与 2–4 人联机均经房间准备、开门、镜前确认、短按选图及长按开门。分配和换色禁止占用他人颜色，镜旁提供矮、中、高按钮和准备灯，滚轮沿用 Palace 缩放。选图界面仅显示白金汉宫、监狱和太空，其他场景保留供回归。沿用 Palace 黏土材质与管线，调整灯光与面板层级。
 
-Unity 6000.3.26f1 大厅 EditMode 25/25，PlayMode 12/12。四成员用例使用单进程测试成员，未验证四客户端、远程部署或持续帧率。
+Unity 6000.3.26f1 大厅 EditMode 25/25，镜前及把手修改后 PlayMode 专项 6/6。四成员用例使用单进程测试成员，未验证四客户端、远程部署或持续帧率。
 
 ## 2026-12-21 宫殿、监狱与太空统一操作
 
@@ -16,6 +27,18 @@ Unity 6000.3.26f1 大厅 EditMode 25/25，PlayMode 12/12。四成员用例使用
 基于 dev 84729a4。小地图按原排出者身份色显示 Footprint 网格，随移动、倒灌和清理更新。计时使用开局后的缩放游戏时间，联机按已过的整十分之一秒同步。保留崩坏 100% 提前结算和手动回房。Semantic-Diff: none
 
 Windows Unity 6000.3.26f1 定向 PlayMode 8/8，脚本测试 51/51。2026-12-21 按 12 月 18 日手部操作简化修订更新监狱步态测试，三档难度均验证计步、平衡和摔倒状态，完整 EditMode 143/143。移除误跟踪的本地工作树引用，修复文档与历史快照链接。未验证 macOS 和 LAN 双端。
+
+## 2026-12-20 Palace 道具与任务重置
+
+`feat/palace-items` 在当前交互修复上接入六个 Blender 实体、柜锁与双次数钥匙、限时倍率、任务奖励及状态显示，复用既有疏通和眩晕。修复任务模型替换时状态层被隐藏和错位，单项重置限定关联对象。Windows Unity 6000.3.26f1 定向 PlayMode 26/26。另测坐姿取纸仍在既有第 897 行失败。本轮未测双端或真人平衡。详见[配置、日志、试玩与 Semantic Diff](records/palace-items-2026-12-20.md)。
+
+## 2026-12-19 Palace 交互、任务指引、摆放与眩晕修复
+
+修复分支 `fix/palace-interaction-controls` 从 `dev`/`origin/dev` `84729a4` 切出。修复下蹲 E 提示与操作、打开柜门后的关门/取物、任务下一步可执行提示和 Canvas 标记映射、厨房与柜顶花器贴合，并新增受击眩晕、恢复反馈和开门/拿取/放置/投掷手部姿态区分。沿用现有交互、任务、`Avatar`、`PlayerAppearance` 和 `Movement`，没有换模型或新建动画系统。新增 PlayMode 7/7、Windows 双进程本地 NGO 双向眩晕同步通过；完整 PlayMode 的余下 8 项失败在未修改 HEAD 上同样存在。详见[本次记录](records/palace-interaction-stun-2026-12-19.md)。
+
+追加修复：投出物本身一直存在，遮挡来自本机第一人称投掷手臂过大；已将本机手臂限制为紧凑位移，第三人称/远端保留完整姿态，新增真实长按 E 投掷后渲染/落点可见断言，专项 PlayMode 8/8 通过。
+
+Semantic-Diff: changed。用户本轮明确要求新增人物被物体砸晕与分动作肢体反馈；未改写 GLOSSARY 权威树，合回 dev 前仍需 Review 与语义审批。
 
 ## 2026-12-19 Palace 探索式收纳与任务手记
 

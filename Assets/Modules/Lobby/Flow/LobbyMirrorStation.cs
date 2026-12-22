@@ -32,6 +32,18 @@ namespace NatureCalls.Map
             if (Label == null) return;
             Label.transform.localPosition = new Vector3(0, 2.08f, .08f);
             Label.characterSize = .019f;
+            LobbyBodyButton.Create(this, 0, PlayerBodyType.Swift, "矮");
+            LobbyBodyButton.Create(this, 1, PlayerBodyType.Balanced, "中");
+            LobbyBodyButton.Create(this, 2, PlayerBodyType.Tall, "高");
+            if (ReadyMark == null) return;
+            ReadyMark.localPosition = new Vector3(0, 2.29f, .14f);
+            ReadyMark.localScale = new Vector3(.24f, .07f, .07f);
+            var lamp = ReadyMark.gameObject.AddComponent<Light>();
+            lamp.type = LightType.Point;
+            lamp.color = new Color(.52f, 1f, .67f);
+            lamp.range = .6f;
+            lamp.intensity = .032f;
+            lamp.shadows = LightShadows.None;
         }
 
         private bool Near(Movement player)
@@ -81,7 +93,7 @@ namespace NatureCalls.Map
             if (LobbyLocal.Offline is { } flow && Slot == 0)
             {
                 flow.SetMeetingReady(0, !flow.Find(0).MeetingReady);
-                LobbyRoom.PublishFeedback(flow.AllMeetingReady ? "左侧地图门已解锁 · 长按 E 选图" : "已取消准备");
+                LobbyRoom.PublishFeedback(flow.AllMeetingReady ? "左侧地图门已解锁 · 短按 E 选图" : "已取消准备");
                 return true;
             }
             if (room == null) { LobbyRoom.PublishFeedback("先从马桶前的界面创建或加入房间。"); return true; }

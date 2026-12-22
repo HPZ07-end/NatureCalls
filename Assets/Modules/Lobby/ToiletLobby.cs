@@ -311,6 +311,14 @@ namespace NatureCalls.UI
                 Camera.transform.SetPositionAndRotation(WaterView, Quaternion.Euler(90, 0, 0));
                 Camera.fieldOfView = WaterFov;
             }
+            if (!Inside && !Transitioning && World.OfflinePlayer != null && Mouse.current != null)
+            {
+                float wheel = Mouse.current.scroll.ReadValue().y;
+                var input = World.OfflinePlayer.GetComponent<NatureCalls.Input.PlayerInput>();
+                if (Mathf.Abs(wheel) > .01f) input.AdjustCameraZoom(Mathf.Sign(wheel));
+                Camera.fieldOfView = Mathf.MoveTowards(Camera.fieldOfView, WaterFov + input.CameraZoom * 12f,
+                    Time.unscaledDeltaTime * 40f);
+            }
             Place(View.LobbyPanel); Place(View.MapPanel);
             UnderwaterText.ClipCenter = Surface.position; UnderwaterText.ClipRadius = WaterRadius;
             if (Time.unscaledTime >= nextSubmerge) { Submerge(View.LobbyPanel); Submerge(View.MapPanel); nextSubmerge = Time.unscaledTime + .25f; }

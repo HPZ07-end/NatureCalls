@@ -607,6 +607,164 @@ namespace NatureCalls.Tests
         }
 
         [Test]
+        public void PalaceItemsCabinetsKeyAndDoses()
+        {
+            var stock = UnityEngine.Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
+                .Where(item => !item.Reward).ToArray();
+            Assert.That(stock.Select(i => i.Spec.model).Distinct().Count(), Is.EqualTo(6));
+            foreach (var item in stock)
+            {
+                Assert.That(item.GetComponent<Rigidbody>().isKinematic);
+                Assert.That(item.GetComponent<Collider>().enabled);
+                Assert.That(item.PickupContainer.Locked, Is.EqualTo(item.Spec.move > 0 || item.Spec.release > 0));
+                Assert.That(item.PickupContainer.Shape.bounds.Contains(item.GetComponent<Renderer>().bounds.center), item.name);
+                PlaceNear(item);
+                Assert.That(item.CanPickup(player), Is.False);
+            }
+            var key = stock.First(i => i.Spec.model == "Key");
+            var coffee = stock.First(i => i.Spec.model == "Coffee");
+            var cabinet = coffee.PickupContainer;
+            PlaceNear(key.PickupContainer);
+            Assert.That(key.PickupContainer.Perform(Context));
+            Assert.That(key.Pickup(player));
+            Assert.That(key.RemainingUses, Is.EqualTo(2));
+            Assert.That(key.Use(player, cabinet, true), Is.False, "remote use");
+            PlaceNear(cabinet);
+            Assert.That(cabinet.Perform(Context), Is.False);
+            Assert.That(key.Use(player, cabinet, true));
+            Assert.That(key.RemainingUses, Is.EqualTo(1));
+            Assert.That(cabinet.IsOpen);
+            Assert.That(key.Use(player, cabinet, false), Is.False);
+            Assert.That(key.Stored, Is.False);
+            Assert.That(coffee.Pickup(player, HandSide.Left));
+            Assert.That(coffee.Use(player, null, false));
+            Assert.That(coffee.Use(player, null, false), Is.False);
+            Assert.That(player.PalaceEffects.Move(Time.time), Is.EqualTo(1.2f).Within(.001));
+            Assert.That(cabinet.Perform(Context));
+            Assert.That(key.Use(player, cabinet, false));
+            Assert.That(cabinet.Locked && key.Stored);
+            Assert.That(key.CanPickup(player), Is.False);
+        }
+
+        [Test]
+        public void PalaceItemsStallAndCabinetShareKeyCharges()
+        {
+            var stock = UnityEngine.Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
+                .Where(i => !i.Reward).ToArray();
+            var key = stock.First(i => i.Spec.model == "Key");
+            key.Take(player);
+            var root = new GameObject("Test stall");
+            root.SetActive(false);
+            try
+            {
+                root.transform.position = player.transform.position;
+                var stall = root.AddComponent<StallDoor>();
+                stall.DoorLeaf = new GameObject("Leaf").transform;
+                stall.DoorLeaf.SetParent(root.transform, false);
+                stall.DoorColliderPivot = new GameObject("Pivot").transform;
+                stall.DoorColliderPivot.SetParent(root.transform, false);
+                var panel = stall.DoorColliderPivot.gameObject.AddComponent<BoxCollider>();
+                root.SetActive(true);
+                Assert.That(key.Use(player, stall, false));
+                Assert.That(stall.State, Is.EqualTo(StallDoorState.Locked));
+                Assert.That(panel.enabled);
+                var cabinet = stock.First(i => i.Spec.model == "Laxative").PickupContainer;
+                PlaceNear(cabinet);
+                Assert.That(key.Use(player, cabinet, true));
+                Assert.That(key.RemainingUses, Is.Zero);
+                Assert.That(cabinet.IsOpen && key.Stored);
+                var spare = PalaceItem.Grant(player, 0);
+                spare.Take(player);
+                PlaceNear(stall);
+                Assert.That(spare.Use(player, stall, true));
+                Assert.That(stall.State, Is.EqualTo(StallDoorState.Open));
+                Assert.That(panel.enabled, Is.False);
+                Assert.That(spare.Stored, Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
+        private static readonly string[] Doses = { "Laxative", "Relief" };
+
+        [UnityTest]
+        public IEnumerator PalaceItemsDoseChangesRealReleaseTimer([ValueSource(nameof(Doses))] string model)
+        {
+            var dose = UnityEngine.Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
+                .First(i => !i.Reward && i.Spec.model == model);
+            dose.Take(player);
+            Assert.That(dose.Use(player, null, false));
+            Transit.Ready(player);
+            float scale = model == "Laxative" ? 1.3f : .75f;
+            var appearance = player.GetComponent<PlayerAppearance>();
+            appearance.LowerPants();
+            Assert.That(input.TryToilet(), Is.False, "Release must wait for the clothing animation.");
+            yield return new WaitForSeconds(.75f);
+            Assert.That(appearance.PantsReady, Is.True);
+            Assert.That(input.TryToilet());
+            Assert.That(input.IsToileting);
+            Assert.That(input.ReleaseDuration, Is.EqualTo(PlayerInput.BowelSeconds / scale).Within(.001f));
+        }
+
+        [Test]
+        public void PalaceItemsEffectsRenewCancelClampAndExpire()
+        {
+            var effects = new PalaceEffects();
+            var config = PalaceItemConfig.Current;
+            PalaceItemSpec Spec(string model) => config.items.Single(s => s.model == model);
+            effects.Apply(Spec("Calm"), 0);
+            Assert.That(effects.Move(1), Is.EqualTo(.85f).Within(.001));
+            effects.Apply(Spec("Coffee"), 2);
+            Assert.That(effects.Move(3), Is.EqualTo(1));
+            effects.Apply(Spec("Laxative"), 3);
+            effects.Apply(Spec("Laxative"), 6);
+            Assert.That(effects.Release(15), Is.EqualTo(1.3f).Within(.001));
+            Assert.That(effects.Release(16), Is.EqualTo(1));
+            effects.Apply(Spec("Relief"), 17);
+            Assert.That(effects.Release(18), Is.EqualTo(.75f));
+            effects.Apply(new PalaceItemSpec { move = 5, release = -5, seconds = 1 }, 30);
+            Assert.That(effects.Move(30), Is.EqualTo(config.maxScale));
+            Assert.That(effects.Release(30), Is.EqualTo(config.minScale).Within(.001));
+            Assert.That(effects.Move(31), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void PalaceItemsBathRefreshOnlyResetsItsOwnStateAndRewardsOnce()
+        {
+            manager.BeginRoundWithTasks(0, player, new[] { "BA-09", "BA-03", "BA-01", "BA-02", "BA-04" });
+            var tub = (PalaceTaskObject)manager.GetObject("ba09_tub");
+            var stain = tub.Visuals.Single().Target;
+            int Rewards() => UnityEngine.Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
+                .Count(item => item.Reward && !item.Stored);
+            foreach (string id in new[] { "BA-03", "BA-09" })
+            {
+                var definition = manager.GetDefinition(id);
+                ExecuteSteps(id, definition, definition.Steps.Length);
+            }
+            Assert.That(stain.activeSelf, Is.False);
+            Assert.That(Rewards(), Is.EqualTo(2));
+            var unrelated = manager.GetDefinition("BA-03");
+            var before = Snapshot(unrelated);
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.That(manager.ResetTask("BA-09"));
+                manager.Refresh();
+                Assert.That(tub.Value("DirtLevel"), Is.EqualTo(100));
+                Assert.That(tub.Value("WaterLevel"), Is.Zero);
+                Assert.That(stain.activeInHierarchy, Is.True);
+                Assert.That(stain.GetComponentsInChildren<MeshRenderer>().Any(part => part.enabled && !part.forceRenderingOff), Is.True);
+                var stainParts = stain.GetComponentsInChildren<MeshRenderer>();
+                var stainBounds = stainParts[0].bounds;
+                foreach (var part in stainParts) stainBounds.Encapsulate(part.bounds);
+                Assert.That(Vector3.Distance(stainBounds.center, tub.transform.position), Is.LessThan(.4f));
+                Assert.That(Snapshot(unrelated), Is.EquivalentTo(before));
+                Assert.That(manager.GetTask("BA-03").Completed);
+            }
+            var bath = manager.GetDefinition("BA-09");
+            ExecuteSteps("BA-09", bath, bath.Steps.Length);
+            Assert.That(Rewards(), Is.EqualTo(2));
+        }
+
+        [Test]
         public void LateBathShutoffStillRequiresClosingTheTap()
         {
             const string id = "BA-09";

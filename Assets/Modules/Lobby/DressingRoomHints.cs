@@ -52,7 +52,7 @@ namespace NatureCalls.UI
                 return LobbyLocal.Offline.Phase switch
                 {
                     LobbyFlowPhase.Meeting => "对面色块按 E 换色 · 镜前长按 E 准备",
-                    LobbyFlowPhase.MapDoorUnlocked => "左侧地图门 · 长按 E 选图",
+                    LobbyFlowPhase.MapDoorUnlocked => "左侧地图门 · 短按 E 选图",
                     LobbyFlowPhase.MapSelected => "长按 E 开门 · Esc 重选",
                     _ => "正在出发…"
                 };
@@ -64,7 +64,7 @@ namespace NatureCalls.UI
             {
                 LobbyPhase.Waiting => "对准马桶按 E 查看房间 · 全员准备后由房主开始",
                 LobbyPhase.Meeting => "转身按 E 开门 · 对面色块按 E 换色 · 对准镜子长按 E 准备",
-                LobbyPhase.MapDoorUnlocked => "全员已准备 · 地图门在左侧 · 房主长按把手选择地图",
+                LobbyPhase.MapDoorUnlocked => "全员已准备 · 地图门在左侧 · 房主短按 E 选图",
                 LobbyPhase.MapSelected => "地图已选 · 房主长按门把手开门",
                 LobbyPhase.Departing => "正在开门…",
                 _ => ""

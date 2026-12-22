@@ -122,7 +122,7 @@ namespace NatureCalls.Tasks
             foreach (var visual in Visuals)
                 if (visual.Target != null)
                     foreach (var part in visual.Target.GetComponentsInChildren<Renderer>(true))
-                        part.forceRenderingOff = hide;
+                        part.forceRenderingOff = !visible;
             GetComponent<Collider>().enabled = visible;
         }
 

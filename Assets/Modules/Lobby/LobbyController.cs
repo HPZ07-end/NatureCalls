@@ -296,6 +296,8 @@ namespace NatureCalls.UI
             if (!view.LobbyPanel.activeSelf) OpenOverlay(FocusedWaterLobby);
             mapPanelRequested = true;
             view.MapPanel.SetActive(true);
+            RefreshPanels();
+            Canvas.ForceUpdateCanvases();
         }
 
         internal LobbyFlow OfflineFlow { get; private set; }
@@ -503,6 +505,12 @@ namespace NatureCalls.UI
         {
             UpdateHoldBar();
             UpdateToast();
+            if (view.LobbyPanel.activeSelf || Room != null || OfflineFlow != null || mapPanelRequested)
+                RefreshPanels();
+        }
+
+        private void RefreshPanels()
+        {
             if (OfflineFlow != null)
             {
                 if (OfflineFlow.Phase == LobbyFlowPhase.MapSelected &&

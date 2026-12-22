@@ -53,13 +53,13 @@ namespace NatureCalls.Map
             var next = LobbyPalette.Next(member.Color);
             while (next != member.Color)
             {
-                bool confirmed = false;
+                bool occupied = false;
                 foreach (var other in room.Members)
-                    if (other.Color == next && other.MeetingReady) confirmed = true;
-                if (!confirmed) { room.SetColor(next); return true; }
+                    if (other.Color == next) occupied = true;
+                if (!occupied) { room.SetColor(next); return true; }
                 next = LobbyPalette.Next(next);
             }
-            LobbyRoom.PublishFeedback("其他颜色均已确认，可请队友长按镜子取消准备。");
+            LobbyRoom.PublishFeedback("其他颜色已占用，保留当前颜色即可准备。");
             return true;
         }
 

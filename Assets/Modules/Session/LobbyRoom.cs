@@ -369,12 +369,18 @@ namespace NatureCalls.Network
         private void SetAppearanceRpc(PlayerBodyType bodyType, int outfit, RpcParams rpc = default)
         {
             if (!OutfitSelection.IsValidBodyType(bodyType)) return;
+            var sender = rpc.Receive.SenderClientId;
+            if (Phase.Value != LobbyPhase.Waiting && (Phase.Value != LobbyPhase.Meeting ||
+                !TryGetMember(sender, out var current) || current.MeetingReady)) return;
             ChangeMember(rpc.Receive.SenderClientId, member =>
             {
                 member.Outfit = Mathf.Max(0, outfit);
                 member.BodyType = bodyType;
                 return member;
             });
+            if (NetworkManager.ConnectedClients.TryGetValue(sender, out var client) &&
+                client.PlayerObject != null && client.PlayerObject.TryGetComponent<AvatarAppearance>(out var avatar))
+                avatar.BodyType.Value = bodyType;
         }
 
         [Rpc(SendTo.Server)]

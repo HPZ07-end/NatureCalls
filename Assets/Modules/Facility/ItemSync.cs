@@ -31,6 +31,60 @@ namespace NatureCalls.Network
     public sealed class ItemSync : PlayerSync
     {
         private Item[] items => Facilities.Current != null ? Facilities.Current.items : null;
+        private int rewardsGranted;
+        internal void RequestPalaceReward(int index)
+        {
+            if (IsOwner) ClaimPalaceRewardRpc(index);
+        }
+
+        // Task progress is local by design. Limit claims to the five ordered slots.
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void ClaimPalaceRewardRpc(int index)
+        {
+            if (!Facilities.Current || Map.Match.Frozen || !Map.MapRules.Current.Palace ||
+                index != rewardsGranted || index >= Tasks.PalaceTaskManager.TasksPerPlayer) return;
+            if (PalaceItem.Grant(movement, index) is not PalaceItem reward) return;
+            rewardsGranted++;
+            RewardReceivedRpc(Array.IndexOf(items, reward));
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void RewardReceivedRpc(int index)
+        {
+            if (items != null && index >= 0 && index < items.Length && items[index] is PalaceItem reward)
+                GetComponent<Input.PlayerInput>()?.ShowReward(reward.Spec.label);
+        }
+
+        internal void UsePalaceItem(PalaceItem item, IInteractable target)
+        {
+            var host = Facilities.Current;
+            if (!IsOwner || !host || items == null) return;
+            UsePalaceItemRpc(Array.IndexOf(items, item), host.SharedInteractables.IndexOf(target),
+                PalaceItem.IsLocked(target));
+        }
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        private void UsePalaceItemRpc(int index, int door, bool unlock)
+        {
+            var host = ServerFacilities();
+            if (!host || !Map.MapRules.Current.Palace || index < 0 || index >= host.SharedItems.Count ||
+                items[index] is not PalaceItem item) return;
+            var state = host.SharedItems[index];
+            if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId) return;
+            var target = door >= 0 && door < host.SharedInteractables.Count ? host.SharedInteractables[door] : null;
+            if (!item.Use(movement, target, unlock)) return;
+            host.SharedItems[index] = Facilities.Snapshot(item, item.Stored ? ItemSnapshot.Stored : ItemSnapshot.Carried, OwnerClientId);
+            host.PublishShared();
+            if (item.Spec.seconds > 0) DoseRpc(index);
+        }
+
+        [Rpc(SendTo.Owner)]
+        private void DoseRpc(int index)
+        {
+            if (!IsServer && items != null && index >= 0 && index < items.Length && items[index] is PalaceItem item)
+                movement.PalaceEffects.Apply(item.Spec, Time.time);
+        }
+
         private float nextVacuum;
         internal void UseSpaceVacuum()
         {
@@ -278,7 +332,7 @@ namespace NatureCalls.Network
                 var item = host.items[index];
                 var ray = new Ray(movement.ViewOrigin, direction);
                 HandPlacement.Trace(movement, ray, GetComponent<NatureCalls.Input.PlayerInput>().HandReach, out var pick, out var surface);
-                if (pick != null && !surface.HasValue) error = "准星已指向可拾取物，请重新瞄准";
+                if (HandPlacement.PickupTakesPriority(pick, surface)) error = "准星已指向可拾取物，请重新瞄准";
                 else if (!HandPlacement.TryCompute(item, movement, ray, surface, out var point, out var pose, out var reason))
                     error = reason;
                 else if (Vector3.Distance(position, point) <= .25f && Quaternion.Angle(rotation, pose) <= 12f)
@@ -378,6 +432,7 @@ namespace NatureCalls.Network
             {
                 var item = host.items[index];
                 if (!IsOwnedByServer) item.ApplySharedThrow(position, rotation, velocity, true);
+                item.GraceImpactFrom(movement);
                 host.TrackFallingItem(item);
             }
             else if (carried && IsOwnedByServer) host.items[index].ApplySharedPickup(movement, hand);
