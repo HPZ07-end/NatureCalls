@@ -13,7 +13,7 @@ namespace NatureCalls.Facility
         public override float Distance => 1.5f;
         public System.Collections.Generic.IEnumerable<IInteractable> Interactables { get { yield return this; } }
         public override Vector3 AimPoint => transform.position;
-        public override bool CanInteract(InteractionContext context) => Toilet != null && context.Player != null && Vector3.Distance(context.Player.transform.position, transform.position) <= Distance &&
+        public override bool CanInteract(InteractionContext context) => Toilet != null && context.Player != null && Mathf.Min(Vector3.Distance(context.Player.transform.position, transform.position), Vector3.Distance(context.Player.ViewOrigin, transform.position)) <= Distance &&
             !Toilet.Clogged && (Map.MapRules.Current.Network || !Toilet.Blocked) && !Toilet.IsBroken && (Map.MapRules.Current.Network || Toilet.ConnectedPipe == null || Toilet.ConnectedPipe.HasSupply) && (Toilet.Plumbing==null || !Toilet.Plumbing.HandleFault) && (!Toilet.IsOccupied || Toilet.Occupant == context.Player);
         public override string Prompt(InteractionContext context) => Toilet.Status + " · 冲水";
         public override bool Perform(InteractionContext context)

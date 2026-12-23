@@ -1,5 +1,179 @@
 # 当前开发状态
 
+## 2026-12-23 奖励递进与宫殿 2 倍速度
+
+基于 feat/palace-graphic-ui f6af24f，合入 origin/dev 1ce3003。奖励改为由弱到强：Scraper（1 次，干湿均可）、Sprayer（3 次）、Turtle、WideMop、Stamp，单人时第五件改发 Turtle。`Balance.json` 新增 `walk`，宫殿步行、下蹲和爬行为共用速度的 2 倍；喷射冲刺由 3.5 提到 5 m/s，转向相应加快，原地打转的面积不变（约 1.7 m²），不转向 8 秒约 12 m²。合并时太空定位图去掉 L 键，选中的任务直接显示距离与高度。步行变快后，动画中支撑脚的滑动也相应变大，未调整动画。
+
+macOS Unity 6000.3.26f1，只跑受影响的测试（用户要求少跑）：两批共 112 项，110 项直接通过，步态测试在两批中各失败一次，原因是仍按旧速度判断，改为按 `walk` 计算后复测通过。本机双客户端宫殿检查通过（20261223T110603Z-900d95）。没有重跑全量 PlayMode，Windows 未测。
+
+## 2026-12-23 图形化交互提示
+
+基于 origin/dev 26da0dd。准星目标由 TargetOutline 描白边，不可操作时变暗，描边在透明物体之前绘制，不盖住时钟和小地图。HandBar 在屏幕底部显示双手、所持物品图标和 E、F、Tab 图形说明，取代物品名与右下角操作说明。ItemIcons 在运行时用物品自身网格生成图标，无需逐件绘制。侍从手记的下一步改为图标加地点，并画出动作（取下、装入、擦抹、旋转、倾倒、查看、开、关、调整、按下）和是否需要空手，动作由 PalaceTaskHint.Gesture 按规则编号给出。手里拿着东西而下一步要求空手时，设施仍会描暗边，双手栏提示换到空手或放下。DI-06 的可瞄准范围由桌角一处扩大到整张桌布和垂边，准星和距离判定共用同一范围，联机两端须同版。Palace 道具的使用键由 G 改为 F。图形符号由 scripts/art/hud_icons.py 生成。未改场景、预制体或渲染管线资源。
+
+部分任务补给共用同一模型（清洁剂与洗洁精，餐巾、抹布与桌布，餐盘、餐具与杯子等），图标无法区分，仍写名称，待各自有独立模型后可去掉。Prison 与 Space 的文字提示只上移避开手形图标，尚未图形化。
+
+Unity 6000.3.26f1。EditMode 全量通过。PlayMode 全量 370 项：364 通过、4 失败、2 跳过（212416Z-58c49b）。IndependentToiletPoints、FullToiletingAndGaitWorkOnStandardStall、ToiletingHudShowsPromptTargetAndUnwipedWarning 三项在未改动的 dev 上同样失败。第四项 CaptureTheLobbyFromThePlayersScreen 是前一项地图测试遗留 Session 所致，已在测试 SetUp 修正；Palace 联机项的加载等待时限放宽到 40 秒。此后只改了门厅残留污渍大小和上述测试，再跑全量时因机器负载高在 1700 秒超时，没有结果；受影响的 123 项重跑为 122 通过、1 跳过（221514Z-1054a6）。仓库检查通过。加入任务动作图形之后未重新构建客户端。未做窗口内手动试玩、双客户端 LAN 和 Windows 验收。
+
+任务反馈全量排查：逐步执行全部 34 项任务，对比每步前后画面，并检查目标能否瞄中。原先约一半步骤画面不变，不少污渍悬在半空，多个目标只有一小块能选中。现由 PalaceTaskProps 按任务字段在运行时生成各状态外观（旧桌布取下、污渍和泡沫随擦拭缩小、灶火熄灭、抽屉、窗扇、摆盘等），只读字段，不改规则。PalaceTaskObject.Cover 把可瞄准范围扩大到整件家具。目标前方的椅子和管件不再挡住任务，空手短按仍使用家具。完成一步时准星上方出现对勾。冲水任务接受真实冲水。橱柜在 Palace 的交互距离增至 2.1 米，联机两端须同版。上锁提示的开锁键由 G 更正为 F。未改场景或预制体。改掉的与没改的清单见[排查记录](records/palace-task-feedback-2026-12-23.md)。
+
+同日合入 feat/lobby-water-loading 3c17bea（PR 83）供一起试玩，仅文档有冲突；描边宽度改为按实际渲染高度计算，不随其高分屏降采样变粗。合并后受影响的 159 项：157 通过、1 跳过、1 失败（045900Z-4c33d4）。失败项是硬便图标：PR 83 把气味改为整块网格，被图标和描边当成物品的一部分，现已排除（ItemIcons.IsEffect），GraphicHudTests 6/6 复测通过。StoolTests 紧接宫殿测试运行时会因残留场景在 SetUp 失败，单独运行 9/9 通过（050632Z-7c8e7e）。试玩构建 045753Z-17031e 不含此项修正。合并后未跑全量。
+
+同日试玩后：用户看不懂只有图标的任务，手记补回一句当前步骤（PalaceTaskHint.Clue.Say）和「第几步，共几步」。大厅、宫殿、太空中需要长按的目标不再写「长按」，改为准星空圆环（Crosshair.AsksToHold）和进度条；操作说明页仍保留。拉下地图门把手后 LobbyController.FaceDoorMaps 用 0.35 秒把角色移到三张地图正前方并正视，移动即中断。
+
+同日合入 feat/palace-compact abfecb0（PR 85，尚未进 dev）的新宫殿布局，仅文档有冲突。随后修正悬空小件和 HA-03：PalaceFittings 把灯开关、冲水按钮、厕纸架和门把手贴到支撑面（`python3 scripts/unity.py palace-fittings`，palace-layout 也会执行），PalaceTaskProps 的道具跟随任务点的新位置，灯泡损坏时灯开关仍可操作，开关被多按后手记退回对应步骤。改掉的与没改的见[排查记录](records/palace-task-feedback-2026-12-23.md)。EditMode 143/143（063104Z-c95219）。合并后 PlayMode 398 项：387 通过、9 失败、2 跳过（063159Z-d34523）；其中 6 项来自新布局（5 项测试仍写旧房间、坐标或座椅位置，1 项是「浇水」缺图标），修正后所在测试组重跑通过；另 3 项（IndependentToiletPoints、FullToileting、ToiletingHud）在 dev 上同样失败，未处理。双人联机与 Windows 未测。
+
+任务奖励与刮铲：奖励道具加金色光束（RewardBeam）、中央弹出图片和手记图标，取代原来一行文字。新增 Scraper（鎏金刮铲），为第五项奖励，沿用 CleaningSync 的服务器校验清除干透粪便。`scripts/palace_items.py` 适配 Blender 5 的材质导出，否则重建后全部道具变白。hpz 负责清理奖励设计，合并前需告知。已知：第一人称看不到手里拿的物品（TryGetHeldItem 恒为 false，dev 上同样如此），未处理。联机与 Windows 未测。
+
+敲钟喷射与清屎奖励（用户批准，见[设计](design/palace-bell.md)）：PalaceRound 在 2、4、6、8 分钟由服务器敲钟，任务不足者经 Avatar.SharedSpray 进入 Spray 的预兆、喷射、收尾；本人控制方向，服务器留痕、撞门、撞人。奖励改为 WideMop、Sprayer、Scraper、Turtle、Stamp，恶心按每拖一下计。新增顶部圆形钟圈、手记铃铛、肠道沸腾、边缘收缩、身后镜头、身体动作和 Bell、Rumble、Spray 三个音效；小地图改为增量绘制。受影响的 PlayMode：PalaceRoundTests、GameAudioTests、PalaceTaskAssignmentTests 与撞门共 30 项中 29 项通过，1 项小地图标记失败已修正（20261223T083202Z-ea163c）；随后 PalaceBellTests、GraphicHudTests、ActiveHandTests 与该项共 27/27 通过（20261223T083358Z-a283df）。双客户端检查扩展到喷射、印章和银龟，由此发现奖励落地会砸晕领奖人，已修正，回归 PalaceBellTests、PalaceTaskTests、PalaceInteractionRegressionTests 88 项中 86 项通过，余下 2 项（奖励挡住家具摆放）修正后通过（20261223T084745Z-6ba042、20261223T085039Z-80cbe1）。随后全量 EditMode 143/143（20261223T085340Z-1cdc8e），PlayMode 411 项：404 通过、3 跳过、4 失败（20261223T085412Z-44060f）。其中撞门是真实缺陷：朝喷射者开的门板会把人弹回；另查出每份粪便生成当帧在地图原点留有带碰撞的球，正好挡住入口大门。两处已修正，测试改为逐扇门双向检查。水渍测试改按实际经过时间计算。宫殿测试收尾时卸载场景，StoolTests 可紧接其后运行。受影响的 69 项重跑 68 通过（20261223T092140Z-0322e2），余下 ToiletingHud 与 IndependentToiletPoints 在 dev 上同样失败，未处理。修正后未再跑全量。双客户端检查重复运行时偶发失败，原因是客户端完成任务的消息晚于敲钟判定到达；现在钟响后 1 秒内到达的仍计入（Spray.Settle）。hpz 负责清理奖励设计与 UI，合并前需其意见。
+
+同日再次试玩后：用户决定删除穿脱裤，移除 Clothing、HandsController、MapRules.Clothing、AvatarAppearance 的裤子状态与 TrousersDownSpeed，全部地图生效，联机双方须使用同一版本。规则资源里残留的 Clothing 键不再读取，下次由 Unity 保存时清除。按住 F 自动取纸并擦净，去掉 L 键并默认标出下一步位置，见 [Glossary 修订](../GLOSSARY.md#2026-12-23-删除脱裤擦拭与任务定位修订)。docs/PRISON.md 第 7、15 行和 docs/design/prison.md 仍写脱裤，用户正在主工作区改这些文件，待其提交后更新。受影响的 PlayMode 85 项通过 84 项，1 项查出左右键同按仍锁视角，已修复。随后全量 EditMode 143/143，PlayMode 397 项中 390 项通过、2 项跳过、5 项失败（20261223T072531Z-39c267）。KI-05 画面变化与 PuddleAddsDisgustOnlyNearby 单独重跑通过，全量时有试玩客户端同时运行。FullToiletingAndGaitWorkOnStandardStall 仍用鼠标右键擦拭，改按 F 后通过。IndependentToiletPoints 与 ToiletingHud 在 dev 上同样失败，未处理。未测联机与 Windows。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/UI
+- NatureCalls/Gameplay/PalaceTask
+- NatureCalls/Gameplay/Facility/Item
+- NatureCalls/Gameplay/Player
+
+Removed:
+- none
+
+Reason:
+- 用图形代替文字说明指向、手持和任务下一步，减少页面文字。
+
+Human Approval:
+- 2026-12-23 用户在 UI 与交互更新任务中的要求，见 GLOSSARY 同日图形化交互提示修订。
+
+## 2026-12-23 大厅水声、马桶加载页与脱裤减速
+
+Semantic-Diff: changed
+
+基于 fix/lobby-hud-audio fbe9b4a，origin/dev 26da0dd。用户试玩后要求。大厅马桶水面与水中按钮统一播放重新合成的 Ripple 落水声。RoomLoading 改为俯视马桶，水位即真实加载进度，本地玩家可操作时冲水退场，联机显示等待队友，超过 4 秒才显示用时。PlayerNeeds.GetModifier 按外裤脱下程度减速，倍率 TrousersDownSpeed 暂定 0.5。PlayerMapShot 新增 -map-shot-perf，逐项关闭渲染开销并记录帧时间。
+
+RenderBudget 把 3D 渲染限制在约 260 万像素，2940×1846 按约 69% 渲染，1920×1200 及以下不变，叠加界面保持原生分辨率。粪便堆积的绘制也已合并。同一玩家的沉积物与圈线共用着色材质，每处气味合成一个网格并在镜头外暂停，贴地的稀便、呕吐物和水渍不再投影。规则和联机数据不变。宫殿最大房间、120 处沉积物，显示与隐藏交替各 8 组，帧时间中位数的差由约 5.5 ms 降到约 1.8 ms，额外 SetPass 由约 430 降到约 8。该房间在机器有其他负载时，空场景仍约 25 ms，主要开销是灯具阴影和像素。
+
+PalaceVisibility 按 Door apertures 的门洞逐间推视线，隐藏看不见房间里的固定布景，关掉光照不到可见房间的投影灯，隔墙镜子停止渲染。物品、可交互物、任务所用家具和无阴影灯不受管理，检修口打开时全部照画。新增或移动门洞须同步 Door apertures，PalaceVisibilityTests 会检出遗漏。
+
+macOS 筛选 PlayMode 165/165（Palace 全部、镜子、LobbyWater、Stool、Portion、Gallery）。1176 个视角剔除前后对比，1 个有差异，为冬季花园望向 46 米外的窗略亮。四处帧时间中位数，中央大厅 33.7 到 26.7 ms，舞厅 23.6 到 22.5 ms，东走廊 35.1 到 32.6 ms，客房 27.9 到 22.4 ms，测量时有其他 Unity 运行。双客户端未验证。
+
+macOS Unity 6000.3.26f1 筛选 PlayMode 42/42（LobbyWater、GameAudio、PalaceRound、HandFreedom、PrisonGameplay）。未验证双客户端、慢速网络下的加载页和真人听感。
+
+## 2026-12-23 音频实现整理
+
+Semantic-Diff: none
+
+基于 fix/lobby-hud-audio 2cc0693，origin/dev 26da0dd。InteractionAudio 的逐类字典轮询改为通用 Watch，移除 Cue，音效名统一为 Sound。GameAudio 合并冷却与增益表，太空结束判断统一为 Hud.SpaceEnded。不改变触发条件、音量和网络协议。
+
+macOS Unity 6000.3.26f1 EditMode 141/141，筛选 PlayMode 30/30，脚本测试 51/51，仓库检查通过。未验证双客户端和真人听感。
+
+## 2026-12-23 建房返回与三图操作说明
+
+Semantic-Diff: none
+
+基于 feat/lobby-palace-ui 5748aaa，origin/dev 2f0cb49，origin/main e43122a。LobbyController 移除本地角色的一秒缓存，关闭面板时使用当前角色，断开后恢复准备房镜头。宫殿、监狱、太空共用 Hud.ControlsOpen，操作说明覆盖玩家界面，关闭后恢复。保留原有 Esc 取消优先级。
+
+Windows Unity 6000.3.26f1 筛选 PlayMode 8/8 通过，覆盖建房返回、离房两种关闭时序、打断开场过渡与三图操作说明。未验证双客户端及其他平台。
+
+## 2026-12-23 原创配乐与声音反馈
+
+Semantic-Diff: none
+
+任务起点 feat/lobby-palace-ui 5748aaa，已包含 origin/dev 2f0cb49，origin/main e43122a。同步确认 dev 的 Glossary 无新增差异。本次仅增加客户端表现与本地设置，未改术语树、判定或网络协议。沿用 InteractionAudio、SpaceAudio 和 PrisonView，新增 GameAudio，移除脚步及设施的临时合成和逐次创建声源。详见[音频清单与替换方式](AUDIO.md)。
+
+新增 8 条音乐轨与 33 个短音效。F4 调节配乐、音效与静音。Unity 6000.3.26f1 Windows 初轮 EditMode 141/141，最终筛选 PlayMode 16/16（含 F4 按键、本机建房、四场景与音效音量为零时的配乐输出采样），脚本测试 51/51，仓库检查通过。切场空档提示未找到监听器，四个场景就绪日志均有启用的监听器。尚未完成双客户端听感、其他平台或长时间性能验收。
+
+## 2026-12-22 Palace 出生与任务反馈
+
+Semantic-Diff: changed
+
+Playground 从房间地面抽取净空位置。PalaceTaskManager 按本地轮次种子指定花瓶、床和衣柜，保留恒定任务编号及原有家具交互。PalaceTaskStation 按实际补给位置生成短提示。Floristry.fbx 由 scripts/blender/palace_flowers.py 生成。Bowel 每两刻推进一次蠕动，PlayerInput 主动排便基础用时 5 秒。
+
+## 2026-12-22 Palace 任务复用与场景校正
+
+基于 feat/lobby-palace-ui dbf277c，已核对 origin/dev 2f0cb49。沿用 PalaceTask、FurnitureSeat、PlaceableItem、HingedContainer 和 FixtureSwitch。Palace 场景将 28 个固定目标和 6 个可移动目标绑定到原物件，移除 34 个任务 Model 子树。保留任务状态、交互范围、独立消耗品和任务编号。联机时共享设施仍由原交互链处理，客户端不强制复位共享开关或移动共享摆件。
+
+餐厅两把餐椅以场景姿态为归位目标，地毯沿外露边缘放回。食材、餐具和饮品共用原餐厅柜，保留柜锁。门厅、舞厅、冬园盆栽及王座两侧烛台按实际碰撞范围调整。可用 `python scripts/unity.py palace-layout` 通过 Unity API 重新校正，重建任务时也应用同一绑定。
+
+Unity 6000.3.26f1 PlayMode 相关回归 80/80 通过，覆盖 34 项任务、分配、原柜双门、坐卧、桌面物品、场景通行及盆栽与王座间距。脚本单测 51/51，仓库检查通过。未做双客户端联调或逐网格视觉验收。
+
+Semantic-Diff: none
+
+## 2026-12-22 投掷接触、选图与 Palace 任务
+
+基于 feat/lobby-palace-ui dbf277c、dev a9f68c4。投掷检测使用人物胶囊与投掷物碰撞形状。选图时移动可退出并恢复走动。任务视觉模型在运行时绑定触发器，餐具与桌饰分开布置，手记按实测文字高度排版。未改场景文件、预制体或资源 GUID。
+
+本轮调参采用 Palace 基础排便 8 秒，保留效果倍率。拖动清扫累计速度为普通按住 F 的 4 倍，完成时同时清理目标周围 1.5 米内可触及的有效污物。服务器单独校验、计时和清除，清扫 RPC 有变化，联机两端须同版。排出者以外的玩家在同层两倍半径内降至 55% 移速，重叠减速不叠加，内圈保留阻挡。范围按地面 Portion 计算。
+
+Windows Unity 6000.3.26f1。首轮 PlayMode 136/140，修正餐具遮挡与旧计时预期。最终相关 PlayMode 143/143（112036Z-5d7563），包括 34 项任务准星和执行链路、任务视觉触发器、纸张长度、投掷命中、鼠标清扫、选图位移、主机与离线计时、减速与圈色。已查看站立选图截图。全量 EditMode 140/140（112859Z-3e545b），脚本单测 51/51，仓库检查通过。未做双客户端 LAN 或全图装饰材质逐像素验收。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/Facility/Item
+- NatureCalls/Gameplay/Player
+- NatureCalls/Gameplay/Mess
+- NatureCalls/Gameplay/PalaceTask
+- NatureCalls/Gameplay/UI
+- NatureCalls/Gameplay/UI/Lobby
+- NatureCalls/Content/Map/Palace
+
+Removed:
+- none
+
+Reason:
+- 接触后才砸晕，选图可走动，增加拖把扫动和地面粪便减速范围，放慢 Palace 排便并修复任务交互与手记长度。
+
+Human Approval:
+- 2026-12-22 用户「投掷物砸晕」第 1–8 项，见 GLOSSARY 同日接触、清扫与侍从手记修订。
+
+## 2026-12-22 大厅与 Palace 交互调整
+
+基于 origin/dev a9f68c4。水面纵排、门上悬盖、进门镜头和跨场景进度使用运行时 UI。Movement.TravelMultiplier 默认 1.3，爬行不变。Palace 打乱现有四个出生点，地图标记按剩余面积缩放。移除 Collapse、FailureReason 和对应结算分支，共享状态只保留阶段和时钟，服务器和客户端须同版。对局中 Esc 开关操作页，联机计时继续。
+
+Unity 6000.3.26f1 PlayMode 首轮 64 通过、3 失败、2 个可选截图用例跳过。更新门上点击投影、步幅预期、操作页和输入测试后，最终定向复测 10/10 通过，含四人模拟房间、离线进门与主机进入 Palace。未做独立双客户端实机验收。
+
+同轮后续调整使用玩家身份色十字准星、物品名和右下角操作说明（后两项已由 2026-12-23 图形化交互提示替换）。地图门缩至原宽度 62%，移动或取消退出选图。两类拖把共用清理校验。Palace 任务目录、场景和生成器同步为 34 项，保留每人五项。Unity API 更新 Palace、Prison；Map2Repair 和 Drain 只保留 legacy 空组件以兼容既有场景，待旧场景迁移后删除。原 PlumbingNetwork、管段数据类与 PlumbingRules 是未接入运行时的 legacy 源文件，待共享源文件清理获准后移除。现有清水供应使用 PlumbingSystem，堵塞使用 Toilet.Blocked 和 AddBlockage。
+
+EditMode 全量 140/140 通过。PlayMode 相关回归初测 104/108 通过，修正旧模型数量、清洁车卸载点和污物测试落点后，定向复测 36/36 通过，包含此前 4 个失败项、W 退出选图和任务拖把清理。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/GameFlow/PalaceRound
+- NatureCalls/Content/Map/Palace
+- NatureCalls/Content/Map/MapSelection
+- NatureCalls/Gameplay/UI
+- NatureCalls/Gameplay/UI/Lobby
+- NatureCalls/Gameplay/Player
+- NatureCalls/Gameplay/PalaceTask
+- NatureCalls/Gameplay/Facility/Toilet
+- NatureCalls/Gameplay/Facility/Pipe
+- NatureCalls/Gameplay/Facility/Toolbox
+- NatureCalls/Gameplay/Incident/Backflow
+- NatureCalls/Gameplay/GameFlow/RandomEvent
+- NatureCalls/Content/Map/Prison
+- NatureCalls/Content/Map/Map2
+- NatureCalls/Infrastructure/Input
+
+Removed:
+- NatureCalls/Gameplay/GameFlow/PalaceRound/Collapse
+
+Reason:
+- 宫殿取消崩坏提前结算，入场随机分配出生点，更新地图门和操作提示，移除排水玩法及任务，保留马桶自身堵塞。
+
+Human Approval:
+- 2026-12-22 本次用户「按以下需求统一实现」第 2、5–7、9–11 条，以及后续「删除原来所有排水系统及相关任务」第 1–5 条，见 GLOSSARY 同日修订。
+
 ## 2026-12-23 Palace 朝向与灶台接触复查
 
 中央沙龙琴键对准琴凳。宴会厅两把高背椅向厅内，南椅与备餐桌、北椅与 DI-05 回收车留出间距。入口门廊、门厅、浴室和冬日花园共七张长凳调整入座方向。厨房抬高盘架并补足实体碰撞。KI-02 归位和准星放置按整组锅具的偏心碰撞盒贴合灶面，近距离释放先移出炉体，高速投掷使用预测式连续碰撞。

@@ -321,6 +321,7 @@ EDITOR_METHODS = {
     "palace-repairs": "PalaceRepairs",
     "palace-tasks": "PalaceTasks",
     "palace-layout": "PalaceLayout",
+    "palace-fittings": "PalaceFittings",
     "playground": "Playground",
     "plumbing": "Plumbing",
     "rules": "Rules",

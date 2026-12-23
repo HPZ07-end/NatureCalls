@@ -17,6 +17,22 @@ namespace NatureCalls.Map
         public float WearLimit = 8;
         public float FrequentUseWindow = 12;
         public PalaceRoundPhase Phase { get; private set; }
+        /// <summary>The nth bell wants n tasks done in all. After the last one, two quiet minutes are left for cleaning.</summary>
+        public const int Bells = 4;
+        public const float BellInterval = 120;
+        public int BellsRung => Phase == PalaceRoundPhase.Waiting ? 0 : Mathf.Clamp(Mathf.FloorToInt(Elapsed / BellInterval), 0, Bells);
+        /// <summary>Seconds to the next bell, or infinity once the last one has rung.</summary>
+        public float NextBellIn => BellsRung < Bells ? (BellsRung + 1) * BellInterval - Elapsed : float.PositiveInfinity;
+        /// <summary>Tasks this player still has to finish before the next bell.</summary>
+        public int Owed(Movement player) => BellsRung < Bells ? Mathf.Max(0, BellsRung + 1 - Completed(player)) : 0;
+
+        // Online the server counts the rewards it has paid out. Offline and on the owner the journal itself is the count.
+        private static int Completed(Movement player)
+        {
+            if (player && player.TryGetComponent<Network.ItemSync>(out var sync) && sync.IsSpawned && sync.IsServer && !sync.IsOwner)
+                return sync.RewardsGranted;
+            return PalaceTaskManager.Current?.LocalAssignment?.Tasks.Count(task => task.Completed) ?? 0;
+        }
         private double elapsed, lastTick;
         public float Elapsed => (float)elapsed;
         public float Remaining => (float)Math.Max(0, Duration - elapsed);
@@ -106,6 +122,7 @@ namespace NatureCalls.Map
         private void AdvanceBy(double seconds)
         {
             if (!IsAuthority || Phase != PalaceRoundPhase.Playing || !(seconds > 0) || double.IsInfinity(seconds)) return;
+            int rung = BellsRung;
             elapsed = Math.Min(Duration, elapsed + seconds);
             foreach (var entry in wear)
             {
@@ -115,6 +132,14 @@ namespace NatureCalls.Map
             }
             if (Phase == PalaceRoundPhase.Playing && elapsed >= Duration) Phase = PalaceRoundPhase.Succeeded;
             if (Ended) FreezePlayers();
+            else if (BellsRung > rung) Ring(BellsRung);
+        }
+
+        private static void Ring(int bell)
+        {
+            if (PalaceTaskManager.Current?.LocalAssignment == null && Match.Mode != MatchMode.Networked) return;
+            foreach (var spray in FindObjectsByType<Spray>(FindObjectsSortMode.None))
+                if (spray.TryGetComponent<Movement>(out var player)) spray.Begin(bell - Completed(player));
         }
 
         private void FreezePlayers()

@@ -119,12 +119,6 @@ namespace NatureCalls.Tests
                 Keys(Key.V);
                 yield return null;
                 Keys();
-                Assert.That(space.Bladder, Is.GreaterThan(20f), "V cannot bypass clothing.");
-                player.GetComponent<PlayerAppearance>().LowerPants();
-                yield return new WaitForSeconds(.75f);
-                Keys(Key.V);
-                yield return null;
-                Keys();
                 Assert.That(space.Bladder, Is.LessThan(1f), "V only drains the space bladder.");
                 Assert.That(input.IsToileting, Is.False);
                 yield return null;

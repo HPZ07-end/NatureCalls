@@ -899,12 +899,11 @@ namespace NatureCalls.Tests
                             Assert.IsTrue(shape && shape.enabled && spot.Owns(shape.transform), id + " " + mesh.name);
                         }
                     }
-                    PalaceTaskHint.Describe(manager, definition, 0, null, null, out var point);
+                    var point = PalaceTaskHint.Describe(manager, definition, 0, null, null).Point;
                     camera.transform.position = point + new Vector3(0, .5f, -1.2f);
                     camera.transform.LookAt(point);
                     view.SendMessage("LateUpdate");
-                    Assert.That(view.SelectedId, Is.Null);
-                    Assert.That(label.enabled, Is.False);
+                    Assert.That(view.SelectedId, Is.Not.Null, "A round starts with its first task marked.");
                     view.SelectRow(0);
                     view.SendMessage("LateUpdate");
                     Assert.That(view.SelectedId, Is.EqualTo(id));
@@ -914,24 +913,21 @@ namespace NatureCalls.Tests
                     Assert.Greater(view.Canvas.sortingOrder, 30000);
                     var clue = view.PanelRect.Find("Clue").GetComponent<RectTransform>();
                     Assert.LessOrEqual(-clue.anchoredPosition.y + clue.rect.height, view.PanelRect.rect.height, id);
-                    Assert.That(label.enabled, Is.False);
-                    view.ToggleLocation();
-                    view.SendMessage("LateUpdate");
-                    Assert.That(label.isActiveAndEnabled, Is.True, $"{id} locating={view.Locating} point={camera.WorldToViewportPoint(point)}");
-                    Assert.That(label.text, Does.Contain(definition.TaskName).And.Not.Contain("按住"), id);
-                    view.TogglePanel();
-                    view.SendMessage("LateUpdate");
-                    Assert.That(view.Folded && !view.Locating && !label.enabled, Is.True, id);
-                    view.TogglePanel();
-                    view.ToggleLocation();
+                    Assert.That(label.isActiveAndEnabled && view.Located, Is.True, $"{id} point={camera.WorldToViewportPoint(point)}");
+                    Assert.That(label.text, Does.Contain(" m").And.Not.Contain(view.SaidStep), "The sentence is in the journal already.");
                     Assert.That(label.raycastTarget, Is.False, id);
-                    view.ToggleLocation();
+                    camera.transform.Rotate(0, 180, 0);
                     view.SendMessage("LateUpdate");
-                    Assert.That(label.enabled, Is.False);
-                    view.ToggleLocation();
-                    view.SelectRow(0);
-                    Assert.That(view.Locating, Is.False);
+                    Assert.That(view.Located, Is.True, "Behind the player an arrow takes over.");
+                    view.TogglePanel();
+                    view.SendMessage("LateUpdate");
+                    Assert.That(view.Folded && !view.Located && !label.enabled, Is.True, id);
+                    view.TogglePanel();
+                    view.SelectRow(-1);
+                    view.SendMessage("LateUpdate");
                     Assert.That(view.SelectedId, Is.Null);
+                    Assert.That(view.Located, Is.False);
+                    view.SelectRow(0);
                 }
                 Assert.That(heights.Count, Is.InRange(1, 2), "One compact hint per selection");
             }
@@ -1294,7 +1290,8 @@ namespace NatureCalls.Tests
                 Assert.That(key.Use(player, cabinet, true));
                 Assert.That(key.RemainingUses, Is.Zero);
                 Assert.That(cabinet.IsOpen && key.Stored);
-                var spare = PalaceItem.Grant(player, 0);
+                var spare = stock.First(i => i.Spec.model == "Key" && !i.Reward);
+                spare.RestoreCharges(3);
                 spare.Take(player);
                 PlaceNear(stall);
                 Assert.That(spare.Use(player, stall, true));
@@ -1316,11 +1313,7 @@ namespace NatureCalls.Tests
             Assert.That(dose.Use(player, null, false));
             Transit.Ready(player);
             float scale = model == "Laxative" ? 1.3f : .75f;
-            var appearance = player.GetComponent<PlayerAppearance>();
-            appearance.LowerPants();
-            Assert.That(input.TryToilet(), Is.False, "Release must wait for the clothing animation.");
-            yield return new WaitForSeconds(.75f);
-            Assert.That(appearance.PantsReady, Is.True);
+            yield return null;
             Assert.That(input.TryToilet());
             Assert.That(input.IsToileting);
             Assert.That(input.ReleaseDuration, Is.EqualTo(PlayerInput.BowelSeconds / scale).Within(.001f));

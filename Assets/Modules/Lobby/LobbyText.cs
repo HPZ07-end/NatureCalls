@@ -29,7 +29,7 @@ namespace NatureCalls.UI
             "waiting" => "房主开始前，先在房间里准备。",
             "meeting" => "先在镜子前完成准备。",
             "map_door_unlocked" => "先选择地图。",
-            "map_selected" => "先长按门把手开门。",
+            "map_selected" => "先用门把手开门。",
             "departing" => "正在进入地图，请稍候。",
             "in_game" => "本局已经开始。",
             _ => "当前阶段不能这样做。"

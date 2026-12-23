@@ -53,7 +53,7 @@ namespace NatureCalls.Facility
             return Vector3.Distance(origin, Panel.ClosestPoint(origin)) <= Distance;
         }
 
-        public override string Prompt(InteractionContext context) => Locked ? "已锁 · 万能钥匙 G 开锁" : IsOpen ? "E  关门" : "E  开门";
+        public override string Prompt(InteractionContext context) => Locked ? "已锁 · 万能钥匙 F 开锁" : IsOpen ? "E  关门" : "E  开门";
         public override bool Perform(InteractionContext context)
         {
             if (Locked || !CanInteract(context)) return false;

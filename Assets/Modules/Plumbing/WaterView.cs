@@ -28,6 +28,8 @@ namespace NatureCalls.Facility
                 lid.GetComponent<Renderer>().sharedMaterial = porcelain ? porcelain : material;
                 Destroy(lid.GetComponent<Collider>()); lid.SetParent(flush.transform, false);
                 lid.localPosition = new Vector3(-.2f,.17f,0); lid.localScale = new Vector3(.42f,.035f,.25f);
+                // The Palace button sits on the front of a real tank, so the cover belongs on top of that tank.
+                if (flush.transform.parent.name == "Cistern") lid.position = flush.transform.parent.TransformPoint(0, 1.435f, 0);
             }
             foreach (var mesh in (transform.parent ?? transform).GetComponentsInChildren<MeshFilter>())
                 if (mesh.GetComponent<Collider>() == null && mesh.transform != surface && mesh.transform != lid) props[mesh.transform]=mesh.transform.localPosition;

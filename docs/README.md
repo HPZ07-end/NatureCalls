@@ -9,7 +9,7 @@
 | [DEVELOPMENT](DEVELOPMENT.md) | Mac/Windows 安装、首次打开工程、IDE 与阅读代码顺序 |
 | [PLAYGROUND](PLAYGROUND.md) | M1 Playground 操作、组件边界、镜头参数、本地双客户端、Relay 配置 |
 | [PLAYER](PLAYER.md) | Player Prefab 结构、外观接口与跨场景契约 |
-| [Palace 角色操作试玩](design/character-controls.md) | 双脚迈步、下蹲和脱裤、触碰设施、挥手抛掷与实时忍耐图示 |
+| [Palace 角色操作试玩](design/character-controls.md) | 双脚迈步、下蹲、触碰设施、挥手抛掷与实时忍耐图示 |
 
 ## 规范与流程
 
@@ -33,6 +33,7 @@
 
 ## 设计提案
 
+- [宫殿：敲钟喷射与清屎奖励](design/palace-bell.md)：定时敲钟，欠任务的人失控喷射，奖励全换成清理工具；2026-12-23 用户批准并已实现，待双人试玩。
 - [监狱：拉稀越狱](design/prison.md)：合作越狱、点名与警戒值、凿墙与碎石处理、监狱版清洁、囚犯体型属性；Claude 设计，Proposed Change，待试玩确认。
 - [监狱越狱](PRISON.md) 说明地图生成、玩法、操作和数值配置。
 - [玩法模块化提案](design/module-architecture.md)：现状问题（按地图切换的两套玩法、并存实现）、25 个模块划分、步态通用、监狱地图、Palace 改名 Gallery 并合并旧 gallery、迁移顺序；Proposed Change，待批准。

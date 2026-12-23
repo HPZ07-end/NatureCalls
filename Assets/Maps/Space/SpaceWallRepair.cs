@@ -24,7 +24,7 @@ namespace NatureCalls.Map
         private bool HammerHeld(Movement player) => Item.FindInSlot(player, player.ActiveHand) == Hammer;
         public bool CarryingPlate(Movement player) => Plate != null && Item.FindInSlot(player, player.ActiveHand) == Plate && !PlateAligned;
         public override string Prompt(InteractionContext context) => CarryingPlate(context.Player) ? "按 F 对准钢板位置" :
-            !PlateAligned ? "请拿钢板对准破洞" : !HammerHeld(context.Player) ? "钢板已对准，请拿锤子" : "按住 F 维修（3 秒）";
+            !PlateAligned ? "请拿钢板对准破洞" : !HammerHeld(context.Player) ? "钢板已对准，请拿锤子" : "F  维修";
         public bool AlignPlate(InteractionContext context)
         {
             if (!CanInteract(context) || !CarryingPlate(context.Player)) return false;

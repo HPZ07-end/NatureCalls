@@ -10,17 +10,18 @@ namespace NatureCalls.UI
     /// <summary>
     /// Top-left exit on a map: leaves the room when connected, then returns to the DressingRoom.
     /// Click it (press Esc first to free the mouse) or hold <see cref="ExitKey"/> for <see cref="HoldSeconds"/>;
-    /// holding avoids leaving by a stray key press, and the label shows the countdown.
+    /// holding avoids leaving by a stray key press, and a bar fills meanwhile.
     /// MatchHud supplies the button on prefab maps. Prison and Space use a compact overlay.
     /// </summary>
     public sealed class MatchExit : MonoBehaviour
     {
         public const Key ExitKey = Key.Q;
         public const float HoldSeconds = 1f;
-        private const string Caption = "退出（按住 Q）";
+        private const string Caption = "退出  Q";
 
         [SerializeField] private Button button;
         private Text label;
+        private RectTransform fill;
         private bool leaving;
         private float held;
 
@@ -78,6 +79,15 @@ namespace NatureCalls.UI
             if (button.image) theme.Frame(button.image);
             if (label != null) { label.text = Caption; label.color = theme.Paper; }
             var rect = (RectTransform)button.transform;
+            var bar = new GameObject("Hold progress", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            bar.color = theme.Accent;
+            bar.raycastTarget = false;
+            fill = bar.rectTransform;
+            fill.SetParent(rect, false);
+            fill.anchorMin = fill.anchorMax = Vector2.zero;
+            fill.pivot = Vector2.zero;
+            fill.anchoredPosition = Vector2.zero;
+            fill.sizeDelta = new Vector2(0, 7);
             if (rect.sizeDelta.x < 260) rect.sizeDelta = new Vector2(260, rect.sizeDelta.y);
         }
 
@@ -91,7 +101,7 @@ namespace NatureCalls.UI
         {
             if (leaving) return;
             held = pressed ? held + seconds : 0f;
-            if (label != null) label.text = held > 0 ? $"松开取消… {Mathf.Max(0, HoldSeconds - held):0.0}s" : Caption;
+            if (fill != null) fill.anchorMax = new Vector2(HoldProgress, 0);
             if (held >= HoldSeconds) Exit();
         }
 

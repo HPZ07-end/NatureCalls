@@ -18,6 +18,8 @@ namespace NatureCalls.Facility
         public IEnumerable<IInteractable> Interactables{get{yield return this;}}
         private Transform knob;
         private PalaceSpring travel;
+        // A lamp with a dead bulb stays dark, but its switch on the wall still turns.
+        internal bool Locked=>Repair!=null && Repair.State!=RepairState.Normal && Label!="灯";
         private void Awake()
         {
             IsOn=InitiallyOn;
@@ -25,7 +27,7 @@ namespace NatureCalls.Facility
             travel.Reset(IsOn?1:0);
         }
         public override bool CanInteract(InteractionContext c)=>!c.Busy && c.Player!=null && (Sink==null || !Sink.IsBroken) &&
-            (Repair==null || Repair.State==RepairState.Normal) && Vector3.Distance(c.Player.ViewOrigin,Shape.ClosestPoint(c.Player.ViewOrigin))<=Distance;
+            !Locked && Vector3.Distance(c.Player.ViewOrigin,Shape.ClosestPoint(c.Player.ViewOrigin))<=Distance;
         public override string Prompt(InteractionContext c)=>"E  "+(IsOn?"关闭":"打开")+Label;
         public override bool Perform(InteractionContext c)
         {

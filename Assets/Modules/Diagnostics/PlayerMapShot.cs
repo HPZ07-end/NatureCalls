@@ -70,6 +70,212 @@ namespace NatureCalls.Map
             }
         }
 
+        /// <summary>Uncapped frame times of this map, then again with one expensive URP feature removed at a time.</summary>
+        // Palace spawns are random, and rooms differ more than most changes do: always measure from the same spot.
+        private static void Stand(Movement player)
+        {
+            var floor = FindObjectsByType<BoxCollider>(FindObjectsSortMode.None)
+                .Where(c => c.name == "Floor" && c.enabled && !c.isTrigger)
+                .OrderByDescending(c => c.bounds.size.x * c.bounds.size.z).ThenBy(c => c.bounds.center.x).ThenBy(c => c.bounds.center.z).FirstOrDefault();
+            if (!floor) return;
+            var bounds = floor.bounds;
+            for (int i = 0; i < 200; i++)
+            {
+                var offset = Quaternion.Euler(0, i * 137.5f, 0) * Vector3.forward * (.25f * Mathf.Sqrt(i));
+                var at = new Vector3(bounds.center.x + offset.x, bounds.max.y + .04f, bounds.center.z + offset.z);
+                if (Physics.CheckCapsule(at + Vector3.up * .5f, at + Vector3.up * 1.65f, .47f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                var controller = player.GetComponent<CharacterController>();
+                controller.enabled = false; player.transform.position = at; controller.enabled = true;
+                Physics.SyncTransforms();
+                player.LookAt(at + Vector3.forward * 2.6f);
+                break;
+            }
+            Debug.Log($"MAP_SHOT_STAND|{player.transform.position}|room={bounds.size}");
+        }
+
+        // The palace with and without PalaceVisibility: every room and doorway in eight directions must look the same,
+        // then the frame time of both, alternating, in a few rooms.
+        private static IEnumerator CompareCulling(Playground world, PalaceVisibility visibility, string picture)
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            var camera = world.Camera.Output;
+            var mirrors = FindObjectsByType<Facility.PlanarMirror>(FindObjectsSortMode.None);
+            world.Camera.Brain.enabled = false;
+            Time.timeScale = 0;
+            const int width = 480, height = 300;
+            var target = new RenderTexture(width, height, 24);
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            Color32[] Render(bool all)
+            {
+                PalaceVisibility.Suspended = all;
+                visibility.Refresh();
+                foreach (var mirror in mirrors) mirror.RenderIfSeen();
+                var previous = camera.targetTexture;
+                camera.targetTexture = target; camera.Render(); camera.targetTexture = previous;
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                RenderTexture.active = null;
+                return image.GetPixels32();
+            }
+            static int Apart(Color32 a, Color32 b) => Mathf.Max(Mathf.Abs(a.r - b.r), Mathf.Max(Mathf.Abs(a.g - b.g), Mathf.Abs(a.b - b.b)));
+            void Save(Color32[] pixels, string file) { image.SetPixels32(pixels); System.IO.File.WriteAllBytes(file, image.EncodeToPNG()); }
+            var spots = new System.Collections.Generic.List<(string Name, Vector3 At)>();
+            foreach (Transform room in visibility.transform)
+                if (room.Find("Floor") is { } floor && room.Find("Ceiling"))
+                {
+                    var bounds = floor.GetComponent<Renderer>().bounds;
+                    for (int i = 0; i < 3; i++)
+                        spots.Add(($"{room.name} {i}", new Vector3(Mathf.Lerp(bounds.min.x, bounds.max.x, .5f + (i - 1) * .32f), bounds.max.y + 1.55f, Mathf.Lerp(bounds.min.z, bounds.max.z, .5f + (i - 1) * .3f))));
+                }
+            foreach (Transform door in visibility.transform.Find("Door apertures")) spots.Add((door.name, door.position + new Vector3(.2f, 1.55f, .2f)));
+            int views = 0, changed = 0, saved = 0;
+            float hidden = 0, off = 0;
+            foreach (var (name, at) in spots)
+            {
+                if (Physics.CheckSphere(at, .12f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) continue;
+                for (int turn = 0; turn < 8; turn++)
+                {
+                    camera.transform.SetPositionAndRotation(at, Quaternion.Euler(turn % 2 == 0 ? 8 : -6, turn * 45, 0));
+                    Render(true);
+                    var before = Render(true);
+                    var culled = Render(false);
+                    hidden += visibility.HiddenPieces; off += visibility.LampsOff;
+                    var again = Render(true);
+                    int wrong = 0, worst = 0;
+                    for (int i = 0; i < before.Length; i++)
+                    {
+                        int apart = Apart(before[i], culled[i]);
+                        if (apart > 8 && Apart(before[i], again[i]) <= 3) { wrong++; worst = Mathf.Max(worst, apart); }
+                    }
+                    views++;
+                    if (wrong <= 4) continue;
+                    changed++;
+                    Debug.Log($"MAP_SHOT_CULL|changed|{name}|turn={turn * 45}|pixels={wrong}|worst={worst}|file={saved}");
+                    if (saved >= 30) continue;
+                    Save(before, picture.Replace(".png", $"-cull{saved:00}-a.png")); Save(culled, picture.Replace(".png", $"-cull{saved++:00}-b.png"));
+                }
+                yield return null;
+            }
+            Debug.Log($"MAP_SHOT_CULL|views={views}|changed={changed}|rooms={visibility.RoomCount}|portals={visibility.PortalCount}|pieces={visibility.PieceCount}|hidden={hidden / views:F0}|lamps={visibility.LampCount}|off={off / views:F1}");
+            Time.timeScale = 1;
+            var draws = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Draw Calls Count");
+            foreach (var (name, at, yaw) in new[] { ("salon", new Vector3(0, 3.35f, 9), 0f), ("ballroom", new Vector3(0, 3.35f, 34), 0f), ("gallery", new Vector3(9.5f, 3.35f, 8), 0f), ("guest", new Vector3(-25, 3.35f, 10), 90f) })
+            {
+                camera.transform.SetPositionAndRotation(at, Quaternion.Euler(5, yaw, 0));
+                var sums = new[] { new System.Collections.Generic.List<float>(), new System.Collections.Generic.List<float>() };
+                var calls = new long[2];
+                for (int round = 0; round < 12; round++)
+                {
+                    int side = round % 2;
+                    PalaceVisibility.Suspended = side == 0;
+                    for (int i = 0; i < 8; i++) yield return null;
+                    for (float t = 0; t < .8f; t += Time.unscaledDeltaTime) { yield return null; sums[side].Add(Time.unscaledDeltaTime * 1000); if (draws.LastValue > 0) calls[side] = draws.LastValue; }
+                }
+                foreach (var side in sums) side.Sort();
+                PalaceVisibility.Suspended = false;
+                long heap = System.GC.GetTotalMemory(false);
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                for (int i = 0; i < 20; i++) visibility.Refresh();
+                watch.Stop();
+                heap = (System.GC.GetTotalMemory(false) - heap) / 20;
+                Debug.Log($"MAP_SHOT_CULL|frame|{name}|all={sums[0][sums[0].Count / 2]:F1}ms|culled={sums[1][sums[1].Count / 2]:F1}ms|draws={calls[0]}>{calls[1]}|hidden={visibility.HiddenPieces}|off={visibility.LampsOff}|refresh={watch.Elapsed.TotalMilliseconds / 20:F2}ms|heap={heap}B");
+            }
+            draws.Dispose();
+        }
+
+        private static IEnumerator MeasureFrames(int messes, string picture)
+        {
+            QualitySettings.vSyncCount = 0;
+            Application.targetFrameRate = -1;
+            if (FindFirstObjectByType<Playground>() is { } map && map.OfflinePlayer) Stand(map.OfflinePlayer);
+            var pipeline = (UnityEngine.Rendering.Universal.UniversalRenderPipelineAsset)UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline;
+            int msaa = pipeline.msaaSampleCount;
+            float scale = pipeline.renderScale, distance = pipeline.shadowDistance;
+            var lamps = FindObjectsByType<Light>(FindObjectsSortMode.None).Where(l => l.type != LightType.Directional && l.shadows != LightShadows.None).ToArray();
+            var modes = lamps.Select(l => l.shadows).ToArray();
+            void Restore()
+            {
+                pipeline.msaaSampleCount = msaa; pipeline.renderScale = scale; pipeline.shadowDistance = distance;
+                for (int i = 0; i < lamps.Length; i++) lamps[i].shadows = modes[i];
+            }
+            var cases = new (string Name, System.Action Apply)[]
+            {
+                ("baseline", () => { }), ("native", () => pipeline.renderScale = 1), ("no-msaa", () => pipeline.msaaSampleCount = 1),
+                ("no-lamp-shadows", () => { foreach (var lamp in lamps) lamp.shadows = LightShadows.None; }),
+                ("no-shadows", () => pipeline.shadowDistance = 0), ("scale-0.7", () => pipeline.renderScale = .7f),
+                ("scale-0.25", () => pipeline.renderScale = .25f), ("baseline-again", () => { })
+            };
+            var piles = new System.Collections.Generic.List<Facility.MessLook>();
+            var shadows = new System.Collections.Generic.List<UnityEngine.Rendering.ShadowCastingMode>();
+            if (messes > 0)
+            {
+                // Another player's deposits in view, then the same pile with one part of its look removed at a time.
+                void Show(bool look, bool odor, bool ring, bool shadow)
+                {
+                    for (int i = 0; i < piles.Count; i++)
+                    {
+                        piles[i].Look.SetActive(look);
+                        if (piles[i].Odor) piles[i].Odor.gameObject.SetActive(odor);
+                        foreach (var renderer in piles[i].GetComponentsInChildren<Renderer>(true)) if (renderer.name == "Stool radius") renderer.enabled = ring;
+                        piles[i].Look.GetComponent<Renderer>().shadowCastingMode = shadow ? shadows[i] : UnityEngine.Rendering.ShadowCastingMode.Off;
+                    }
+                }
+                void Drop()
+                {
+                    var world = FindFirstObjectByType<Playground>();
+                    var player = world.OfflinePlayer;
+                    for (int i = 0; i < messes; i++)
+                    {
+                        var spread = Quaternion.Euler(0, i * 137.5f, 0) * Vector3.forward * (1.6f * Mathf.Sqrt((i + .5f) / messes));
+                        int index = world.AddPortion(i % 3 == 0 ? MessKind.LooseStool : MessKind.Dropping, player.transform.position + player.transform.forward * 2.4f + spread,
+                            -1, player, new Portion(new Author(9), i % 3 == 0 ? StoolKind.Loose : StoolKind.Soft, 12));
+                        piles.Add(world.Messes[index].GetComponent<Facility.MessLook>());
+                        shadows.Add(piles[^1].Look.GetComponent<Renderer>().shadowCastingMode);
+                    }
+                    Debug.Log($"MAP_SHOT_MESS|count={piles.Count}|triangles={string.Join(",", piles.Take(4).Select(p => p.Look.GetComponent<MeshFilter>().sharedMesh.GetIndexCount(0) / 3))}");
+                }
+                cases = new (string Name, System.Action Apply)[]
+                {
+                    ("clean", () => { }), ($"mess-{messes}", Drop), ("no-odor", () => Show(true, false, true, true)), ("no-ring", () => Show(true, true, false, true)),
+                    ("no-mess-shadow", () => Show(true, true, true, false)),
+                    // Alternate, so load from other programs falls on both sides alike.
+                    ("hidden", () => Show(false, false, false, false)), ("shown", () => Show(true, true, true, true)),
+                    ("hidden", () => Show(false, false, false, false)), ("shown", () => Show(true, true, true, true)),
+                    ("hidden", () => Show(false, false, false, false)), ("shown", () => Show(true, true, true, true)),
+                    ("hidden", () => Show(false, false, false, false)), ("shown", () => Show(true, true, true, true))
+                };
+            }
+            // Other programs only ever add time, so the fastest tenth of the frames is the fair comparison on a busy machine.
+            float Best(System.Collections.Generic.List<float> values) { values.Sort(); return values.Count == 0 ? 0 : values[values.Count / 10]; }
+            var scripts = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Scripts, "BehaviourUpdate");
+            var late = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Scripts, "LateBehaviourUpdate");
+            var draws = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Draw Calls Count");
+            var passes = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "SetPass Calls Count");
+            var triangles = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Render, "Triangles Count");
+            var garbage = Unity.Profiling.ProfilerRecorder.StartNew(Unity.Profiling.ProfilerCategory.Memory, "GC Allocated In Frame");
+            foreach (var (name, apply) in cases)
+            {
+                Restore(); apply();
+                var update = new System.Collections.Generic.List<float>();
+                var lateUpdate = new System.Collections.Generic.List<float>();
+                for (float t = 0; t < 1; t += Time.unscaledDeltaTime) yield return null;
+                var frames = new System.Collections.Generic.List<float>();
+                for (float t = 0; t < 4; t += Time.unscaledDeltaTime)
+                {
+                    yield return null;
+                    frames.Add(Time.unscaledDeltaTime * 1000);
+                    update.Add(scripts.LastValue / 1e6f);
+                    lateUpdate.Add(late.LastValue / 1e6f);
+                }
+                frames.Sort();
+                Debug.Log($"MAP_SHOT_PERF|{name}|{Screen.width}x{Screen.height}|frames={frames.Count}|avg={frames.Average():F1}ms|p50={frames[frames.Count / 2]:F1}ms|p99={frames[frames.Count * 99 / 100]:F1}ms|max={frames[^1]:F1}ms|best={frames[frames.Count / 10]:F1}ms|update={Best(update):F2}ms|late={Best(lateUpdate):F2}ms|draws={draws.LastValue}|setpass={passes.LastValue}|tris={triangles.LastValue}|gc={garbage.LastValue}B|scale={pipeline.renderScale:F2}|msaa={pipeline.msaaSampleCount}|lampShadows={lamps.Length}");
+            }
+            if (!string.IsNullOrEmpty(picture)) { ScreenCapture.CaptureScreenshot(picture); for (int i = 0; i < 10; i++) yield return null; }
+            Restore();
+            scripts.Dispose(); late.Dispose(); draws.Dispose(); passes.Dispose(); triangles.Dispose(); garbage.Dispose();
+        }
+
         private string scene, output;
 
         private IEnumerator Start()
@@ -84,6 +290,9 @@ namespace NatureCalls.Map
             Debug.Log($"MAP_SHOT_WORLD|playground={(world != null)}|player={(world != null && world.OfflinePlayer != null)}|rig={(world != null && world.Camera != null)}|output={(world != null && world.Camera != null && world.Camera.Output != null ? world.Camera.Output.name + ":" + world.Camera.Output.enabled : "none")}|brain={(world != null && world.Camera != null && world.Camera.Brain != null && world.Camera.Brain.enabled)}|bound={(world != null && world.Camera != null && world.Camera.Target != null)}");
             if (world != null && world.OfflinePlayer != null)
                 Debug.Log($"MAP_SHOT_PLAYER|pos={world.OfflinePlayer.transform.position}|spawns={string.Join(";", world.Spawns.Select(t => t.position.ToString()))}|grounded={world.OfflinePlayer.GetComponent<CharacterController>().isGrounded}");
+            if (args.Contains("-map-shot-perf")) { int.TryParse(Argument(args, "-map-shot-mess"), out int messes); yield return MeasureFrames(messes, output); Application.Quit(); yield break; }
+            if (args.Contains("-map-shot-cull") && world && FindFirstObjectByType<PalaceVisibility>() is { } visibility)
+            { yield return CompareCulling(world, visibility, output); Application.Quit(); yield break; }
             void Capture(string file)
             {
                 if (!args.Contains("-map-shot-offscreen") || !world || !world.Camera.Output)

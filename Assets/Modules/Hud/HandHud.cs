@@ -7,13 +7,13 @@ using UnityEngine.UI;
 
 namespace NatureCalls.UI
 {
-    /// <summary>Local hand-slot HUD: active slot, Empty/Holding state and the reason the crosshair cannot act.</summary>
+    /// <summary>Stun banner, timed Palace effects and the Esc controls page. The hands themselves are <see cref="HandBar"/>.</summary>
     public sealed class HandHud : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Install() => Hud.Register<HandHud>("Hand HUD", rules => true);
 
-        private GUIStyle text, hint, title;
+        private GUIStyle hint, title;
 
         private void OnGUI()
         {
@@ -23,10 +23,9 @@ namespace NatureCalls.UI
             if (Match.Frozen || input == null || !input.isActiveAndEnabled || player == null || !player.Controlled) return;
             if (input.ShowingControls || input.MapChooser != null) return;
             if (input.CaptureMouse && !input.Captured) return;
-            if (text == null)
+            if (hint == null)
             {
                 var font = HandwritingFont.Shared;
-                text = new GUIStyle(GUI.skin.label) { font = font, fontSize = 18, wordWrap = true };
                 hint = new GUIStyle(GUI.skin.label) { font = font, fontSize = 19, wordWrap = true, alignment = TextAnchor.MiddleCenter };
                 title = new GUIStyle(GUI.skin.label) { font = font, fontSize = 15 };
             }
@@ -34,66 +33,21 @@ namespace NatureCalls.UI
             var avatar = player.GetComponent<NatureCalls.Network.Avatar>();
             if (avatar != null && avatar.IsStunned)
             {
-                if (hint == null)
-                {
-                    hint = new GUIStyle(GUI.skin.label) { font = HandwritingFont.Shared, fontSize = 26, wordWrap = true, alignment = TextAnchor.MiddleCenter };
-                }
                 var stunRect = new Rect(Screen.width * .5f - 230f, 54f, 460f, 54f);
                 theme.Box(stunRect);
                 hint.normal.textColor = theme.Accent;
                 GUI.Label(new Rect(stunRect.x + 10f, stunRect.y + 7f, stunRect.width - 20f, stunRect.height - 14f),
-                    $"被砸晕了  ·  {avatar.StunRemaining:0.0} 秒后恢复", hint);
+                    $"站不稳了  ·  {avatar.StunRemaining:0.0} 秒后恢复", hint);
             }
-            const float height = 52f;
-            float width = Mathf.Min(148f, Screen.width * .31f);
-            float x = Screen.width * .5f - width - 5;
-            float y = Screen.height - height - 18f;
+            if (!MapRules.Current.Palace) return;
+            var effects = player.GetComponent<Movement>().PalaceEffects;
+            float move = effects.Move(Time.time), release = effects.Release(Time.time);
+            if (move == 1 && release == 1) return;
             title.normal.textColor = theme.Paper;
-            title.alignment = TextAnchor.MiddleLeft;
-            Slot(theme, input, true, x, y, width, height);
-            Slot(theme, input, false, x + width + 10f, y, width, height);
-            if (MapRules.Current.Palace)
-            {
-                var effects = player.GetComponent<Movement>().PalaceEffects;
-                float move = effects.Move(Time.time), release = effects.Release(Time.time);
-                if (move != 1 || release != 1)
-                    GUI.Label(new Rect(x, y - 48f, 360f, 24f), $"移动 {move:P0} · 排泄 {release:P0}", title);
-            }
-            var target = input.SelectedItem;
-            if (target != null && input.CrosshairHighlight && !input.AimingThrow)
-            {
-                hint.normal.textColor = theme.Paper;
-                ShadowText(new Rect(Screen.width * .5f - 150, Screen.height * .5f + 18, 300, 34),
-                    PlayerInput.PalaceItemName(target), hint);
-            }
-            else if (!input.AimingThrow && input.Focus is Tasks.PalaceTaskObject)
-            {
-                hint.normal.textColor = theme.Paper;
-                string status = ReferenceEquals(input.HoldTarget, input.Focus) && input.HoldProgress > 0
-                    ? $"  {input.HoldProgress:P0}" : "";
-                ShadowText(new Rect(Screen.width * .5f - 220, Screen.height * .5f + 18, 440, 48),
-                    input.FocusPrompt + status, hint);
-            }
-            var held = input.HeldItem;
-            if (held == null)
-            {
-                if (input.ItemInHand(input.ActiveHand != HandSide.Left) != null)
-                {
-                    title.alignment = TextAnchor.MiddleRight;
-                    ShadowText(new Rect(Screen.width - 206, Screen.height - (Screen.width < 900 ? 110 : 58), 186, 34), "Tab 切换到持物手", title);
-                }
-                return;
-            }
-            string use = input.AimingThrow ? "松开 E 投出 · Esc 取消" :
-                Mop.IsMop(held) ? input.Phase == PlayerInput.Stage.Cleaning
-                    ? $"清理中  {input.CleaningProgress:P0}" : "按住 F 移动鼠标 · 大范围清理" :
-                held is PaperRoll ? "长按 F 擦拭" :
-                held is Bucket ? "长按 F 接水 · F 倒水" :
-                held is Wrench or Plunger or Tasks.PalaceTaskTool ? "对准目标 · 长按 F 使用" :
-                held is PalaceItem prop ? prop.Spec.model == "Weight" ? "长按 E 瞄准 · 松开投掷" : "G 使用" : "";
-            title.alignment = TextAnchor.MiddleRight;
-            var help = new Rect(Screen.width - 276, Screen.height - (Screen.width < 900 ? 128 : 72), 256, 52);
-            ShadowText(help, use + (input.AimingThrow ? "" : "\nE 放下 · Tab 换手"), title);
+            title.alignment = TextAnchor.MiddleCenter;
+            float scale = Mathf.Sqrt(Screen.width / 1280f * Screen.height / 720f); // the hand bar's canvas scale
+            ShadowText(new Rect(Screen.width * .5f - 180f, Screen.height - (HandBar.Top + 32f) * scale - 24f, 360f, 24f),
+                $"移动 {move:P0} · 排泄 {release:P0}", title);
         }
 
         private static void ShadowText(Rect rect, string value, GUIStyle style)
@@ -165,37 +119,9 @@ namespace NatureCalls.UI
             Row(7,"退出对局","长按 Q");
             Row(0,"环顾四周","移动鼠标",true);
             Row(1,"缩放视角","滚轮",true);
-            Row(2,"脱裤 / 提裤","双键下拉 / 上拉",true);
             Line("任务",60,8,33,TextAnchor.MiddleLeft);
             Row(5,"任务手记","J",true);
-            Row(6,"任务定位","L",true);
             Line("按 Esc 继续",-205,235,32,TextAnchor.MiddleCenter);
-        }
-
-        private void Slot(HudTheme theme, PlayerInput input, bool left, float x, float y, float width, float height)
-        {
-            bool active = input.ActiveHand == (left ? HandSide.Left : HandSide.Right);
-            var rect = new Rect(x, y, width, height);
-            if (active)
-            {
-                var previous = GUI.color;
-                GUI.color = Color.white;
-                GUI.DrawTexture(new Rect(rect.x - 3f, rect.y - 3f, rect.width + 6f, rect.height + 6f),
-                    Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, theme.Accent, 0f, 10f);
-                GUI.color = previous;
-            }
-            theme.Box(rect);
-            var item = input.ItemInHand(left);
-            text.normal.textColor = active ? theme.Accent : theme.Paper;
-            text.alignment = TextAnchor.MiddleCenter;
-            text.fontStyle = FontStyle.Bold;
-            GUI.Label(new Rect(x + 4, y, 26, height), left ? "L" : "R", text);
-            text.fontStyle = FontStyle.Normal;
-            text.normal.textColor = theme.Paper;
-            GUI.Label(new Rect(x + 30, y, width - 35, height),
-                item == null ? "—" : MapRules.Current.Palace && item is not NatureCalls.Facility.PalaceItem
-                    ? PlayerInput.PalaceItemName(item)
-                    : string.IsNullOrEmpty(item.PromptLabel) ? item.name : item.PromptLabel, text);
         }
     }
 }

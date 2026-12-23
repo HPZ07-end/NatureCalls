@@ -150,7 +150,7 @@ namespace NatureCalls.Facility
             }
         }
 
-        private void PlayFlush()
+        internal void PlayFlush()
         {
             if (Core.RuntimeMode.Dedicated) return;
             MessFx.Splash(TargetCenter + Vector3.up * .02f, new Color(.72f, .88f, 1f, .9f), 22);

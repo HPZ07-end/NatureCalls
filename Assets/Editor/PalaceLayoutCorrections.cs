@@ -27,6 +27,7 @@ namespace NatureCalls.Editor
                 total++;
                 if (SnapToSupport(item)) moved++;
             }
+            PalaceFittings.Seat(manager);
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene)) throw new System.IO.IOException("Palace save failed");
             Debug.Log($"PALACE_LAYOUT_CORRECTIONS total={total} moved={moved}");
@@ -183,7 +184,9 @@ namespace NatureCalls.Editor
                             fixture.transform.position=new Vector3(planter.center.x,planter.center.y,planter.min.z-.06f);
                             break;
                         case "ha03_chandelier": Anchor(fixture,"BulbPoint",0,12,2.7f); break;
-                        case "ha03_switch": Anchor(fixture,"Light switch",-7.67f,7.56f,1.2f,.15f); break;
+                        case "ha03_switch":
+                            var power = manager.transform.Find("Palace art/Central salon/Chandelier/Light switch").position;
+                            Anchor(fixture,"Light switch",power.x,power.z,1.2f,.15f); break;
                         case "ha05_window": Anchor(fixture,"Window",10.53f,4.39f,1.37f); break;
                         case "ha07_vase": Anchor(fixture,"Flowers",-6.54f,14.9f,1.49f); break;
                         case "ba08_disposal": Ground(fixture,4.31f,27.31f); break;

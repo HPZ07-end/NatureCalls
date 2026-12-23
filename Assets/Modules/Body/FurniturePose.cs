@@ -120,8 +120,7 @@ namespace NatureCalls.Player
             else body.localRotation=Quaternion.Slerp(Quaternion.identity,lying?Quaternion.Euler(90,0,0):Quaternion.identity,blend);
             var hips=PlayerAppearance.FindBone(animator,HumanBodyBones.Hips);
             if(hips==null)return;
-            var lean=Toilet!=null && appearance.PantsLowered ? seatRotation*Vector3.forward*.035f : Vector3.zero;
-            body.position+=(hipsPosition+lean-hips.position)*blend;
+            body.position+=(hipsPosition-hips.position)*blend;
             if(!lying)
             {
                 SitLeg(animator,HumanBodyBones.LeftUpperLeg,HumanBodyBones.LeftLowerLeg,HumanBodyBones.LeftFoot,blend);

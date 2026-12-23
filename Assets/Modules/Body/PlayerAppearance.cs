@@ -72,13 +72,7 @@ namespace NatureCalls.Player
         internal Color OutfitColor => hasTint ? tint : Color.white;
         private bool hasTint;
         private bool remoteAirborne;
-        public bool PantsLowered { get; private set; }
-        private readonly Clothing clothing = new();
-        private float pantsAmount, crouchAmount;
-        public bool PantsReady => PantsLowered && pantsAmount >= .95f;
-        public float PantsAmount => pantsAmount;
-        public Renderer Legs => clothing.Legs;
-        public Renderer Trousers => clothing.Trousers;
+        private float crouchAmount;
         public float CrouchAmount => crouchAmount;
 
         private void Awake()
@@ -109,11 +103,7 @@ namespace NatureCalls.Player
             if (hasTint) ApplyColor(tint);
         }
 
-        internal void ResetClothing()
-        {
-            armMeshes.Clear();
-            clothing.Clear();
-        }
+        internal void ResetArms() => armMeshes.Clear();
 
         public void SetBodyType(PlayerBodyType bodyType)
         {
@@ -171,8 +161,6 @@ namespace NatureCalls.Player
             return length > .12f;
         }
 
-        public void LowerPants() => SetPants(true);
-        public void SetPants(bool lowered) => PantsLowered = lowered;
 
         private HandSide reaching;
         private HandAnimation gesture;
@@ -207,7 +195,6 @@ namespace NatureCalls.Player
 
         private void LateUpdate()
         {
-            if (Map.MapRules.Current.UsesClothing) pantsAmount = Mathf.MoveTowards(pantsAmount, PantsLowered ? 1 : 0, Time.deltaTime / .65f);
             if (!HasRiggedBody) return;
             var position = transform.position;
             var delta = position - previousPosition;
@@ -221,10 +208,14 @@ namespace NatureCalls.Player
             var targetSpeed = squatting || posture.IsResting || delta.sqrMagnitude > .25f || dt <= 0 ? 0 : delta.magnitude / dt;
             speed = Mathf.Lerp(speed, Mathf.Min(movement.Speed, targetSpeed), 1 - Mathf.Exp(-18 * dt));
             var animator = ActiveAnimator;
+            body.localRotation *= Quaternion.Inverse(sprayRotation);
+            sprayRotation = Quaternion.identity;
             body.localRotation *= Quaternion.Inverse(feedbackRotation);
             feedbackRotation = Quaternion.identity;
+            var phase = TryGetComponent<Spray>(out var spray) ? spray.Phase : SprayPhase.None;
+            bool driven = phase is SprayPhase.Spraying or SprayPhase.Recovery;
             bool localGait = usesGait && input != null && movement.Controlled;
-            animator.SetFloat(SpeedParameter, ((localGait && input.isActiveAndEnabled) || GetComponent<Map.SpaceDriftPose>() != null) ? 0f : speed / movement.Speed);
+            animator.SetFloat(SpeedParameter, ((localGait && input.isActiveAndEnabled && !driven) || GetComponent<Map.SpaceDriftPose>() != null) ? 0f : speed / movement.Speed);
             animator.SetBool(GroundedParameter, !airborne);
             animator.SetBool(SquattingParameter, squatting);
             animator.SetBool(CrawlingParameter, posture.IsCrawling);
@@ -235,16 +226,6 @@ namespace NatureCalls.Player
                 QueryTriggerInteraction.Ignore))
                 floorOffset = floor.point.y - position.y;
             body.localPosition = bodyOrigin + body.parent.InverseTransformVector(Vector3.up * floorOffset);
-            if (Map.MapRules.Current.UsesClothing)
-            {
-                var skin = OutfitRenderer as SkinnedMeshRenderer;
-                // Keep the original painted trousers on maps without removable clothing.
-                if (clothing.Legs == null || skin != clothing.Legs.transform.parent.GetComponent<SkinnedMeshRenderer>())
-                {
-                    armMeshes.Clear();
-                    clothing.Bind(skin, leftLeg.Upper, rightLeg.Upper, leftLeg.End, rightLeg.End);
-                }
-            }
             if (usesGait) AnimateCrouch(dt);
             if (localGait)
             {
@@ -254,9 +235,43 @@ namespace NatureCalls.Player
                 AnimateStep(dt);
             }
             else if (armMeshes.Arms != null) armMeshes.Clear();
-            if (Map.MapRules.Current.UsesClothing) AnimatePants();
             if (usesGait) AnimateGait();
             AnimateFeedback(dt, localGait);
+            if (phase != SprayPhase.None && !posture.IsResting) AnimateSpray(phase, spray, localGait && input.CameraZoom < .35f);
+        }
+
+        private Quaternion sprayRotation = Quaternion.identity;
+        // Before: doubled over, hands on the belly, knees together. During: hips first, arms anywhere.
+        private void AnimateSpray(SprayPhase phase, Spray spray, bool firstPerson)
+        {
+            if (!leftArm.Valid || !rightArm.Valid) return;
+            float time = Time.time, height = Mathf.Max(.5f, leftArm.Upper.position.y - transform.position.y);
+            if (phase == SprayPhase.Warning)
+            {
+                float hold = Mathf.SmoothStep(0, 1, spray.Build * 4);
+                sprayRotation = Quaternion.Euler(16 * hold, 0, Mathf.Sin(time * 31) * (1 + 2.5f * spray.Build));
+                body.localRotation *= sprayRotation;
+                if (firstPerson) return;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var arm = side < 0 ? leftArm : rightArm;
+                    var belly = transform.position + Vector3.up * height * .68f + transform.forward * .2f + transform.right * (side * .06f);
+                    PoseHand(arm, Vector3.Lerp(arm.End.position, belly, hold), side);
+                    var leg = side < 0 ? leftLeg : rightLeg;
+                    if (speed < .4f && leg.Valid) PoseLimb(leg, leg.End.position - transform.right * (side * .07f * hold), transform.forward - transform.right * (side * .5f));
+                }
+                return;
+            }
+            float wild = phase == SprayPhase.Spraying ? 1 : .35f;
+            sprayRotation = Quaternion.Euler(-17 * wild, 0, Mathf.Sin(time * 13) * 7 * wild);
+            body.localRotation *= sprayRotation;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var arm = side < 0 ? leftArm : rightArm;
+                float turn = time * 15 + side * 1.1f;
+                PoseHand(arm, arm.Upper.position + transform.right * (side * (.3f + .1f * Mathf.Cos(turn))) +
+                    Vector3.up * (.18f + .26f * Mathf.Sin(turn)) * wild + transform.forward * (.16f * Mathf.Cos(turn * 1.3f)), side);
+            }
         }
 
         private void AnimateFeedback(float dt, bool firstPersonArms)
@@ -371,7 +386,7 @@ namespace NatureCalls.Player
         // Resolve hands again so a seated hand stays at the input interaction point.
         internal void RefreshSeatedHands()
         {
-            if(input==null || !movement.Controlled || !Map.MapRules.Current.Gait || pantsAmount>0 && pantsAmount<1)return;
+            if(input==null || !movement.Controlled || !Map.MapRules.Current.Gait)return;
             if(input.TryGetHandPose(true,out var left))PoseHand(leftArm,left,-1);
             if(input.TryGetHandPose(false,out var right))PoseHand(rightArm,right,1);
         }
@@ -512,20 +527,9 @@ namespace NatureCalls.Player
             rightLeg.End.rotation = rightRotation;
         }
 
-        private void AnimatePants()
-        {
-            clothing.Animate(Mathf.SmoothStep(0, 1, pantsAmount));
-            if (pantsAmount <= 0 || pantsAmount >= 1 || !leftLeg.Valid || !rightLeg.Valid) return;
-            var left = Vector3.Lerp(leftLeg.Upper.position, leftLeg.End.position, pantsAmount);
-            var right = Vector3.Lerp(rightLeg.Upper.position, rightLeg.End.position, pantsAmount);
-            PoseHand(leftArm, left - transform.right * .09f + transform.forward * .14f, -1);
-            PoseHand(rightArm, right + transform.right * .09f + transform.forward * .14f, 1);
-        }
-
         private void OnDestroy()
         {
             armMeshes.Clear();
-            clothing.Clear();
         }
 
         internal bool TouchForOutfit(bool left, bool head, float amount)

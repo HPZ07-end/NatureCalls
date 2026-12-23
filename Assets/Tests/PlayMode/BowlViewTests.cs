@@ -81,7 +81,6 @@ namespace NatureCalls.Tests
                 controller.enabled = true;
                 Physics.SyncTransforms();
                 Assert.That(input.TryToilet(), Is.True, tag + " sit");
-                player.GetComponent<PlayerAppearance>().LowerPants();
                 yield return new WaitForSeconds(.9f);
                 Assert.That(toilet.SeatReady, Is.True);
             }

@@ -203,6 +203,7 @@ namespace NatureCalls.Tasks
         public bool Place(Movement player)
         {
             if (player == null || PickedUpBy != player) return false;
+            using var aside = Aside.Begin();
             var shape = GetComponent<BoxCollider>();
             if (shape == null) return false;
             var yaw = Quaternion.Euler(0, player.transform.eulerAngles.y, 0);

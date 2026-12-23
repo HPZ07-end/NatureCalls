@@ -321,6 +321,38 @@ namespace NatureCalls.UI
             view.MapPanel.SetActive(true);
             RefreshPanels();
             Canvas.ForceUpdateCanvases();
+            if (walker != null && doorCanvas != null && doorCanvas.isActiveAndEnabled) StartCoroutine(FaceDoorMaps(walker));
+        }
+
+        /// <summary>The handle sits at the door's edge. Bring the player square in front of the three maps, unless they walk off.</summary>
+        private System.Collections.IEnumerator FaceDoorMaps(Movement walker)
+        {
+            var input = walker.GetComponent<PlayerInput>();
+            var body = walker.GetComponent<CharacterController>();
+            var middle = doorCanvas.transform.position;
+            var normal = Vector3.ProjectOnPlane(doorCanvas.transform.forward, Vector3.up).normalized;
+            float away = Vector3.Dot(walker.transform.position - middle, normal);
+            if (away < 0) { normal = -normal; away = -away; }
+            var from = walker.transform.position;
+            var to = middle + normal * Mathf.Clamp(away, 1.1f, 1.4f);
+            to.y = from.y;
+            var turnedFrom = walker.transform.rotation;
+            float pitchFrom = walker.Pitch;
+            const float seconds = .35f;
+            for (float t = 0; t < seconds;)
+            {
+                yield return null;
+                if (walker == null || input.MapChooser != this) yield break;
+                t += Time.deltaTime;
+                float k = Mathf.SmoothStep(0, 1, t / seconds);
+                var step = Vector3.Lerp(from, to, k) - walker.transform.position;
+                step.y = 0;
+                if (body.enabled) body.Move(step);
+                walker.LookAt(middle);
+                float pitch = walker.Pitch;
+                walker.transform.rotation = Quaternion.Slerp(turnedFrom, walker.transform.rotation, k);
+                walker.SetPitch(Mathf.Lerp(pitchFrom, pitch, k));
+            }
         }
 
         internal LobbyFlow OfflineFlow { get; private set; }
@@ -624,7 +656,7 @@ namespace NatureCalls.UI
             {
                 lastPhase = room.Phase.Value;
                 CloseLobby();
-                LobbyRoom.PublishFeedback("房间已开始，隔间门解锁：转身按 E 开门，去镜子前长按准备。");
+                LobbyRoom.PublishFeedback("房间已开始，隔间门解锁：转身按 E 开门，去镜子前准备。");
                 return;
             }
             lastPhase = inRoom ? room.Phase.Value : default;
@@ -796,11 +828,11 @@ namespace NatureCalls.UI
             if (room == null) return "";
             if (!canChoose)
                 return room.Phase.Value == LobbyPhase.MapSelected
-                    ? $"{MapDisplay(room.SelectedMap.Value)}\n\n<size=30>等待房主长按门把手开门</size>"
+                    ? $"{MapDisplay(room.SelectedMap.Value)}\n\n<size=30>等待房主开门</size>"
                     : "等待房主选择地图…";
             if (AwaitingMapConfirmation)
-                return $"{MapDisplay(room.SelectedMap.Value)}\n\n<size=30>长按地图门把手开门出发</size>";
-            return "请选择地图，再长按 E 开门";
+                return $"{MapDisplay(room.SelectedMap.Value)}\n\n<size=30>用地图门把手开门出发</size>";
+            return "请选择地图";
         }
 
         private string MapDisplay(int catalogIndex)
@@ -969,9 +1001,9 @@ namespace NatureCalls.UI
 
         private string PhaseMessage(LobbyRoom room) => room.Phase.Value switch
         {
-            LobbyPhase.Meeting => $"镜前准备：{room.MeetingReadyMembers()}/{room.Members.Count}。走到自己隔间对面的镜子，长按 E 准备；旁边台面换色。",
+            LobbyPhase.Meeting => $"镜前准备：{room.MeetingReadyMembers()}/{room.Members.Count}。走到自己隔间对面的镜子准备；旁边台面换色。",
             LobbyPhase.MapDoorUnlocked => "全员镜前准备完成，左侧地图门已解锁。",
-            LobbyPhase.MapSelected => $"已选择 {MapDisplay(room.SelectedMap.Value)}。房主长按 E 开门，Esc 重选。",
+            LobbyPhase.MapSelected => $"已选择 {MapDisplay(room.SelectedMap.Value)}。房主开门，Esc 重选。",
             LobbyPhase.Departing => "地图门正在打开，准备进入地图。",
             _ => "游戏进行中。"
         };
@@ -1125,7 +1157,6 @@ namespace NatureCalls.UI
 
         private RectTransform holdBar;
         private Image holdFill;
-        private Text holdLabel;
 
         private void BuildHoldBar()
         {
@@ -1150,19 +1181,6 @@ namespace NatureCalls.UI
             var rect = (RectTransform)fill.transform;
             rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = new Vector2(3, 3); rect.offsetMax = new Vector2(-3, -3);
             holdFill = fill;
-            var label = new GameObject("Label", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
-            label.transform.SetParent(root, false);
-            label.font = HandwritingFont.Shared;
-            label.fontSize = 20;
-            label.alignment = TextAnchor.MiddleCenter;
-            label.color = Color.white;
-            label.raycastTarget = false;
-            ((RectTransform)label.transform).anchorMin = Vector2.zero;
-            ((RectTransform)label.transform).anchorMax = Vector2.one;
-            ((RectTransform)label.transform).sizeDelta = new Vector2(0, 26);
-            ((RectTransform)label.transform).anchoredPosition = new Vector2(0, 24);
-            holdLabel = label;
-
             var toast = new GameObject("Lobby Toast", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
             toast.transform.SetParent(canvas, false);
             toast.font = HandwritingFont.Shared;
@@ -1194,10 +1212,6 @@ namespace NatureCalls.UI
             if (!show) return;
             holdFill.rectTransform.anchorMax = new Vector2(progress, 1);
             holdFill.rectTransform.offsetMax = new Vector2(3 - 6 * progress, -3);
-            var action = input.HoldTarget is LobbyMirrorStation
-                ? (OfflineFlow?.Find(0).MeetingReady ?? LobbyLocal.Member.MeetingReady) ? "取消准备" : "确认颜色并准备"
-                : OfflineFlow?.Phase == LobbyFlowPhase.MapSelected || Room != null && Room.Phase.Value == LobbyPhase.MapSelected ? "开门出发" : "拧动把手";
-            holdLabel.text = input.HoldCompleted ? "完成" : $"{action} · 按住 E  {progress * 100f:0}%";
         }
 
         private void UpdateToast()

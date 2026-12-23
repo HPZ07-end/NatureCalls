@@ -9,16 +9,16 @@
 | 选择 | 效果 |
 | --- | --- |
 | BodyControl、GaitDifficulty、OverviewCamera | Gait 自动交替迈步，难度 1 采用原步态参数。低头俯视可单独控制 |
-| Clothing、Toileting | Full 使用坐姿与自动擦拭，启用衣物后检查脱裤。Simple 使用蹲姿和瞄准 |
+| Toileting | Full 使用坐姿与自动擦拭。Simple 使用蹲姿和瞄准 |
 | Plumbing | Network 使用供排水和桶，Legacy 使用原场景 Pipe 的整数规则 |
 | InteractionChoices、InteractionAudio | 多目标选择与动作音效 |
 | Round、Roles、UrgeWaves、RandomEvents | Versus 负责对抗，Palace 需要专属 PalaceRound，Prison 由 PrisonRules 驱动，None 不开局。身份、高峰、随机事件各有开关 |
 | PlayerPush | 默认关闭，监狱开启，难度和体型倍率见 [Prison](PRISON.md) |
 | NeedsRateScale | 生理需求增长倍率，1 为原速 |
 
-地面地图共用 InputReader、GaitControls 和 HandsController。太空沿用独立失重控制，只有太空响应 V，尿量不写入共用 PlayerNeeds。
+地面地图共用 InputReader 和 GaitControls。太空沿用独立失重控制，只有太空响应 V，尿量不写入共用 PlayerNeeds。
 
-WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。Palace、Map3 与 Prison 使用衣物和完整如厕。靠近并看向马桶，第一次 C 入座，双键下拉脱裤，坐稳且右侧出现「可排便」后第二次 C 排便，持纸按住对应鼠标键自动擦拭。简易流程在便意达标后按 C 蹲下、再按 C 排便。对抗地图保留 E 交互、F 使用和 R 投掷。
+WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。Palace、Map3 与 Prison 使用完整如厕。靠近并看向马桶，第一次 C 入座，坐稳且右侧出现「可排便」后第二次 C 排便，按住 F 自动取纸并擦净，E 起身。简易流程在便意达标后按 C 蹲下、再按 C 排便。对抗地图保留 E 交互、F 使用和 R 投掷。
 
 ## 场景接线
 

@@ -454,10 +454,12 @@ namespace NatureCalls.Map
             var waste = stain.GetComponentInParent<SpaceWaste>();
             string owner = waste.Portion.Present && waste.Portion.Author.Equals(StoolOutput.AuthorOf(player)) ? "自己" :
                 waste.Portion.Present ? "他人" : "污渍";
-            string action = stain.CleaningProgress(player, out float progress)
-                ? $"清洁 {Mathf.Min(99, Mathf.FloorToInt(progress * 100))}% · 继续按住 F" : "长按 F 清理";
-            return $"{owner} · 干燥 {Mathf.FloorToInt(stain.Dryness * 100)}% · {action}";
+            return $"{owner} · 干燥 {Mathf.FloorToInt(stain.Dryness * 100)}% · F 清理";
         }
+
+        /// <summary>How far the aimed stain has been brushed away, 0 to 1. The HUD draws it as a bar.</summary>
+        internal float CleaningAmount(Movement player) => player && TryTarget(player, player.ViewRay, out var stain) &&
+            stain.CleaningProgress(player, out float progress) ? progress : 0;
 
         private bool TryTarget(Movement player, Ray ray, out SpaceWasteBounce stain)
         {

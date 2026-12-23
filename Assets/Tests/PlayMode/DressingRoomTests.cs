@@ -170,6 +170,11 @@ namespace NatureCalls.Tests
             Assert.That(choices.All(b => b.transform.IsChildOf(mapDoor.Leaf)), Is.True);
             Assert.That(choices.Select(b => b.transform.localPosition.y).Distinct().Count(), Is.EqualTo(3));
             Assert.That(choices.All(b => b.GetComponent<RectTransform>().rect.width * b.transform.lossyScale.x < .30f));
+            yield return new WaitForSecondsRealtime(.6f);
+            var board = choices[1].transform.position;
+            var off = Vector3.ProjectOnPlane(player.transform.position - board, Vector3.up);
+            Assert.That(Vector3.Angle(off, Vector3.left), Is.LessThan(6f), "The player ends square in front of the maps.");
+            Assert.That(Vector3.Angle(player.ViewRay.direction, board - player.ViewOrigin), Is.LessThan(6f), "Looking at their middle.");
             CaptureRoom(world.Camera.Output, "door-maps.png");
             var settings = UnityEngine.InputSystem.InputSystem.settings;
             var prior = settings.editorInputBehaviorInPlayMode;
@@ -1567,7 +1572,7 @@ namespace NatureCalls.Tests
             Assert.That(room.SelectedMap.Value, Is.EqualTo(mapIndex));
             lobby.ConfirmMapSelection();
             room.ServerRemoveMemberForTests(999); // The fixture has no transport client to report scene-loaded.
-            deadline = Time.realtimeSinceStartup + 10;
+            deadline = Time.realtimeSinceStartup + 30; // late in a full run a large map takes longer to load
             Avatar avatar = null;
             while (avatar == null && Time.realtimeSinceStartup < deadline)
             {
@@ -1814,9 +1819,8 @@ namespace NatureCalls.Tests
                 var aligned=toilet.TargetCenter+Vector3.forward*NeedsRules.ButtOffset;aligned.y=1.84f;
                 avatar.GetComponent<Posture>().Set(PostureState.Squatting);
                 yield return Teleport(movement,aligned);movement.LookAt(aligned+Vector3.forward*10+Vector3.up);
-                appearance.SetPants(false);
                 Assert.That(sync.GetComponent<ToiletingSync>().RequestSeat(toilet),Is.True);yield return null;yield return null;
-                Assert.That(toilet.Occupant,Is.Null,"The server refuses a clothed Palace start.");
+                Assert.That(toilet.Occupant,Is.Null,"The server refuses a Palace start without a seat.");
                 var front=toilet.TargetCenter+toilet.SittingRotation*Vector3.forward*.8f;front.y=1.84f;
                 avatar.GetComponent<Posture>().Set(PostureState.Standing);
                 yield return Teleport(movement,front);movement.LookAt(toilet.TargetCenter);
@@ -1824,7 +1828,7 @@ namespace NatureCalls.Tests
                 yield return new WaitForSeconds(.9f);
                 Assert.That(toilet.Seated,Is.True);Assert.That(toilet.Occupant,Is.SameAs(movement));
                 Assert.That(Facilities.Current.TryGetShared(toilet,9,out var seatState),Is.True);Assert.That(seatState.State,Is.EqualTo(1));
-                appearance.SetPants(true);yield return new WaitForSeconds(.7f);
+                
                 reliefInput.CaptureMouse=false;reliefInput.enabled=true;
                 Transit.Ready(movement);
                 Assert.That(sync.GetComponent<ToiletingSync>().RequestSeat(toilet),Is.True);yield return null;yield return null;
@@ -1863,10 +1867,6 @@ namespace NatureCalls.Tests
                 Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper),"A new press starts from zero.");
                 yield return HoldPaper(.4f);sync.GetComponent<ToiletingSync>().RequestAutoWipe(false);yield return null;
                 Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper-1));
-                appearance.SetPants(false);yield return new WaitForSeconds(.7f);
-                yield return HoldPaper(.9f);sync.GetComponent<ToiletingSync>().RequestAutoWipe(false);yield return null;
-                Assert.That(paper.RemainingUses,Is.EqualTo(originalPaper-1),"Pants-up holding cannot consume paper.");
-                appearance.SetPants(true);yield return new WaitForSeconds(.7f);
                 float wipeDeadline=Time.time+4;
                 while(reliefNeeds.Unwiped && Time.time<wipeDeadline){sync.GetComponent<ToiletingSync>().RequestAutoWipe(true);yield return new WaitForSeconds(.1f);}
                 sync.GetComponent<ToiletingSync>().RequestAutoWipe(false);yield return null;
@@ -1988,7 +1988,7 @@ namespace NatureCalls.Tests
 
         private static IEnumerator AwaitPlayableMap(string path)
         {
-            float deadline = Time.realtimeSinceStartup + 12;
+            float deadline = Time.realtimeSinceStartup + 40; // a busy machine loads Palace slowly
             while (Time.realtimeSinceStartup < deadline)
             {
                 var map = Object.FindFirstObjectByType<Playground>();

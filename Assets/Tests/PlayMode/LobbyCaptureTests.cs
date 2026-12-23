@@ -28,7 +28,10 @@ namespace NatureCalls.Tests
         {
             Match.End();
             LobbyRoom.AllowAllMapsForTests = false;
-            yield return SceneManager.LoadSceneAsync(ScenePath, LoadSceneMode.Additive);
+            // A map tested before this one may leave its world and its own Session, which has no lobby prefab.
+            // The world goes first: its player still reports to that Session.
+            yield return SceneManager.LoadSceneAsync(ScenePath, LoadSceneMode.Single);
+            if (Session.Instance != null) Object.Destroy(Session.Instance.gameObject);
             yield return null;
         }
 

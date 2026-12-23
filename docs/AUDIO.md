@@ -24,7 +24,7 @@
 | 文件 | 播放依据 |
 | --- | --- |
 | Hover、Click、Back、Confirm | 输入模块射线进入可交互的 uGUI 按钮、普通点击、返回或取消、确认类按钮。取消准备也用 Back |
-| Ripple、Flush | 大厅水面生成涟漪、按下实体冲水按钮。地图设施的 FlushCount 变化也播放 Flush |
+| Ripple、Flush | 点击大厅马桶水面或水中的文字按钮时是落水声，水中按钮不再播放 Click、Back、Confirm。按下实体冲水按钮时是 Flush。地图设施的 FlushCount 变化也播放 Flush |
 | Join、Leave、Ready | 本机进入房间、成员增加或减少、准备或集合准备标志增加 |
 | Start、Tick | 地图门解锁、联机出发、比赛开始。最后十秒每秒一次，最后三秒提高五度 |
 | Step、Tumble | 步态脚落地，失衡时脚步降调。跌倒、击倒或眩晕时滑音接闷响 |

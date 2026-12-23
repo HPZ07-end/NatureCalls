@@ -41,6 +41,7 @@ namespace NatureCalls.Map
             var shared = online ? Facilities.Current : null;
             if (online && !shared) return;
             string brushPrompt = input.HeldItem is SpaceBrush brush && health > 0 ? brush.CleaningPrompt(player) : "";
+            float brushed = input.HeldItem is SpaceBrush cleaning && health > 0 ? cleaning.CleaningAmount(player) : 0;
             bool leaking = online ? shared.LeakingWall != null : round.LeakCount > 0;
             bool polluted = online ? shared.PollutionWeight > 0 : round.Pollution > 0;
             if (label == null)
@@ -73,14 +74,8 @@ namespace NatureCalls.Map
                 GUI.matrix = previousMatrix;
                 return;
             }
-            var outfit = player.GetComponent<NatureCalls.Player.PlayerAppearance>();
-            if (health > 0 && outfit && needs && (outfit.PantsLowered || outfit.PantsAmount > 0 || needs.InsideCapsule()))
-            {
-                string hint = outfit.PantsLowered
-                    ? outfit.PantsAmount < .95f ? "正在脱裤…" : "C 排便 · V 排尿 · 双键上滑提裤"
-                    : outfit.PantsAmount > 0 ? "正在提裤…" : "按住鼠标左右键向下拖动脱裤";
-                Box(new Rect(width * .5f - 300, height - 310, 600, 54), hint);
-            }
+            if (health > 0 && needs && needs.InsideCapsule())
+                Box(new Rect(width * .5f - 300, height - 310, 600, 54), "C 排便 · V 排尿");
             // Keep the shared objective map clear. The task list ends at y=224.
             const float left = 24, statusOffset = 216;
             Theme.Frame(new Rect(left, statusOffset + 24, 390, 216));
@@ -133,6 +128,7 @@ namespace NatureCalls.Map
                 }
                 if (input.RescueTarget && !needs.Incapacitated)
                     Box(new Rect(width * .5f - 340, height * .5f + 54, 680, 56), input.RescueHint);
+                else if (brushed > 0) Bar(new Rect(width * .5f - 200, height * .5f + 72, 400, 20), brushed);
                 else if (!string.IsNullOrEmpty(brushPrompt))
                     Box(new Rect(width * .5f - 340, height * .5f + 54, 680, 56), brushPrompt);
                 if (health > 0 && !input.RescueTarget) DrawTools(input, width, height);
@@ -171,39 +167,33 @@ namespace NatureCalls.Map
                 Box(new Rect(width * .5f - 350, height * .5f + 130, 700, 65), $"尿量 {round.CollectedUrine:0.0}  ·  可制取空气 {round.AvailableOxygen:0.0}");
             if (round.OxygenProcessing)
                 Box(new Rect(width * .5f - 260, height - 240, 520, 55), $"过滤并制氧中… {Mathf.CeilToInt(round.OxygenProcessRemaining)} 秒");
-            if (!holding && !string.IsNullOrEmpty(brushPrompt))
+            if (!holding && brushed > 0) Bar(new Rect(width * .5f - 200, height * .5f + 83, 400, 20), brushed);
+            else if (!holding && !string.IsNullOrEmpty(brushPrompt))
                 Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), brushPrompt);
             else if (!holding && !string.IsNullOrEmpty(input.FocusPrompt))
             {
                 string prompt = input.FocusPrompt;
-                if (input.Focus is SpaceWallRepair && input.SpaceRepairProgress > 0) prompt += $"  {Mathf.RoundToInt(input.SpaceRepairProgress * 100)}%";
-                Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), prompt);
+                if (input.Focus is SpaceWallRepair && input.SpaceRepairProgress > 0)
+                    Bar(new Rect(width * .5f - 200, height * .5f + 83, 400, 20), input.SpaceRepairProgress);
+                else Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), prompt);
             }
             else if (!holding && !string.IsNullOrEmpty(input.FPrompt))
                 Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), input.FPrompt);
             if (holding)
             {
-                Box(new Rect(width * .5f - 310, height - 160, 620, 56), "E 松手   ·   按住空格蓄力，松开发射");
-                Bar(new Rect(width * .5f - 200, height - 92, 400, 20), rail.Charge);
+                Box(new Rect(width * .5f - 310, height - HandBarTop - 98, 620, 56), "E 松手   ·   按住空格蓄力，松开发射");
+                Bar(new Rect(width * .5f - 200, height - HandBarTop - 34, 400, 20), rail.Charge);
             }
             else if (health > 0) DrawTools(input, width, height);
             GUI.matrix = previousMatrix;
         }
 
+        private const float HandBarTop = HandBar.Top * 1.5f; // 1280 x 720 units to this view's 1920 x 1080
+
         private void DrawTools(PlayerInput input, float width, float height)
         {
-            var left = input.ItemInHand(true);
-            var right = input.ItemInHand(false);
-            if (!left && !right) return;
-            bool useLeft = input.ActiveHand == NatureCalls.Player.HandSide.Left;
-            var active = useLeft ? left : right;
-            string hand = useLeft ? "左手" : "右手";
-            string hint = active is SpaceVacuum ? "长按 F 吸取 · " : active is SpaceBrush ? "长按 F 清理 · " : "";
-            string action = input.Focus != null ? "E 交互" : !active ? "空手" :
-                active is SpaceAED ? "E 放下 AED" : "E 放下 · 长按 E 投掷";
-            Box(new Rect(width * .5f - 450, height - 157, 900, 54), input.SpaceThrowCharging
-                ? "松开 E 投掷 · Esc 取消" : $"{hand} · Tab 换手 · {hint}{action}");
-            if (input.SpaceThrowCharging) Bar(new Rect(width * .5f - 200, height - 92, 400, 20), input.SpaceThrowCharge);
+            // HandBar shows the hands and their keys. Only the throw strength is specific to weightlessness.
+            if (input.SpaceThrowCharging) Bar(new Rect(width * .5f - 200, height - HandBarTop - 34, 400, 20), input.SpaceThrowCharge);
         }
 
         private bool returning;

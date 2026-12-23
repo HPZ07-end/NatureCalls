@@ -28,6 +28,9 @@ namespace NatureCalls.Core
             Amount = (byte)amount;
         }
         public bool Present => Amount != 0;
+        /// <summary>One step of a sprayed trail. An ordinary release is never this small and loose.</summary>
+        public const int TrailAmount = 4;
+        public bool Trail => Kind == StoolKind.Loose && Amount == TrailAmount;
         public float Area => Amount * (Kind == StoolKind.Loose ? .048f : .03f);
         public const float DrySeconds = 90;
         public float CleaningTime(float age) => age >= DrySeconds ? float.PositiveInfinity :

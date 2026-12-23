@@ -72,10 +72,9 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator MouseOnlyControlsViewAndPantsAndCannotPickOrDropItems()
+        public IEnumerator MouseOnlyControlsViewAndCannotPickOrDropItems()
         {
             var input = player.GetComponent<PlayerInput>();
-            var appearance = player.GetComponent<PlayerAppearance>();
             var mouse = InputSystem.AddDevice<Mouse>();
             var settings = InputSystem.settings;
             var mode = settings.updateMode;
@@ -120,16 +119,10 @@ namespace NatureCalls.Tests
                 Mouse(Vector2.zero, false, false); yield return null;
                 Assert.That(item.PickedUpBy, Is.SameAs(player));
                 Mouse(Vector2.zero, true, true); yield return null;
-                Mouse(new Vector2(60, 0), true, true); yield return null;
-                Assert.That(appearance.PantsLowered, Is.False);
-                Mouse(Vector2.zero, false, false); yield return null;
-                Mouse(Vector2.zero, true, true); yield return null;
+                float pitch = player.Pitch;
                 Mouse(new Vector2(0, -80), true, true); yield return null;
-                Assert.That(appearance.PantsLowered, Is.True);
+                Assert.That(player.Pitch, Is.Not.EqualTo(pitch), "Both buttons together only look around.");
                 Mouse(Vector2.zero, false, false); yield return null;
-                Mouse(Vector2.zero, true, true); yield return null;
-                Mouse(new Vector2(0, 80), true, true); yield return null;
-                Assert.That(appearance.PantsLowered, Is.False);
                 Assert.That(item.PickedUpBy, Is.SameAs(player));
             }
             finally

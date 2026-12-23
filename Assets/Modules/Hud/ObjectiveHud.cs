@@ -15,19 +15,18 @@ namespace NatureCalls.UI
         static void Register() => Hud.Register<ObjectiveHud>("Objectives",
             rules => rules.Prison || rules.Space || Hud.World.SpacePractice);
 
-        internal static void ReadKeys(int count, Action toggle, Action<int> select, Action locate)
+        internal static void ReadKeys(int count, Action toggle, Action<int> select)
         {
             var keys = Keyboard.current;
             if (keys == null || Hud.ControlsOpen) return;
             if (keys.jKey.wasPressedThisFrame) toggle();
             for (int i = 0; i < count; i++)
                 if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) select(i);
-            if (keys.lKey.wasPressedThisFrame) locate();
             if (keys.backspaceKey.wasPressedThisFrame) select(-1);
         }
 
         readonly (string text, Transform anchor)[] rows = new (string, Transform)[4];
-        bool folded, locating, visible;
+        bool folded, visible;
         int selected = -1;
         float refresh;
         Movement player;
@@ -125,7 +124,7 @@ namespace NatureCalls.UI
                 if ((p-self).sqrMagnitude < 400) p = self + new Vector2(self.x > panel.center.x ? -23 : 23, 0);
                 Fill(new Rect(p - Vector2.one*11, Vector2.one*22), selected == i ? Gold : i == 1 || i == 3 ? new Color(1,.43f,.36f) : Cyan, 11);
                 TextAt(p, (i+1).ToString(), ink);
-                if (!locating || selected != i) continue;
+                if (folded || selected != i) continue;
                 var d = anchor.position - player.transform.position;
                 var bar = new Rect(panel.x, panel.yMax + 8, panel.width, 42);
                 HudTheme.Current.Box(bar);
@@ -185,9 +184,7 @@ namespace NatureCalls.UI
                 }
             }
             visible = true;
-            ReadKeys(rows.Length, () => { folded = !folded; locating = false; },
-                i => { selected = i; folded = locating = false; }, () => { if (!folded && selected >= 0) locating = !locating; });
-            if (selected < 0 || !rows[selected].anchor) locating = false;
+            ReadKeys(rows.Length, () => folded = !folded, i => { selected = i; folded = false; });
         }
 
         void OnGUI()
@@ -201,7 +198,7 @@ namespace NatureCalls.UI
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             theme.Box(new Rect(24, 22, 412, folded ? 52 : 202));
             label.normal.textColor = theme.Paper;
-            GUI.Label(new Rect(40, 30, 390, 38), folded ? "任务   J 展开" : "任务   1–4 选择   L 定位   J 收起", label);
+            GUI.Label(new Rect(40, 30, 390, 38), folded ? "任务   J 展开" : "任务   1–4 选择   J 收起", label);
             var center = new Vector2(Screen.width / scale - 130, 106);
             bool prisonMap = MapRules.Current.Prison;
             if (!prisonMap) DrawStation(Screen.width / scale);
@@ -220,7 +217,7 @@ namespace NatureCalls.UI
                 var local = Quaternion.Inverse(player.transform.rotation) * delta;
                 var point = center + Vector2.ClampMagnitude(new Vector2(local.x, -local.z)*6, 68);
                 GUI.Label(new Rect(point.x - 8, point.y - 18, 40, 36), (i+1).ToString(), label);
-                if (!locating || selected != i) continue;
+                if (folded || selected != i) continue;
                 var screen = Hud.World.Camera.Output.WorldToScreenPoint(anchor.position);
                 float x = screen.z > 0 ? screen.x / scale : local.x < 0 ? 0 : Screen.width / scale;
                 float y = screen.z > 0 ? (Screen.height - screen.y) / scale : Screen.height / scale / 2;

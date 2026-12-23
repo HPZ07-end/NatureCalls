@@ -337,6 +337,7 @@ namespace NatureCalls.UI
             var needs = me != null ? me.GetComponent<PlayerNeeds>() : null;
             var state = VersusHudFeed.Transit(me);
             intestine.Set(state, VersusHudFeed.NextStool(me));
+            intestine.Boil = me != null && me.TryGetComponent<Spray>(out var spray) ? spray.OutOfHands ? 1 : spray.Build : 0;
             if (owner != me && me)
             {
                 owner=me;
@@ -358,9 +359,8 @@ namespace NatureCalls.UI
             float beat=.5f+.5f*Mathf.Sin(Time.unscaledTime*(4+7*pressure));
             urgencyFill.fillAmount=Mathf.Clamp01(state.Urge/(float)Bowel.Threshold);
             urgencyFill.color=Color.Lerp(skin.Accent,IntestineGauge.AlarmColor,pressure);
-            bool dressed = MapRules.Current.Clothing && me && me.GetComponent<PlayerAppearance>().PantsAmount < .95f;
             bowelLabel.text = needs && needs.IsOutOfControl ? "冲向厕所" :
-                state.CanRelease ? (dressed ? "先脱裤" : "C  可排便") :
+                state.CanRelease ? (MapRules.Current.Full ? "C  如厕" : "C  可排便") :
                 state.Slowed ? "行动缓慢" : state.Urge>0 ? "便意上升" : "便意";
             bowelLabel.color=Color.Lerp(skin.Paper,new Color(1,.57f,.34f),pressure*beat);
             if (state.Pain != painBanner.gameObject.activeSelf)

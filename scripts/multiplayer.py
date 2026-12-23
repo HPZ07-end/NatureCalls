@@ -18,7 +18,7 @@ def main():
     parser.add_argument("player", type=Path, help="macOS .app or Windows development .exe")
     maps = parser.add_mutually_exclusive_group()
     maps.add_argument("--space", action="store_true", help="Check Space lobby, ownership, vertical flight and return")
-    maps.add_argument("--palace", action="store_true", help="Check five stable local Palace tasks on both peers")
+    maps.add_argument("--palace", action="store_true", help="Check Palace tasks, stuns, the bell spray, two rewards and standings on both peers")
     maps.add_argument("--prison", action="store_true", help="Select Prison via the lobby and verify shared excavation and roll call")
     args = parser.parse_args()
     player = args.player.resolve()
@@ -47,7 +47,7 @@ def main():
             children.append(subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT))
             if role == "host":
                 time.sleep(2)
-        deadline = time.monotonic() + 140
+        deadline = time.monotonic() + (195 if args.palace else 140)
         for child in children:
             child.wait(timeout=max(1, deadline - time.monotonic()))
         reports = {}

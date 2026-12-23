@@ -96,6 +96,14 @@ namespace NatureCalls.Tasks
             Settle();
         }
 
+        /// <summary>Lays the tool on a surface instead of the floor.</summary>
+        internal void PutAt(Vector3 position)
+        {
+            if (Installed) return;
+            ApplySharedRest(position, HomeRotation);
+            Settle();
+        }
+
         public void ResetToHome()
         {
             Installed = false;

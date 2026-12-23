@@ -20,7 +20,7 @@ namespace NatureCalls.Facility
         public override float Distance => Interaction.ReachDistance;
         public override bool CanInteract(InteractionContext context) =>
             Interaction.InReach(context, transform) && ((RoleRegistry.IsSaboteur(context.Player) && !IsBroken && Cooldown.Ready(context.Player, this)) || (Item.FindCarriedBy(context.Player) is Wrench && IsBroken));
-        public override string Prompt(InteractionContext context) => IsBroken ? "E  修理" : "E  长按弄坏";
+        public override string Prompt(InteractionContext context) => IsBroken ? "E  修理" : "E  弄坏";
         public override bool Perform(InteractionContext context)
         {
             if (Item.FindCarriedBy(context.Player) is Wrench && IsBroken) { if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this); return Repair(context.Player); }

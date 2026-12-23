@@ -18,6 +18,29 @@ namespace NatureCalls.Facility
         public const int CarryCapacityPerPlayer = 2;
         public virtual int RemainingUses => -1;
         public bool Stored { get; private set; }
+        /// <summary>Has been in somebody's hand.</summary>
+        internal bool Handled { get; private set; }
+        /// <summary>Loose on the floor through nobody's doing: it stuns nobody and never blocks a placement.</summary>
+        internal virtual bool Harmless => false;
+
+        /// <summary>Takes such things out of the physics queries while somebody looks for room to put something down.</summary>
+        internal readonly struct Aside : System.IDisposable
+        {
+            private readonly System.Collections.Generic.List<Collider> moved;
+            private Aside(System.Collections.Generic.List<Collider> moved) => this.moved = moved;
+            internal static Aside Begin()
+            {
+                var moved = new System.Collections.Generic.List<Collider>();
+                foreach (var item in FindObjectsByType<PalaceItem>(FindObjectsSortMode.None))
+                    if (item.Harmless && !item.Stored && item.TryGetComponent<Collider>(out var shape) && shape.enabled)
+                    {
+                        shape.enabled = false;
+                        moved.Add(shape);
+                    }
+                return new Aside(moved);
+            }
+            public void Dispose() { foreach (var shape in moved) if (shape) shape.enabled = true; }
+        }
         public void Store(Vector3 position)
         {
             ApplySharedRest(position, transform.rotation);
@@ -53,7 +76,7 @@ namespace NatureCalls.Facility
         public bool IsPickedUp => PickedUpBy != null;
         private Movement lastReleasedBy;
         private float impactGraceUntil;
-        internal bool IgnoresImpactBy(Movement player) => player != null && player == lastReleasedBy && Time.time < impactGraceUntil;
+        internal bool IgnoresImpactBy(Movement player) => Harmless || player != null && player == lastReleasedBy && Time.time < impactGraceUntil;
         internal void GraceImpactFrom(Movement player) { lastReleasedBy = player; impactGraceUntil = Time.time + .2f; }
         /// <summary>Current rigidbody or replicated flight speed, used by the player hit check.</summary>
         public Vector3 CurrentVelocity
@@ -138,6 +161,7 @@ namespace NatureCalls.Facility
             if (player == null || PickedUpBy == player && HeldSide == hand) return;
             if (Map.MapRules.Current.Palace && this is PlaceableItem { FloorOnly:true } support)
                 support.ReleaseContents();
+            Handled = true;
             Stored = false;
             PickedUpBy = player;
             HeldSide = hand;

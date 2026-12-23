@@ -34,7 +34,6 @@ namespace NatureCalls.Map
             {
                 practiceRules = Instantiate(MapRules.Current);
                 practiceRules.Round = RoundMode.None;
-                practiceRules.Clothing = true;
                 practiceRules.Roles = practiceRules.RandomEvents = practiceRules.UrgeWaves = false;
                 MapRules.Current = practiceRules;
             }
@@ -202,13 +201,33 @@ namespace NatureCalls.Map
         public bool Clean(int index, Movement player)
         {
             if (Match.Frozen || index < 0 || index >= messes.Count || !messes[index] || !messes[index].CanClean(player)) return false;
-            return FinishCleaning(messes[index], player);
+            var at = messes[index].transform.position;
+            var held = Item.FindInSlot(player, player.ActiveHand);
+            var scraper = PalaceItem.IsScraper(held) ? (PalaceItem)held : null;
+            if (!FinishCleaning(messes[index], player, scraper)) return false;
+            if (scraper)
+            {
+                // The blade lifts everything around it, wet or dry, not one patch of a long spill.
+                for (int i = messes.Count - 1; i >= 0; i--)
+                    if (messes[i] is { } near && near && near.Portion.Present && Mathf.Abs(near.transform.position.y - at.y) < .6f && (near.transform.position - at).sqrMagnitude <= PalaceItem.ScrapeRadius * PalaceItem.ScrapeRadius)
+                        FinishCleaning(near, player, true);
+                scraper.Wear(player);
+            }
+            return true;
+        }
+
+        /// <summary>Authority only: a deposit gets another owner or another age.</summary>
+        internal void ChangeMess(int index, Portion portion, double droppedAt)
+        {
+            if (index < 0 || index >= messes.Count || !messes[index]) return;
+            if (Facilities.Current is { IsSpawned: true } server) server.ChangeMess(index, portion, droppedAt);
+            else messes[index].SetPortion(portion, droppedAt);
         }
 
         // The prison brush and cart validate their own reach and work time before completion.
-        internal bool FinishCleaning(Mess mess, Movement player)
+        internal bool FinishCleaning(Mess mess, Movement player, bool scraping = false)
         {
-            if (Match.Frozen || !mess || mess.Dry || !player) return false;
+            if (Match.Frozen || !mess || mess.Dry && !scraping || !player) return false;
             int index = mess.Index;
             if (index < 0 || index >= messes.Count || messes[index] != mess) return false;
             var server = Facilities.Current;
@@ -240,6 +259,8 @@ namespace NatureCalls.Map
             createFunc: () =>
             {
                 var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                // Destroy waits for the end of the frame. Until then this would be a solid ball at the map's origin.
+                ball.GetComponent<Collider>().enabled = false;
                 Destroy(ball.GetComponent<Collider>());
                 ball.AddComponent<Mess>();
                 ball.transform.SetParent(transform, true);

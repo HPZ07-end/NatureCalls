@@ -4,13 +4,19 @@
   "minStun": 1.35, "maxStun": 3.0, "grace": 0.35,
   "strokes": 4, "strokeInterval": 0.65,
   "throwSpeed": 5.0, "lift": 1.5,
-  "rewards": ["Key", "Coffee", "Laxative", "Weight", "Relief"],
+  "walk": 2,
+  "rewards": ["Scraper", "Sprayer", "Turtle", "WideMop", "Stamp"],
   "items": [
     {"model":"Coffee", "label":"鎏金咖啡壶", "room":"Dining room", "locked":true, "move":0.2, "seconds":12, "mass":0.45, "size":0.26},
     {"model":"Calm", "label":"银灰安神露", "room":"Bedchamber", "extraRoom":"Winter garden", "move":-0.15, "seconds":8, "mass":0.22, "size":0.21},
     {"model":"Laxative", "label":"琥珀泻剂", "room":"Central salon", "locked":true, "release":0.3, "seconds":10, "mass":0.2, "size":0.2},
     {"model":"Relief", "label":"青瓷缓释露", "room":"Bathroom", "release":-0.25, "seconds":12, "mass":0.24, "size":0.22, "x":0.38},
     {"model":"Key", "label":"黄铜万能钥匙", "room":"Entrance hall", "mass":0.12, "size":0.23},
-    {"model":"Weight", "label":"铜镇纸", "room":"Royal suite", "mass":0.65, "size":0.17, "x":0.34}
+    {"model":"Weight", "label":"铜镇纸", "room":"Royal suite", "mass":0.65, "size":0.17, "x":0.34},
+    {"model":"Scraper", "label":"鎏金刮铲", "charges":1, "mass":0.3, "size":0.28},
+    {"model":"WideMop", "label":"宽头拖把", "mass":0.7, "size":1.05},
+    {"model":"Sprayer", "label":"玫瑰水喷壶", "charges":3, "mass":0.4, "size":0.26},
+    {"model":"Turtle", "label":"发条银龟", "charges":1, "mass":0.6, "size":0.3},
+    {"model":"Stamp", "label":"王室印章", "charges":1, "mass":0.4, "size":0.2}
   ]
 }

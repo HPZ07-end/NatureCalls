@@ -64,6 +64,7 @@ namespace NatureCalls.Editor
         public static void SetupPalacePlumbing() => PalacePlumbingSetup.Apply();
         public static void PalaceProps() => PalacePropSetup.Apply();
         public static void PalaceLayout() { PalaceLayoutCorrections.Apply(); Validate(); }
+        public static void PalaceFittings() { Editor.PalaceFittings.Apply(); Validate(); }
         public static void PalaceTasks() { PalaceTaskSetup.Apply(); Validate(); }
         public static void PalaceReview() { PalaceBuilder.Review(); Validate(); }
         public static void Palace() { PalaceBuilder.Build(); Validate(); }
@@ -112,7 +113,6 @@ namespace NatureCalls.Editor
                 rules.OverviewCamera = true;
                 if (full)
                 {
-                    rules.Clothing = true;
                     rules.Toileting = Map.ToiletingMode.Full;
                 }
                 EditorUtility.SetDirty(rules);
@@ -143,12 +143,11 @@ namespace NatureCalls.Editor
                 rules.OverviewCamera = true;
                 if (name == "Map3")
                 {
-                    rules.Clothing = true;
                     rules.Toileting = Map.ToiletingMode.Full;
                 }
                 if (name == "Palace")
                 {
-                    rules.Clothing = rules.InteractionChoices = rules.InteractionAudio = true;
+                    rules.InteractionChoices = rules.InteractionAudio = true;
                     rules.Toileting = Map.ToiletingMode.Full;
                     rules.Plumbing = Map.PlumbingMode.Network;
                     rules.Round = Map.RoundMode.Palace;
@@ -167,9 +166,9 @@ namespace NatureCalls.Editor
                 if (!rules.Palace && !rules.Prison && !rules.Space) continue;
                 entry.RoundSeconds = Core.RoundClock.MapSeconds;
                 if (rules.Palace || rules.Prison && rules.PrisonSettings.Duration == Core.RoundClock.MapSeconds ||
-                    rules.Space && rules.Clothing && rules.OverviewCamera) continue;
+                    rules.Space && rules.OverviewCamera) continue;
                 if (rules.Prison) rules.PrisonSettings.Duration = Core.RoundClock.MapSeconds;
-                if (rules.Space) rules.Clothing = rules.OverviewCamera = true;
+                if (rules.Space) rules.OverviewCamera = true;
                 EditorUtility.SetDirty(rules);
                 AssetDatabase.SaveAssetIfDirty(rules);
             }

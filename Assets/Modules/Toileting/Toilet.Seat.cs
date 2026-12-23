@@ -34,6 +34,8 @@ namespace NatureCalls.Facility
             if(pose==null || !pose.BeginLeave())return false;
             seatState=2;standAt=Time.time+.65f;return true;
         }
+        /// <summary>Authority only: off the seat at once, in the middle of anything.</summary>
+        internal void Eject(Movement player) { if (Occupant == player) ReleaseSeat(); }
         private void ShowSeat()
         {
             if(Occupant==null)return;

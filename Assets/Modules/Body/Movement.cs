@@ -135,6 +135,27 @@ namespace NatureCalls.Player
             Airborne = !controller.isGrounded;
         }
 
+        // The spray's recoil: a course and speed that walking, posture speed, patches and medicine cannot change.
+        private Vector3 blockedBy;
+        private Collider blocker;
+        /// <summary>Returns the normal of a wall it ran into, or zero.</summary>
+        internal Vector3 Drive(Vector3 velocity, float deltaTime, out Collider wall)
+        {
+            wall = null;
+            if (!Controlled || !controller.enabled || IsTraversing || posture.IsResting || Immobile || Stunned) return Vector3.zero;
+            blockedBy = Vector3.zero;
+            blocker = null;
+            LastMoveInput = Vector2.up;
+            LastInputMagnitude = 1;
+            planarVelocity = velocity;
+            verticalSpeed = controller.isGrounded && verticalSpeed <= 0 ? -2 : Mathf.Max(verticalSpeed - 20 * deltaTime, -30);
+            controller.Move((velocity + Vector3.up * verticalSpeed) * deltaTime);
+            Airborne = !controller.isGrounded;
+            wall = blocker;
+            return blockedBy;
+        }
+        internal void Hop(float speed) => verticalSpeed = speed;
+
         internal void MoveStep(Vector3 displacement, float deltaTime)
         {
             if (deltaTime <= 0) return;
@@ -160,7 +181,8 @@ namespace NatureCalls.Player
             var startPosition = transform.position;
             var effect = MovementEffectRegistry.Combine(this);
             var movement = (posture.IsSquatting && !IsCrouching || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
-            var speed = (posture.IsCrawling ? CrawlingSpeed * (Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.Body(GetComponent<PlayerAppearance>().BodyType).Crawl : 1) : speedOverride * TravelMultiplier) * Profile.MoveSpeedScale * effect.SpeedMultiplier * PalaceEffects.Move(Time.time);
+            var speed = (posture.IsCrawling ? CrawlingSpeed * (Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.Body(GetComponent<PlayerAppearance>().BodyType).Crawl : 1) : speedOverride * TravelMultiplier) * Profile.MoveSpeedScale * effect.SpeedMultiplier * PalaceEffects.Move(Time.time) *
+                (Map.MapRules.Current.Palace ? Facility.PalaceItemConfig.Current.walk : 1);
             movement = Vector3.ClampMagnitude(movement, 1) * speed;
             planarVelocity = effect.Acceleration > 0 && (!posture.IsSquatting || IsCrouching) && !Immobile && !GaitFalling
                 ? Vector3.MoveTowards(planarVelocity, movement, effect.Acceleration * deltaTime) : movement;
@@ -294,7 +316,9 @@ namespace NatureCalls.Player
 
         private void OnControllerColliderHit(ControllerColliderHit hit)
         {
-            if (hit == null || hit.collider == null || hit.rigidbody == null) return;
+            if (hit == null || hit.collider == null) return;
+            if (Mathf.Abs(hit.normal.y) < .5f) { blockedBy = hit.normal; blocker = hit.collider; }
+            if (hit.rigidbody == null) return;
             var item = hit.collider.GetComponentInParent<Facility.Item>();
             if (item == null || item.IsPickedUp || item.Stored || item.IgnoresImpactBy(this)) return;
             var speed = item.CurrentVelocity.magnitude;

@@ -15,7 +15,6 @@ namespace NatureCalls.Input
     [RequireComponent(typeof(Movement), typeof(Posture))]
     public sealed partial class PlayerInput : MonoBehaviour
     {
-        private HandsController handsController;
         private ActiveHandController activeHandController;
         private InteractionController interactionController;
         private BodyController bodyController;
@@ -63,6 +62,45 @@ namespace NatureCalls.Input
         public CrosshairTargetType CrosshairTarget => activeHandController != null ? activeHandController.TargetType : CrosshairTargetType.None;
         public bool CrosshairHighlight => activeHandController != null && activeHandController.Highlight;
         internal Item SelectedItem => activeHandController?.SelectedItem ?? Focus as Item;
+        /// <summary>What the crosshair is on, whether or not E or F can act on it now.</summary>
+        internal IInteractable AimTarget => SelectedItem is { } item ? item : Focus ?? EmptyHandTarget;
+        /// <summary>A task fixture under the crosshair that would respond if the active hand were empty.</summary>
+        internal Tasks.PalaceTaskObject EmptyHandTarget { get; private set; }
+
+        private bool OwnsTask(Item furniture) => EmptyHandTarget != null && furniture != null && EmptyHandTarget.Source == furniture.transform;
+
+        private Tasks.PalaceTaskObject FindEmptyHandTarget(InteractionContext context, Ray ray)
+        {
+            if (!MapRules.Current.Palace || Item.FindInSlot(movement, ActiveHand) == null) return null;
+            var waiting = InteractionRegistry.All.OfType<Tasks.PalaceTaskObject>().Where(f => f.WantsEmptyHand(context)).ToList();
+            if (waiting.Count == 0) return null;
+            var hits = Physics.RaycastAll(ray, waiting.Max(f => f.Distance), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            // The task area can lie just inside the furniture it belongs to, but never behind a wall.
+            float limit = float.PositiveInfinity;
+            foreach (var hit in hits)
+            {
+                if (hit.distance > limit) break;
+                if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<Item>() is { IsPickedUp: true }) continue;
+                var found = waiting.FirstOrDefault(f => f.Owns(hit.collider.transform));
+                if (found) return found;
+                if (!hit.collider.isTrigger) limit = Mathf.Min(limit, hit.distance + .35f);
+            }
+            return null;
+        }
+        internal bool AimUsable => AimTarget switch
+        {
+            null => false,
+            Item => (CrosshairHighlight || SpacePractice != null || MapRules.Current.Space) &&
+                (ItemInHand(true) == null || ItemInHand(false) == null),
+            Tasks.PalaceTaskObject fixture => fixture.ReadyFor(HeldItem),
+            _ => true
+        };
+        /// <summary>How far the E press has come towards a throw, 0 to 1.</summary>
+        internal float ThrowHold => SpacePractice != null || MapRules.Current.Space
+            ? spaceThrowItem != null ? Mathf.Clamp01(spaceThrowHeld / .25f) : 0 : activeHandController?.ThrowHold ?? 0;
+        /// <summary>Unscaled time of the last refused hand action. The hand bar shakes on it.</summary>
+        internal float RejectedAt { get; private set; } = float.NegativeInfinity;
         internal UI.LobbyController MapChooser { get; set; }
         public string HandHint => activeHandController != null ? activeHandController.Hint : "";
         public int HeldItemId(bool left) => activeHandController != null ? activeHandController.HeldItemId(ItemInHand(left)) : 0;
@@ -76,7 +114,7 @@ namespace NatureCalls.Input
         public string FocusPrompt { get; private set; } = "";
         public string FPrompt => MapRules.Current.Palace || MapRules.Current.Full && Unwiped && HeldItem is PaperRoll ? "" : DressingRoomStool.CarriedBy(movement) != null || HeldItem is StepStool ? "F  放下凳子" :
             Unwiped ? (HeldItem is PaperRoll ? "F  擦拭" : "F  用手擦拭") :
-            Mop.IsMop(HeldItem) ? "F  长按清理" : "";
+            Mop.IsMop(HeldItem) ? "F  清理" : "";
         public Vector3 TargetCenter => toilet != null ? toilet.TargetCenter : CurrentLanding;
         public float TargetRadius => NeedsRules.TargetRadius;
         public (Vector3 x, Vector3 y) TargetAxes => (Vector3.right, Vector3.forward);
@@ -112,7 +150,6 @@ namespace NatureCalls.Input
             needs = GetComponent<PlayerNeeds>();
             ToiletingView.Attach(gameObject); // look-down, falling stool, comfort sparkles
 
-            handsController = new HandsController(this);
             activeHandController = new ActiveHandController(this);
             interactionController = new InteractionController(this);
             bodyController = new BodyController(this);
@@ -122,6 +159,7 @@ namespace NatureCalls.Input
         }
         private void OnEnable() => reader?.Enable();
         public bool ShowingControls { get; private set; }
+        private bool sprayed;
 
         private void OnDisable()
         {
@@ -173,6 +211,10 @@ namespace NatureCalls.Input
                 return;
             }
             if (NatureCalls.Map.Match.Frozen) { ShowingControls = false; CancelInput(); return; }
+            // The guide and the Esc menu do not hold the spray back.
+            var spray = GetComponent<Spray>();
+            bool spraying = spray != null && spray.OutOfHands && movement.Controlled;
+            if (spraying && ShowingControls && GetComponent<Network.Avatar>()?.IsStunned != true) spray.Drive(Vector2.zero, 0, Time.deltaTime);
             if (ShowingControls)
             {
                 if (intent.Release || !movement.Controlled)
@@ -192,6 +234,19 @@ namespace NatureCalls.Input
                 movement.Move(Vector2.zero, Time.deltaTime);
                 return;
             }
+            if (spraying)
+            {
+                if (!sprayed) AbortSquat();
+                sprayed = true;
+                CancelInput();
+                // Somebody lying on the floor gets up as usual; online CancelInput has already reported it.
+                if (gait.Falling && !Online) gait.Tick(0, false, true, Time.deltaTime);
+                if (intent.Release) { ShowingControls = true; Unlock(); return; }
+                bool steers = !CaptureMouse || Application.isFocused && Captured;
+                spray.Drive(steers ? intent.Look : Vector2.zero, steers ? intent.Move.x : 0, Time.deltaTime);
+                return;
+            }
+            sprayed = false;
             if (requested >= 0 && Time.time > requested + 2) requested = -1;
             RefreshAimPhase();
             if (Map.MapRules.Current.Gait && gait.Falling)
@@ -247,6 +302,7 @@ namespace NatureCalls.Input
                 bodyController.TickFlight(intent, accept, wasCaptured);
                 return;
             }
+            if (!Unwiped) wipesNeeded = 0;
             var keys = Vector2.zero;
             if (accept)
             {
@@ -263,7 +319,11 @@ namespace NatureCalls.Input
                     var facilityIntent = FacilityIntent(intent);
                     if (MapRules.Current.Full && !IsToileting)
                     {
-                        if (HeldItem is PaperRoll paper && HandlePaper(
+                        // F alone does the whole job: it takes the paper, then keeps wiping while held.
+                        if (Unwiped && intent.Use && HeldItem is not PaperRoll && (HeldItem == null || GetComponent<FurniturePose>()?.Toilet != null) &&
+                            WipePaper() != null && TryTakePaper(GetComponent<FurniturePose>()?.Toilet))
+                            facilityIntent.Use = facilityIntent.HoldUse = false;
+                        else if (HeldItem is PaperRoll paper && HandlePaper(
                             paper.HeldSide == HandSide.Left ? controls.Left : controls.Right, intent.HoldUse, paper))
                             facilityIntent.Use = facilityIntent.HoldUse = false;
                         else if (autoWipeLatched) CancelWipe();
@@ -292,8 +352,6 @@ namespace NatureCalls.Input
                             return;
                         }
                     }
-                    if (intent.Pointer && (wasCaptured || !CaptureMouse) && !movement.IsTraversing)
-                        handsController.Tick(intent, delta);
                     return;
                 }
                 // compat: Classic bindings for older configurations. All shipped maps use Gait.
@@ -337,7 +395,6 @@ namespace NatureCalls.Input
             TickHeldInteraction(null, false, 0f);
             waterController.Cancel();
             CancelWipe();
-            RestoreToiletCollision();
             if (Map.MapRules.Current.Full && IsToileting) CancelFullToileting();
             if (Map.MapRules.Current.Gait) CancelCleaning();
             HoldingBowel = false;
@@ -354,6 +411,7 @@ namespace NatureCalls.Input
                 if (activeHandController.OwnsInteract) { intent.Interact = false; intent.HoldInteraction = false; }
                 if (activeHandController.ReplayFacility) intent.Interact = true;
                 if (activeHandController.OwnsThrow) intent.Throw = false;
+                if (activeHandController.OwnsUse) intent.Use = intent.HoldUse = false;
             }
             return intent;
         }
@@ -399,7 +457,6 @@ namespace NatureCalls.Input
             {
                 if(!Unwiped)return "已擦净 · 松开后恢复放下/投掷";
                 if(IsToileting)return "等待排便结束后按住擦拭";
-                if(GetComponent<PlayerAppearance>().PantsAmount<.95f)return "完全脱裤后按住擦拭";
                 return $"按住{(left?"左":"右")}键自动擦拭 · {WipeProgress:P0} · 尚需 {needs.PaperRequired} 次 · 厕纸 {heldPaper.RemainingUses} 份";
             }
             if (hand.WaterTarget is ToiletFlushButton charging)
@@ -467,6 +524,7 @@ namespace NatureCalls.Input
         public void RefreshFocus()
         {
             RescueTarget = null;
+            EmptyHandTarget = null;
             if (movement == null || movement.IsTraversing) { Focus = null; FocusPrompt = ""; return; }
             var context = Context();
             var rest=movement.GetComponent<FurniturePose>();
@@ -512,6 +570,16 @@ namespace NatureCalls.Input
                 FocusPrompt = "双手已满 · 请先放下一件工具";
                 return;
             }
+            if (view.HasValue && (Focus == null || Focus is PlaceableItem))
+            {
+                EmptyHandTarget = FindEmptyHandTarget(context, view.Value);
+                // The step on a table comes before carrying the table away.
+                if (Focus is PlaceableItem furniture)
+                {
+                    if (OwnsTask(furniture)) Focus = null;
+                    else EmptyHandTarget = null;
+                }
+            }
             FocusPrompt = Focus == null || (MapRules.Current.Palace && Focus is Item) ? "" : Focus.Prompt(context);
         }
 
@@ -522,10 +590,7 @@ namespace NatureCalls.Input
             bool swap = HeldItem != null;
             if (swap && !ToggleActiveHand()) return false;
             var context = Context();
-            var roll = seat.GetComponentInChildren<PaperRoll>();
-            if (!roll || !roll.CanInteract(context))
-                roll = InteractionRegistry.All.OfType<PaperRoll>().Where(r => r.CanInteract(context))
-                    .OrderBy(r => (r.transform.position - movement.transform.position).sqrMagnitude).FirstOrDefault();
+            var roll = WipePaper(seat);
             if (roll && roll.Perform(context)) return true;
             if (swap) ToggleActiveHand();
             return false;
@@ -603,6 +668,17 @@ namespace NatureCalls.Input
             return true;
         }
 
+        /// <summary>What a short press reaches when a task covers a piece of furniture. Long presses stay long presses.</summary>
+        internal bool UseBehindTask()
+        {
+            var behind = InteractionRegistry.Resolve(Context(), movement.ViewRay, value => value is Tasks.PalaceTaskObject or IHoldInteractable);
+            if (behind == null) return false;
+            Focus = behind;
+            if (!behind.Perform(Context())) return false;
+            PlayFacilityReach();
+            return true;
+        }
+
         private void PlayFacilityReach()
         {
             var animation = Focus is Door || Focus is HingedContainer ? HandAnimation.Open : HandAnimation.Reach;
@@ -615,7 +691,7 @@ namespace NatureCalls.Input
         {
             if(NatureCalls.Map.Match.Frozen)return false;
             if (needs != null && needs.Vomiting) return false;
-            if (Mop.IsMop(HeldItem)) return TryMop();
+            if (Mop.IsCleaner(HeldItem)) return TryMop();
             var stool = DressingRoomStool.CarriedBy(movement);
             if (stool != null) return stool.Place(movement);
             if (HeldItem is Bucket { HasWater: true } filled) return Online ? facilities.GetComponent<WaterSync>().RequestPourBucket(filled) : filled.Pour(movement);
@@ -631,12 +707,15 @@ namespace NatureCalls.Input
 
         internal bool TryMop()
         {
-            if (Phase != Stage.None || !Mop.IsMop(HeldItem) || Match.Frozen || needs != null && needs.Vomiting) return false;
+            if (Phase != Stage.None || !Mop.IsCleaner(HeldItem) || Match.Frozen || needs != null && needs.Vomiting) return false;
             var ray = movement.ViewRay;
             var nearest = FindObjectsByType<Mess>(FindObjectsSortMode.None).Where(m => m.CanClean(movement))
                 .OrderBy(m => Vector3.Cross(ray.direction, m.transform.position - ray.origin).sqrMagnitude).FirstOrDefault();
             return nearest != null && BeginCleaning(nearest);
         }
+
+        /// <summary>Something here can be cleaned with what the active hand holds.</summary>
+        internal bool CanCleanHere => MessSinkRegistry.Current is Playground world && world.Messes.Any(m => m && m.CanClean(movement));
 
         private bool TryWipe(PaperRoll paper)
         {

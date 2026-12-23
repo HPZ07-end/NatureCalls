@@ -24,6 +24,9 @@ namespace NatureCalls.Network
         /// <summary>Server-owned hit-stun countdown in seconds; zero is the fully recovered state.</summary>
         public NetworkVariable<float> SharedStunRemaining = new(0f,
             NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        /// <summary>Server-owned Palace penalty. <see cref="Spray"/> derives its phases from the shared clock.</summary>
+        public NetworkVariable<SprayState> SharedSpray = new(default,
+            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
         private static Facility.PalaceItemConfig Balance => Map.MapRules.Current.Palace ? Facility.PalaceItemConfig.Current : null;
         public static float MinImpactSpeed => Balance?.impactSpeed ?? 2.6f;
         public static float MaxImpactSpeed => Balance?.maxImpactSpeed ?? 8f;
@@ -50,6 +53,7 @@ namespace NatureCalls.Network
             movement = GetComponent<Movement>();
             posture = GetComponent<Posture>();
             appearance = GetComponent<PlayerAppearance>();
+            if (Map.MapRules.Current.Palace && !TryGetComponent<Spray>(out _)) gameObject.AddComponent<Spray>();
         }
 
         public override void OnNetworkSpawn()
@@ -63,6 +67,8 @@ namespace NatureCalls.Network
             appearance.SetRemoteAirborne(SharedAirborne.Value);
             SharedActiveHand.OnValueChanged += ActiveHandChanged;
             SharedStunRemaining.OnValueChanged += StunChanged;
+            SharedSpray.OnValueChanged += SprayChanged;
+            SprayChanged(default, SharedSpray.Value);
             movement.ActiveHand = SharedActiveHand.Value == (byte)HandSide.Left ? HandSide.Left : HandSide.Right;
             if (IsOwner) SharedActiveHand.Value = (byte)movement.ActiveHand;
             movement.SetControl(IsOwner);
@@ -139,7 +145,19 @@ namespace NatureCalls.Network
         {
             if (IsSpawned && !IsServer) return false;
             if (localStunRemaining > 0f || Time.time < stunGraceUntil || GetComponent<Gait>()?.Falling == true) return false;
-            float duration = Mathf.Lerp(MinStunSeconds, MaxStunSeconds, Mathf.InverseLerp(MinImpactSpeed, MaxImpactSpeed, speed));
+            Stun(Mathf.Lerp(MinStunSeconds, MaxStunSeconds, Mathf.InverseLerp(MinImpactSpeed, MaxImpactSpeed, speed)));
+            return true;
+        }
+
+        /// <summary>Authority only: run into by a spraying player, or running into someone while spraying.</summary>
+        internal void Stagger(float seconds)
+        {
+            if (IsSpawned && !IsServer || localStunRemaining > 0f || Time.time < stunGraceUntil) return;
+            Stun(seconds);
+        }
+
+        private void Stun(float duration)
+        {
             LastStunDuration = duration;
             SetStunRemaining(duration);
             if (IsSpawned)
@@ -147,7 +165,11 @@ namespace NatureCalls.Network
                 nextStunPublish = Time.time + .1f;
                 SharedStunRemaining.Value = localStunRemaining;
             }
-            return true;
+        }
+
+        private void SprayChanged(SprayState previous, SprayState current)
+        {
+            if (!IsServer && TryGetComponent<Spray>(out var spray)) spray.Apply(current);
         }
 
         private void StunChanged(float previous, float current) => SetStunRemaining(current);
@@ -229,6 +251,7 @@ namespace NatureCalls.Network
             SharedAirborne.OnValueChanged -= AirborneChanged;
             SharedActiveHand.OnValueChanged -= ActiveHandChanged;
             SharedStunRemaining.OnValueChanged -= StunChanged;
+            SharedSpray.OnValueChanged -= SprayChanged;
             if (posture != null) posture.Changed -= PublishPosture;
             if (localStunRemaining > 0f)
             {

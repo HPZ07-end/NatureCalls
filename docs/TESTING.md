@@ -1,3 +1,92 @@
+## 2026-12-23 图形化交互提示
+
+- 关闭同工程 Editor，执行 `UNITY_NOGRAPHICS=0 NATURECALLS_CAPTURE_PATH=$PWD/Artifacts/GraphicHud python3 scripts/unity.py test-playmode --test-filter 'GraphicHudTests;PalaceTaskFeedbackTests;ActiveHandTests;PalaceInteractionRegressionTests;PalaceTaskTests'`。查看 `Artifacts/GraphicHud`：`icons.png` 是全部物品图标（`icons.txt` 按行列给出名称），其余为指向、持物和手记画面。
+- 手测：指向物品、柜门、马桶、任务设施，应出现白色描边且模型不变色。双手已满或缺工具时描边变淡，此时按 E 双手栏抖动变红。指向物品时，将要接住它的那只手出现半透明预览。
+- 按 Tab，键帽跟随当前手移动。按住 E，键帽外圈逐渐填满后进入投掷瞄准，此时显示 Esc 取消。长按任务设施或清扫时，准星外圈显示进度。
+- 任务动作：手记从左到右显示空手或工具、动作、对象。「更换桌布」依次为拿餐具、空手取下、铺设、空手抹平、空手调整。瞄准长餐桌任一侧的桌布垂边都应选中桌布，桌上杯盘仍优先拾取。手里拿着别的东西时桌布描边变淡，空着的手旁出现动作图标，Tab 键帽跳动；双手都占用时放下（E）跳动。
+- 需要长按的 E、F 键帽外有圆环，按住时填满；短按的没有圆环。准星对准需要长按的目标时出现淡色空圆环，画面上不应出现「长按」「按住」字样（操作说明页除外）。
+- 手记选中任务后应有一句当前步骤和「第几步，共几步」，下一步的位置默认标出菱形和距离，转身后改为准星旁的箭头；完成一项后自动转到下一项，Backspace 收起。
+- 大厅地图门：瞄准把手短按 E，镜头应转到三张地图正前方；途中按 WASD 立即恢复行走。
+- Palace 道具按 F 使用。万能钥匙图标旁的锁和开锁标记随剩余次数消失。
+- 任务反馈：`PalaceTaskFeedbackTests` 逐步执行全部任务，要求每一步画面有变化，并从站位向目标投射视线，要求至少一半落在可见模型上的视线能选中目标。每步前后画面写入 `Artifacts/GraphicHud/steps/<任务>.png`，改任务外观后须看图。
+- 悬空检查：`python3 scripts/unity.py test-editmode --test-filter PalaceFittingsTests`，要求每个灯开关、冲水按钮、厕纸架和门把手都贴着支撑面。移动墙、门或柜子后先运行 `python3 scripts/unity.py palace-fittings`。
+- 修理吊灯：中途多按几次开关，手记应退回「关闭吊灯电源」或「恢复吊灯供电」，仍能做完（`ChandelierCanBeFinishedAfterStraySwitchPresses`）。
+- 手测短按与长按：任务期间对床、窗帘、椅子短按 E 使用家具，长按 E 执行任务；完成一步时准星上方出现对勾。
+- 任务奖励：完成一项任务，中央弹出带金色放射光的道具图片并飞向落点，道具上方有金色光束和地面光晕；拾起后光束熄灭，再放下不会重新亮起。手记已完成任务旁显示所得道具。看 `reward-gift.png`、`reward-beam.png`。
+- 鎏金刮铲：第一项任务的奖励，对准粪便按住 F，清掉 1 米内的干湿粪便，用一次就消失（`ScraperClearsOneSpotWetOrDryAndIsSpent`）。联机时确认双方都看到粪便消失、次数一致。
+- 敲钟与喷射：`PalaceBellTests` 检查每次敲钟的应做数量和时长、预兆可走动、喷射留痕、原地打转、从马桶上顶飞、撞门、撞人、眩晕、五件奖励和 1500 份粪便的帧时间，画面写入 `Artifacts/PalaceBell`。手测：不做任务等到 8:00，听到钟声后肠道沸腾、画面四周收缩，3 秒后镜头拉到身后开始冲；鼠标和 A、D 只能转向。
+- 清屎奖励手测：宽头拖把一下清一片；喷壶只在面前有干粪便时可用；银龟放下后自己爬；印章需两人，盖完颜色变成对方的，小地图同步变色。
+- 本机双客户端：`python3 scripts/multiplayer.py <player> --palace` 除任务、眩晕、结算外，还检查双方同时喷射、喷痕份数一致、客户端领取四件奖励并使用印章和银龟。
+- 联机手测：双方同时听到钟声，各自只因自己欠任务而喷；对方看到的喷射者位置、喷痕、银龟和次数与本人一致；喷射途中有人退出不影响其他人。
+- 太空、监狱检查底部提示不与双手栏重叠。
+
+## 2026-12-23 建房返回与三图操作说明
+
+关闭同工程 Editor，运行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'ControlsOverlayTests;CompartmentLeaveRestoresOfflineCamera;CompartmentCreateOpensRoom;ToiletLobbyCreateOpensRoomPageWithCodeAndPlayers;LobbyExitInterruptsOpening' --timeout 1200`。
+
+建房后直接关闭面板应保留房间并控制联机角色。离房后立即关闭或回到入口再关闭，均应恢复原隔间视角和移动。宫殿、监狱、太空各按两次 Esc，检查操作说明完全遮挡玩家 UI，收起后恢复。手测时同时检查持物栏、任务提示和维修进度。
+
+## 2026-12-23 乐池与声音反馈
+
+关闭同工程 Editor。在有图形环境的 PowerShell 运行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'GameAudioTests;ToiletLobbyCreateOpensRoomPageWithCodeAndPlayers;ToiletingViewTests;ToiletLobbyLooksBlendToWaterAndReturnWithoutConnecting;PalaceInteractionFeedbackTests;SpaceAudioFollowsWarningsStormImpactAndBreach;EachCabinPlaysTransitInBothDirections' --timeout 1800`。
+
+- 核对资源解码、波形峰值与循环接缝，检查 ORCHESTRA_OUTPUT 记录。控制音效至零时仍应采到配乐。测试暂存并恢复本机音量偏好。
+- 按[清单](AUDIO.md)逐场试听。F4 面板不应解锁镜头或暂停，重启客户端后复查音量。按住移动、清扫并连续切换菜单，检查是否有堆音和爆音。
+- 双端分别准备、开门、拾物、冲水并重开两轮。检查本人操作只播一次，远处不放大，离房后不重复播放。检查并列第一和不同面积时各端选曲，太空提前结束也应等排名。测试点名、疼痛、末十秒和结算间的过渡。
+
+## 2026-12-22 Palace 出生、补给和反馈
+
+- 关闭同工程 Editor，执行 `python scripts/unity.py test-editmode --timeout 1200`。在有图形环境的 PowerShell 执行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'PalaceTaskTests;PalaceInteractionRegressionTests;PalaceTaskAssignmentTests;PalaceControlsToggleOncePerEscapeAndBlockWalking;PortionTests;PalaceTests;PalaceRoundTests;PalaceActionTests' --timeout 1800`。
+- 在单人和双端分别重开多轮，检查出生点分散、净空、主客端位置一致。检查床、衣柜和花瓶跨轮变化，重置单项时目标保持。核对冬园鲜花、杂物间架上水壶和浴室柜内卷纸，移走物品后复核定位。检查枯花移除、废物点出现花束、换花与摆正状态。
+- 无道具影响时主动排便计时 5 秒。观察单次蠕动波用时 1.2 秒，服用道具后核对原倍率。
+
+## 2026-12-22 Palace 原物件与任务复用
+
+- 关闭同工程 Editor，执行 `python scripts/unity.py test-playmode --test-filter "PalaceTaskTests;PalaceTaskAssignmentTests;PalaceInteractionRegressionTests;PalacePlantersAndThronesClearTheirNeighbours;CabinetsMoveActualPanelsAndTapControlsWater;PalaceTests" --timeout 1800`，需图形环境，PowerShell 先设 `$env:UNITY_NOGRAPHICS='0'`。
+- 检查 DI-03 椅面与椅背、占用、原位恢复，检查同局 KI-03、DI-04、DI-07 的柜锁、左右门扇、开关状态和提前关门后的提示。HA-06 需等实际摆件停止运动。地毯以露出家具的边缘为操作点。
+- 双端手测一人开关餐厅柜、操作吊灯和水龙头，另一人确认状态同步。分别重置本地任务，检查另一端持有的共享物品及占用座位不被移走。沿入口、冬园和王座两侧步行检查通道。
+
+## 2026-12-22 投掷接触、选图与 Palace 任务回归
+
+- 在 DressingRoom 执行 OfflineCompartmentToPalace。选图时按 W，检查角色沿前方发生位移。核对 door-maps.png 和 door-selected.png，三个翻盖都要入镜。补测贴门时后退、左右平移与选定后重新行走。
+- PalaceInteractionRegressionTests 检查同高度远处玩家、接触后的眩晕与去重。双端手测还需交换投手和被击者，分别从侧边掠过和正面命中。
+- PalaceTaskTests 按 34 个任务逐步选择工具、可移动道具与目标。检查视觉提示对应的触发器，验证不同纸张高度和定位标记层级。TaskKeyboardPicksUpAndUsesDetergent 用模拟键盘执行短按 E 拾取与长按 F 使用。
+- PalaceRoundTests 和 PortionTests 验证四向拖动、远近污物、停止和切手、跨楼层、作者豁免、减速倍率、圈色及清理回收。联机双端补测另一玩家观察清扫结果，检查不同身份色与断开后状态。
+- PalaceReliefRequiresPantsAndBodyAlignmentAndFinishesOnItsTimer 与 HostUsesPalacePropsThroughServerRequests 检查离线和主机计时。保留提前提交拒绝和道具倍率检查。
+
+## 2026-12-22 大厅、清理与马桶回归
+
+- 短按 E 选图，检查门上三个小方盖，WASD 离开或 Esc 取消，重选后长按 E 出发。检查十字准星、指向物品的白色描边和底部双手栏。
+- 分别用普通拖把、任务拖把长按 F 清理。中断、切手、清理后重复按键，检查清理结果与手中工具。联机复核主机验证。
+- 检查任务池共有 34 项，每人抽 5 项。验证浴缸清洁后可直接注水、马桶堵塞不影响其他设备、Map2 可往返竖井。本文早期排水管网和维修用例仅作历史记录。
+
+## 三图统一交互回归
+
+1. 分别进 Palace、Prison 和 Space。确认初始倒计时为 10:00，监狱 08:00 已过仍能继续。暂停后恢复，切图重开，检查结算只出现一次。另测 Palace 多次排污仍持续至计时结束、监狱警戒、逃出、缺氧和全员倒地等原有提前结束条件。
+2. 地面按空格起跳，空中再按不连跳，坐下后不能跳。太空空格上升、Ctrl 下降，扶手保留蓄力。滚轮缩放，Tab 切手，短按 E 拾放，持可投物长按 E 再松开，Esc 取消。F 使用工具，松开中断清洁。
+3. 满足便意后按 C 入座，坐稳前再按 C 不排便。地面验证入桶、按住 F 取纸并擦净、E 起身。离开马桶按 C 直接就地排便。太空验证胶囊内外、V 排尿与制氧。
+4. 检查 J 收放、数字选择、选中项的位置标记、任务进度、左右手、风险与生理提示。联机两端各操作一次，尤其复核结算前拒绝回房请求，结束后 Enter 和按钮都可回房。
+
+## Palace 任务模型与交互
+
+运行 `python scripts/unity.py test-playmode --test-filter "PalaceTask;HandFreedomTests;ActiveHandTests" --timeout 1800`。检查未分配道具隐藏、复位后子模型和材质可用、过道投放与地面接触、F 使用工具、空手 E 操作设施、Tab 换手、L 定位及 34 项任务验收。
+
+## 宫殿、监狱与房间回归
+
+使用同一份 Development Build。Windows 的 `<player>` 为 NatureCalls.exe 绝对路径。Unity Editor 串行运行，构建使用 `--no-deploy`，公网测试使用现有课程服务器。
+
+```text
+python scripts/unity.py test-playmode --test-filter "Palace;Prison;DressingRoomTests;ToiletingViewTests;HandFreedomTests;OverviewCollisionTests" --timeout 2400
+python scripts/multiplayer.py <player> --palace
+python scripts/multiplayer.py <player> --prison
+python scripts/room_e2e.py <player> --broker <host:port> --scene Palace --full-round
+python scripts/room_e2e.py <player> --broker <host:port> --scene Prison --full-round
+```
+
+本机宫殿双端检查五项任务分配和计时后，由主机推进至结算，客机请求回房。公网模式从 MapCatalog 读取场景编号，等待真实时钟、双方排名、客机请求返回、两人同处原房间、退出与空房回收。省略 `--full-round` 仅验证进图、外观与退出。遇到超时对照两端日志中的 `ROUND_SAMPLE` 和对应阶段的 marker，不能把进图成功记作整局通过。
+
+帧率诊断在真实窗口下追加 `-map-shot-perf`，约 45 秒后退出，日志 MAP_SHOT_PERF 依次给出默认设置（含渲染上限）、原生分辨率，以及关闭抗锯齿、灯具阴影、全部阴影、降低渲染比例后的帧时间。宫殿出生点随机，诊断固定站在最大房间。追加 `-map-shot-mess 120` 改测粪便堆积，约 65 秒，看交替的 shown 与 hidden 之差，并把画面存到 `-map-shot-out`。宫殿遮挡剔除用 `-map-shot-cull`，约 4 分钟，逐房间和门洞对比剔除前后的画面，差异图存为 `*-cullNN-a/b.png`，随后交替测四处帧时间。测前关掉其他 Unity 进程，首尾两次 baseline 接近才可信。宫殿与监狱离屏截图可追加 `-map-shot-tour`，复核出生点、俯视和卷纸支架。检查镜头靠墙收回、转角与离墙恢复，工具初始位置、投掷落地、任务恢复和卷纸移走后的纸架。隔间测试用输入事件按 E 和点击，另查 `compartment-entry.png`、`compartment-room-overlay.png` 和 `toilet-lobby-room-page.png`。
+
 ## 2026-12-23 Palace 冬日花园回归
 
 沿用下列紧凑版命令。新基准为 16 块地面、28 个开口、13 扇可操作门扇、35 项任务、41 个固定目标、69 件工具和 6 个搬放目标。重建检查门把手和门扇扫掠。查看 Artifacts/PalacePreview 下的 plan-*、swing-*、garden* 和 watering。旧版数量仅用于迁移对照。
@@ -59,8 +148,8 @@
 
 1. 分别进 Palace、Prison 和 Space。确认初始倒计时为 10:00，监狱 08:00 已过仍能继续。暂停后恢复，切图重开，检查结算只出现一次。另测 Palace 多次排污仍持续至计时结束、监狱警戒、逃出、缺氧和全员倒地等原有提前结束条件。
 2. 地面按空格起跳，空中再按不连跳，坐下后不能跳。太空空格上升、Ctrl 下降，扶手保留蓄力。滚轮缩放，Tab 切手，短按 E 拾放，持可投物长按 E 再松开，Esc 取消。F 使用工具，松开中断清洁。
-3. 满足便意后穿裤按 C，允许入座但不排便。双键下拉时再按 C 仍应阻止排便，脱裤完成后再按 C。地面验证入桶、E 取纸、F 擦拭、E 起身和双键上拉。太空验证胶囊内外、V 排尿与制氧。
-4. 检查 J 收放、数字选择、L 定位、任务进度、左右手、风险与生理提示。联机两端各操作一次，尤其复核太空服务器拒绝未脱裤的请求、结算前拒绝回房请求，结束后 Enter 和按钮都可回房。
+3. 满足便意后按 C 入座，坐稳前再按 C 不排便。地面验证入桶、按住 F 取纸并擦净、E 起身。离开马桶按 C 直接就地排便。太空验证胶囊内外、V 排尿与制氧。
+4. 检查 J 收放、数字选择、选中项的位置标记、任务进度、左右手、风险与生理提示。联机两端各操作一次，尤其复核结算前拒绝回房请求，结束后 Enter 和按钮都可回房。
 
 ## Palace 任务模型与交互
 
@@ -98,7 +187,7 @@ Unity 6000.3.26f1 的场景依赖收集可以保留 SSAO 资源，但仍可能�
 
 ## 共用操作与太空例外
 
-太空小地图：依次从 B 舱进入 A、C、D，确认高亮舱室和白色朝向箭头跟随玩家，转向时舱室不旋转。检查蓝色盾标、队友身份色及漏气高亮。选任务按 L 后上下移动，核对距离和高度提示。
+太空小地图：依次从 B 舱进入 A、C、D，确认高亮舱室和白色朝向箭头跟随玩家，转向时舱室不旋转。检查蓝色盾标、队友身份色及漏气高亮。选中任务后上下移动，核对距离和高度提示。
 
 太空 HUD：在 16:9 和宽屏下按 J 展开或收起任务，检查状态栏在任务下方，右上定位图无遮挡，左下长按 Q 有效。单人第 4 项显示练习状态。双端让另一人失去行动能力，按 4、L 检查定位指向伤员，复苏后标记消失。第 3 项按漂浮尿液、漂浮粪便、附着及干燥状态提示清理方式。选择任务后按 L，距离应固定在右上小地图下方，转身不移动，再按 L 隐藏。长按 F 吸取漂浮粪便，核对原排出者面积减少且储尿量不变，附着后只能刷洗。
 
@@ -375,11 +464,11 @@ Actions 的 `repository` 在 Linux/macOS/Windows 运行仓库检查与 Python �
 
 ## 如厕对准与清洁回归（2026-11-13）
 
-ToiletingTests 在 Playground 验证平视及低头转身时均自动入桶、卷纸、未擦拭、拖把及 Host 共享设施。TickLanding 只跟踪目的地与经过时间。PrisonGameplayTests.Controls 验证双手、坐下、脱裤与排便，HoldQReturnsToDressingRoom 验证 Q 退出。
+ToiletingTests 在 Playground 验证平视及低头转身时均自动入桶、卷纸、未擦拭、拖把及 Host 共享设施。TickLanding 只跟踪目的地与经过时间。PrisonGameplayTests.Controls 验证双手、坐下与排便，HoldQReturnsToDressingRoom 验证 Q 退出。
 
 multiplayer.py 与 server.py 仅验证本机 UDP，多设备、Relay 和真人操作需另测。
 
-简易流程覆盖阈值前拒绝、C 蹲下、无需瞄准、第二次 C 确认，以及对准冲水按钮按 E。完整流程另测脱裤、坐稳及 V 无效。
+简易流程覆盖阈值前拒绝、C 蹲下、无需瞄准、第二次 C 确认，以及对准冲水按钮按 E。完整流程另测坐稳及 V 无效。
 太空失去行动能力测试。在至少两人对局中使用 F6 使一名玩家失去行动能力，确认该玩家尿意继续增长且无法主动操作，再由队友使用 AED 救援。全员失去行动能力仍会结束对局。
 
 太空污染归属初步测试：胶囊外失禁的粪便应记录原玩家及公共肠道实际排出量。联机逐块清理及排名仍需补测。
@@ -394,7 +483,7 @@ multiplayer.py 与 server.py 仅验证本机 UDP，多设备、Relay 和真人�
 
 太空 HUD 人工验收：单机 F6 检查结算排名和倒计时，四人检查彩色排名不裁切；检查换手、刷洗、事件提示及 AED 拖放位置。
 
-太空衣物：在镜前双键下拉，确认视角稳定、裤子降低。松开再双键上滑提裤。检查 C/V 穿裤时阻止、脱下后按需求生效；联机观察队友的衣物变化，穿裤失禁仍生效。
+太空排泄：便意或尿意达标后按 C、V 直接生效，舱内外分别验证。各图中左右键同时拖动只转视角，角色外观不变。
 
 太空工具：检查锤头与握柄，吸取时枪身微动。刷洗附着污物时观察旋转与往复，松开 F 后电机声淡出。两端对比尿量、刷除和干燥前后耗气速度。
 
