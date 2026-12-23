@@ -118,10 +118,10 @@ namespace NatureCalls.Network
                 local.BodyType == (leader ? PlayerBodyType.Tall : PlayerBodyType.Balanced) && local.Outfit == (leader ? 1 : 2),
                 "confirmed appearance in room");
             if (finished) yield break;
+            room.SetReady(true);
             if (leader) Mark("leader-connected");
             else
             {
-                room.SetReady(true);
                 yield return Await(() => room.CanStart, "ready replication");
                 if (finished) yield break;
                 room.RequestStart(); // A ready non-leader must still be rejected.
@@ -131,7 +131,7 @@ namespace NatureCalls.Network
             }
             if (leader) yield return Await(() => Marked("follower-ready") && room.CanStart, "ready members");
             if (finished) yield break;
-            if (leader) lobby.PressPrimary();
+            if (leader) room.RequestStart();
             yield return Await(() => room.Phase.Value == LobbyPhase.Meeting, "leader start");
             if (finished) yield break;
             Mark(report.role + "-meeting");
@@ -288,18 +288,11 @@ namespace NatureCalls.Network
             room.SetAppearance(leader ? PlayerBodyType.Tall : PlayerBodyType.Balanced, leader ? 1 : 2);
             yield return Await(() => HasBothAppearances(room), "appearance sync", 20);
             if (finished) yield break;
-            if (leader)
-            {
-                yield return Await(() => Marked("remote-follower-ready"), "follower ready", 30);
-                lobby.PressPrimary();
-            }
-            else
-            {
-                room.SetReady(true);
-                yield return Await(() => room.CanStart, "ready replication", 20);
-                if (finished) yield break;
-                Mark("remote-follower-ready");
-            }
+            // Everyone has to be ready, the leader too. Only then can the leader start.
+            room.SetReady(true);
+            yield return Await(() => room.CanStart || room.Phase.Value != LobbyPhase.Waiting, "ready replication", 20);
+            if (finished) yield break;
+            if (leader) room.RequestStart();
             yield return Await(() => room.Phase.Value == LobbyPhase.Meeting, "map selection", 20);
             if (finished) yield break;
             room.SetMeetingReady(true);
