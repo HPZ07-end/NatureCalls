@@ -157,6 +157,12 @@ namespace NatureCalls.Tests
                 Assert.That(parts, Is.Not.Empty, cabinet.name);
                 Assert.That(parts.All(p => p.GetComponentInParent<Item>() == null || !p.GetComponentInParent<Item>().transform.IsChildOf(cabinet.transform)), Is.True);
             }
+            foreach (var stool in Object.FindObjectsByType<HardStool>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                var parts = new System.Collections.Generic.List<Renderer>();
+                TargetOutline.Collect(stool, parts);
+                Assert.That(parts.Any(p => p.GetComponent<Wisps>()), Is.False, "The smell is not outlined.");
+            }
             var bare = InteractionRegistry.All.Where(target => target is not Item)
                 .Where(target => { var parts = new System.Collections.Generic.List<Renderer>(); TargetOutline.Collect(target, parts); return parts.Count == 0; })
                 .Select(target => $"{target.GetType().Name} {target.Target.name}").Distinct().ToArray();

@@ -58,8 +58,8 @@ namespace NatureCalls.UI
             return icons[key] = Draw(root, parts);
         }
 
-        /// <summary>The soft plane painted under furniture is part of the room's light, not of the object.</summary>
-        internal static bool IsContactShadow(Renderer part) =>
+        /// <summary>The soft plane painted under furniture and the smell over a mess are not part of the object.</summary>
+        internal static bool IsEffect(Renderer part) => part.TryGetComponent<Wisps>(out _) ||
             part.sharedMaterial != null && part.sharedMaterial.shader.name.EndsWith("Contact");
 
         /// <summary>
@@ -102,7 +102,7 @@ namespace NatureCalls.UI
             {
                 if (!part.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh == null) continue;
                 // A static batch replaces the mesh with the whole room. Those fixtures keep their written name.
-                if (part.isPartOfStaticBatch || IsContactShadow(part)) continue;
+                if (part.isPartOfStaticBatch || IsEffect(part)) continue;
                 var owner = part.GetComponentInParent<Item>();
                 if (owner != null && owner.transform != root && owner.transform.IsChildOf(root)) continue;
                 parts.Add(part);

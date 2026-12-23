@@ -96,7 +96,7 @@ namespace NatureCalls.UI
         {
             foreach (var part in root.GetComponentsInChildren<Renderer>())
             {
-                if (part is not (MeshRenderer or SkinnedMeshRenderer) || !part.enabled || part.forceRenderingOff || ItemIcons.IsContactShadow(part) || into.Contains(part)) continue;
+                if (part is not (MeshRenderer or SkinnedMeshRenderer) || !part.enabled || part.forceRenderingOff || ItemIcons.IsEffect(part) || into.Contains(part)) continue;
                 // A cup in a cabinet or a roll beside a toilet is a target of its own. Seats that a task lets the
                 // player carry are the exception: they are the thing being carried.
                 var owner = part.GetComponentInParent<Item>();
