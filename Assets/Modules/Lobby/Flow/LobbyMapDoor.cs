@@ -35,8 +35,8 @@ namespace NatureCalls.Map
                 return flow.Phase switch
                 {
                     LobbyFlowPhase.MapDoorUnlocked => "短按 E 拉把手 · 选择地图",
-                    LobbyFlowPhase.MapSelected => "长按 E 开门 · Esc 重选",
-                    _ => "地图门 · 先在 1 号镜子前长按 E 准备"
+                    LobbyFlowPhase.MapSelected => "Esc 重选",
+                    _ => "地图门 · 先在 1 号镜子前准备"
                 };
             if (room == null) return "地图门 · 先创建或加入房间";
             return room.Phase.Value switch
@@ -45,7 +45,7 @@ namespace NatureCalls.Map
                 LobbyPhase.Meeting => $"地图门 · 全员在镜子前准备后解锁（{room.MeetingReadyMembers()}/{room.Members.Count}）",
                 LobbyPhase.MapDoorUnlocked when room.IsLeader => "短按 E 拉把手 · 选择地图",
                 LobbyPhase.MapDoorUnlocked => "地图门 · 等待房主选图",
-                LobbyPhase.MapSelected when room.IsLeader => $"长按 E 开门 · 前往{MapName(room.SelectedMap.Value)} · Esc 重选",
+                LobbyPhase.MapSelected when room.IsLeader => $"前往{MapName(room.SelectedMap.Value)} · Esc 重选",
                 LobbyPhase.MapSelected => "地图门 · 等待房主开门",
                 LobbyPhase.Departing => "地图门 · 正在开门",
                 _ => "地图门"
@@ -112,7 +112,7 @@ namespace NatureCalls.Map
             if (instruction != null)
             {
                 instruction.gameObject.SetActive(!available || Selecting && LobbyLocal.Player?.GetComponent<PlayerInput>()?.MapChooser == null);
-                string hint = !available ? "镜前准备后解锁" : Selecting ? "短按 E 选图" : "长按 E 开门";
+                string hint = !available ? "镜前准备后解锁" : "短按 E 选图";
                 if (instruction.text != hint) instruction.text = hint;
             }
             if (lever != null && available != lit)

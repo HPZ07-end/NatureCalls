@@ -22,7 +22,9 @@ namespace NatureCalls.UI
         private Canvas canvas;
         private RectTransform plus;
         private Image[] bars;
-        private Image progress, tick;
+        private Image progress, track, tick;
+        /// <summary>The faint empty ring that marks a target to hold on (for tests).</summary>
+        internal bool AsksToHold => canvas.enabled && track.enabled;
         internal Image Tick => tick;
         private TargetOutline outline;
         internal TargetOutline Outline => outline;
@@ -49,6 +51,15 @@ namespace NatureCalls.UI
             plus.anchorMin = plus.anchorMax = plus.pivot = new Vector2(.5f, .5f);
             plus.sizeDelta = new Vector2(30, 30);
             bars = new[] { Bar("Horizontal", new Vector2(30, 4)), Bar("Vertical", new Vector2(4, 30)) };
+            var idle = new GameObject("Hold track", typeof(RectTransform)).GetComponent<RectTransform>();
+            idle.SetParent(transform, false);
+            idle.anchorMin = idle.anchorMax = idle.pivot = new Vector2(.5f, .5f);
+            idle.sizeDelta = new Vector2(66, 66);
+            track = idle.gameObject.AddComponent<Image>();
+            track.sprite = ItemIcons.Glyph("ring");
+            track.color = new Color(1, 1, 1, .28f);
+            track.raycastTarget = false;
+            track.enabled = false;
             var ring = new GameObject("Hold progress", typeof(RectTransform)).GetComponent<RectTransform>();
             ring.SetParent(transform, false);
             ring.anchorMin = ring.anchorMax = ring.pivot = new Vector2(.5f, .5f);
@@ -110,6 +121,14 @@ namespace NatureCalls.UI
             var color = OnTarget ? player.GetComponent<PlayerAppearance>().OutfitColor : Idle;
             foreach (var bar in bars) bar.color = color;
             progress.fillAmount = Mathf.Max(input.HoldCompleted ? 0 : input.HoldProgress, input.CleaningProgress);
+            // An empty ring says "hold" without words, and fills while the key is down.
+            track.enabled = progress.fillAmount > 0 || (input.AimTarget ?? input.Focus) switch
+            {
+                NatureCalls.Tasks.PalaceTaskObject => input.AimUsable,
+                LobbyMapDoor door => !door.Selecting,
+                LobbyMirrorStation or SpaceWallRepair => true,
+                _ => false
+            };
             progress.color = color;
             // Looking, testing and tightening leave little to see, so every finished step also answers here.
             float since = Time.unscaledTime - NatureCalls.Tasks.PalaceTaskObject.StepDoneAt;

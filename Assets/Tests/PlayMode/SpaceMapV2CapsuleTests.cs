@@ -134,10 +134,10 @@ namespace NatureCalls.Tests
             Assert.That(waste.Portion.Author, Is.EqualTo(StoolOutput.AuthorOf(player)));
             Assert.That(brush.PickedUpBy, Is.EqualTo(player));
             Assert.That(Physics.SphereCastAll(player.ViewRay, .12f, 3f, ~0, QueryTriggerInteraction.Collide).Any(h => h.collider.transform == piece), Is.True, "Brush ray must reach the stain");
-            Assert.That(brush.CleaningPrompt(player), Does.Contain("长按 F 清理"));
+            Assert.That(brush.CleaningPrompt(player), Does.Contain("F 清理").And.Not.Contain("长按"));
             var ray = player.ViewRay;
             Assert.That(brush.TryClean(player, ray, null), Is.False);
-            Assert.That(brush.CleaningPrompt(player), Does.Contain("继续按住 F"));
+            Assert.That(brush.CleaningAmount(player), Is.InRange(0f, 1f));
             yield return new WaitForSeconds(.15f);
             brush.TryClean(player, ray, null);
             Assert.That(piece.GetComponent<SpaceWasteBounce>().CleaningProgress(player, out float fraction), Is.True);

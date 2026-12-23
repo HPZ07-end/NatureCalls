@@ -170,6 +170,11 @@ namespace NatureCalls.Tests
             Assert.That(choices.All(b => b.transform.IsChildOf(mapDoor.Leaf)), Is.True);
             Assert.That(choices.Select(b => b.transform.localPosition.y).Distinct().Count(), Is.EqualTo(3));
             Assert.That(choices.All(b => b.GetComponent<RectTransform>().rect.width * b.transform.lossyScale.x < .30f));
+            yield return new WaitForSecondsRealtime(.6f);
+            var board = choices[1].transform.position;
+            var off = Vector3.ProjectOnPlane(player.transform.position - board, Vector3.up);
+            Assert.That(Vector3.Angle(off, Vector3.left), Is.LessThan(6f), "The player ends square in front of the maps.");
+            Assert.That(Vector3.Angle(player.ViewRay.direction, board - player.ViewOrigin), Is.LessThan(6f), "Looking at their middle.");
             CaptureRoom(world.Camera.Output, "door-maps.png");
             var settings = UnityEngine.InputSystem.InputSystem.settings;
             var prior = settings.editorInputBehaviorInPlayMode;

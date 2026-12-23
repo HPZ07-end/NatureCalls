@@ -221,6 +221,8 @@ namespace NatureCalls.Tasks
         internal struct Clue
         {
             internal string Label, Place;
+            /// <summary>What to do now, in one short sentence.</summary>
+            internal string Say;
             internal Vector3 Point;
             /// <summary>What to look for, or the matching tool already in hand.</summary>
             internal Component Subject;
@@ -274,6 +276,7 @@ namespace NatureCalls.Tasks
             {
                 clue.Point = ((Component)manager.GetObject(task.Steps[i+1].ObjectId)).transform.position;
                 clue.Label = "等待";
+                clue.Say = "等它完成";
                 clue.Waiting = true;
             }
             else if (target is PalaceTaskMovable prop)
@@ -282,6 +285,7 @@ namespace NatureCalls.Tasks
                 clue.Point = carried ? prop.TargetPosition : prop.PhysicalItem.transform.position;
                 clue.Gesture = carried ? "drop" : "grab";
                 clue.Label = prop.DisplayName;
+                clue.Say = carried ? $"把{prop.DisplayName}放回原位" : $"捡起{prop.DisplayName}";
                 clue.Subject = prop.PhysicalItem;
             }
             else
@@ -291,7 +295,9 @@ namespace NatureCalls.Tasks
                 clue.Point = fixture.AimPoint;
                 clue.Label = fixture.DisplayName;
                 clue.Subject = model;
-                clue.Gesture = Gesture(System.Array.Find(fixture.Rules, r => r.RuleId == step.RuleId)) ?? "use";
+                var rule = System.Array.Find(fixture.Rules, r => r.RuleId == step.RuleId);
+                clue.Gesture = Gesture(rule) ?? "use";
+                clue.Say = rule?.Prompt ?? fixture.DisplayName;
                 bool isDoor = false;
                 if (fixture.Source && fixture.Source.TryGetComponent<HingedContainer>(out var door) &&
                     step.RuleId is "open_cabinet" or "close_cabinet" or "open_closet" or "close_closet")
@@ -306,11 +312,13 @@ namespace NatureCalls.Tasks
                         {
                             clue.Point = key.transform.position;
                             clue.Gesture = "grab";
+                            clue.Say = "上锁了，先拿万能钥匙";
                         }
                         else
                         {
                             clue.Onto = model;
                             clue.Gesture = "unlock";
+                            clue.Say = "用万能钥匙开锁";
                         }
                     }
                 }
@@ -327,6 +335,7 @@ namespace NatureCalls.Tasks
                     {
                         clue.Subject = supply;
                         clue.Gesture = "grab";
+                        clue.Say = $"去拿{clue.Label}";
                         clue.Point = supply.transform.position;
                         if (supply.PickupContainer && supply.transform.IsChildOf(supply.PickupContainer.transform)) suffix = "柜内";
                         else if (step.ToolId == "water_can") suffix = "置物架";

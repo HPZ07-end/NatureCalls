@@ -41,6 +41,7 @@ namespace NatureCalls.Map
             var shared = online ? Facilities.Current : null;
             if (online && !shared) return;
             string brushPrompt = input.HeldItem is SpaceBrush brush && health > 0 ? brush.CleaningPrompt(player) : "";
+            float brushed = input.HeldItem is SpaceBrush cleaning && health > 0 ? cleaning.CleaningAmount(player) : 0;
             bool leaking = online ? shared.LeakingWall != null : round.LeakCount > 0;
             bool polluted = online ? shared.PollutionWeight > 0 : round.Pollution > 0;
             if (label == null)
@@ -130,6 +131,7 @@ namespace NatureCalls.Map
                 }
                 if (input.RescueTarget && !needs.Incapacitated)
                     Box(new Rect(width * .5f - 340, height * .5f + 54, 680, 56), input.RescueHint);
+                else if (brushed > 0) Bar(new Rect(width * .5f - 200, height * .5f + 72, 400, 20), brushed);
                 else if (!string.IsNullOrEmpty(brushPrompt))
                     Box(new Rect(width * .5f - 340, height * .5f + 54, 680, 56), brushPrompt);
                 if (health > 0 && !input.RescueTarget) DrawTools(input, width, height);
@@ -168,13 +170,15 @@ namespace NatureCalls.Map
                 Box(new Rect(width * .5f - 350, height * .5f + 130, 700, 65), $"尿量 {round.CollectedUrine:0.0}  ·  可制取空气 {round.AvailableOxygen:0.0}");
             if (round.OxygenProcessing)
                 Box(new Rect(width * .5f - 260, height - 240, 520, 55), $"过滤并制氧中… {Mathf.CeilToInt(round.OxygenProcessRemaining)} 秒");
-            if (!holding && !string.IsNullOrEmpty(brushPrompt))
+            if (!holding && brushed > 0) Bar(new Rect(width * .5f - 200, height * .5f + 83, 400, 20), brushed);
+            else if (!holding && !string.IsNullOrEmpty(brushPrompt))
                 Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), brushPrompt);
             else if (!holding && !string.IsNullOrEmpty(input.FocusPrompt))
             {
                 string prompt = input.FocusPrompt;
-                if (input.Focus is SpaceWallRepair && input.SpaceRepairProgress > 0) prompt += $"  {Mathf.RoundToInt(input.SpaceRepairProgress * 100)}%";
-                Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), prompt);
+                if (input.Focus is SpaceWallRepair && input.SpaceRepairProgress > 0)
+                    Bar(new Rect(width * .5f - 200, height * .5f + 83, 400, 20), input.SpaceRepairProgress);
+                else Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), prompt);
             }
             else if (!holding && !string.IsNullOrEmpty(input.FPrompt))
                 Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), input.FPrompt);

@@ -552,7 +552,7 @@ namespace NatureCalls.Tests
                     view.ToggleLocation();
                     view.SendMessage("LateUpdate");
                     Assert.That(label.isActiveAndEnabled, Is.True, $"{id} locating={view.Locating} point={camera.WorldToViewportPoint(point)}");
-                    Assert.That(label.text, Does.Contain(definition.TaskName).And.Not.Contain("按住"), id);
+                    Assert.That(label.text, Does.Contain(view.SaidStep).And.Not.Contain("按住"), id);
                     view.TogglePanel();
                     view.SendMessage("LateUpdate");
                     Assert.That(view.Folded && !view.Locating && !label.enabled, Is.True, id);

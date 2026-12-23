@@ -74,7 +74,6 @@ namespace NatureCalls.UI
         private static string Prompt(PlayerInput.Stage phase) => phase switch
         {
             PlayerInput.Stage.Squatting or PlayerInput.Stage.Aiming => "再按 C 开拉　Esc 站起",
-            PlayerInput.Stage.Cleaning => "清理中：按住 F",
             _ => ""
         };
 

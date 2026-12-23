@@ -24,13 +24,13 @@ namespace NatureCalls.Map
         {
             var room = LobbyLocal.Room;
             if (LobbyLocal.Offline != null && Station.Slot == 0)
-                return LobbyLocal.Offline.Find(0).MeetingReady ? "长按镜子取消准备后换色" : "E 换色";
+                return LobbyLocal.Offline.Find(0).MeetingReady ? "在镜前取消准备后换色" : "E 换色";
             if (room == null) return "色块 · 先创建或加入房间";
             var member = LobbyLocal.Member;
             if (!LobbyLocal.HasMember || Station == null || member.Slot != Station.Slot)
                 return "色块 · 只有这个隔间的主人能换色";
             if (room.Phase.Value != LobbyPhase.Meeting) return "色块 · 现在不能换色";
-            if (member.MeetingReady) return "已准备 · 长按镜子取消后才能换色";
+            if (member.MeetingReady) return "已准备 · 在镜前取消后才能换色";
             return $"E 换色 · 当前{LobbyPalette.NameOf(member.Color)}";
         }
 
@@ -48,7 +48,7 @@ namespace NatureCalls.Map
             var member = LobbyLocal.Member;
             if (Station == null || !LobbyLocal.HasMember || member.Slot != Station.Slot)
             { LobbyRoom.PublishFeedback("只有这个隔间的主人能换色。"); return true; }
-            if (member.MeetingReady) { LobbyRoom.PublishFeedback("长按镜子取消准备后才能换色。"); return true; }
+            if (member.MeetingReady) { LobbyRoom.PublishFeedback("在镜前取消准备后才能换色。"); return true; }
             if (room.Phase.Value != LobbyPhase.Meeting) return true;
             var next = LobbyPalette.Next(member.Color);
             while (next != member.Color)

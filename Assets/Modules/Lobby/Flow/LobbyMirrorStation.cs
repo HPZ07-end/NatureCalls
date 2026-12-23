@@ -63,7 +63,7 @@ namespace NatureCalls.Map
         {
             if (LobbyLocal.Offline is { } solo)
                 return Slot != 0 ? "请使用 1 号镜子" : solo.Find(0).MeetingReady
-                    ? "长按 E 取消准备 · 左侧地图门选图" : "色块按 E 换色 · 镜前长按 E 准备";
+                    ? "已准备 · 左侧地图门选图" : "色块按 E 换色 · 镜前准备";
             if (!inRoom) return "镜子 · 先在马桶前创建或加入房间";
             if (!hasMember) return "镜子 · 未占用";
             if (!SlotOccupied(room)) return "镜子 · 未占用";
@@ -72,9 +72,9 @@ namespace NatureCalls.Map
             {
                 LobbyPhase.Waiting => "镜子 · 房主开始后才能使用",
                 LobbyPhase.Meeting => member.MeetingReady
-                    ? $"已准备 · {LobbyPalette.NameOf(member.Color)} · 长按 E 取消"
-                    : $"长按 E 在镜子前准备 · 当前{LobbyPalette.NameOf(member.Color)} · 旁边台面换色",
-                LobbyPhase.MapDoorUnlocked => "已准备 · 左侧地图门已解锁 · 长按 E 取消准备",
+                    ? $"已准备 · {LobbyPalette.NameOf(member.Color)}"
+                    : $"在镜子前准备 · 当前{LobbyPalette.NameOf(member.Color)} · 旁边台面换色",
+                LobbyPhase.MapDoorUnlocked => "已准备 · 左侧地图门已解锁",
                 LobbyPhase.MapSelected => "已准备 · 房主开门后出发",
                 _ => "镜子"
             };

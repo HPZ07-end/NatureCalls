@@ -12,6 +12,8 @@ Unity 6000.3.26f1。EditMode 全量通过。PlayMode 全量 370 项：364 通过
 
 同日合入 feat/lobby-water-loading 3c17bea（PR 83）供一起试玩，仅文档有冲突；描边宽度改为按实际渲染高度计算，不随其高分屏降采样变粗。合并后受影响的 159 项：157 通过、1 跳过、1 失败（045900Z-4c33d4）。失败项是硬便图标：PR 83 把气味改为整块网格，被图标和描边当成物品的一部分，现已排除（ItemIcons.IsEffect），GraphicHudTests 6/6 复测通过。StoolTests 紧接宫殿测试运行时会因残留场景在 SetUp 失败，单独运行 9/9 通过（050632Z-7c8e7e）。试玩构建 045753Z-17031e 不含此项修正。合并后未跑全量。
 
+同日试玩后：用户看不懂只有图标的任务，手记补回一句当前步骤（PalaceTaskHint.Clue.Say）和「第几步，共几步」。大厅、宫殿、太空中需要长按的目标不再写「长按」，改为准星空圆环（Crosshair.AsksToHold）和进度条；操作说明页仍保留。拉下地图门把手后 LobbyController.FaceDoorMaps 用 0.35 秒把角色移到三张地图正前方并正视，移动即中断。
+
 Semantic-Diff: changed
 
 Added:

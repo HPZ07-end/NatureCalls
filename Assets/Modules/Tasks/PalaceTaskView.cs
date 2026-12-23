@@ -59,7 +59,7 @@ namespace NatureCalls.Tasks
         public IReadOnlyList<PalaceTaskRow> Rows => rows;
         public int RowCount => rows.Count;
         public bool HasAssignment => Manager != null && Manager.LocalAssignment != null;
-        /// <summary>The selected task's clue in words. On screen the object is a picture and only its place is written.</summary>
+        /// <summary>The object and place of the selected task's next step (for tests).</summary>
         public string SelectedHint => clue != null && clue.gameObject.activeSelf ? hint.Text : "";
         internal string WrittenHint => clue != null && clue.gameObject.activeSelf ? clue.text : "";
         private PalaceTaskHint.Clue hint;
@@ -73,7 +73,9 @@ namespace NatureCalls.Tasks
         private Text header;
         private Image pin;
         private Sprite paper;
-        private Text clue;
+        private Text clue, say;
+        /// <summary>The sentence that says what the next step is.</summary>
+        internal string SaidStep => say != null && say.enabled ? say.text : "";
         public bool Folded { get; private set; }
         public void TogglePanel()
         {
@@ -205,6 +207,11 @@ namespace NatureCalls.Tasks
 
         private void BuildDetails()
         {
+            say = CreateText(PanelRect,"Step","",17,checkColor);
+            say.rectTransform.anchorMin = say.rectTransform.anchorMax = say.rectTransform.pivot = Vector2.up;
+            say.horizontalOverflow = HorizontalWrapMode.Wrap;
+            say.verticalOverflow = VerticalWrapMode.Overflow;
+            say.enabled = false;
             clue = CreateText(PanelRect,"Clue","",14,new Color(.41f,.21f,.10f));
             clue.rectTransform.anchorMin = clue.rectTransform.anchorMax = clue.rectTransform.pivot = Vector2.up;
             clue.rectTransform.sizeDelta = new Vector2(264,42);
@@ -250,6 +257,7 @@ namespace NatureCalls.Tasks
             if (instruction == null) return;
             instruction.enabled = false;
             pin.enabled = false;
+            say.enabled = false;
             var player = Manager != null ? Manager.LocalAssignment?.Owner : null;
             if (player != null && player.Controlled && !NatureCalls.Map.Match.Frozen)
                 ObjectiveHud.ReadKeys(rows.Count, TogglePanel, SelectRow, () => { if (!Folded) ToggleLocation(); });
@@ -292,6 +300,13 @@ namespace NatureCalls.Tasks
             var active = Item.FindInSlot(player, player.ActiveHand);
             var other = Item.FindInSlot(player, player.ActiveHand == HandSide.Left ? HandSide.Right : HandSide.Left);
             hint = PalaceTaskHint.Describe(Manager,task,next,active,other);
+            say.enabled = true;
+            say.text = hint.Say;
+            say.rectTransform.sizeDelta = new Vector2(260, 22);
+            int sayHeight = Mathf.Max(22, Mathf.CeilToInt(say.preferredHeight) + 2);
+            say.rectTransform.sizeDelta = new Vector2(260, sayHeight);
+            say.rectTransform.anchoredPosition = new Vector2(44, top + 12);
+            top -= sayHeight - 12;
             float at = 0;
             void Lay(Graphic image, bool visible)
             {
@@ -302,7 +317,6 @@ namespace NatureCalls.Tasks
             }
             subject.texture = ItemIcons.For(hint.Subject);
             onto.texture = ItemIcons.For(hint.Onto);
-            bool drawn = hint.Waiting || subject.texture != null;
             Lay(wait, hint.Waiting);
             // Read left to right: with what (a bare hand or the tool), what to do, to what.
             bool tooled = subject.texture != null && onto.texture != null;
@@ -313,9 +327,7 @@ namespace NatureCalls.Tasks
             Lay(gesture, hint.Gesture != null);
             if (!tooled) Lay(subject, subject.texture != null);
             Lay(onto, tooled);
-            // Without a graphics device, or for a mesh merged into the room, the name is the only clue left.
-            string name = hint.Subject is Item item ? ItemIcons.NameIfShared(item) : "";
-            clue.text = !drawn || name.Length > 0 ? hint.Text : hint.Place;
+            clue.text = hint.Place + (Locating ? $"\n{next + 1}/{steps.Length} 步" : $"\n第 {next + 1} 步，共 {steps.Length} 步");
             clue.alignment = TextAnchor.MiddleLeft;
             int clueHeight = Mathf.Max(at > 0 ? (int)PictureSize : 22, Mathf.CeilToInt(clue.preferredHeight) + 4);
             foreach (Transform picture in clue.transform)
@@ -323,7 +335,7 @@ namespace NatureCalls.Tasks
             clue.rectTransform.sizeDelta = new Vector2(264 - at,clueHeight);
             clue.rectTransform.anchoredPosition = new Vector2(44 + at,top - 2);
             if (Locating && Canvas.worldCamera != null) Locate(row,hint.Point,player);
-            return clueHeight + 8;
+            return clueHeight + sayHeight - 4;
         }
 
         private void Locate(PalaceTaskRow row, Vector3 point, Movement player)
@@ -333,7 +345,7 @@ namespace NatureCalls.Tasks
             var local = camera.transform.InverseTransformPoint(point);
             float distance = Vector3.Distance(player.transform.position, point);
             string direction = local.z < 0 ? "身后" : local.x < -local.z*.25f ? "左前" : local.x > local.z*.25f ? "右前" : "前方";
-            row.AreaText.text += $"  ·  {direction} {distance:0.0} m";
+            clue.text += $" · {direction} {distance:0} m";
             // The screen-space canvas transform can still reflect the previous camera pose in LateUpdate.
             var viewport = camera.WorldToViewportPoint(point);
             if (viewport.z <= 0 || viewport.x < 0 || viewport.x > 1 || viewport.y < 0 || viewport.y > 1) return;
@@ -341,7 +353,7 @@ namespace NatureCalls.Tasks
             pin.enabled = true;
             pin.rectTransform.anchoredPosition = pos + Vector2.up * 12;
             instruction.enabled = true;
-            instruction.text = $"<color=#FFDA85>{row.TaskName} · {distance:0.0} m</color>";
+            instruction.text = $"<color=#FFDA85>{hint.Say} · {distance:0.0} m</color>";
             var half = root.rect.size*.5f;
             instruction.rectTransform.anchoredPosition = new Vector2(Mathf.Clamp(pos.x,160-half.x,half.x-160),
                 pos.y > half.y-70 ? pos.y-32 : pos.y+38);

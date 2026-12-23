@@ -145,10 +145,6 @@ namespace NatureCalls.Input
 
         private void TickHeldInteraction(IHoldInteractable hold, bool pressed, float deltaTime)
         {
-            if (heldInteract is LobbyMapDoor or LobbyMirrorStation &&
-                (!pressed || heldInteract != hold) && !heldInteractDone)
-                LobbyRoom.PublishFeedback("长按已取消 · 重新按住 E");
-
             if (pressed && hold != null)
             {
                 if (heldInteract != hold) { heldInteract = hold; heldInteractSeconds = 0; heldInteractDone = false; }

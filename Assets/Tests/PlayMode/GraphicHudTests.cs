@@ -357,7 +357,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator JournalDrawsTheObjectAndWritesOnlyThePlace()
+        public IEnumerator JournalSaysTheStepAndDrawsTheObject()
         {
             var view = Object.FindFirstObjectByType<PalaceTaskView>();
             var manager = PalaceTaskManager.Current;
@@ -367,19 +367,29 @@ namespace NatureCalls.Tests
             view.SelectRow(0);
             yield return null;
             Assert.That(view.SelectedHint, Is.EqualTo("清洁剂 · 洗衣房"));
-            Assert.That(view.WrittenHint, Is.EqualTo(view.SelectedHint), "Cleaning agent and dish soap share a bottle, so the name stays.");
+            Assert.That(view.SaidStep, Is.EqualTo("去拿清洁剂"));
+            Assert.That(view.WrittenHint, Does.StartWith("洗衣房").And.Contain("第 1 步"));
             Capture("journal-find");
             var detergent = manager.Supply("BA-01", "detergent");
             detergent.ApplySharedPickup(player, HandSide.Right);
             yield return null;
             yield return null;
-            Assert.That(view.WrittenHint, Does.EndWith("厕间"));
+            Assert.That(view.WrittenHint, Does.StartWith("厕间"));
             Capture("journal-held");
             view.SelectRow(1);
             yield return null;
             Assert.That(view.SelectedHint, Does.StartWith("锅具 · "));
-            if (Graphics) Assert.That(view.WrittenHint, Does.Not.Contain("锅具"), "A distinct model needs no name.");
+            Assert.That(view.SaidStep, Is.EqualTo("去拿锅具"));
             Capture("journal-find-distinct");
+
+            view.SelectRow(4);
+            yield return null;
+            Assert.That(view.SaidStep, Is.EqualTo("打开衣柜").Or.Contain("万能钥匙"));
+            Assert.That(view.WrittenHint, Does.Contain("第 1 步，共 8 步"));
+            Capture("journal-wardrobe");
+            view.ToggleLocation();
+            yield return null;
+            Capture("journal-wardrobe-located");
 
             // Napkins, cloths and bin bags share one model, so the picture needs its name.
             var napkin = Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None).First(t => t.ToolId == "napkin");

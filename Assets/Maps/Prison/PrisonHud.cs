@@ -329,8 +329,8 @@ namespace NatureCalls.UI
             }
 
             hintLabel.text = m.Cart ? "推车中   F 拖地   E 倒水 / 放下拖把车"
-                : m.Spoon ? "持勺   E 海报 · 捡碎石 · 冲水   按住 F 凿墙 / 刷洗"
-                : "面向床垫按 E 取勺   按住 F 用牙刷刷洗";
+                : m.Spoon ? "持勺   E 海报 · 捡碎石 · 冲水   F 凿墙 / 刷洗"
+                : "面向床垫按 E 取勺   F 用牙刷刷洗";
             hintLabel.transform.parent.gameObject.SetActive(!m.Out && m.Result == Escape.Playing);
 
             card.SetActive(m.Out || m.Result != Escape.Playing);

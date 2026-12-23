@@ -113,7 +113,7 @@ namespace NatureCalls.Input
         public string FocusPrompt { get; private set; } = "";
         public string FPrompt => MapRules.Current.Palace || MapRules.Current.Full && Unwiped && HeldItem is PaperRoll ? "" : DressingRoomStool.CarriedBy(movement) != null || HeldItem is StepStool ? "F  放下凳子" :
             Unwiped ? (HeldItem is PaperRoll ? "F  擦拭" : "F  用手擦拭") :
-            Mop.IsMop(HeldItem) ? "F  长按清理" : "";
+            Mop.IsMop(HeldItem) ? "F  清理" : "";
         public Vector3 TargetCenter => toilet != null ? toilet.TargetCenter : CurrentLanding;
         public float TargetRadius => NeedsRules.TargetRadius;
         public (Vector3 x, Vector3 y) TargetAxes => (Vector3.right, Vector3.forward);
