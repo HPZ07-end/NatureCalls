@@ -63,6 +63,17 @@ namespace NatureCalls.UI
             if (target == null || target is UnityEngine.Object unity && unity == null) return;
             switch (target)
             {
+                // Space trigger volumes are siblings of the visible models.
+                case Map.CabinDoorTransit door:
+                    AddNearest(door.transform, door.AimPoint, "CabinDoor visual", into);
+                    return;
+                case Map.SpaceHandrail rail:
+                    AddNearest(rail.transform, rail.AimPoint, "Handrail ", into);
+                    return;
+                case Map.SpaceOxygenStation station when station.Button:
+                    Add(station.Button.transform, into);
+                    if (into.Count > 0) return;
+                    break;
                 case PalaceTaskObject fixture:
                     if (fixture.Source != null) Add(fixture.Source, into);
                     Add(fixture.transform, into);
@@ -90,6 +101,26 @@ namespace NatureCalls.UI
                 into.Clear();
                 return;
             }
+        }
+
+        private static void AddNearest(Transform trigger, Vector3 center, string prefix, List<Renderer> into)
+        {
+            if (!trigger.parent) return;
+            Transform nearest = null;
+            float best = float.PositiveInfinity;
+            foreach (Transform sibling in trigger.parent)
+            {
+                if (sibling == trigger || !sibling.name.StartsWith(prefix, StringComparison.Ordinal)) continue;
+                foreach (var part in sibling.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (!part.enabled) continue;
+                    float distance = part.bounds.SqrDistance(center);
+                    if (distance >= best) continue;
+                    best = distance;
+                    nearest = sibling;
+                }
+            }
+            if (nearest) Add(nearest, into);
         }
 
         private static void Add(Transform root, List<Renderer> into)

@@ -263,6 +263,12 @@ namespace NatureCalls.UI
                 target != null && target is not Item ? "use" : active != null ? "drop" : null;
             bool throws = active != null && active is not SpaceAED;
             string work = aiming ? null : UseGlyph(active, target, input);
+            if (target is SpaceWallRepair)
+            {
+                press = null;
+                longPress = throws = false;
+                work = input.AimUsable ? "use" : null;
+            }
             bool taskTool = work != null && fixture != null && fixture.ReadyFor(active);
             if (taskTool) work = gesture;
             bool wiping = input.Unwiped && !input.IsToileting && !aiming && !taskTool && (paper != null || active == null);

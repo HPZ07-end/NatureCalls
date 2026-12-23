@@ -67,6 +67,7 @@ namespace NatureCalls.Tests
             var round = Object.FindFirstObjectByType<SpacePracticeRound>();
             round.enabled = false;
             var sound = round.GetComponent<SpaceAudio>();
+            Assert.IsNull(sound.transform.Find("Space audio ambient"));
             var loop = sound.transform.Find("Space audio event").GetComponent<AudioSource>();
             var leak = sound.transform.Find("Space audio leak").GetComponent<AudioSource>();
             foreach (var path in new[] { "Ambient/StationHum",

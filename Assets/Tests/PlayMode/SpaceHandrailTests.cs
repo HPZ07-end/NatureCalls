@@ -22,6 +22,16 @@ namespace NatureCalls.Tests
             var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
             var rails = Object.FindObjectsByType<SpaceHandrail>(FindObjectsSortMode.None);
             Assert.That(rails, Has.Length.EqualTo(14));
+            var models = new System.Collections.Generic.HashSet<Renderer>();
+            var parts = new System.Collections.Generic.List<Renderer>();
+            foreach (var target in rails.Cast<NatureCalls.Facility.IInteractable>()
+                .Concat(Object.FindObjectsByType<CabinDoorTransit>(FindObjectsSortMode.None)))
+            {
+                parts.Clear();
+                NatureCalls.UI.TargetOutline.Collect(target, parts);
+                Assert.IsNotEmpty(parts, target.Target.name);
+                foreach (var part in parts) Assert.IsTrue(models.Add(part), target.Target.name);
+            }
             Assert.That(rails.All(item => item.Panel != null && item.Panel.enabled && item.Panel.isTrigger), Is.True);
             var controller = player.GetComponent<CharacterController>();
             foreach (var rail in rails)

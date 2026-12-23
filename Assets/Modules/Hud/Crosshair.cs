@@ -121,12 +121,15 @@ namespace NatureCalls.UI
             var color = OnTarget ? player.GetComponent<PlayerAppearance>().OutfitColor : Idle;
             foreach (var bar in bars) bar.color = color;
             progress.fillAmount = Mathf.Max(input.HoldCompleted ? 0 : input.HoldProgress, input.CleaningProgress);
+            if (input.Focus is SpaceWallRepair) progress.fillAmount = input.SpaceRepairProgress;
+            else if (input.HeldItem is SpaceBrush brush) progress.fillAmount = brush.CleaningAmount(player);
             // An empty ring says "hold" without words, and fills while the key is down.
             track.enabled = progress.fillAmount > 0 || (input.AimTarget ?? input.Focus) switch
             {
                 NatureCalls.Tasks.PalaceTaskObject => input.AimUsable,
                 LobbyMapDoor door => !door.Selecting,
-                LobbyMirrorStation or SpaceWallRepair => true,
+                LobbyMirrorStation => true,
+                SpaceWallRepair repair => repair.PlateAligned && input.AimUsable,
                 _ => false
             };
             progress.color = color;
