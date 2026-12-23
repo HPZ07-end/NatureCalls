@@ -170,6 +170,19 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator StationMapReadsFourCabinFloors()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var hud = Object.FindFirstObjectByType<NatureCalls.UI.ObjectiveHud>();
+            Assert.That(hud, Is.Not.Null);
+            Assert.That(hud.ReadDecks(), Is.True);
+            Assert.That(Object.FindObjectsByType<CabinDoorTransit>(FindObjectsSortMode.None), Has.Length.EqualTo(3));
+            Match.End();
+        }
+
+        [UnityTest]
         public IEnumerator AutomaticWarningsFollowRoundClockAndImpactPrecedesLeak()
         {
             Match.End();
