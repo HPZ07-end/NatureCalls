@@ -178,7 +178,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator PalaceItemsGLocksAndUnlocksRoomDoor()
+        public IEnumerator PalaceItemsFLocksAndUnlocksRoomDoor()
         {
             var key = Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
                 .First(i => !i.Reward && i.Spec.model == "Key");
@@ -190,12 +190,12 @@ namespace NatureCalls.Tests
             Place(player, target + door.Leaf.forward * .65f - Vector3.up * Movement.StandingEyeHeight, target);
             yield return null;
             input.enabled = true;
-            Keys(Key.G);
+            Keys(Key.F);
             yield return null;
             Assert.That(door.Locked && !door.IsOpen);
             Keys();
             yield return null;
-            Keys(Key.G);
+            Keys(Key.F);
             yield return null;
             Assert.That(!door.Locked && door.IsOpen && key.Stored);
         }

@@ -98,13 +98,13 @@ namespace NatureCalls.Facility
         public static void Register(IInteractable value) { if (value != null && !entries.Contains(value)) entries.Add(value); }
         public static void Unregister(IInteractable value) => entries.Remove(value);
         public static IEnumerable<IInteractable> All => entries.Where(value => value != null && (!(value is UnityEngine.Object unity) || unity != null));
-        public static IInteractable Resolve(InteractionContext context, Ray? view)
+        public static IInteractable Resolve(InteractionContext context, Ray? view, System.Func<IInteractable, bool> except = null)
         {
             // Keep the front item in the ray ordering even if the active slot is occupied.
             // ActiveHandController chooses the free hand or reports full hands.
             bool palaceHands = view.HasValue && Map.MapRules.Current.Palace;
             var candidates = All.Where(value => palaceHands && value is Item item
-                ? item.CanPickupForHand(context.Player) : value.CanInteract(context)).ToList();
+                ? item.CanPickupForHand(context.Player) : value.CanInteract(context)).Where(value => except == null || !except(value)).ToList();
             if (candidates.Count == 0) return null;
             if (view.HasValue)
             {
@@ -126,7 +126,7 @@ namespace NatureCalls.Facility
                         if (hit.distance > limit) break;
                         var item = hit.collider.GetComponentInParent<Item>();
                         if (item is Tasks.PalaceTaskMovable movable && movable.SeatAt(ray) is FurnitureSeat seat &&
-                            candidates.Contains(seat)) return seat;
+                            candidates.Contains(seat)) return TaskBehind(hits, candidates, self) ?? seat;
                         if (item is Tasks.IPalaceTaskObject && candidates.Contains(item)) return item;
                         if (hit.collider.isTrigger || item && item.IsPickedUp) continue;
                         if (item is not PlaceableItem) break;
@@ -139,7 +139,10 @@ namespace NatureCalls.Facility
                     var target = candidates.Where(item => item is InteractableComponent component
                         ? component.Owns(value.collider.transform) : value.transform == item.Target || value.transform.IsChildOf(item.Target))
                         .OrderByDescending(item => { int depth=0; for(var node=item.Target;node!=null;node=node.parent)depth++; return depth; })
-                        .ThenBy(item=>item.Priority).FirstOrDefault();
+                        .ThenBy(item=>item.Priority)
+                        // Two tasks can share one table or fireplace. The nearer mark wins.
+                        .ThenBy(item=>item is Tasks.PalaceTaskObject ? (item.AimPoint-value.point).sqrMagnitude : 0).FirstOrDefault();
+                    if (target is FurnitureSeat or PipeControl && palaceHands) return TaskBehind(hits, candidates, self) ?? target;
                     if (target != null) return target;
                 }
                 // Open cabinet panels rotate away from the closed body box. Intersect their real renderer bounds
@@ -156,12 +159,33 @@ namespace NatureCalls.Facility
                 // Crosshair tolerance: about 6 degrees around the view ray, and only for targets already in reach
                 // (candidates passed CanInteract). Nothing off to the side or behind the player is picked any more.
                 const float cone = .9945f;
-                return candidates.Where(value => Vector3.Dot(ray.direction, (value.AimPoint - ray.origin).normalized) >= cone)
+                var near = candidates.Where(value => Vector3.Dot(ray.direction, (value.AimPoint - ray.origin).normalized) >= cone)
                     .OrderBy(value => Vector3.Cross(ray.direction, value.AimPoint - ray.origin).sqrMagnitude)
                     .ThenBy(value => value.Priority).FirstOrDefault();
+                // Nothing inside an open cupboard was meant, so the cupboard itself answers and can be closed.
+                return near ?? (palaceHands ? hits.Select(hit => candidates.OfType<HingedContainer>()
+                    .FirstOrDefault(value => value.IsOpen && value.Shape == hit.collider)).FirstOrDefault(value => value != null) : null);
             }
             return candidates.OrderBy(value => Vector3.Distance(context.Player.transform.position, value.AimPoint))
                 .ThenBy(value => value.Priority).FirstOrDefault();
+        }
+
+        /// <summary>
+        /// A chair stands in front of every place setting, and pipes in front of a valve. When the next step of a task lies
+        /// right behind them it wins; a short press still reaches the chair. Never looks through a wall or another object.
+        /// </summary>
+        private static IInteractable TaskBehind(RaycastHit[] hits, List<IInteractable> candidates, Transform self)
+        {
+            foreach (var hit in hits)
+            {
+                if (self != null && hit.transform.IsChildOf(self)) continue;
+                var task = candidates.OfType<Tasks.PalaceTaskObject>().Where(value => value.Owns(hit.collider.transform))
+                    .OrderBy(value => (value.AimPoint - hit.point).sqrMagnitude).FirstOrDefault();
+                if (task != null) return task;
+                if (hit.collider.isTrigger || candidates.Any(value => value is FurnitureSeat or PipeControl && ((InteractableComponent)value).Owns(hit.collider.transform))) continue;
+                return null;
+            }
+            return null;
         }
     }
 

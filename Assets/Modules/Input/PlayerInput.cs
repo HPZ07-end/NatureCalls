@@ -63,6 +63,43 @@ namespace NatureCalls.Input
         public CrosshairTargetType CrosshairTarget => activeHandController != null ? activeHandController.TargetType : CrosshairTargetType.None;
         public bool CrosshairHighlight => activeHandController != null && activeHandController.Highlight;
         internal Item SelectedItem => activeHandController?.SelectedItem ?? Focus as Item;
+        /// <summary>What the crosshair is on, whether or not E or F can act on it now.</summary>
+        internal IInteractable AimTarget => SelectedItem is { } item ? item : Focus ?? EmptyHandTarget;
+        /// <summary>A task fixture under the crosshair that would respond if the active hand were empty.</summary>
+        internal Tasks.PalaceTaskObject EmptyHandTarget { get; private set; }
+
+        private Tasks.PalaceTaskObject FindEmptyHandTarget(InteractionContext context, Ray ray)
+        {
+            if (!MapRules.Current.Palace || Item.FindInSlot(movement, ActiveHand) == null) return null;
+            var waiting = InteractionRegistry.All.OfType<Tasks.PalaceTaskObject>().Where(f => f.WantsEmptyHand(context)).ToList();
+            if (waiting.Count == 0) return null;
+            var hits = Physics.RaycastAll(ray, waiting.Max(f => f.Distance), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+            System.Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            // The task area can lie just inside the furniture it belongs to, but never behind a wall.
+            float limit = float.PositiveInfinity;
+            foreach (var hit in hits)
+            {
+                if (hit.distance > limit) break;
+                if (hit.transform.IsChildOf(transform) || hit.collider.GetComponentInParent<Item>() is { IsPickedUp: true }) continue;
+                var found = waiting.FirstOrDefault(f => f.Owns(hit.collider.transform));
+                if (found) return found;
+                if (!hit.collider.isTrigger) limit = Mathf.Min(limit, hit.distance + .35f);
+            }
+            return null;
+        }
+        internal bool AimUsable => AimTarget switch
+        {
+            null => false,
+            Item => (CrosshairHighlight || SpacePractice != null || MapRules.Current.Space) &&
+                (ItemInHand(true) == null || ItemInHand(false) == null),
+            Tasks.PalaceTaskObject fixture => fixture.ReadyFor(HeldItem),
+            _ => true
+        };
+        /// <summary>How far the E press has come towards a throw, 0 to 1.</summary>
+        internal float ThrowHold => SpacePractice != null || MapRules.Current.Space
+            ? spaceThrowItem != null ? Mathf.Clamp01(spaceThrowHeld / .25f) : 0 : activeHandController?.ThrowHold ?? 0;
+        /// <summary>Unscaled time of the last refused hand action. The hand bar shakes on it.</summary>
+        internal float RejectedAt { get; private set; } = float.NegativeInfinity;
         internal UI.LobbyController MapChooser { get; set; }
         public string HandHint => activeHandController != null ? activeHandController.Hint : "";
         public int HeldItemId(bool left) => activeHandController != null ? activeHandController.HeldItemId(ItemInHand(left)) : 0;
@@ -354,6 +391,7 @@ namespace NatureCalls.Input
                 if (activeHandController.OwnsInteract) { intent.Interact = false; intent.HoldInteraction = false; }
                 if (activeHandController.ReplayFacility) intent.Interact = true;
                 if (activeHandController.OwnsThrow) intent.Throw = false;
+                if (activeHandController.OwnsUse) intent.Use = intent.HoldUse = false;
             }
             return intent;
         }
@@ -467,6 +505,7 @@ namespace NatureCalls.Input
         public void RefreshFocus()
         {
             RescueTarget = null;
+            EmptyHandTarget = null;
             if (movement == null || movement.IsTraversing) { Focus = null; FocusPrompt = ""; return; }
             var context = Context();
             var rest=movement.GetComponent<FurniturePose>();
@@ -512,6 +551,7 @@ namespace NatureCalls.Input
                 FocusPrompt = "双手已满 · 请先放下一件工具";
                 return;
             }
+            if (Focus == null && view.HasValue) EmptyHandTarget = FindEmptyHandTarget(context, view.Value);
             FocusPrompt = Focus == null || (MapRules.Current.Palace && Focus is Item) ? "" : Focus.Prompt(context);
         }
 
@@ -599,6 +639,17 @@ namespace NatureCalls.Input
                 SetActiveHand(other);
             }
             else if (!Focus.Perform(Context())) return false;
+            PlayFacilityReach();
+            return true;
+        }
+
+        /// <summary>What a short press reaches when a task covers a piece of furniture. Long presses stay long presses.</summary>
+        internal bool UseBehindTask()
+        {
+            var behind = InteractionRegistry.Resolve(Context(), movement.ViewRay, value => value is Tasks.PalaceTaskObject or IHoldInteractable);
+            if (behind == null) return false;
+            Focus = behind;
+            if (!behind.Perform(Context())) return false;
             PlayFacilityReach();
             return true;
         }

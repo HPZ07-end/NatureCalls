@@ -245,13 +245,13 @@ namespace NatureCalls.UI
             Pips(mop,mopPips,new Vector2(140,-4),22,6);
             mopRow = mop.gameObject;
 
-            // Context controls, bottom centre.
+            // Context controls, bottom centre above the hand bar (its 1280 x 720 units times 1.5).
             var middle = new Vector2(.5f,.5f);
             var bottom = new Vector2(.5f,0);
-            controls = Label(Rect("Controls",root,bottom,bottom,new Vector2(0,87),new Vector2(820,40)),23,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
+            controls = Label(Rect("Controls",root,bottom,bottom,new Vector2(0,HandBar.Top*1.5f+66),new Vector2(820,40)),23,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
             leftHand = Label(Rect("Left hand",root,middle,middle,Vector2.zero,new Vector2(330,42)),22,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
             rightHand = Label(Rect("Right hand",root,middle,middle,Vector2.zero,new Vector2(330,42)),22,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
-            var hint = Rect("Hint",root,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,26),new Vector2(680,56));
+            var hint = Rect("Hint",root,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,HandBar.Top*1.5f+6),new Vector2(680,56));
             skin.Frame(Fill(hint,Ink));
             hintLabel = Label(Rect("Text",hint,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(650,40)),22,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
 

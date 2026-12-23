@@ -48,6 +48,8 @@ namespace NatureCalls.Facility
             Physics.SyncTransforms();
             if (changed) OpenChanged?.Invoke(value);
         }
+        // The foot of a Palace cupboard is further from the eye than its top. The whole front has to answer.
+        public override float Distance => Map.MapRules.Current.Palace ? 2.1f : base.Distance;
         public override bool CanInteract(InteractionContext c)=>c.Player!=null && !c.Busy && Shape!=null && Vector3.Distance(c.Player.ViewOrigin,Shape.ClosestPoint(c.Player.ViewOrigin))<=Distance;
         public bool OpenDoorIntersects(Ray ray,out float distance)
         {
@@ -61,7 +63,7 @@ namespace NatureCalls.Facility
             }
             return distance<float.MaxValue;
         }
-        public override string Prompt(InteractionContext c) => Locked ? "已锁 · 万能钥匙 G 开锁" : IsOpen ? "E  关柜门" : "E  开柜门";
+        public override string Prompt(InteractionContext c) => Locked ? "已锁 · 万能钥匙 F 开锁" : IsOpen ? "E  关柜门" : "E  开柜门";
         public override bool Perform(InteractionContext c)
         {
             if (Locked || !CanInteract(c))return false;

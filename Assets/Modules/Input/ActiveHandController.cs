@@ -16,7 +16,7 @@ namespace NatureCalls.Input
         public static Vector3 TrajectoryPoint(Vector3 origin, Vector3 velocity, float seconds) =>
             origin + velocity * seconds + .5f * Physics.gravity * seconds * seconds;
 
-        internal void ShowReward(string label) => activeHandController?.Feedback($"任务奖励 · {label} 已落在脚前");
+        internal void ShowReward(string label) => activeHandController?.Feedback($"任务奖励 · {label} 已落在脚前", false);
         internal void HandRejected(string reason) => activeHandController?.Feedback(reason);
 
         internal bool LobbyCamera { get; set; }
@@ -71,29 +71,6 @@ namespace NatureCalls.Input
             private bool PickupTarget => HandPlacement.PickupTakesPriority(pickable, surfaceHit);
             private bool HandsFull => owner.ItemInHand(true) != null && owner.ItemInHand(false) != null;
             internal bool ReplayFacility { get; private set; }
-            private Item highlighted;
-            private readonly Dictionary<Renderer, MaterialPropertyBlock> savedColors = new();
-
-            private void HighlightItem(Item item)
-            {
-                if (highlighted == item && (item != null || savedColors.Count == 0)) return;
-                foreach (var pair in savedColors)
-                    if (pair.Key != null) pair.Key.SetPropertyBlock(pair.Value.isEmpty ? null : pair.Value);
-                savedColors.Clear();
-                highlighted = item;
-                if (item == null) return;
-                foreach (var renderer in item.GetComponentsInChildren<MeshRenderer>())
-                {
-                    var previous = new MaterialPropertyBlock();
-                    renderer.GetPropertyBlock(previous);
-                    savedColors.Add(renderer, previous);
-                    var tint = new MaterialPropertyBlock();
-                    renderer.GetPropertyBlock(tint);
-                    tint.SetColor("_BaseColor", Color.yellow);
-                    tint.SetColor("_Color", Color.yellow);
-                    renderer.SetPropertyBlock(tint);
-                }
-            }
             private float ePressedAt;
             private Item aimItem;
             private float aimPitch, aimYaw;
@@ -114,6 +91,9 @@ namespace NatureCalls.Input
             internal string Hint { get; private set; } = "";
             internal bool OwnsInteract { get; private set; }
             internal bool OwnsThrow { get; private set; }
+            internal bool OwnsUse { get; private set; }
+            internal float ThrowHold => AimingThrow ? 1 : eHeld && ActiveItem != null
+                ? Mathf.Clamp01((Time.unscaledTime - ePressedAt) / Mathf.Max(.01f, owner.ThrowAimHoldSeconds)) : 0;
             internal bool GestureHeld => eHeld || AimingThrow;
             internal Vector3 ThrowLandingPoint { get; private set; }
 
@@ -136,6 +116,7 @@ namespace NatureCalls.Input
                 ReplayFacility = false;
                 OwnsInteract = false;
                 OwnsThrow = false;
+                OwnsUse = false;
                 if (!AimingThrow && owner.movement.Controlled && !owner.movement.IsTraversing && !owner.IsToileting)
                 {
                     if (!eHeld) owner.NavigateHands(intent);
@@ -148,9 +129,10 @@ namespace NatureCalls.Input
                     return;
                 }
                 if (!CanUseHands()) { eHeld = false; return; }
-                if (!eHeld && UnityEngine.InputSystem.Keyboard.current?.gKey.wasPressedThisFrame == true &&
+                if (!eHeld && intent.Use &&
                     Item.FindInSlot(owner.movement, owner.movement.ActiveHand) is PalaceItem prop)
                 {
+                    OwnsUse = true;
                     owner.RefreshFocus();
                     if (owner.Online) owner.GetComponent<ItemSync>().UsePalaceItem(prop, owner.Focus);
                     else if (!prop.Use(owner.movement, owner.Focus, PalaceItem.IsLocked(owner.Focus)))
@@ -187,7 +169,7 @@ namespace NatureCalls.Input
                     if (!ReachedThrowThreshold(heldFor, owner.ThrowAimHoldSeconds))
                     {
                         if (Map.MapRules.Current.Palace && !ReferenceEquals(pressedTarget, currentTarget))
-                            Feedback("目标已改变，操作取消");
+                            Feedback("目标已改变，操作取消", false);
                         else if (facilityPress && FacilityTarget) ReplayFacility = true;
                         else ShortInteract();
                     }
@@ -225,7 +207,6 @@ namespace NatureCalls.Input
                 placementReason = "";
                 if (!CanUseHands())
                 {
-                    HighlightItem(null);
                     Hint = "";
                     return;
                 }
@@ -249,7 +230,6 @@ namespace NatureCalls.Input
                 currentTarget = facility ? owner.Focus : pickable;
                 Highlight = TargetType != CrosshairTargetType.None && (!Map.MapRules.Current.Palace ||
                     !AimingThrow && !FacilityTarget && (PickupTarget ? !HandsFull : ActiveItem != null));
-                HighlightItem(AimingThrow || FacilityTarget || !Highlight ? null : pickable);
                 BuildHint(ray);
                 if (Time.unscaledTime < feedbackUntil && !string.IsNullOrEmpty(feedback) && !AimingThrow) Hint = feedback;
             }
@@ -341,6 +321,7 @@ namespace NatureCalls.Input
                         }
                     }
                     else if (!Map.MapRules.Current.Palace) Feedback("双手已满，请先放置或投掷");
+                    else owner.RejectedAt = Time.unscaledTime;
                     return;
                 }
                 if (TargetType == CrosshairTargetType.PlaceableSurface)
@@ -497,13 +478,12 @@ namespace NatureCalls.Input
             internal void CancelThrowAim()
             {
                 EndAim();
-                Feedback("已取消投掷，物品仍在手中");
+                Feedback("已取消投掷，物品仍在手中", false);
             }
 
             internal void Cancel()
             {
                 EndAim();
-                HighlightItem(null);
                 eHeld = false;
                 if (trajectory != null) trajectory.enabled = false;
                 Hint = "";
@@ -514,6 +494,7 @@ namespace NatureCalls.Input
                 ReplayFacility = false;
                 OwnsInteract = false;
                 OwnsThrow = false;
+                OwnsUse = false;
             }
 
             private void EnsureTrajectory()
@@ -549,8 +530,9 @@ namespace NatureCalls.Input
                 trajectoryMaterial = null;
             }
 
-            internal void Feedback(string value)
+            internal void Feedback(string value, bool refused = true)
             {
+                if (refused) owner.RejectedAt = Time.unscaledTime;
                 if (Map.MapRules.Current.InteractionAudio)
                     UnityEngine.Object.FindFirstObjectByType<Audio.InteractionAudio>()?.PlayFeedback(owner.transform.position);
                 feedback = value ?? "";

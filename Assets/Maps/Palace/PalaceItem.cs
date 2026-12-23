@@ -57,6 +57,7 @@ namespace NatureCalls.Facility
         private const int Lock = 1, Unlock = 2;
         private int charges;
         internal int ChargeMask => charges;
+        internal bool CanLock => Spec.model == "Key" && (charges & Lock) != 0;
         internal bool CanUnlock => Spec.model == "Key" && (charges & Unlock) != 0;
         public override int RemainingUses => charges == (Lock | Unlock) ? 2 : charges == Unlock ? 1 : charges;
         internal void RestoreCharges(int value)
@@ -65,9 +66,9 @@ namespace NatureCalls.Facility
             charges = value;
             PromptLabel = Spec.label + (Spec.model switch
             {
-                "Key" => value switch { 3 => " G锁/开", Lock => " G锁", Unlock => " G开", _ => "" },
+                "Key" => value switch { 3 => " F锁/开", Lock => " F锁", Unlock => " F开", _ => "" },
                 "Weight" => " 长按E投掷",
-                _ => " G服用"
+                _ => " F服用"
             });
         }
 

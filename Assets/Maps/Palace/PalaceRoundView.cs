@@ -64,7 +64,7 @@ namespace NatureCalls.UI
             timer.transform.SetAsLastSibling();
             timer.color=HudTheme.For("Palace").Accent;
             var bottom = new Vector2(.5f, 0);
-            controls = Label(root, "Palace controls", bottom, bottom, new Vector2(0, 94), new Vector2(680, 26), 16);
+            controls = Label(root, "Palace controls", bottom, bottom, new Vector2(0, HandBar.Top + 2), new Vector2(680, 26), 16);
             controls.alignment = TextAnchor.MiddleCenter;
             var panel = Rect(root, "Live map", Vector2.one, Vector2.one, new Vector2(-18, -18), new Vector2(280, 244));
             HudTheme.For("Palace").Frame(Image(panel, Color.white));

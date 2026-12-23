@@ -1,3 +1,15 @@
+## 2026-12-23 图形化交互提示
+
+- 关闭同工程 Editor，执行 `UNITY_NOGRAPHICS=0 NATURECALLS_CAPTURE_PATH=$PWD/Artifacts/GraphicHud python3 scripts/unity.py test-playmode --test-filter 'GraphicHudTests;PalaceTaskFeedbackTests;ActiveHandTests;PalaceInteractionRegressionTests;PalaceTaskTests'`。查看 `Artifacts/GraphicHud`：`icons.png` 是全部物品图标（`icons.txt` 按行列给出名称），其余为指向、持物和手记画面。
+- 手测：指向物品、柜门、马桶、任务设施，应出现白色描边且模型不变色。双手已满或缺工具时描边变淡，此时按 E 双手栏抖动变红。指向物品时，将要接住它的那只手出现半透明预览。
+- 按 Tab，键帽跟随当前手移动。按住 E，键帽外圈逐渐填满后进入投掷瞄准，此时显示 Esc 取消。长按任务设施或清扫时，准星外圈显示进度。
+- 任务动作：手记从左到右显示空手或工具、动作、对象。「更换桌布」依次为拿餐具、空手取下、铺设、空手抹平、空手调整。瞄准长餐桌任一侧的桌布垂边都应选中桌布，桌上杯盘仍优先拾取。手里拿着别的东西时桌布描边变淡，空着的手旁出现动作图标，Tab 键帽跳动；双手都占用时放下（E）跳动。
+- 需要长按的 E、F 键帽外有圆环，按住时填满；短按的没有圆环。
+- Palace 道具按 F 使用。万能钥匙图标旁的锁和开锁标记随剩余次数消失。
+- 任务反馈：`PalaceTaskFeedbackTests` 逐步执行全部任务，要求每一步画面有变化，并从站位向目标投射视线，要求至少一半落在可见模型上的视线能选中目标。每步前后画面写入 `Artifacts/GraphicHud/steps/<任务>.png`，改任务外观后须看图。
+- 手测短按与长按：任务期间对床、窗帘、椅子短按 E 使用家具，长按 E 执行任务；完成一步时准星上方出现对勾。
+- 太空、监狱检查底部提示不与双手栏重叠。
+
 ## 2026-12-22 Palace 出生、补给和反馈
 
 - 关闭同工程 Editor，执行 `python scripts/unity.py test-editmode --timeout 1200`。在有图形环境的 PowerShell 执行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'PalaceTaskTests;PalaceInteractionRegressionTests;PalaceTaskAssignmentTests;PalaceControlsToggleOncePerEscapeAndBlockWalking;PortionTests;PalaceTests;PalaceRoundTests;PalaceActionTests' --timeout 1800`。
@@ -20,7 +32,7 @@
 
 ## 2026-12-22 大厅、清理与马桶回归
 
-- 短按 E 选图，检查门上三个小方盖，WASD 离开或 Esc 取消，重选后长按 E 出发。检查十字准星、物品名、左右手框和右下角操作说明。
+- 短按 E 选图，检查门上三个小方盖，WASD 离开或 Esc 取消，重选后长按 E 出发。检查十字准星、指向物品的白色描边和底部双手栏。
 - 分别用普通拖把、任务拖把长按 F 清理。中断、切手、清理后重复按键，检查清理结果与手中工具。联机复核主机验证。
 - 检查任务池共有 34 项，每人抽 5 项。验证浴缸清洁后可直接注水、马桶堵塞不影响其他设备、Map2 可往返竖井。本文早期排水管网和维修用例仅作历史记录。
 

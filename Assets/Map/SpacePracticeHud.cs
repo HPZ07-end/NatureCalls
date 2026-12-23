@@ -180,27 +180,19 @@ namespace NatureCalls.Map
                 Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), input.FPrompt);
             if (holding)
             {
-                Box(new Rect(width * .5f - 310, height - 160, 620, 56), "E 松手   ·   按住空格蓄力，松开发射");
-                Bar(new Rect(width * .5f - 200, height - 92, 400, 20), rail.Charge);
+                Box(new Rect(width * .5f - 310, height - HandBarTop - 98, 620, 56), "E 松手   ·   按住空格蓄力，松开发射");
+                Bar(new Rect(width * .5f - 200, height - HandBarTop - 34, 400, 20), rail.Charge);
             }
             else if (health > 0) DrawTools(input, width, height);
             GUI.matrix = previousMatrix;
         }
 
+        private const float HandBarTop = HandBar.Top * 1.5f; // 1280 x 720 units to this view's 1920 x 1080
+
         private void DrawTools(PlayerInput input, float width, float height)
         {
-            var left = input.ItemInHand(true);
-            var right = input.ItemInHand(false);
-            if (!left && !right) return;
-            bool useLeft = input.ActiveHand == NatureCalls.Player.HandSide.Left;
-            var active = useLeft ? left : right;
-            string hand = useLeft ? "左手" : "右手";
-            string hint = active is SpaceVacuum ? "长按 F 吸取 · " : active is SpaceBrush ? "长按 F 清理 · " : "";
-            string action = input.Focus != null ? "E 交互" : !active ? "空手" :
-                active is SpaceAED ? "E 放下 AED" : "E 放下 · 长按 E 投掷";
-            Box(new Rect(width * .5f - 450, height - 157, 900, 54), input.SpaceThrowCharging
-                ? "松开 E 投掷 · Esc 取消" : $"{hand} · Tab 换手 · {hint}{action}");
-            if (input.SpaceThrowCharging) Bar(new Rect(width * .5f - 200, height - 92, 400, 20), input.SpaceThrowCharge);
+            // HandBar shows the hands and their keys. Only the throw strength is specific to weightlessness.
+            if (input.SpaceThrowCharging) Bar(new Rect(width * .5f - 200, height - HandBarTop - 34, 400, 20), input.SpaceThrowCharge);
         }
 
         private bool returning;

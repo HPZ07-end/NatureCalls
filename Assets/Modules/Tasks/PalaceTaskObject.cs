@@ -36,6 +36,18 @@ namespace NatureCalls.Tasks
         // Hints only. Completion still depends exclusively on the world state.
         private readonly Dictionary<TaskRule, int> uses = new();
         public int Uses(TaskRule rule) => uses.TryGetValue(rule, out var count) ? count : 0;
+        private readonly Dictionary<string, float> usedAt = new();
+        internal float LastUse(string rule) => usedAt.TryGetValue(rule, out var time) ? time : float.NegativeInfinity;
+        /// <summary>When and where a step last succeeded for the local player. The crosshair answers with a tick.</summary>
+        internal static float StepDoneAt { get; private set; } = float.NegativeInfinity;
+        private void MarkUsed(TaskRule rule)
+        {
+            uses[rule] = Uses(rule) + 1;
+            usedAt[rule.RuleId] = Time.time;
+            StepDoneAt = Time.unscaledTime;
+        }
+        internal bool Presented => presented;
+        private PalaceTaskProps props;
 
         public string ObjectIdValue => ObjectId;
         string IPalaceTaskObject.ObjectId => ObjectId;
@@ -43,6 +55,16 @@ namespace NatureCalls.Tasks
         public override float Distance => InteractionDistance;
         public override Vector3 AimPoint => TryGetComponent<Collider>(out var shape) && shape.enabled ? shape.bounds.center : transform.position;
         internal bool ReadyFor(Item held) => presented && AvailableRule(held) != null;
+        /// <summary>The rule a long press would run now, for the HUD.</summary>
+        internal TaskRule ReadyRule(Item held) => presented ? AvailableRule(held) : null;
+        /// <summary>In reach, and the next action here only lacks an empty hand.</summary>
+        internal bool WantsEmptyHand(InteractionContext context)
+        {
+            if (!presented || context.Busy || !InReach(context)) return false;
+            if (Source && Source.TryGetComponent<Item>(out var item) && (item.Stored || item.IsPickedUp)) return false;
+            if (OwnerTaskIds.Length == 1 && PalaceTaskManager.Current?.GetTask(OwnerTaskIds[0])?.Completed == true) return false;
+            return AvailableRule(null) != null && AvailableRule(Item.FindInSlot(context.Player, context.Hand)) == null;
+        }
         // The bright stain, leak or bedding may extend outside the fixture's original box.
         // Give each visible mesh its own trigger; toggling the visual also toggles its hit area.
         internal void BindVisuals()
@@ -123,6 +145,7 @@ namespace NatureCalls.Tasks
             if (control && presented && NatureCalls.Network.Facilities.Current == null)
                 control.SetOn(control.InitiallyOn);
             uses.Clear();
+            usedAt.Clear();
             EnsureInitialized();
             values.Clear();
             if (Fields != null)
@@ -140,6 +163,21 @@ namespace NatureCalls.Tasks
         }
 
         private bool presented = true;
+        private readonly List<(BoxCollider box, bool toolOnly)> areas = new();
+        /// <summary>
+        /// The piece of furniture that visibly is the target, in Palace coordinates. The authored box marks one spot only.
+        /// With toolOnly the furniture keeps its own empty-handed use.
+        /// </summary>
+        internal void Cover(Vector3 min, Vector3 max, bool toolOnly = false)
+        {
+            var box = gameObject.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.center = transform.InverseTransformPoint((min + max) * .5f);
+            box.size = max - min;
+            areas.Add((box, toolOnly));
+        }
+
+        internal void Dress(PalaceTaskManager manager) => props ??= new PalaceTaskProps(this, manager);
         public Transform Source;
         private Vector3 offset;
         private HingedContainer cabinet;
@@ -154,7 +192,7 @@ namespace NatureCalls.Tasks
             foreach (var rule in Rules)
                 if (rule.RuleId == (switchField == "TapOpen" ? "open_tap" : on ? "turn_on" : "turn_off")
                     && (switchField != "TapOpen" || on))
-                    uses[rule] = Uses(rule) + 1;
+                    MarkUsed(rule);
         }
 
         private Renderer[] blooms = Array.Empty<Renderer>();
@@ -184,7 +222,7 @@ namespace NatureCalls.Tasks
             if (!presented) return;
             foreach (var rule in Rules)
                 if (IsDoorRule(rule) && rule.RuleId.StartsWith("open_") == open)
-                    uses[rule] = Uses(rule) + 1;
+                    MarkUsed(rule);
         }
 
         private bool IsDoorRule(TaskRule rule) => cabinet != null &&
@@ -204,12 +242,15 @@ namespace NatureCalls.Tasks
             transform.SetPositionAndRotation(source.TransformPoint(offset), rotation);
             Source = source;
             Reuse(source);
+            props?.BindFurniture();
         }
 
         internal void Reuse(Transform source)
         {
             if (source == null) return;
             offset = source.InverseTransformPoint(transform.position);
+            toilet = source.GetComponent<Toilet>();
+            if (toilet) flushes = toilet.FlushCount;
             if (ObjectId == "ki01_sink") control = source.GetComponent<Sink>().SupplySwitch;
             if (ObjectId == "ha03_switch") control = source.GetComponent<FixtureSwitch>();
             if (control)
@@ -236,6 +277,7 @@ namespace NatureCalls.Tasks
                     foreach (var part in visual.Target.GetComponentsInChildren<Renderer>(true))
                         part.forceRenderingOff = !visible;
             foreach (var shape in GetComponentsInChildren<Collider>(true)) shape.enabled = visible;
+            props?.Present(visible);
         }
 
         public override bool CanInteract(InteractionContext context)
@@ -251,10 +293,14 @@ namespace NatureCalls.Tasks
         private bool InReach(InteractionContext context)
         {
             if (context.Player == null) return false;
+            // The real switch has a shorter reach. Do not offer a press that it would ignore.
+            if (control && !control.CanInteract(context)) return false;
             var origin = context.Player.ViewOrigin;
             var shape = GetComponent<Collider>();
             var point = shape != null ? shape.ClosestPoint(origin) : transform.position;
             if (Vector3.Distance(origin, point) <= InteractionDistance) return true;
+            foreach (var (box, _) in areas)
+                if (box.enabled && Vector3.Distance(origin, box.ClosestPoint(origin)) <= InteractionDistance) return true;
             foreach (var visual in Visuals)
                 if (visual.Target && visual.Target.activeInHierarchy)
                     foreach (var part in visual.Target.GetComponentsInChildren<BoxCollider>())
@@ -366,7 +412,7 @@ namespace NatureCalls.Tasks
 
         private void Apply(TaskRule rule, Item held, InteractionContext context)
         {
-            uses[rule] = Uses(rule) + 1;
+            MarkUsed(rule);
             if (rule.Changes != null)
             {
                 foreach (var change in rule.Changes)
@@ -396,7 +442,11 @@ namespace NatureCalls.Tasks
             if (ObjectId == "ba08_bin" && rule.RuleId == "open_bin" &&
                 PalaceTaskManager.Current?.Supply("BA-08", "bag_full") is PalaceTaskTool bag)
                 bag.RevealBag();
-            if (rule.ConsumeTool && held is PalaceTaskTool consumed) consumed.InstallInto(transform);
+            // These end where the step puts them, not at the player's feet.
+            if (rule.RuleId is "place_kettle" or "return_bottle" && held is PalaceTaskTool placed) placed.InstallInto(transform);
+            else if (rule.RuleId == "return_pot" && held is PalaceTaskTool pot) pot.ResetToHome();
+            else if (rule.RuleId == "return_cloth" && held is PalaceTaskTool cloth) cloth.PutAt(transform.position + new Vector3(-.42f, -.06f, .35f));
+            else if (rule.ConsumeTool && held is PalaceTaskTool consumed) consumed.InstallInto(transform);
             else if (rule.ReleaseHeld && held != null)
             {
                 var player = context.Player;
@@ -407,6 +457,7 @@ namespace NatureCalls.Tasks
                 else if (!context.Online) held.Drop(player, point + Vector3.up * .75f);
                 else player.GetComponent<NatureCalls.Network.ItemSync>()?.RequestDrop(held, point + Vector3.up * .75f);
             }
+            if (toilet && rule.RuleId == "flush" && !flushing) toilet.PlayFlush();
             RefreshVisuals();
             PalaceTaskManager.Current?.OnWorldChanged();
         }
@@ -450,14 +501,51 @@ namespace NatureCalls.Tasks
 
         private void LateUpdate()
         {
+            if (presented) foreach (var (box, toolOnly) in areas) if (toolOnly) box.enabled = PalaceTaskManager.Current?.LocalAssignment?.Owner is { } local && local && (Item.FindInSlot(local, local.ActiveHand) || toilet && Value("DirtLevel") <= 0 && LastUse("flush") < 0);
+            if (toilet && presented)
+            {
+                // A real flush counts too, once the bowl is clean. The player cannot know that only one of the levers would.
+                if (toilet.FlushCount != flushes && LastUse("flush") < 0 && Value("DirtLevel") <= 0)
+                    foreach (var rule in Rules) if (rule.RuleId == "flush") { flushing = true; Apply(rule, null, default); flushing = false; }
+                flushes = toilet.FlushCount;
+            }
             if (Source != null && presented) transform.position = Source.TransformPoint(offset);
             RefreshVisuals();
         }
 
         private float modelState = float.NaN;
+        private Toilet toilet;
+        private int flushes;
+        private bool flushing;
+
+        // A stain wiped once out of three is a third smaller, so every wipe shows.
+        private static readonly HashSet<string> Shrinks = new() { "DirtLevel", "PaintingDirtLevel", "FrameDirtLevel", "EdgeDirtLevel",
+            "DebrisCount", "PuddleCount", "DirtyCount" };
+        private readonly Dictionary<Transform, (Vector3 position, Vector3 scale, Vector3 centre)> full = new();
+        private void Shrink(TaskVisual visual, float value)
+        {
+            if (!Shrinks.Contains(visual.Field) || !bounds.TryGetValue(visual.Field, out var field) || field.Initial <= 0) return;
+            var body = visual.Target.transform;
+            if (!full.TryGetValue(body, out var whole))
+            {
+                var parts = body.GetComponentsInChildren<MeshRenderer>(true);
+                if (parts.Length == 0) return;
+                var box = parts[0].bounds;
+                foreach (var part in parts) box.Encapsulate(part.bounds);
+                var centre = body.parent ? body.parent.InverseTransformPoint(box.center) : box.center;
+                full[body] = whole = (body.localPosition, body.localScale, centre);
+            }
+            float k = Mathf.Lerp(.38f, 1, value / field.Initial);
+            body.localScale = whole.scale * k;
+            body.localPosition = whole.centre + (whole.position - whole.centre) * k;
+        }
+
+        private readonly Dictionary<string, (Func<bool> when, float yaw)> tilts = new();
+        internal void Tilt(string field, Func<bool> when, float yaw) => tilts[field] = (when, yaw);
 
         private void RefreshVisuals()
         {
+            props?.Refresh();
             if (Visuals == null) return;
             if (ObjectId == "ba05_valve" || ObjectId == "ba06_bottle")
             {
@@ -473,7 +561,7 @@ namespace NatureCalls.Tasks
                     {
                         var tint = new MaterialPropertyBlock();
                         tint.SetColor("_BaseColor", Value("SoapAmount") > 0 ? new Color(.19f,.76f,.77f) : Color.white);
-                        foreach (var part in model.GetComponentsInChildren<Renderer>()) part.SetPropertyBlock(tint);
+                        foreach (var part in model.GetComponentsInChildren<Renderer>()) if (!part.name.StartsWith("Task part")) part.SetPropertyBlock(tint);
                     }
                 }
             }
@@ -497,6 +585,9 @@ namespace NatureCalls.Tasks
                 if (!TryReadTaskField(visual.Field, out var value)) continue;
                 bool visible = visual.VisibleWhenAbove ? value > visual.Threshold : value <= visual.Threshold;
                 if (visual.Target.activeSelf != visible) visual.Target.SetActive(visible);
+                if (visible) Shrink(visual, value);
+                if (tilts.TryGetValue(visual.Field, out var tilt))
+                    visual.Target.transform.localRotation = Quaternion.Euler(0, tilt.when() ? tilt.yaw : 0, 0);
             }
         }
     }

@@ -1,5 +1,35 @@
 # 当前开发状态
 
+## 2026-12-23 图形化交互提示
+
+基于 origin/dev 26da0dd。准星目标由 TargetOutline 描白边，不可操作时变暗，描边在透明物体之前绘制，不盖住时钟和小地图。HandBar 在屏幕底部显示双手、所持物品图标和 E、F、Tab 图形说明，取代物品名与右下角操作说明。ItemIcons 在运行时用物品自身网格生成图标，无需逐件绘制。侍从手记的下一步改为图标加地点，并画出动作（取下、装入、擦抹、旋转、倾倒、查看、开、关、调整、按下）和是否需要空手，动作由 PalaceTaskHint.Gesture 按规则编号给出。手里拿着东西而下一步要求空手时，设施仍会描暗边，双手栏提示换到空手或放下。DI-06 的可瞄准范围由桌角一处扩大到整张桌布和垂边，准星和距离判定共用同一范围，联机两端须同版。Palace 道具的使用键由 G 改为 F。图形符号由 scripts/art/hud_icons.py 生成。未改场景、预制体或渲染管线资源。
+
+部分任务补给共用同一模型（清洁剂与洗洁精，餐巾、抹布与桌布，餐盘、餐具与杯子等），图标无法区分，仍写名称，待各自有独立模型后可去掉。Prison 与 Space 的文字提示只上移避开手形图标，尚未图形化。
+
+Unity 6000.3.26f1。EditMode 全量通过。PlayMode 全量 370 项：364 通过、4 失败、2 跳过（212416Z-58c49b）。IndependentToiletPoints、FullToiletingAndGaitWorkOnStandardStall、ToiletingHudShowsPromptTargetAndUnwipedWarning 三项在未改动的 dev 上同样失败。第四项 CaptureTheLobbyFromThePlayersScreen 是前一项地图测试遗留 Session 所致，已在测试 SetUp 修正；Palace 联机项的加载等待时限放宽到 40 秒。此后只改了门厅残留污渍大小和上述测试，再跑全量时因机器负载高在 1700 秒超时，没有结果；受影响的 123 项重跑为 122 通过、1 跳过（221514Z-1054a6）。仓库检查通过。加入任务动作图形之后未重新构建客户端。未做窗口内手动试玩、双客户端 LAN 和 Windows 验收。
+
+任务反馈全量排查：逐步执行全部 34 项任务，对比每步前后画面，并检查目标能否瞄中。原先约一半步骤画面不变，不少污渍悬在半空，多个目标只有一小块能选中。现由 PalaceTaskProps 按任务字段在运行时生成各状态外观（旧桌布取下、污渍和泡沫随擦拭缩小、灶火熄灭、抽屉、窗扇、摆盘等），只读字段，不改规则。PalaceTaskObject.Cover 把可瞄准范围扩大到整件家具。目标前方的椅子和管件不再挡住任务，空手短按仍使用家具。完成一步时准星上方出现对勾。冲水任务接受真实冲水。橱柜在 Palace 的交互距离增至 2.1 米，联机两端须同版。上锁提示的开锁键由 G 更正为 F。未改场景或预制体。改掉的与没改的清单见[排查记录](records/palace-task-feedback-2026-12-23.md)。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/UI
+- NatureCalls/Gameplay/PalaceTask
+- NatureCalls/Gameplay/Facility/Item
+- NatureCalls/Gameplay/Player
+
+Removed:
+- none
+
+Reason:
+- 用图形代替文字说明指向、手持和任务下一步，减少页面文字。
+
+Human Approval:
+- 2026-12-23 用户在 UI 与交互更新任务中的要求，见 GLOSSARY 同日图形化交互提示修订。
+
 ## 2026-12-22 Palace 出生与任务反馈
 
 Semantic-Diff: changed
@@ -53,7 +83,7 @@ Human Approval:
 
 Unity 6000.3.26f1 PlayMode 首轮 64 通过、3 失败、2 个可选截图用例跳过。更新门上点击投影、步幅预期、操作页和输入测试后，最终定向复测 10/10 通过，含四人模拟房间、离线进门与主机进入 Palace。未做独立双客户端实机验收。
 
-同轮后续调整使用玩家身份色十字准星、物品名和右下角操作说明。地图门缩至原宽度 62%，移动或取消退出选图。两类拖把共用清理校验。Palace 任务目录、场景和生成器同步为 34 项，保留每人五项。Unity API 更新 Palace、Prison；Map2Repair 和 Drain 只保留 legacy 空组件以兼容既有场景，待旧场景迁移后删除。原 PlumbingNetwork、管段数据类与 PlumbingRules 是未接入运行时的 legacy 源文件，待共享源文件清理获准后移除。现有清水供应使用 PlumbingSystem，堵塞使用 Toilet.Blocked 和 AddBlockage。
+同轮后续调整使用玩家身份色十字准星、物品名和右下角操作说明（后两项已由 2026-12-23 图形化交互提示替换）。地图门缩至原宽度 62%，移动或取消退出选图。两类拖把共用清理校验。Palace 任务目录、场景和生成器同步为 34 项，保留每人五项。Unity API 更新 Palace、Prison；Map2Repair 和 Drain 只保留 legacy 空组件以兼容既有场景，待旧场景迁移后删除。原 PlumbingNetwork、管段数据类与 PlumbingRules 是未接入运行时的 legacy 源文件，待共享源文件清理获准后移除。现有清水供应使用 PlumbingSystem，堵塞使用 Toilet.Blocked 和 AddBlockage。
 
 EditMode 全量 140/140 通过。PlayMode 相关回归初测 104/108 通过，修正旧模型数量、清洁车卸载点和污物测试落点后，定向复测 36/36 通过，包含此前 4 个失败项、W 退出选图和任务拖把清理。
 

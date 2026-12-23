@@ -1526,7 +1526,7 @@ namespace NatureCalls.Tests
             Assert.That(room.SelectedMap.Value, Is.EqualTo(mapIndex));
             lobby.ConfirmMapSelection();
             room.ServerRemoveMemberForTests(999); // The fixture has no transport client to report scene-loaded.
-            deadline = Time.realtimeSinceStartup + 10;
+            deadline = Time.realtimeSinceStartup + 30; // late in a full run a large map takes longer to load
             Avatar avatar = null;
             while (avatar == null && Time.realtimeSinceStartup < deadline)
             {
@@ -1940,7 +1940,7 @@ namespace NatureCalls.Tests
 
         private static IEnumerator AwaitPlayableMap(string path)
         {
-            float deadline = Time.realtimeSinceStartup + 12;
+            float deadline = Time.realtimeSinceStartup + 40; // a busy machine loads Palace slowly
             while (Time.realtimeSinceStartup < deadline)
             {
                 var map = Object.FindFirstObjectByType<Playground>();

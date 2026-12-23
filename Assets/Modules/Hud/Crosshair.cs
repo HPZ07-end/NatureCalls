@@ -11,7 +11,7 @@ namespace NatureCalls.UI
     /// Minecraft-style crosshair: a small white plus at the screen centre, shown only in standing first person while
     /// the mouse is captured. It turns the player’s color when the view ray finds something E can use within reach
     /// (<see cref="PlayerInput.Focus"/>). Hidden while squatting, aiming, toileting, traversing or in menus — the
-    /// toileting aim is done by feel. Builds itself on every scene with a <see cref="Playground"/>.
+    /// toileting aim is done by feel. The target itself gets a white outline and a long press fills a ring here. Builds itself on every scene with a <see cref="Playground"/>.
     /// </summary>
     public sealed class Crosshair : MonoBehaviour
     {
@@ -22,6 +22,10 @@ namespace NatureCalls.UI
         private Canvas canvas;
         private RectTransform plus;
         private Image[] bars;
+        private Image progress, tick;
+        internal Image Tick => tick;
+        private TargetOutline outline;
+        internal TargetOutline Outline => outline;
 
         /// <summary>Whether the crosshair is drawn this frame (for tests).</summary>
         public bool Visible => canvas != null && canvas.enabled;
@@ -45,8 +49,29 @@ namespace NatureCalls.UI
             plus.anchorMin = plus.anchorMax = plus.pivot = new Vector2(.5f, .5f);
             plus.sizeDelta = new Vector2(30, 30);
             bars = new[] { Bar("Horizontal", new Vector2(30, 4)), Bar("Vertical", new Vector2(4, 30)) };
+            var ring = new GameObject("Hold progress", typeof(RectTransform)).GetComponent<RectTransform>();
+            ring.SetParent(transform, false);
+            ring.anchorMin = ring.anchorMax = ring.pivot = new Vector2(.5f, .5f);
+            ring.sizeDelta = new Vector2(66, 66);
+            progress = ring.gameObject.AddComponent<Image>();
+            progress.sprite = ItemIcons.Glyph("ring");
+            progress.type = Image.Type.Filled;
+            progress.fillMethod = Image.FillMethod.Radial360;
+            progress.fillOrigin = (int)Image.Origin360.Top;
+            progress.raycastTarget = false;
+            var mark = new GameObject("Step done", typeof(RectTransform)).GetComponent<RectTransform>();
+            mark.SetParent(transform, false);
+            mark.anchorMin = mark.anchorMax = mark.pivot = new Vector2(.5f, .5f);
+            mark.sizeDelta = new Vector2(64, 64);
+            tick = mark.gameObject.AddComponent<Image>();
+            tick.sprite = ItemIcons.Glyph("check");
+            tick.raycastTarget = false;
+            tick.enabled = false;
+            outline = new TargetOutline();
             canvas.enabled = false;
         }
+
+        private void OnDestroy() => outline?.Dispose();
 
         private Image Bar(string name, Vector2 size)
         {
@@ -73,11 +98,28 @@ namespace NatureCalls.UI
                         (!player.Aiming && player.Seat == null && !input.IsToileting &&
                                       (posture == null || posture.State == PostureState.Standing));
             canvas.enabled = show;
+            // A walking crouch aims with the view as well, it only hides the plus.
+            bool aims = show || input != null && player.IsCrouching && !input.ShowingControls && !Match.Frozen && player.Controlled &&
+                !player.IsTraversing && player.Seat == null && !input.IsToileting && (input.Captured || !input.CaptureMouse);
+            var target = aims && !input.AimingThrow && !input.SpaceThrowCharging ? input.AimTarget : null;
+            if (target != null) outline.Show(target, input.AimUsable ? TargetOutline.Usable : TargetOutline.Unavailable, world.Camera.Output);
+            else outline.Hide();
             if (!show) { OnTarget = false; return; }
             OnTarget = input.CrosshairHighlight || input.Focus != null &&
                 !(NatureCalls.Map.MapRules.Current.Palace && input.Focus is NatureCalls.Facility.Item);
             var color = OnTarget ? player.GetComponent<PlayerAppearance>().OutfitColor : Idle;
             foreach (var bar in bars) bar.color = color;
+            progress.fillAmount = Mathf.Max(input.HoldCompleted ? 0 : input.HoldProgress, input.CleaningProgress);
+            progress.color = color;
+            // Looking, testing and tightening leave little to see, so every finished step also answers here.
+            float since = Time.unscaledTime - NatureCalls.Tasks.PalaceTaskObject.StepDoneAt;
+            tick.enabled = since is >= 0 and < 1.1f;
+            if (tick.enabled)
+            {
+                tick.rectTransform.anchoredPosition = new Vector2(0, 62 + since * 14);
+                tick.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.7f, 1, Mathf.Clamp01(since * 7));
+                tick.color = new Color(1, 1, 1, Mathf.Clamp01((1.1f - since) * 3));
+            }
             plus.localScale = Vector3.one * Mathf.Lerp(plus.localScale.x, OnTarget ? 1.15f : 1f, 1 - Mathf.Exp(-Time.unscaledDeltaTime * 18));
         }
     }

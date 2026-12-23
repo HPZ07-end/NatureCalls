@@ -16,6 +16,8 @@ namespace NatureCalls.Input
             private readonly PlayerInput owner;
             private LobbyMapDoor tapDoor;
             private float tapStarted;
+            private NatureCalls.Tasks.PalaceTaskObject tapTask;
+            private float taskTapStarted;
             internal InteractionController(PlayerInput owner) => this.owner = owner;
 
             internal void Tick(Intent intent)
@@ -30,6 +32,13 @@ namespace NatureCalls.Input
                 {
                     owner.RefreshFocus();
                     if (owner.Focus is not IHoldInteractable && !(owner.Focus is RepairPoint && owner.HeldItem != null)) owner.TryInteract();
+                }
+                // A task needs a long press. A short one still uses the furniture itself: lie on the bed, draw the curtain.
+                if (intent.Interact) { tapTask = owner.HeldItem == null ? owner.Focus as NatureCalls.Tasks.PalaceTaskObject : null; taskTapStarted = Time.unscaledTime; }
+                if (tapTask != null && (intent.InteractionReleased || !intent.HoldInteraction || owner.Focus != (IInteractable)tapTask))
+                {
+                    if (owner.Focus == (IInteractable)tapTask && Time.unscaledTime - taskTapStarted < .22f) owner.UseBehindTask();
+                    tapTask = null;
                 }
                 if (intent.Interact && owner.SpacePractice != null && owner.GetComponent<SpaceHandrailFlight>()?.Holding == true) return;
                 var hold = owner.Focus as IHoldInteractable;

@@ -59,7 +59,15 @@ namespace NatureCalls.Tasks
         public IReadOnlyList<PalaceTaskRow> Rows => rows;
         public int RowCount => rows.Count;
         public bool HasAssignment => Manager != null && Manager.LocalAssignment != null;
-        public string SelectedHint => clue != null && clue.gameObject.activeSelf ? clue.text : "";
+        /// <summary>The selected task's clue in words. On screen the object is a picture and only its place is written.</summary>
+        public string SelectedHint => clue != null && clue.gameObject.activeSelf ? hint.Text : "";
+        internal string WrittenHint => clue != null && clue.gameObject.activeSelf ? clue.text : "";
+        private PalaceTaskHint.Clue hint;
+        private RawImage subject, onto;
+        private Image gesture, wait, bare;
+        /// <summary>Pictograms in the selected clue (for tests), such as "hand wipe".</summary>
+        internal string Pictured => clue == null || !clue.gameObject.activeSelf ? "" :
+            string.Join(" ", new[] { wait, bare, gesture }.Where(i => i.enabled).Select(i => i.sprite.texture.name));
 
         private readonly List<PalaceTaskRow> rows = new List<PalaceTaskRow>();
         private Text header;
@@ -202,7 +210,39 @@ namespace NatureCalls.Tasks
             clue.rectTransform.sizeDelta = new Vector2(264,42);
             clue.horizontalOverflow = HorizontalWrapMode.Wrap;
             clue.verticalOverflow = VerticalWrapMode.Overflow;
+            // Children of the text, so they fold away with it. They sit to its left.
+            subject = Picture("Subject");
+            onto = Picture("Onto");
+            gesture = Pictogram("use", 26);
+            bare = Pictogram("hand", 28);
+            wait = Pictogram("wait", 24);
             clue.gameObject.SetActive(false);
+        }
+
+        private const float PictureSize = 34;
+
+        private RawImage Picture(string name)
+        {
+            var image = new GameObject(name, typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            Fix(image, PictureSize);
+            return image;
+        }
+
+        private Image Pictogram(string name, float size)
+        {
+            var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+            image.sprite = ItemIcons.Glyph(name);
+            Fix(image, size);
+            return image;
+        }
+
+        private void Fix(Graphic image, float size)
+        {
+            image.raycastTarget = false;
+            image.transform.SetParent(clue.transform, false);
+            image.rectTransform.anchorMin = image.rectTransform.anchorMax = new Vector2(0, .5f);
+            image.rectTransform.pivot = new Vector2(0, .5f);
+            image.rectTransform.sizeDelta = Vector2.one * size;
         }
 
         private void LateUpdate()
@@ -251,11 +291,38 @@ namespace NatureCalls.Tasks
             row.AreaText.text = "";
             var active = Item.FindInSlot(player, player.ActiveHand);
             var other = Item.FindInSlot(player, player.ActiveHand == HandSide.Left ? HandSide.Right : HandSide.Left);
-            clue.text = PalaceTaskHint.Describe(Manager,task,next,active,other,out var point);
-            int clueHeight = Mathf.Max(22, Mathf.CeilToInt(clue.preferredHeight) + 4);
-            clue.rectTransform.sizeDelta = new Vector2(264,clueHeight);
-            clue.rectTransform.anchoredPosition = new Vector2(30,top-2);
-            if (Locating && Canvas.worldCamera != null) Locate(row,point,player);
+            hint = PalaceTaskHint.Describe(Manager,task,next,active,other);
+            float at = 0;
+            void Lay(Graphic image, bool visible)
+            {
+                image.enabled = visible;
+                if (!visible) return;
+                image.rectTransform.anchoredPosition = new Vector2(at, 0);
+                at += image.rectTransform.sizeDelta.x + 4;
+            }
+            subject.texture = ItemIcons.For(hint.Subject);
+            onto.texture = ItemIcons.For(hint.Onto);
+            bool drawn = hint.Waiting || subject.texture != null;
+            Lay(wait, hint.Waiting);
+            // Read left to right: with what (a bare hand or the tool), what to do, to what.
+            bool tooled = subject.texture != null && onto.texture != null;
+            Lay(bare, hint.EmptyHand);
+            if (hint.EmptyHand) bare.color = active == null ? Color.white : Color.Lerp(Color.white, new Color(1, .45f, .35f), .5f + .5f * Mathf.Sin(Time.unscaledTime * 6));
+            if (tooled) Lay(subject, true);
+            if (hint.Gesture != null) gesture.sprite = ItemIcons.Glyph(hint.Gesture);
+            Lay(gesture, hint.Gesture != null);
+            if (!tooled) Lay(subject, subject.texture != null);
+            Lay(onto, tooled);
+            // Without a graphics device, or for a mesh merged into the room, the name is the only clue left.
+            string name = hint.Subject is Item item ? ItemIcons.NameIfShared(item) : "";
+            clue.text = !drawn || name.Length > 0 ? hint.Text : hint.Place;
+            clue.alignment = TextAnchor.MiddleLeft;
+            int clueHeight = Mathf.Max(at > 0 ? (int)PictureSize : 22, Mathf.CeilToInt(clue.preferredHeight) + 4);
+            foreach (Transform picture in clue.transform)
+                ((RectTransform)picture).anchoredPosition -= Vector2.right * (at + 2);
+            clue.rectTransform.sizeDelta = new Vector2(264 - at,clueHeight);
+            clue.rectTransform.anchoredPosition = new Vector2(44 + at,top - 2);
+            if (Locating && Canvas.worldCamera != null) Locate(row,hint.Point,player);
             return clueHeight + 8;
         }
 

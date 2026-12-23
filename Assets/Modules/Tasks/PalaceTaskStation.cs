@@ -44,6 +44,7 @@ namespace NatureCalls.Tasks
                 }
                 foreach (var fixture in station.GetComponentsInChildren<PalaceTaskObject>(true))
                 {
+                    fixture.Dress(manager);
                     fixture.BindVisuals();
                     if (fixture.Source) fixture.Reuse(fixture.Source);
                     foreach (var visual in fixture.Visuals)
@@ -216,52 +217,127 @@ namespace NatureCalls.Tasks
             return fixture.Uses(rule) > prior;
         }
 
-        internal static string Describe(PalaceTaskManager manager, TaskDefinitionData task, int i,
-            Item active, Item other, out Vector3 point)
+        /// <summary>The next thing to find or act on. The journal draws Subject (and Onto) and writes only Place.</summary>
+        internal struct Clue
+        {
+            internal string Label, Place;
+            internal Vector3 Point;
+            /// <summary>What to look for, or the matching tool already in hand.</summary>
+            internal Component Subject;
+            /// <summary>Where the held Subject goes. Null while it still has to be found.</summary>
+            internal Component Onto;
+            internal bool Waiting;
+            /// <summary>HUD pictogram of the action, such as "wipe" or "turn".</summary>
+            internal string Gesture;
+            /// <summary>The step works only with nothing in the active hand.</summary>
+            internal bool EmptyHand;
+            internal string Text => Label + " · " + Place;
+        }
+
+        /// <summary>
+        /// Pictogram for a rule, or null when the rule is unknown. The action itself is always "hold E" or "hold F";
+        /// this only tells what that hold will do.
+        /// </summary>
+        internal static string Gesture(TaskRule rule) => rule?.RuleId switch
+        {
+            "remove_old" when rule.RequiredToolId == "wrench" => "turn",
+            "remove_core" or "remove_old" or "remove_bottle" or "remove_damaged_bulb" or "remove_old_cloth" or
+                "take_out_bag" or "clear_items" or "move_pot" => "grab",
+            "close_valve" or "open_valve" or "tighten_joint" or "open_tap" or "close_tap" or "test_flow" or
+                "turn_knob1" or "turn_knob2" or "turn_lock" or "open_cap" or "close_cap" => "turn",
+            "agent_apply" or "apply_soap" or "apply_agent" or "apply_cleaner" or "spray" or "pour_soap" or "pour_water" or
+                "pour_glass" or "fill_kettle" or "add_water" or "rinse" => "pour",
+            "scrub" or "wipe" or "wipe_table" or "wipe_painting" or "wipe_frame" or "clean_edges" or "mop" or "mop_puddle" or
+                "dry" or "sweep" or "pull_sheet" or "spread_quilt" or "spread_cloth" => "wipe",
+            "align_roll" or "align_slots" or "align_setting" or "align_cloth" or "align_pillows" or "arrange" or
+                "adjust_wood" or "adjust_bouquet" or "slide_left" or "slide_right" => "align",
+            "confirm_off" or "confirm_flames" or "check_missing" or "check_locked" or "test_lights" => "look",
+            "flush" or "pump_test" or "start_heater" or "turn_off_heater" or "turn_off" or "turn_on" => "use",
+            "open_bin" or "open_door" or "open_drawer" or "open_cabinet" or "open_closet" => "open",
+            "close_bin" or "close_door" or "close_drawer" or "close_cabinet" or "close_closet" or "push_closed" => "close",
+            "install_roll" or "install_seal" or "install_bottle" or "install_new_bag" or "install_flour" or "install_sugar" or
+                "install_new_cloth" or "install_tieback" or "install_bulb" or "insert_new" or "deposit_bag" or "deposit_old" or
+                "dip_mop" or "load_sink" or "to_rack" or "return_pot" or "return_cloth" or "return_bottle" or "bring_bottle" or
+                "place_kettle" or "place_teapot" or "place_cups" or "place_plate" or "place_cutlery" or "place_glass" or
+                "place_napkin" or "place_cup" or "place_pillow" or "add_tea" or "add_wood" or "deliver_tray" or
+                "hang_clothes" or "fold_clothes" or "position_ladder" => "fit",
+            _ => null
+        };
+
+        internal static Clue Describe(PalaceTaskManager manager, TaskDefinitionData task, int i, Item active, Item other)
         {
             var step = task.Steps[i];
             var target = manager.GetObject(step.ObjectId);
-            string label;
+            var clue = new Clue();
+            string suffix = "";
             if (step.Kind == TaskStepKind.Wait)
             {
-                point = ((Component)manager.GetObject(task.Steps[i+1].ObjectId)).transform.position;
-                label = "等待";
+                clue.Point = ((Component)manager.GetObject(task.Steps[i+1].ObjectId)).transform.position;
+                clue.Label = "等待";
+                clue.Waiting = true;
             }
             else if (target is PalaceTaskMovable prop)
             {
-                point = active == prop.PhysicalItem || other == prop.PhysicalItem
-                    ? prop.TargetPosition : prop.PhysicalItem.transform.position;
-                label = prop.DisplayName;
+                bool carried = active == prop.PhysicalItem || other == prop.PhysicalItem;
+                clue.Point = carried ? prop.TargetPosition : prop.PhysicalItem.transform.position;
+                clue.Gesture = carried ? "drop" : "grab";
+                clue.Label = prop.DisplayName;
+                clue.Subject = prop.PhysicalItem;
             }
             else
             {
                 var fixture = (PalaceTaskObject)target;
-                point = fixture.AimPoint;
-                label = fixture.DisplayName;
+                Component model = fixture.Source ? fixture.Source : fixture;
+                clue.Point = fixture.AimPoint;
+                clue.Label = fixture.DisplayName;
+                clue.Subject = model;
+                clue.Gesture = Gesture(System.Array.Find(fixture.Rules, r => r.RuleId == step.RuleId)) ?? "use";
+                bool isDoor = false;
                 if (fixture.Source && fixture.Source.TryGetComponent<HingedContainer>(out var door) &&
                     step.RuleId is "open_cabinet" or "close_cabinet" or "open_closet" or "close_closet")
                 {
-                    point = door.IsOpen ? door.Hinges[0].position : door.Shape.bounds.center;
+                    isDoor = true;
+                    clue.Point = door.IsOpen ? door.Hinges[0].position : door.Shape.bounds.center;
                     if (door.Locked && manager.AvailableKey() is Item key)
                     {
-                        label = "万能钥匙";
-                        if (active != key && other != key) point = key.transform.position;
+                        clue.Label = "万能钥匙";
+                        clue.Subject = key;
+                        if (active != key && other != key)
+                        {
+                            clue.Point = key.transform.position;
+                            clue.Gesture = "grab";
+                        }
+                        else
+                        {
+                            clue.Onto = model;
+                            clue.Gesture = "unlock";
+                        }
                     }
                 }
                 else if (!string.IsNullOrEmpty(step.ToolId))
                 {
-                    label = manager.SupplyName(task.TaskId, step.ToolId);
-                    if (!PalaceTaskObject.Matches(step.ToolId,active) && !PalaceTaskObject.Matches(step.ToolId,other)
-                        && manager.Supply(task.TaskId,step.ToolId) is Item supply)
+                    clue.Label = manager.SupplyName(task.TaskId, step.ToolId);
+                    var held = PalaceTaskObject.Matches(step.ToolId,active) ? active : PalaceTaskObject.Matches(step.ToolId,other) ? other : null;
+                    if (held != null)
                     {
-                        point = supply.transform.position;
-                        if (supply.PickupContainer && supply.transform.IsChildOf(supply.PickupContainer.transform))
-                            return label + " · " + manager.RoomAt(point,task.Area) + "柜内";
-                        if (step.ToolId == "water_can") return label + " · " + manager.RoomAt(point,task.Area) + "置物架";
+                        clue.Subject = held;
+                        clue.Onto = model;
                     }
+                    else if (manager.Supply(task.TaskId,step.ToolId) is Item supply)
+                    {
+                        clue.Subject = supply;
+                        clue.Gesture = "grab";
+                        clue.Point = supply.transform.position;
+                        if (supply.PickupContainer && supply.transform.IsChildOf(supply.PickupContainer.transform)) suffix = "柜内";
+                        else if (step.ToolId == "water_can") suffix = "置物架";
+                    }
+                    else clue.Subject = null;
                 }
+                // Cabinet doors open with either hand, whatever it holds.
+                else clue.EmptyHand = !isDoor;
             }
-            return label + " · " + manager.RoomAt(point,task.Area);
+            clue.Place = manager.RoomAt(clue.Point,task.Area) + suffix;
+            return clue;
         }
     }
 }

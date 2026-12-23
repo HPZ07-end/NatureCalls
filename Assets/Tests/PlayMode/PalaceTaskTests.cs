@@ -533,7 +533,7 @@ namespace NatureCalls.Tests
                             Assert.IsTrue(shape && shape.enabled && spot.Owns(shape.transform), id + " " + mesh.name);
                         }
                     }
-                    PalaceTaskHint.Describe(manager, definition, 0, null, null, out var point);
+                    var point = PalaceTaskHint.Describe(manager, definition, 0, null, null).Point;
                     camera.transform.position = point + new Vector3(0, .5f, -1.2f);
                     camera.transform.LookAt(point);
                     view.SendMessage("LateUpdate");
