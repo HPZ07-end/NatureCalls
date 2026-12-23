@@ -53,8 +53,12 @@ namespace NatureCalls.UI
             face.transform.SetParent(panel.transform,false);
             var rect = (RectTransform)face.transform;
             bool space = MapRules.Current.Space || Hud.World?.SpacePractice == true;
-            rect.anchorMin = rect.anchorMax = rect.pivot = space ? Vector2.zero : Vector2.up;
-            rect.anchoredPosition = new Vector2(24, space ? 24 : MapRules.Current.Prison ? -426 : -22);
+            if (space)
+            {
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            }
+            rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
+            rect.anchoredPosition = new Vector2(24, !space && MapRules.Current.Prison ? -426 : -22);
             rect.sizeDelta = new Vector2(260,52);
             var caption = new GameObject("Caption",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
             caption.transform.SetParent(rect,false);
@@ -77,7 +81,7 @@ namespace NatureCalls.UI
             label = button.GetComponentInChildren<Text>(true);
             var theme = HudTheme.For(gameObject.scene.name);
             if (button.image) theme.Frame(button.image);
-            if (label != null) { label.text = Caption; label.color = theme.Paper; }
+            if (label != null) { label.text = MapRules.Current.Space || Hud.World?.SpacePractice == true ? "退出（按住 Q）" : Caption; label.color = theme.Paper; }
             var rect = (RectTransform)button.transform;
             var bar = new GameObject("Hold progress", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             bar.color = theme.Accent;

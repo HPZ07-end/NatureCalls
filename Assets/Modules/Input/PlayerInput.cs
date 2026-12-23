@@ -93,6 +93,7 @@ namespace NatureCalls.Input
             null => false,
             Item => (CrosshairHighlight || SpacePractice != null || MapRules.Current.Space) &&
                 (ItemInHand(true) == null || ItemInHand(false) == null),
+            SpaceWallRepair wall => wall.PlateAligned ? wall.Hammer && HeldItem == wall.Hammer : wall.CarryingPlate(movement),
             Tasks.PalaceTaskObject fixture => fixture.ReadyFor(HeldItem),
             _ => true
         };

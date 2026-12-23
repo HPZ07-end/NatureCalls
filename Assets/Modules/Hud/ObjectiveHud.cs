@@ -72,7 +72,7 @@ namespace NatureCalls.UI
             if (station.size.x <= 0) return;
             caption ??= new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, fontSize = 19, wordWrap = false };
             var panel = new Rect(edge - 392, 18, 368, 224);
-            HudTheme.Current.Box(panel);
+            HudTheme.Current.Frame(panel);
             float zoom = Mathf.Min(334 / station.size.x, 172 / station.size.z);
             Vector2 Project(Vector3 p) => panel.center + new Vector2(
                 (p.x - station.center.x) * zoom, 13 - (p.z - station.center.z) * zoom);
@@ -196,11 +196,13 @@ namespace NatureCalls.UI
             float scale = Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
             if (scale <= 0) return;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-            theme.Box(new Rect(24, 22, 412, folded ? 52 : 202));
-            label.normal.textColor = theme.Paper;
-            GUI.Label(new Rect(40, 30, 390, 38), folded ? "任务   J 展开" : "任务   1–4 选择   J 收起", label);
-            var center = new Vector2(Screen.width / scale - 130, 106);
             bool prisonMap = MapRules.Current.Prison;
+            float top = prisonMap ? 22 : 92;
+            if (prisonMap) theme.Box(new Rect(24, top, 412, folded ? 52 : 202));
+            else theme.Frame(new Rect(24, top, 412, folded ? 52 : 202));
+            label.normal.textColor = theme.Paper;
+            GUI.Label(new Rect(40, top + 8, 390, 38), folded ? "任务   J 展开" : "任务   1–4 选择   J 收起", label);
+            var center = new Vector2(Screen.width / scale - 130, 106);
             if (!prisonMap) DrawStation(Screen.width / scale);
             else
             {
@@ -211,7 +213,7 @@ namespace NatureCalls.UI
             {
                 var (text, anchor) = rows[i];
                 label.normal.textColor = selected == i ? theme.Accent : theme.Paper;
-                if (!folded) GUI.Label(new Rect(40, 68 + 36*i, 390, 36), $"{i+1}   {text}", label);
+                if (!folded) GUI.Label(new Rect(40, top + 46 + 36*i, 390, 36), $"{i+1}   {text}", label);
                 if (!prisonMap || !anchor) continue;
                 var delta = anchor.position - player.transform.position;
                 var local = Quaternion.Inverse(player.transform.rotation) * delta;

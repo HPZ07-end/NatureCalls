@@ -101,7 +101,7 @@ namespace NatureCalls.Network
         internal bool RequestSpaceRelief(bool urine)
         {
             if (!IsSpawned || !IsOwner || space == null || space.Incapacitated) return false;
-            if (!space.ReadyForRelief()) return false;
+            if (!(urine ? space.ReadyToUrinate() : space.ReadyForRelief())) return false;
             SpaceReliefRpc(urine);
             return true;
         }

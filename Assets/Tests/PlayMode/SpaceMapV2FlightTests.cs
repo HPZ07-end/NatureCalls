@@ -37,6 +37,38 @@ namespace NatureCalls.Tests
     }
     public sealed class SpaceMapV2FlightTests : SpaceSceneTests
     {
+        [UnityTest]
+        public IEnumerator SpaceOfflineSettlementReturnsToWalkableLobby() => ReturnToLobby(false);
+
+        [UnityTest]
+        public IEnumerator SpaceOfflineQuitReturnsToWalkableLobby() => ReturnToLobby(true);
+
+        private static IEnumerator ReturnToLobby(bool quit)
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            if (quit)
+            {
+                Object.FindFirstObjectByType<MatchExit>().Hold(true, MatchExit.HoldSeconds);
+            }
+            else
+            {
+                var pilot = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+                pilot.GetComponent<SpacePracticeNeeds>().ApplyDamage(SpacePracticeNeeds.MaximumHealth);
+                yield return null;
+                Assert.IsTrue(Object.FindFirstObjectByType<SpacePracticeRound>().Result.Ended);
+            }
+            float deadline = Time.realtimeSinceStartup + 20;
+            while (SceneManager.GetActiveScene().path != Match.DressingRoomScenePath && Time.realtimeSinceStartup < deadline)
+                yield return null;
+            Assert.AreEqual(Match.DressingRoomScenePath, SceneManager.GetActiveScene().path);
+            yield return null;
+            yield return null;
+            Assert.IsFalse(Object.FindFirstObjectByType<LobbyController>().IsLobbyOpen);
+            Assert.IsTrue(Object.FindFirstObjectByType<Playground>().OfflinePlayer.Controlled);
+        }
+
         [Test]
         public void ThrustUsesSharedAirPerPilotAndStopsWithInput()
         {
