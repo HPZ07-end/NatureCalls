@@ -112,7 +112,9 @@ namespace NatureCalls.Facility
             }
             var identity = LobbyPalette.ForAuthor(portion.Author);
             Paint(meshRenderer,identity);
-            ShowRadius(identity);
+            // Hundreds of trail patches would be all rings and no floor.
+            if (!portion.Trail) ShowRadius(identity);
+            else if (perimeter) perimeter.enabled = false;
             if (extra && extra.activeSelf) Paint(extra.GetComponent<MeshRenderer>(),identity);
             if (!filter.sharedMesh) GetComponent<Renderer>().material.color = Clay(identity); // primitive fallback owns its material
         }

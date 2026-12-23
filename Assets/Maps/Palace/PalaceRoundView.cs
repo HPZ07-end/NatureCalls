@@ -59,10 +59,8 @@ namespace NatureCalls.UI
             // The top-left area is reserved for the five-task PalaceTaskView checklist.
             timer = Label(root, "Timer", new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -18), new Vector2(240, 40), 30);
             timer.alignment = TextAnchor.MiddleCenter;
-            var dial=Rect(root,"Clock frame",new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-10),new Vector2(184,58));
-            HudTheme.For("Palace").Frame(Image(dial,Color.white));
-            timer.transform.SetAsLastSibling();
-            timer.color=HudTheme.For("Palace").Accent;
+            BuildDial(root);
+            timer.color=HudTheme.For("Palace").Paper;
             var bottom = new Vector2(.5f, 0);
             controls = Label(root, "Palace controls", bottom, bottom, new Vector2(0, HandBar.Top + 2), new Vector2(680, 26), 16);
             controls.alignment = TextAnchor.MiddleCenter;
@@ -123,6 +121,83 @@ namespace NatureCalls.UI
             result.SetActive(false);
         }
 
+        private const float DialSize = 104;
+        private RectTransform dial;
+        private Image passed, edges;
+        private readonly Image[] notches = new Image[PalaceRound.Bells];
+
+        // A round clock: the ring fills over the ten minutes, and each bell is a mark on it.
+        private void BuildDial(RectTransform root)
+        {
+            edges = Image(Rect(root, "Warning edges", Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, Vector2.zero), Color.white);
+            edges.sprite = Edges();
+            edges.enabled = false;
+            edges.transform.SetAsFirstSibling();
+            dial = Rect(root, "Clock", new Vector2(.5f, 1), Vector2.one * .5f, new Vector2(0, -DialSize * .5f - 6), Vector2.one * DialSize);
+            Image Ring(string name, string glyph, float size, Color color)
+            {
+                var image = Image(Rect(dial, name, Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, Vector2.one * size), color);
+                image.sprite = ItemIcons.Glyph(glyph);
+                return image;
+            }
+            var theme = HudTheme.For("Palace");
+            Ring("Face", "disc", DialSize, new Color(theme.Ink.r, theme.Ink.g, theme.Ink.b, .9f));
+            Ring("Track", "ring", DialSize * 1.05f, new Color(1, .95f, .85f, .22f));
+            passed = Ring("Passed", "ring", DialSize * 1.05f, theme.Accent);
+            passed.type = UnityEngine.UI.Image.Type.Filled;
+            passed.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
+            passed.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
+            for (int i = 0; i < notches.Length; i++)
+            {
+                float angle = (i + 1) * PalaceRound.BellInterval / PalaceRound.Duration * 2 * Mathf.PI;
+                notches[i] = Ring("Bell " + (i + 1), "bell", 27, Color.white);
+                notches[i].rectTransform.anchoredPosition = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * DialSize * .435f;
+            }
+            timer.transform.SetParent(dial, false);
+            timer.rectTransform.anchorMin = timer.rectTransform.anchorMax = timer.rectTransform.pivot = Vector2.one * .5f;
+            timer.rectTransform.anchoredPosition = Vector2.zero;
+            timer.fontSize = 24;
+        }
+
+        private static Sprite Edges()
+        {
+            const int size = 128;
+            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            var pixels = new Color[size * size];
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float r = new Vector2(x - 63.5f, y - 63.5f).magnitude / 64;
+                    pixels[y * size + x] = new Color(.16f, .07f, .02f, Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.5f, 1.1f, r)));
+                }
+            texture.SetPixels(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * .5f, 100, 0, SpriteMeshType.FullRect);
+        }
+
+        private void ShowBells()
+        {
+            var player = world.Camera.Target;
+            bool playing = player != null && round.Phase == PalaceRoundPhase.Playing;
+            passed.fillAmount = round.Elapsed / PalaceRound.Duration;
+            int owed = playing ? round.Owed(player) : 0;
+            float hurry = owed > 0 ? Mathf.InverseLerp(30, 5, round.NextBellIn) : 0;
+            for (int i = 0; i < notches.Length; i++)
+            {
+                bool next = playing && i == round.BellsRung;
+                notches[i].color = i < round.BellsRung ? new Color(1, 1, 1, .35f) : next && owed > 0 ? Color.Lerp(Color.white, new Color(1, .42f, .3f), .45f + .55f * hurry) : Color.white;
+                notches[i].transform.localScale = Vector3.one * (next ? 1.25f + hurry * .3f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 9)) : 1);
+                notches[i].transform.localRotation = Quaternion.Euler(0, 0, next ? hurry * 22 * Mathf.Sin(Time.unscaledTime * 24) : 0);
+            }
+            var spray = playing ? player.GetComponent<Spray>() : null;
+            float build = spray == null ? 0 : spray.Phase == SprayPhase.Spraying ? .55f : spray.Build;
+            edges.enabled = build > 0;
+            if (!edges.enabled) return;
+            float beat = .06f * Mathf.Sin(Time.unscaledTime * 16) * build;
+            edges.color = new Color(1, 1, 1, Mathf.Clamp01(build * 1.6f));
+            edges.rectTransform.sizeDelta = ((RectTransform)canvas.transform).rect.size * (1.9f - .75f * build + beat);
+        }
+
         private RectTransform Rect(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size)
         {
             var t = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
@@ -153,10 +228,15 @@ namespace NatureCalls.UI
         }
 
         private readonly List<Image> depositMarkers = new();
+        private int markers;
+        private float nextCoverage;
 
+        // A sprayed floor holds hundreds of patches: new ones are added to the picture, and only a removal redraws it.
         private void DrawCoverage()
         {
-            int count = 0;
+            if (deposits.Count > 100 && Time.unscaledTime < nextCoverage) return;
+            nextCoverage = Time.unscaledTime + .2f;
+            int count = 0, known = deposits.Count;
             bool changed = false;
             var messes = world.Messes;
             for (int i = 0; i < messes.Count; i++)
@@ -164,42 +244,52 @@ namespace NatureCalls.UI
                 var mess = messes[i];
                 if (!mess || !mess.Portion.Present) continue;
                 var deposit = (mess.transform.position, mess.Portion, LobbyPalette.ForAuthor(mess.Portion.Author));
-                if (count == deposits.Count) { deposits.Add(deposit); changed = true; }
+                if (count == deposits.Count) deposits.Add(deposit);
                 else if (!deposits[count].Equals(deposit)) { deposits[count] = deposit; changed = true; }
                 count++;
             }
-            if (!changed && count == deposits.Count) return;
-            for (int i = count; i < depositMarkers.Count; i++) depositMarkers[i].enabled = false;
+            changed |= count < known;
+            if (!changed && count == known) return;
             deposits.RemoveRange(count, deposits.Count - count);
-
-            // One texel per scoring tile. Replace pixels so repeated snapshots never blend twice.
-            foreach (var pixel in painted) coverage.SetPixel(pixel.x, pixel.y, Color.clear);
-            painted.Clear();
-            int markerIndex = 0;
-            foreach (var (at, portion, color) in deposits)
+            if (changed)
             {
-                if (markerIndex == depositMarkers.Count)
+                foreach (var pixel in painted) coverage.SetPixel(pixel.x, pixel.y, Color.clear);
+                painted.Clear();
+                known = markers = 0;
+            }
+            for (int i = known; i < count; i++) Paint(deposits[i]);
+            for (int i = markers; i < depositMarkers.Count; i++) depositMarkers[i].enabled = false;
+            coverage.Apply();
+        }
+
+        // One texel per scoring tile. Replace pixels so repeated snapshots never blend twice.
+        private void Paint((Vector3 at, Portion portion, Color color) deposit)
+        {
+            var (at, portion, color) = deposit;
+            // A marker for each of a trail's hundreds of patches would only hide the line.
+            if (!portion.Trail)
+            {
+                if (markers == depositMarkers.Count)
                 {
                     var dot = Image(Rect(map, "Deposit", Vector2.zero, Vector2.one * .5f, Vector2.zero, Vector2.zero), color);
                     dot.sprite = circle;
                     depositMarkers.Add(dot);
                 }
-                var marker = depositMarkers[markerIndex++];
+                var marker = depositMarkers[markers++];
                 marker.enabled = true;
                 marker.color = color;
                 marker.rectTransform.anchoredPosition = MapPosition(at);
                 marker.rectTransform.sizeDelta = Vector2.one * Mathf.Clamp(3 + 12 * Mathf.Sqrt((float)portion.Area), 4, 24);
-                var area = new Footprint();
-                area.Cover(at.x, at.y, at.z, portion);
-                foreach (var cell in area.Cells)
-                {
-                    int x = cell.x + coverage.width / 2, y = cell.z - South * Footprint.TilesPerMetre;
-                    if (x < 0 || x >= coverage.width || y < 0 || y >= coverage.height) continue;
-                    coverage.SetPixel(x, y, color);
-                    painted.Add(new Vector2Int(x, y));
-                }
             }
-            coverage.Apply();
+            var area = new Footprint();
+            area.Cover(at.x, at.y, at.z, portion);
+            foreach (var cell in area.Cells)
+            {
+                int x = cell.x + coverage.width / 2, y = cell.z - South * Footprint.TilesPerMetre;
+                if (x < 0 || x >= coverage.width || y < 0 || y >= coverage.height) continue;
+                coverage.SetPixel(x, y, color);
+                painted.Add(new Vector2Int(x, y));
+            }
         }
 
         private void LateUpdate()
@@ -221,6 +311,7 @@ namespace NatureCalls.UI
             if (canvas == null || round == null) return;
             canvas.worldCamera = world.Camera.Output;
             timer.text = RoundClock.Format(round.Remaining);
+            ShowBells();
             if (round.Ended && UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true)
                 button.onClick.Invoke();
             foreach (var p in FindObjectsByType<Movement>(FindObjectsSortMode.None))
@@ -263,6 +354,11 @@ namespace NatureCalls.UI
         private void OnDestroy()
         {
             if (coverage) Object.Destroy(coverage);
+            if (edges)
+            {
+                Object.Destroy(edges.sprite.texture);
+                Object.Destroy(edges.sprite);
+            }
             if (circle != null)
             {
                 Object.Destroy(circle.texture);

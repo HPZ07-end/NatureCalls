@@ -28,8 +28,10 @@ namespace NatureCalls.Facility
             if (!model.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) return;
             var size = filter.sharedMesh.bounds.size;
             float diameter = Mathf.Max(size.x, size.z);
-            if (diameter > .001f)
-                model.transform.localScale = new Vector3(2 * Radius / diameter, model.transform.localScale.y, 2 * Radius / diameter);
+            if (diameter <= .001f) return;
+            // The splat's droplets reach its bounds. Along a trail its body has to meet the next one.
+            float scale = 2 * Radius / diameter * (portion.Trail ? 1.55f : 1);
+            model.transform.localScale = new Vector3(scale, model.transform.localScale.y, scale);
         }
 
         public float SlowRadius => 2f * Radius;

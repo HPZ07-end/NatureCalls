@@ -322,7 +322,7 @@ namespace NatureCalls.Tests
             manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, new[] { "DI-06", "BA-01", "KI-02", "HA-07", "BE-02" }, 123);
             var flower = AimAtFlowers();
             yield return null;
-            var prize = PalaceItem.Grant(player, 4);
+            var prize = PalaceItem.Grant(player, 2);
             Assert.That(prize.Spec.model, Is.EqualTo("Scraper"));
             Assert.That(prize.RemainingUses, Is.EqualTo(3));
             input.ShowReward(prize);
@@ -353,7 +353,7 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator ScraperTakesOffDriedDepositsOnlyAndWearsOut()
         {
-            var scraper = PalaceItem.Grant(player, 4);
+            var scraper = PalaceItem.Grant(player, 2);
             AimAtFlowers();
             var author = StoolOutput.AuthorOf(player);
             int Drop(float age)

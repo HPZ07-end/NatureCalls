@@ -322,7 +322,7 @@ namespace NatureCalls.UI
             slot.Lock.enabled = isKey && key.CanLock;
             slot.Unlock.enabled = isKey && key.CanUnlock;
             slot.Count.text = item is PaperRoll paper ? paper.RemainingUses.ToString() :
-                PalaceItem.IsScraper(item) ? item.RemainingUses.ToString() : "";
+                item is PalaceItem { Counted: true } ? item.RemainingUses.ToString() : "";
         }
 
         private static string UseGlyph(Item item, IInteractable target, PlayerInput input)
@@ -333,7 +333,7 @@ namespace NatureCalls.UI
             if (target is PalaceTaskObject fixture && fixture.ReadyFor(item)) return "use";
             return item switch
             {
-                PalaceItem prop => prop.Spec.model == "Weight" ? null : "use",
+                PalaceItem prop => prop.Spec.model switch { "Weight" => null, "Sprayer" => "pour", "Turtle" => "turn", "Stamp" => "stamp", _ => "use" },
                 PaperRoll or Bucket or Wrench or Plunger or StepStool or PalaceTaskTool or SpaceVacuum or SpaceBrush => "use",
                 SpaceRepairItem => target is SpaceWallRepair ? "use" : null,
                 _ => null
@@ -347,6 +347,7 @@ namespace NatureCalls.UI
             _ when Mop.IsMop(item) => true,
             _ when PalaceItem.IsScraper(item) => input.Phase == PlayerInput.Stage.Cleaning || input.CanCleanHere,
             _ when target is PalaceTaskObject fixture => fixture.ReadyFor(item),
+            PalaceItem { Spec: { model: "Sprayer" or "Stamp" } } prop => prop.Works(input.GetComponent<Movement>()),
             PalaceItem { CanLock: true } or PalaceItem { CanUnlock: true } => target is Door or HingedContainer or StallDoor,
             PaperRoll => input.Unwiped,
             Wrench or Plunger => target is RepairPoint or Toilet,

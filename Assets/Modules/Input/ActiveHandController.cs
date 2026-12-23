@@ -136,13 +136,19 @@ namespace NatureCalls.Input
                 }
                 if (!CanUseHands()) { eHeld = false; return; }
                 if (!eHeld && intent.Use &&
-                    Item.FindInSlot(owner.movement, owner.movement.ActiveHand) is PalaceItem prop && !PalaceItem.IsScraper(prop))
+                    Item.FindInSlot(owner.movement, owner.movement.ActiveHand) is PalaceItem prop && !Mop.IsCleaner(prop))
                 {
                     OwnsUse = true;
                     owner.RefreshFocus();
                     if (owner.Online) owner.GetComponent<ItemSync>().UsePalaceItem(prop, owner.Focus);
                     else if (!prop.Use(owner.movement, owner.Focus, PalaceItem.IsLocked(owner.Focus)))
-                        Feedback(prop.Spec.model == "Key" ? "请对准已关闭的门，检查钥匙剩余次数" : "长按 E 瞄准，松开投掷");
+                        Feedback(prop.Spec.model switch
+                        {
+                            "Key" => "请对准已关闭的门，检查钥匙剩余次数",
+                            "Sprayer" => "面前没有干透的粪便",
+                            "Stamp" => "要靠近自己的粪便才能盖章",
+                            _ => "长按 E 瞄准，松开投掷"
+                        });
                     return;
                 }
                 if (!eHeld && intent.Interact)

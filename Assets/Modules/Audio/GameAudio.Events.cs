@@ -12,7 +12,7 @@ namespace NatureCalls.Audio
     {
         string arena;
         bool dressing, running, finished;
-        int lastSecond, ready, members, streak;
+        int lastSecond, ready, members, streak, rung;
         LobbyRoom observed;
         LobbyPhase phase;
         ToiletLobby lobby;
@@ -96,13 +96,18 @@ namespace NatureCalls.Audio
             if (arena == "Space" ? Hud.SpaceEnded : Match.Frozen) { Finish(room); return; }
             double seconds = Remaining(room, world);
             if (seconds < 0) { if (!running) Change(null); return; }
-            if (!running) { running = true; Change(arena); Play(Sound.Start); }
+            int bells = arena == "Palace" && PalaceRound.Current ? PalaceRound.Current.BellsRung : 0;
+            if (!running) { running = true; rung = bells; Change(arena); Play(Sound.Start); }
+            if (bells > rung) Play(Sound.Bell);
+            rung = bells;
             int second = Mathf.CeilToInt((float)seconds);
             if (second < lastSecond && second is > 0 and <= 10)
                 Play(Sound.Tick, null, second <= 3 ? 1.5f : 1);
             lastSecond = Mathf.Min(lastSecond,second);
             intensity = Mathf.Max(Mathf.InverseLerp(55, 7, (float)seconds),
                 needs && (needs.IsOutOfControl || needs.Transit.Pain) ? .48f : 0);
+            // After the last bell the Palace is one long scramble with mops.
+            if (bells == PalaceRound.Bells) intensity = Mathf.Max(intensity, .6f);
             if (arena == "Prison" && Prison.Current && local) PrisonFeedback(Prison.Current);
         }
 

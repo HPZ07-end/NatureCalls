@@ -159,6 +159,7 @@ namespace NatureCalls.Input
         }
         private void OnEnable() => reader?.Enable();
         public bool ShowingControls { get; private set; }
+        private bool sprayed;
 
         private void OnDisable()
         {
@@ -210,6 +211,10 @@ namespace NatureCalls.Input
                 return;
             }
             if (NatureCalls.Map.Match.Frozen) { ShowingControls = false; CancelInput(); return; }
+            // The guide and the Esc menu do not hold the spray back.
+            var spray = GetComponent<Spray>();
+            bool spraying = spray != null && spray.OutOfHands && movement.Controlled;
+            if (spraying && ShowingControls && GetComponent<Network.Avatar>()?.IsStunned != true) spray.Drive(Vector2.zero, 0, Time.deltaTime);
             if (ShowingControls)
             {
                 if (intent.Release || !movement.Controlled)
@@ -229,6 +234,19 @@ namespace NatureCalls.Input
                 movement.Move(Vector2.zero, Time.deltaTime);
                 return;
             }
+            if (spraying)
+            {
+                if (!sprayed) AbortSquat();
+                sprayed = true;
+                CancelInput();
+                // Somebody lying on the floor gets up as usual; online CancelInput has already reported it.
+                if (gait.Falling && !Online) gait.Tick(0, false, true, Time.deltaTime);
+                if (intent.Release) { ShowingControls = true; Unlock(); return; }
+                bool steers = !CaptureMouse || Application.isFocused && Captured;
+                spray.Drive(steers ? intent.Look : Vector2.zero, steers ? intent.Move.x : 0, Time.deltaTime);
+                return;
+            }
+            sprayed = false;
             if (requested >= 0 && Time.time > requested + 2) requested = -1;
             RefreshAimPhase();
             if (Map.MapRules.Current.Gait && gait.Falling)

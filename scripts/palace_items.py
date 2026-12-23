@@ -113,5 +113,69 @@ for z, r in [(.024, .014), (.118, .014)]:
     ring(0, z, r)
 jewel(0, 0, .134, (.014, .014, .014), gold)
 finish("Scraper")
+# The four other clean-up rewards. Red marks what touches the floor or the deposit.
+silver = material("Silver", (.62, .66, .7))
+rose = material("RoseEnamel", (.86, .2, .36))
+velvet = material("Velvet", (.5, .04, .09))
+
+
+def block(x, y, z, size, mat=gold, tilt=0):
+    part(bpy.ops.mesh.primitive_cube_add, mat, location=(x, y, z), rotation=(tilt, 0, 0)).scale = size
+
+
+# Wide mop: a tall gilt shaft on a head almost as wide as the handle is long.
+stem(0, 0, .013, .8)
+jewel(0, 0, .41, (.024, .024, .03), rose)
+for z in (-.3, .28):
+    ring(0, z, .018)
+block(0, 0, -.41, (.3, .035, .018))
+for i in range(15):
+    block(-.28 + i*.04, 0, -.46, (.017, .045 + .008*(i % 2), .038), ivory)
+finish("WideMop")
+
+# Rose-water bottle with a squeeze bulb and a nozzle.
+jewel(0, 0, .06, (.058, .058, .062), rose)
+stem(0, .005, .04, .012)
+stem(0, .125, .02, .035)
+ring(0, .11, .03)
+stem(0, .15, .028, .014)
+stem(-.045, .15, .008, .07, gold, pi/2)
+stem(-.085, .15, .015, .012, gold, pi/2)
+stem(.04, .15, .006, .05, gold, pi/2)
+jewel(.09, 0, .15, (.036, .028, .028), velvet)
+for i in range(6):
+    a = pi*i/3
+    jewel(.052*cos(a), .052*sin(a), .075, (.01, .01, .016), gold)
+finish("Sprayer")
+
+# Clockwork turtle, facing +Y in Blender, which the exporter turns into Unity's forward.
+jewel(0, 0, .05, (.085, .1, .055), silver)
+ring(0, .038, .092, .009)
+for i in range(6):
+    a = pi*i/3
+    jewel(.05*cos(a), .058*sin(a), .083, (.02, .02, .012), gold)
+jewel(0, 0, .101, (.022, .022, .012), gold)
+jewel(0, .125, .05, (.027, .034, .025), silver)
+for x in (-.014, .014):
+    jewel(x, .148, .06, (.006, .006, .006), velvet)
+for x in (-.075, .075):
+    for y in (-.065, .065):
+        jewel(x, y, .017, (.026, .03, .016), gold)
+stem(0, .125, .006, .045)
+for x in (-.018, .018):
+    ring(x, .155, .015, .005, True)
+finish("Turtle")
+
+# Royal seal: a fat grip, a crown and a red die.
+stem(0, .008, .062, .016, velvet)
+stem(0, .026, .068, .02)
+stem(0, .06, .02, .06)
+jewel(0, 0, .115, (.036, .036, .042), ivory)
+ring(0, .15, .024)
+for i in range(5):
+    a = 2*pi*i/5
+    jewel(.024*cos(a), .024*sin(a), .165, (.007, .007, .015), gold)
+jewel(0, 0, .175, (.01, .01, .01), rose)
+finish("Stamp")
 bpy.ops.export_scene.fbx(filepath=str(out / "PalaceItems.fbx"), object_types={"MESH"},
                          bake_space_transform=True, bake_anim=False)

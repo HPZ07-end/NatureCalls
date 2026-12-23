@@ -49,6 +49,14 @@ namespace NatureCalls.Facility
             else { sharedOwner=context.ClientId+1; SetOccupant(context.Player); }
             return true;
         }
+        /// <summary>Authority only: off the furniture at once.</summary>
+        internal void Eject(Movement player)
+        {
+            if (Occupant != player) return;
+            sharedOwner = 0;
+            leaving = false;
+            SetOccupant(null);
+        }
         private void SetOccupant(Movement value)
         {
             if (Occupant == value) return;

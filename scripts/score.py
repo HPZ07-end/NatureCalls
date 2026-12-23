@@ -211,6 +211,12 @@ cues = {
     # its noise does not shift the random stream of the cues above.
     'Ripple': [(0,.36,0,.62,'water'),(.012,.12,430,.62,'kick',1020),
                (.13,.1,650,.34,'kick',1320),(.235,.085,520,.2,'kick',980)],
+    # The Palace bell and what follows it. Also after everything older, for the same reason.
+    'Bell': [(t,2.1,f,g,'bell') for t in (0,.95) for f,g in ((196,.8),(247,.42),(392,.3))] +
+            [(t,.16,98,.7,'kick',52) for t in (0,.95)],
+    'Rumble': [(i*.21,.42,72+9*(i%3),.6,'reed',46+14*(i%2)) for i in range(11)] +
+              [(.18+i*.37,.2,130+40*(i%2),.35,'kick',62) for i in range(6)],
+    'Spray': [(0,.5,0,1,'water'),(.02,.42,96,.5,'reed',61),(.09,.2,320,.3,'kick',120),(.27,.17,260,.26,'kick',95)],
 }
 for name, events in cues.items():
     tape = Tape(max(e[0]+e[1] for e in events)+.005)

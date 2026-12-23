@@ -337,6 +337,7 @@ namespace NatureCalls.UI
             var needs = me != null ? me.GetComponent<PlayerNeeds>() : null;
             var state = VersusHudFeed.Transit(me);
             intestine.Set(state, VersusHudFeed.NextStool(me));
+            intestine.Boil = me != null && me.TryGetComponent<Spray>(out var spray) ? spray.OutOfHands ? 1 : spray.Build : 0;
             if (owner != me && me)
             {
                 owner=me;

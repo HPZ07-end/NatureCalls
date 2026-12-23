@@ -37,7 +37,7 @@ namespace NatureCalls.UI
                 theme.Box(stunRect);
                 hint.normal.textColor = theme.Accent;
                 GUI.Label(new Rect(stunRect.x + 10f, stunRect.y + 7f, stunRect.width - 20f, stunRect.height - 14f),
-                    $"被砸晕了  ·  {avatar.StunRemaining:0.0} 秒后恢复", hint);
+                    $"站不稳了  ·  {avatar.StunRemaining:0.0} 秒后恢复", hint);
             }
             if (!MapRules.Current.Palace) return;
             var effects = player.GetComponent<Movement>().PalaceEffects;

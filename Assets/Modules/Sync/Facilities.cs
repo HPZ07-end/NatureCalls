@@ -348,6 +348,20 @@ namespace NatureCalls.Network
         }
         public void RinseMess(int index) => SetMessRinsed(index,true);
         private void SetMessRinsed(int index,bool value) { if (IsServer && index >= 0 && index < SharedMesses.Count) { var state = SharedMesses[index]; state.Rinsed = value; SharedMesses[index] = state; } }
+        internal void ChangeMess(int index, Portion portion, double droppedAt)
+        {
+            if (!IsServer || index < 0 || index >= SharedMesses.Count) return;
+            var state = SharedMesses[index];
+            state.Portion = portion;
+            state.DroppedAt = droppedAt;
+            SharedMesses[index] = state;
+        }
+        /// <summary>Server: a thing that moves by its own rules rather than by physics.</summary>
+        internal void PublishItem(Item item)
+        {
+            int index = items != null ? Array.IndexOf(items, item) : -1;
+            if (IsServer && index >= 0) SharedItems[index] = Snapshot(item, item.Stored ? ItemSnapshot.Stored : ItemSnapshot.Landed, 0);
+        }
         public void RemoveMess(int index)
         {
             if (IsServer && index >= 0 && index < SharedMesses.Count) SharedMesses[index] = default;

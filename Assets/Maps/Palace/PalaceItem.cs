@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
+using NatureCalls.Core;
 using NatureCalls.Network;
 using NatureCalls.Player;
 using NatureCalls.Tasks;
@@ -59,17 +61,27 @@ namespace NatureCalls.Facility
         private int charges;
         internal int ChargeMask => charges;
         internal static bool IsScraper(Item item) => item is PalaceItem { charges: > 0 } prop && prop.Spec.model == "Scraper";
+        /// <summary>The first reward: a mop whose every stroke takes the whole patch of floor around it.</summary>
+        internal static bool IsWideMop(Item item) => item is PalaceItem { Stored: false } prop && prop.Spec.model == "WideMop";
+        internal bool Counted => Spec.charges > 1;
+        internal const float ScrapeRadius = 1, SprinkleRadius = 2, StampRadius = 2;
+        private Turtle turtle;
         internal bool CanLock => Spec.model == "Key" && (charges & Lock) != 0;
         internal bool CanUnlock => Spec.model == "Key" && (charges & Unlock) != 0;
         public override int RemainingUses => Spec.model != "Key" ? charges : charges == (Lock | Unlock) ? 2 : charges == Unlock ? 1 : charges;
         internal void RestoreCharges(int value)
         {
             if (charges == value && PromptLabel != null) return;
+            if (PromptLabel != null && value < charges && PickedUpBy) Flourish();
             charges = value;
             PromptLabel = Spec.label + (Spec.model switch
             {
                 "Key" => value switch { 3 => " F锁/开", Lock => " F锁", Unlock => " F开", _ => "" },
                 "Weight" => " 长按E投掷",
+                "WideMop" => " F清理一大片",
+                "Sprayer" => " F喷湿干粪便",
+                "Turtle" => " F放下自动清理",
+                "Stamp" => " F盖成别人的",
                 "Scraper" => " F清理干粪便",
                 _ => " F服用"
             });
@@ -102,7 +114,8 @@ namespace NatureCalls.Facility
                     item.Spec = spec;
                     item.ThrowSpeed = config.throwSpeed;
                     item.ThrowUpwardSpeed = config.lift;
-                    item.RestoreCharges(spec.model == "Key" ? Lock | Unlock : spec.model == "Weight" ? -1 : Mathf.Max(1, spec.charges));
+                    if (spec.model == "Turtle") item.turtle = obj.AddComponent<Turtle>();
+                    item.RestoreCharges(spec.model == "Key" ? Lock | Unlock : spec.model is "Weight" or "WideMop" ? -1 : Mathf.Max(1, spec.charges));
                     return item;
                 }
 
@@ -116,6 +129,7 @@ namespace NatureCalls.Facility
                 }
                 // Reserve stable network indices before Facilities scans the scene.
                 int count = config.rewards.Count(model => model == spec.model) * 4;
+                if (spec.model == Consolation && config.rewards.Contains("Stamp")) count++;
                 for (int i = 0; i < count; i++)
                 {
                     var item = Create(manager.transform, " reward " + i);
@@ -128,6 +142,7 @@ namespace NatureCalls.Facility
 
         public override void ApplySharedThrow(Vector3 position, Quaternion rotation, Vector3 velocity, bool simulate)
         {
+            if (turtle && charges == 0 && !simulate && !Stored && !IsPickedUp && !turtle.Running && turtle.Follow(position, rotation)) return;
             // A shelf body can retain its old physics pose until the next fixed step.
             // Teleport before enabling dynamics, including pickup and release in one frame.
             var body = GetComponent<Rigidbody>();
@@ -139,9 +154,18 @@ namespace NatureCalls.Facility
         /// <summary>Any copy of the nth reward, to draw its picture from.</summary>
         internal static PalaceItem Sample(int index)
         {
+            var model = RewardModel(index);
+            return model == null ? null : FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
+                .FirstOrDefault(i => i.Reward && i.Spec.model == model);
+        }
+
+        // The seal needs somebody else to pass a deposit on to. Alone, the last task pays another scraper.
+        private const string Consolation = "Scraper";
+        internal static string RewardModel(int index)
+        {
             var rewards = PalaceItemConfig.Current.rewards;
-            return index < 0 || index >= rewards.Length ? null : FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
-                .FirstOrDefault(i => i.Reward && i.Spec.model == rewards[index]);
+            if (index < 0 || index >= rewards.Length) return null;
+            return rewards[index] == "Stamp" && FindObjectsByType<Network.Avatar>(FindObjectsSortMode.None).Length < 2 ? Consolation : rewards[index];
         }
 
         /// <summary>Authority only: one dried deposit has been scraped off.</summary>
@@ -154,10 +178,10 @@ namespace NatureCalls.Facility
 
         public static PalaceItem Grant(Movement player, int index)
         {
-            var rewards = PalaceItemConfig.Current.rewards;
-            if (!player || index < 0 || index >= rewards.Length) return null;
+            var model = RewardModel(index);
+            if (!player || model == null) return null;
             var item = FindObjectsByType<PalaceItem>(FindObjectsSortMode.None).FirstOrDefault(i =>
-                i.Reward && i.Stored && i.charges != 0 && i.Spec.model == rewards[index]);
+                i.Reward && i.Stored && i.charges != 0 && i.Spec.model == model);
             if (item != null)
                 item.ReleaseAt(player.transform.position + Vector3.up * .4f + player.transform.forward * .45f, Quaternion.identity);
             return item;
@@ -198,6 +222,24 @@ namespace NatureCalls.Facility
                 }
                 RestoreCharges(charges & ~cost);
             }
+            else if (Spec.model == "Sprayer")
+            {
+                if (!Change(DryAhead(player), mess => mess.Portion, _ => Mess.Now)) return false;
+                RestoreCharges(charges - 1);
+            }
+            else if (Spec.model == "Stamp")
+            {
+                var other = NearestOther(player);
+                if (!other) return false;
+                if (!PassOn(player, StoolOutput.AuthorOf(other))) return false;
+                RestoreCharges(0);
+            }
+            else if (Spec.model == "Turtle")
+            {
+                RestoreCharges(0);
+                turtle.Wind(player);
+                return true;
+            }
             else
             {
                 player.PalaceEffects.Apply(Spec, Time.time);
@@ -205,6 +247,64 @@ namespace NatureCalls.Facility
             }
             if (charges == 0) Store(transform.position);
             return true;
+        }
+
+        /// <summary>F would do something here, for the hand bar.</summary>
+        internal bool Works(Movement player) => Spec.model switch
+        {
+            "Sprayer" => DryAhead(player).Count > 0,
+            "Stamp" => NearestOther(player) && OwnAhead(player).Count > 0,
+            _ => true
+        };
+
+        private static List<Mess> Around(Vector3 centre, float radius, System.Func<Mess, bool> wanted)
+        {
+            var found = new List<Mess>();
+            if (MessSinkRegistry.Current is not Map.Playground world) return found;
+            foreach (var mess in world.Messes)
+            {
+                if (!mess || !mess.Portion.Present) continue;
+                var way = mess.transform.position - centre;
+                if (Mathf.Abs(way.y) < 1 && way.x * way.x + way.z * way.z <= radius * radius && wanted(mess)) found.Add(mess);
+            }
+            return found;
+        }
+
+        internal static List<Mess> DryAhead(Movement player) =>
+            Around(player.transform.position + player.transform.forward * 1.2f, SprinkleRadius, mess => mess.Dry);
+
+        // The seal comes down on the nearest own patch in reach and takes the spill it belongs to with it.
+        internal static List<Mess> OwnAhead(Movement player)
+        {
+            var author = StoolOutput.AuthorOf(player);
+            var feet = player.transform.position;
+            bool Mine(Mess mess) => mess.Portion.Author.Equals(author);
+            var first = Around(feet + player.transform.forward * .7f, 1.1f, Mine)
+                .OrderBy(mess => (mess.transform.position - feet).sqrMagnitude).FirstOrDefault();
+            return first ? Around(first.transform.position, StampRadius, Mine) : new List<Mess>();
+        }
+
+        internal static bool PassOn(Movement player, Author author) => Change(OwnAhead(player),
+            mess => new Portion(author, mess.Portion.Kind, mess.Portion.Amount), mess => mess.DroppedAt);
+
+        private static Movement NearestOther(Movement player) => FindObjectsByType<Network.Avatar>(FindObjectsSortMode.None)
+            .Where(avatar => avatar.gameObject != player.gameObject)
+            .OrderBy(avatar => (avatar.transform.position - player.transform.position).sqrMagnitude)
+            .FirstOrDefault()?.GetComponent<Movement>();
+
+        private static bool Change(List<Mess> messes, System.Func<Mess, Portion> portion, System.Func<Mess, double> droppedAt)
+        {
+            if (messes.Count == 0 || MessSinkRegistry.Current is not Map.Playground world) return false;
+            foreach (var mess in messes) world.ChangeMess(mess.Index, portion(mess), droppedAt(mess));
+            return true;
+        }
+
+        // Every peer sees the charge go, so every peer sees the mist or the stamp land.
+        private void Flourish()
+        {
+            var at = PickedUpBy.transform.position + PickedUpBy.transform.forward + Vector3.up * .25f;
+            if (Spec.model == "Sprayer") MessFx.Splash(at, new Color(1, .62f, .74f), 28);
+            else if (Spec.model == "Stamp") MessFx.Sparkle(at);
         }
     }
 }

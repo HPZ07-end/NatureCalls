@@ -28,6 +28,9 @@ namespace NatureCalls.Tasks
         internal Image CheckImage;
         internal Image StrikeImage;
         internal RawImage Reward;
+        internal Image Bell;
+        /// <summary>Has to be done before the next bell.</summary>
+        public bool Due => Bell != null && Bell.enabled;
         internal Text NameText;
         internal Text AreaText;
         internal float StrikeTargetWidth;
@@ -269,9 +272,19 @@ namespace NatureCalls.Tasks
             Advance();
             header.text = Folded ? "侍从手记    J 展开" : "侍从手记    1–5 查阅    J 收起";
             int extra = 0;
+            var round = NatureCalls.Map.PalaceRound.Current;
+            bool playing = round != null && round.Phase == NatureCalls.Map.PalaceRoundPhase.Playing;
+            int due = playing && player != null ? round.Owed(player) : 0;
             foreach (var row in rows)
             {
                 row.Root.SetActive(!Folded);
+                row.Bell.enabled = !row.Runtime.Completed && due-- > 0;
+                if (row.Bell.enabled)
+                {
+                    float hurry = Mathf.InverseLerp(30, 5, round.NextBellIn);
+                    row.Bell.color = Color.Lerp(Color.white, new Color(1, .42f, .3f), hurry > 0 ? .5f + .5f * hurry : 0);
+                    row.Bell.rectTransform.localRotation = Quaternion.Euler(0, 0, hurry > 0 ? Mathf.Sin(Time.unscaledTime * (14 + 14 * hurry)) * (8 + 16 * hurry) : 0);
+                }
                 if (Folded) continue;
                 var rect = (RectTransform)row.Root.transform;
                 rect.anchoredPosition = new Vector2(0,-(RowStartY + rows.IndexOf(row)*RowHeight + extra));
@@ -608,6 +621,16 @@ namespace NatureCalls.Tasks
             prize.anchoredPosition = new Vector2(262, 0);
             prize.sizeDelta = new Vector2(38, 38);
             row.Reward.enabled = false;
+            row.Bell = new GameObject("Bell", typeof(RectTransform)).AddComponent<Image>();
+            row.Bell.transform.SetParent(rowObject.transform, false);
+            row.Bell.sprite = ItemIcons.Glyph("bell");
+            row.Bell.raycastTarget = false;
+            var bell = row.Bell.rectTransform;
+            bell.anchorMin = bell.anchorMax = Vector2.up;
+            bell.pivot = new Vector2(.5f, .9f);
+            bell.anchoredPosition = new Vector2(247, -5);
+            bell.sizeDelta = new Vector2(27, 27);
+            row.Bell.enabled = false;
 
             var lineObject = new GameObject("Strikethrough", typeof(RectTransform));
             lineObject.transform.SetParent(rowObject.transform, false);

@@ -9,7 +9,8 @@ namespace NatureCalls.Audio
     {
         Cabinet, Flush, Pickup, Door, Release, Throw, Feedback,
         Hover, Click, Back, Confirm, Join, Leave, Ready, Start, Tick, Step, Tumble,
-        Charge, Bullseye, Miss, Wipe, Scrub, Splash, Alarm, Task, Royal, Chip, Rubble, Dose, Switch, Jam, Ripple
+        Charge, Bullseye, Miss, Wipe, Scrub, Splash, Alarm, Task, Royal, Chip, Rubble, Dose, Switch, Jam, Ripple,
+        Bell, Rumble, Spray
     }
 
     // Music bypasses listener gain so existing map sources automatically belong to SFX.
@@ -156,7 +157,7 @@ namespace NatureCalls.Audio
 
         // Important cues may use every voice and keep a fixed pitch.
         static bool Important(Sound sound) =>
-            sound is Sound.Start or Sound.Tick or Sound.Miss or Sound.Bullseye or Sound.Alarm;
+            sound is Sound.Start or Sound.Tick or Sound.Miss or Sound.Bullseye or Sound.Alarm or Sound.Bell;
 
         static (float gap, float gain) Shape(Sound sound) => sound switch
         {
@@ -168,6 +169,9 @@ namespace NatureCalls.Audio
             Sound.Rubble => (.115f, .14f),
             Sound.Wipe or Sound.Scrub => (.115f, .19f),
             Sound.Alarm => (4, .49f),
+            Sound.Bell => (2, .6f),
+            Sound.Rumble => (.5f, .5f),
+            Sound.Spray => (.2f, .3f),
             Sound.Tick => (.45f, .49f),
             Sound.Start or Sound.Miss or Sound.Bullseye => (.115f, .49f),
             _ => (.115f, .32f)

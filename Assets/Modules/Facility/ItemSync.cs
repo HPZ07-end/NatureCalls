@@ -32,6 +32,7 @@ namespace NatureCalls.Network
     {
         private Item[] items => Facilities.Current != null ? Facilities.Current.items : null;
         private int rewardsGranted;
+        internal int RewardsGranted => rewardsGranted;
         internal void RequestPalaceReward(int index)
         {
             if (IsOwner) ClaimPalaceRewardRpc(index);
@@ -43,8 +44,8 @@ namespace NatureCalls.Network
         {
             if (!Facilities.Current || Map.Match.Frozen || !Map.MapRules.Current.Palace ||
                 index != rewardsGranted || index >= Tasks.PalaceTaskManager.TasksPerPlayer) return;
-            if (PalaceItem.Grant(movement, index) is not PalaceItem reward) return;
             rewardsGranted++;
+            if (PalaceItem.Grant(movement, index) is not PalaceItem reward) return;
             RewardReceivedRpc(Array.IndexOf(items, reward));
         }
 
@@ -82,7 +83,8 @@ namespace NatureCalls.Network
             var host = IsSpawned && IsServer ? ServerFacilities() : null;
             int index = host && items != null ? Array.IndexOf(items, item) : -1;
             if (index < 0) return;
-            host.SharedItems[index] = Facilities.Snapshot(item, item.Stored ? ItemSnapshot.Stored : ItemSnapshot.Carried, OwnerClientId);
+            host.SharedItems[index] = Facilities.Snapshot(item, item.Stored ? ItemSnapshot.Stored :
+                item.IsPickedUp ? ItemSnapshot.Carried : ItemSnapshot.Landed, item.IsPickedUp ? OwnerClientId : 0);
             host.PublishShared();
         }
 

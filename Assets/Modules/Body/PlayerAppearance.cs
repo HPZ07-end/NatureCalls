@@ -208,10 +208,14 @@ namespace NatureCalls.Player
             var targetSpeed = squatting || posture.IsResting || delta.sqrMagnitude > .25f || dt <= 0 ? 0 : delta.magnitude / dt;
             speed = Mathf.Lerp(speed, Mathf.Min(movement.Speed, targetSpeed), 1 - Mathf.Exp(-18 * dt));
             var animator = ActiveAnimator;
+            body.localRotation *= Quaternion.Inverse(sprayRotation);
+            sprayRotation = Quaternion.identity;
             body.localRotation *= Quaternion.Inverse(feedbackRotation);
             feedbackRotation = Quaternion.identity;
+            var phase = TryGetComponent<Spray>(out var spray) ? spray.Phase : SprayPhase.None;
+            bool driven = phase is SprayPhase.Spraying or SprayPhase.Recovery;
             bool localGait = usesGait && input != null && movement.Controlled;
-            animator.SetFloat(SpeedParameter, ((localGait && input.isActiveAndEnabled) || GetComponent<Map.SpaceDriftPose>() != null) ? 0f : speed / movement.Speed);
+            animator.SetFloat(SpeedParameter, ((localGait && input.isActiveAndEnabled && !driven) || GetComponent<Map.SpaceDriftPose>() != null) ? 0f : speed / movement.Speed);
             animator.SetBool(GroundedParameter, !airborne);
             animator.SetBool(SquattingParameter, squatting);
             animator.SetBool(CrawlingParameter, posture.IsCrawling);
@@ -233,6 +237,41 @@ namespace NatureCalls.Player
             else if (armMeshes.Arms != null) armMeshes.Clear();
             if (usesGait) AnimateGait();
             AnimateFeedback(dt, localGait);
+            if (phase != SprayPhase.None && !posture.IsResting) AnimateSpray(phase, spray, localGait && input.CameraZoom < .35f);
+        }
+
+        private Quaternion sprayRotation = Quaternion.identity;
+        // Before: doubled over, hands on the belly, knees together. During: hips first, arms anywhere.
+        private void AnimateSpray(SprayPhase phase, Spray spray, bool firstPerson)
+        {
+            if (!leftArm.Valid || !rightArm.Valid) return;
+            float time = Time.time, height = Mathf.Max(.5f, leftArm.Upper.position.y - transform.position.y);
+            if (phase == SprayPhase.Warning)
+            {
+                float hold = Mathf.SmoothStep(0, 1, spray.Build * 4);
+                sprayRotation = Quaternion.Euler(16 * hold, 0, Mathf.Sin(time * 31) * (1 + 2.5f * spray.Build));
+                body.localRotation *= sprayRotation;
+                if (firstPerson) return;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var arm = side < 0 ? leftArm : rightArm;
+                    var belly = transform.position + Vector3.up * height * .68f + transform.forward * .2f + transform.right * (side * .06f);
+                    PoseHand(arm, Vector3.Lerp(arm.End.position, belly, hold), side);
+                    var leg = side < 0 ? leftLeg : rightLeg;
+                    if (speed < .4f && leg.Valid) PoseLimb(leg, leg.End.position - transform.right * (side * .07f * hold), transform.forward - transform.right * (side * .5f));
+                }
+                return;
+            }
+            float wild = phase == SprayPhase.Spraying ? 1 : .35f;
+            sprayRotation = Quaternion.Euler(-17 * wild, 0, Mathf.Sin(time * 13) * 7 * wild);
+            body.localRotation *= sprayRotation;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                var arm = side < 0 ? leftArm : rightArm;
+                float turn = time * 15 + side * 1.1f;
+                PoseHand(arm, arm.Upper.position + transform.right * (side * (.3f + .1f * Mathf.Cos(turn))) +
+                    Vector3.up * (.18f + .26f * Mathf.Sin(turn)) * wild + transform.forward * (.16f * Mathf.Cos(turn * 1.3f)), side);
+            }
         }
 
         private void AnimateFeedback(float dt, bool firstPersonArms)

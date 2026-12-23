@@ -202,10 +202,26 @@ namespace NatureCalls.Map
         {
             if (Match.Frozen || index < 0 || index >= messes.Count || !messes[index] || !messes[index].CanClean(player)) return false;
             bool dry = messes[index].Dry;
+            var at = messes[index].transform.position;
             var tool = Item.FindInSlot(player, player.ActiveHand) as PalaceItem;
             if (!FinishCleaning(messes[index], player, dry)) return false;
-            if (dry && tool) tool.Wear(player);
+            if (dry && tool)
+            {
+                // The blade lifts the whole crust, not one patch of a long spill.
+                for (int i = messes.Count - 1; i >= 0; i--)
+                    if (messes[i] is { Dry: true } near && near && (near.transform.position - at).sqrMagnitude <= PalaceItem.ScrapeRadius * PalaceItem.ScrapeRadius)
+                        FinishCleaning(near, player, true);
+                tool.Wear(player);
+            }
             return true;
+        }
+
+        /// <summary>Authority only: a deposit gets another owner or another age.</summary>
+        internal void ChangeMess(int index, Portion portion, double droppedAt)
+        {
+            if (index < 0 || index >= messes.Count || !messes[index]) return;
+            if (Facilities.Current is { IsSpawned: true } server) server.ChangeMess(index, portion, droppedAt);
+            else messes[index].SetPortion(portion, droppedAt);
         }
 
         // The prison brush and cart validate their own reach and work time before completion.

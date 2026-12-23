@@ -35,6 +35,8 @@ namespace NatureCalls.Camera
         private Input.PlayerInput localInput;
         private float crouch;
         private float overview, overviewVelocity;
+        private const float OverviewTilt = 57, ChaseTilt = 27;
+        private float tilt = OverviewTilt;
         private bool bodyVisible;
         private readonly RaycastHit[] cameraHits = new RaycastHit[32];
         private float clearFraction = 1f;
@@ -134,17 +136,20 @@ namespace NatureCalls.Camera
                 crouch = Mathf.MoveTowards(crouch, posture.IsSquatting ? 1 : 0, Time.deltaTime / .28f);
                 var eye = Target.transform.position + Vector3.up * (Mathf.Lerp(EyeHeight, 1.05f, Mathf.SmoothStep(0, 1, crouch)) - (Target.GetComponent<Gait>()?.FallAmount ?? 0) * .95f);
                 bool manual = localInput.WheelZoom;
-                float requested = manual ? localInput.CameraZoom :
+                // Out of control you see yourself from behind, wherever the wheel was.
+                bool driven = Target.TryGetComponent<Spray>(out var spray) && spray.OutOfHands;
+                tilt = Mathf.MoveTowards(tilt, driven ? ChaseTilt : OverviewTilt, (overview < .05f ? 1000 : 90) * Time.deltaTime);
+                float requested = driven ? 1 : manual ? localInput.CameraZoom :
                     Mathf.SmoothStep(0, 1, Mathf.InverseLerp(40, 70, Target.Pitch));
                 overview = Mathf.SmoothDamp(overview, requested, ref overviewVelocity, .18f,
                     Mathf.Infinity, Mathf.Min(Time.unscaledDeltaTime, .05f));
                 // Keep horizontal heading and roll fixed as looking down reveals the body from above and behind.
                 float pitch = Target.Pitch <= 35 ? Target.Pitch : 35 + 30 * (1 - Mathf.Exp(-(Target.Pitch - 35) / 30));
                 // Palace pullback follows body yaw only. Mouse pitch cannot translate the rig.
-                if (manual) pitch = Mathf.Lerp(Target.Pitch, 57f, overview);
+                if (manual) pitch = Mathf.Lerp(Target.Pitch, tilt, overview);
                 var rotation = Quaternion.Euler(pitch, Target.transform.eulerAngles.y, -(Target.GetComponent<Gait>()?.Lean ?? 0) * 4);
                 var center = Target.transform.position + Vector3.up * Mathf.Lerp(.72f, .48f, crouch);
-                var orbit = manual ? Quaternion.Euler(57f, Target.transform.eulerAngles.y, 0) : rotation;
+                var orbit = manual ? Quaternion.Euler(tilt, Target.transform.eulerAngles.y, 0) : rotation;
                 var overviewPosition = center - orbit * Vector3.forward * Mathf.Lerp(2.8f, 2.3f, crouch);
                 var desired = Vector3.Lerp(eye, overviewPosition, overview);
                 var offset = desired - eye;
@@ -164,6 +169,8 @@ namespace NatureCalls.Camera
                     rotation = Quaternion.Euler(Mathf.Lerp(pitch, Mathf.Min(86, down), overview),
                         Target.transform.eulerAngles.y, -(Target.GetComponent<Gait>()?.Lean ?? 0) * 4);
                 }
+                if (driven && spray.Phase == SprayPhase.Spraying)
+                    position += rotation * new Vector3(Mathf.Sin(Time.time * 47), Mathf.Sin(Time.time * 39 + 1)) * .012f;
                 Eye.SetPositionAndRotation(position, rotation);
             }
             else if (posture.IsSquatting && Gaze > 0) // seated on a toilet or squatting on the floor: same look-down

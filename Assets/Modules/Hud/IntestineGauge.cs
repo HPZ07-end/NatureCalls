@@ -11,6 +11,8 @@ namespace NatureCalls.UI
         public StoolKind Kind { get; private set; }
         public float Alarm { get; private set; }
         private BowelState state;
+        /// <summary>0 to 1: about to burst (the Palace bell's warning).</summary>
+        public float Boil { get; set; }
 
         public static readonly Color AlarmColor = new(1f,.35f,.22f);
         private static readonly Color Rose = new(1f,.78f,.86f);
@@ -25,7 +27,7 @@ namespace NatureCalls.UI
         private Vector2 dimensions;
         private void Update()
         {
-            if (state.Contracting || Alarm > 0 || Kind == StoolKind.Loose && Fill > 0) SetVerticesDirty();
+            if (Boil > 0 || state.Contracting || Alarm > 0 || Kind == StoolKind.Loose && Fill > 0) SetVerticesDirty();
         }
 
         public void Set(BowelState next, StoolKind kind)
@@ -111,10 +113,11 @@ namespace NatureCalls.UI
             if (rect.width<1 || rect.height<1) return;
             Layout(rect);
             float time=Time.unscaledTime;
-            float beat = Mathf.Pow(.5f+.5f*Mathf.Sin(time*(4+7*Alarm)),3);
+            float alarm=Mathf.Max(Alarm,Boil);
+            float beat = Mathf.Pow(.5f+.5f*Mathf.Sin(time*(4+7*alarm)),3);
             float wave=1-state.WaveTicks/(float)Bowel.WaveDuration;
             float scale=Mathf.Min(1,Mathf.Min(rect.width/214,rect.height/276));
-            Color wall=Color.Lerp(Rose,new Color(1,.54f,.69f),Alarm*beat*.32f);
+            Color wall=Color.Lerp(Rose,new Color(1,.54f,.69f),alarm*beat*.32f);
             for(int i=0;i<=Samples;i++)
             {
                 float t=i/(float)Samples;
@@ -123,7 +126,7 @@ namespace NatureCalls.UI
                     if(state.Occupied(Mathf.Clamp(i+j,0,Samples-1)/4)) fullness+=(4-Mathf.Abs(j))/16f;
                 float squeeze=state.Contracting ? Mathf.Max(0,1-Mathf.Abs(t-wave)*10) : 0;
                 float ripple=Kind==StoolKind.Loose ? Mathf.Sin(time*6-t*55)*fullness : 0;
-                radii[i]=scale*(22+6*fullness-4*squeeze+ripple+Alarm*beat*(1+t));
+                radii[i]=scale*(22+6*fullness-4*squeeze+ripple+alarm*beat*(1+t)+Boil*5*Mathf.Sin(time*27-t*64));
             }
 
             for(int i=0;i<=Samples;i++)
