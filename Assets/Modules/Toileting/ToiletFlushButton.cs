@@ -14,15 +14,14 @@ namespace NatureCalls.Facility
         public System.Collections.Generic.IEnumerable<IInteractable> Interactables { get { yield return this; } }
         public override Vector3 AimPoint => transform.position;
         public override bool CanInteract(InteractionContext context) => Toilet != null && context.Player != null && Vector3.Distance(context.Player.transform.position, transform.position) <= Distance &&
-            !Toilet.Clogged && !Toilet.IsBroken && (Map.MapRules.Current.Network || Toilet.ConnectedPipe == null || Toilet.ConnectedPipe.HasSupply) && (Toilet.Plumbing==null || !Toilet.Plumbing.HandleFault) && (!Toilet.IsOccupied || Toilet.Occupant == context.Player);
-        public override string Prompt(InteractionContext context) => Toilet.Status + (Map.MapRules.Current.Network ? " · 按住蓄力，松开冲水" : " · E  冲水");
+            !Toilet.Clogged && (Map.MapRules.Current.Network || !Toilet.Blocked) && !Toilet.IsBroken && (Map.MapRules.Current.Network || Toilet.ConnectedPipe == null || Toilet.ConnectedPipe.HasSupply) && (Toilet.Plumbing==null || !Toilet.Plumbing.HandleFault) && (!Toilet.IsOccupied || Toilet.Occupant == context.Player);
+        public override string Prompt(InteractionContext context) => Toilet.Status + " · 冲水";
         public override bool Perform(InteractionContext context)
         {
             if (!CanInteract(context)) return false;
             if (context.Online) return context.Requests != null && context.Requests.RequestInteract(this);
             if (Map.MapRules.Current.Network) return Toilet.Flush(.6f);
-            if (Toilet.BowlStools == 0 && Toilet.ConnectedPipe != null && Toilet.ConnectedPipe.IsBlocked) Toilet.Backflow();
-            else Toilet.Flush(); // a working flush swirls and empties the bowl
+            Toilet.Flush(); // a working flush swirls and empties the bowl
             Map.PalaceRound.Current?.RecordUse(this);
             return true;
         }

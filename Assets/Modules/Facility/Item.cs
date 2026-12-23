@@ -239,25 +239,36 @@ namespace NatureCalls.Facility
             if (body == null || body.isKinematic || body.IsSleeping()) return;
             float speed = body.linearVelocity.magnitude;
             if (speed < Network.Avatar.MinImpactSpeed) return;
-            var shapes = GetComponentsInChildren<Collider>(true);
-            if (shapes.Length == 0) return;
-            var bounds = shapes[0].bounds;
-            for (int i = 1; i < shapes.Length; i++) bounds.Encapsulate(shapes[i].bounds);
             foreach (var avatar in FindObjectsByType<Network.Avatar>(FindObjectsSortMode.None))
             {
                 var target = avatar.GetComponent<Movement>();
-                var controller = target != null ? target.GetComponent<CharacterController>() : null;
-                if (controller == null || avatar.IsStunned || IgnoresImpactBy(target)) continue;
-                var feet = target.transform.position;
-                float radius = controller.radius;
-                float height = Mathf.Max(controller.height, radius * 2f);
-                var axisPoint = new Vector3(bounds.center.x, Mathf.Clamp(feet.y + height * .55f, feet.y + radius, feet.y + height - radius), bounds.center.z);
-                var closest = bounds.ClosestPoint(axisPoint);
-                float clearance = radius + .075f;
-                if ((closest - axisPoint).sqrMagnitude > clearance * clearance) continue;
-                avatar.ReportIncomingImpact(speed);
-                break;
+                if (!target || avatar.IsStunned || IgnoresImpactBy(target)) continue;
+                var capsule = target.GetComponent<CharacterController>();
+                if (!capsule) continue;
+                // Remote controllers are disabled. Query the actual item shapes against their synced capsule.
+                var scale = target.transform.lossyScale;
+                float radius = capsule.radius * Mathf.Max(Mathf.Abs(scale.x), Mathf.Abs(scale.z));
+                var center = target.transform.TransformPoint(capsule.center);
+                var offset = target.transform.up * Mathf.Max(0, capsule.height * Mathf.Abs(scale.y) * .5f - radius);
+                foreach (var shape in Physics.OverlapCapsule(center - offset, center + offset, radius,
+                             Physics.AllLayers, QueryTriggerInteraction.Ignore))
+                {
+                    if (shape.attachedRigidbody != body) continue;
+                    avatar.ReportIncomingImpact(speed);
+                    return;
+                }
             }
+        }
+
+        private void OnCollisionEnter(Collision collision)
+        {
+            if (IsPickedUp || Stored || Map.MapRules.Current.Space ||
+                !TryGetComponent<Rigidbody>(out var body) || body.isKinematic) return;
+            var target = collision.collider.GetComponent<Movement>();
+            if (!target || IgnoresImpactBy(target)) return;
+            var speed = collision.relativeVelocity.magnitude;
+            if (speed >= Network.Avatar.MinImpactSpeed && collision.contactCount > 0)
+                target.GetComponent<Network.Avatar>()?.ReportIncomingImpact(speed);
         }
 
         public virtual void ApplySharedThrow(Vector3 position, Quaternion rotation, Vector3 velocity, bool simulate)

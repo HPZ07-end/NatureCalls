@@ -45,7 +45,6 @@ namespace NatureCalls.Map
         internal Transform ExitPoint => exit ? exit.transform : null;
         Collider[] hidden;
         Toilet[] toilets;
-        Drain[] drains;
         bool authority;
         int driver = -1;
         public bool Driving(Movement player) => driver >= 0 && cells[driver].Player == player;
@@ -91,7 +90,6 @@ namespace NatureCalls.Map
             cart = Root("Laundry").Find("MopCart");
             cart.GetComponent<BoxCollider>().isTrigger = true;
             shower = Root("Latrine").Find("Shower");
-            drains = roots.SelectMany(r => r.GetComponentsInChildren<Drain>()).ToArray();
             toilets = roots.SelectMany(r => r.GetComponentsInChildren<Toilet>()).ToArray();
             if (!RuntimeMode.Dedicated) gameObject.AddComponent<PrisonView>();
         }
@@ -125,7 +123,7 @@ namespace NatureCalls.Map
                 if (cells.Any(c => c.Bounds.bounds.Contains(pos))) inside++;
                 else if (!yard.bounds.Contains(pos)) outside++;
             }
-            State.Inspect(absent, inside, cells.Count(c => c.Exposed), cells.Count(c => c.Toilet.IsBackflow), outside);
+            State.Inspect(absent, inside, cells.Count(c => c.Exposed), 0, outside);
         }
         public void Advance(float seconds)
         {

@@ -58,12 +58,9 @@ namespace NatureCalls.Tests
         {
             yield return SceneManager.LoadSceneAsync("Assets/Scenes/Map2.unity", LoadSceneMode.Single);
             MatchContext.Schedule = MatchRules.Schedule(); MatchContext.Elapsed = 30;
-            var pipe = Object.FindFirstObjectByType<Pipe>(); Assert.That(pipe, Is.Not.Null); pipe.Clear();
-            MatchDirector.TriggerEvent(RandomEventKind.Pressure); Assert.That(pipe.Accumulation, Is.EqualTo(40));
-            MatchDirector.TriggerEvent(RandomEventKind.Plumber); Assert.That(pipe.Accumulation, Is.Zero);
             MatchDirector.TriggerEvent(RandomEventKind.Blackout); Assert.That(MatchDirector.BlackoutRemaining, Is.GreaterThan(9)); Assert.That(MatchContext.LastEventText, Is.EqualTo("停电 10 秒！"));
             var count = MatchContext.Schedule.Centers.Length; MatchDirector.TriggerEvent(RandomEventKind.StomachBug); Assert.That(MatchContext.Schedule.Centers.Length, Is.EqualTo(count + 1)); Assert.That(MatchContext.Schedule.Widths.Last(), Is.EqualTo(10));
-            var vending = Object.FindFirstObjectByType<PaperVendingMachine>(); Assert.That(vending, Is.Not.Null); MatchDirector.TriggerEvent(RandomEventKind.Supply); Assert.That(vending.LastRestockCount, Is.EqualTo(2)); Assert.That(MatchDirector.EventSerial, Is.EqualTo(5));
+            var vending = Object.FindFirstObjectByType<PaperVendingMachine>(); Assert.That(vending, Is.Not.Null); MatchDirector.TriggerEvent(RandomEventKind.Supply); Assert.That(vending.LastRestockCount, Is.EqualTo(2)); Assert.That(MatchDirector.EventSerial, Is.EqualTo(3));
             yield return null;
         }
     }

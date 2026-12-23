@@ -5,7 +5,7 @@ using UnityEngine;
 namespace NatureCalls.Plumbing
 {
     /// <summary>
-    /// 供排水的数据层与唯一水量出入口。
+    /// legacy: 已从运行时移除。清水由 PlumbingSystem 供应，堵塞由 Toilet 管理，旧网络在共享源码清理阶段删除。
     /// 结构：容器 <see cref="Fixture"/> → 设备局部管 <see cref="LocalPipe"/> → 房间支管 → 公共主管（后两者都是 <see cref="PipeSegment"/>）。
     /// 三层各记各的状态：容器只记储水量与进水口，局部管与管段各自记堵塞值，互不覆盖。
     /// 本类不是 MonoBehaviour，也不是 ScriptableObject：暂不挂到场景，由后续编排组件持有并序列化。

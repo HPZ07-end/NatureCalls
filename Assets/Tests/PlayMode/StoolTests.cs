@@ -135,10 +135,10 @@ namespace NatureCalls.Tests
             Assert.That(needs.Disgust - before, Is.EqualTo(StoolRules.PickupComposureCost), "Charged once.");
         }
 
-        [UnityTest] public IEnumerator HardStoolDroppedIntoAToiletLoadsItsPipe()
+        [UnityTest] public IEnumerator HardStoolDroppedIntoAToiletAddsLocalBlockage()
         {
             var toilet = Object.FindObjectsByType<Toilet>(FindObjectsSortMode.None).First(t => t.ConnectedPipe != null);
-            int load = toilet.ConnectedPipe.Accumulation;
+            float load = toilet.Water.Load;
             Assert.That(HardStool.Spawn(Ahead(.5f), player), Is.True);
             var stool = StoolPool.Stools.Single(s => s.InPlay);
             bool flushed = false; stool.Flushed += _ => flushed = true;
@@ -146,19 +146,19 @@ namespace NatureCalls.Tests
             for (int i = 0; i < 30 && !flushed; i++) yield return null;
             Assert.That(flushed, Is.True);
             Assert.That(stool.Stored, Is.True, "Back in the pool.");
-            Assert.That(toilet.ConnectedPipe.Accumulation - load, Is.EqualTo(StoolRules.PipeLoad(StoolKind.Hard)));
+            Assert.That(toilet.Water.Load - load, Is.EqualTo(StoolRules.PipeLoad(StoolKind.Hard)));
         }
 
-        [Test] public void LooseStoolIntoABlockedToiletBackflows()
+        [Test] public void LooseStoolIntoABlockedToiletDoesNotFlood()
         {
             var toilet = Object.FindObjectsByType<Toilet>(FindObjectsSortMode.None).First(t => t.ConnectedPipe != null);
             var pipe = toilet.ConnectedPipe;
             StoolOutput.Bowl(toilet, StoolKind.Soft);
             Assert.That(toilet.IsBackflow, Is.False);
-            pipe.AddLoad(PlumbingRules.BlockedThreshold);
+            toilet.AddBlockage(100);
             StoolOutput.Bowl(toilet, StoolKind.Loose);
-            Assert.That(toilet.IsBackflow, Is.True, "Loose stool acts like an over-flush.");
-            Assert.That(world.Messes.Last().Kind, Is.EqualTo(MessKind.Backflow));
+            Assert.That(toilet.Blocked);
+            Assert.That(toilet.IsBackflow, Is.False);
         }
     }
 }

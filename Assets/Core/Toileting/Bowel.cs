@@ -57,7 +57,7 @@ namespace NatureCalls.Core
     /// <summary>Fixed-step, authority-only simulation. The first tuning pass uses 20 ticks per second.</summary>
     public sealed class Bowel
     {
-        public const int Capacity = 64, Threshold = 40, WaveDuration = 12;
+        public const int Capacity = 64, Threshold = 40, WaveDuration = 24;
         public const double Step = .05;
         internal const ulong Outlet = 1UL << (Capacity - 1);
         private const int Protection = 100, PainDelay = 100;
@@ -106,7 +106,8 @@ namespace NatureCalls.Core
             bool arrived = false;
             if (ticks > 0)
             {
-                arrived = Push(wave);
+                // Twelve advances over 1.2 s. The HUD uses this same phase counter.
+                if ((ticks & 1) == 0) arrived = Push(wave);
                 if (--ticks == 0) wave = 0;
             }
             while (production >= 1)

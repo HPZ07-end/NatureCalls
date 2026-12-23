@@ -1,65 +1,8 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using NatureCalls.Facility;
-using NatureCalls.Player;
 using UnityEngine;
 
 namespace NatureCalls.Map
 {
-    public enum SewerRepairProgress : byte { Blocked, Inspected, Isolated, Cleared, Running, Confirmed }
-
-    // Map-specific station references and animation. RepairPoint owns progress and validation.
-    public sealed class Map2Repair : MonoBehaviour, IInteractableProvider
-    {
-        public Transform UpstreamWindow, Valve, InspectionPort, DownstreamWindow, Handwheel, InspectionLid, AugerCrank, UpstreamWater, DownstreamWater;
-        [SerializeField] private Pipe[] pipes;
-        public void SetPipes(Pipe[] values) => pipes = values ?? System.Array.Empty<Pipe>();
-        private RepairPoint point;
-        public SewerRepairProgress RepairProgress => (SewerRepairProgress)point.StepIndex;
-        private Quaternion handwheelRest, lidRest, crankRest; private Vector3 upstreamRest, downstreamRest;
-        private readonly List<IInteractable> interactables = new();
-        public IEnumerable<IInteractable> Interactables => interactables;
-        private const int Upstream = 0, ValveAction = 1, Inspection = 2, Downstream = 3;
-        private sealed class Station : IInteractable
-        {
-            private readonly Map2Repair owner; private readonly Transform target; private readonly int action;
-            public Station(Map2Repair owner, Transform target, int action) { this.owner = owner; this.target = target; this.action = action; }
-            public int Priority => action; public Transform Target => target; public float Distance => Interaction.ReachDistance;
-            public Vector3 AimPoint => target != null ? target.position : Vector3.zero;
-            public bool CanInteract(InteractionContext context) => Interaction.InReach(context, target) && owner.CanUse(action);
-            public string Prompt(InteractionContext context) => owner.Prompt(action, context);
-            public bool Perform(InteractionContext context) => context.Online ? context.Requests != null && context.Requests.RequestInteract(this) : owner.Interact(action, context.Player, context.ClientId);
-        }
-        private void Awake()
-        {
-            handwheelRest = Handwheel.localRotation; lidRest = InspectionLid.localRotation; crankRest = AugerCrank.localRotation;
-            upstreamRest = UpstreamWater.localPosition; downstreamRest = DownstreamWater.localPosition;
-            point = gameObject.AddComponent<RepairPoint>();
-            point.StepChanged += index => ApplyRepairProgress((SewerRepairProgress)index);
-            point.ConfigureSteps(new(Upstream, UpstreamWindow), new(ValveAction, Valve),
-                new(Inspection, InspectionPort, typeof(Plunger)), new(ValveAction, Valve),
-                new(Downstream, DownstreamWindow));
-            interactables.Clear(); interactables.Add(new Station(this, UpstreamWindow, Upstream)); interactables.Add(new Station(this, Valve, ValveAction));
-            interactables.Add(new Station(this, InspectionPort, Inspection)); interactables.Add(new Station(this, DownstreamWindow, Downstream));
-        }
-        private void OnEnable() { foreach (var value in interactables) InteractionRegistry.Register(value); }
-        private void OnDisable() { foreach (var value in interactables) InteractionRegistry.Unregister(value); }
-        public string Prompt(int action, InteractionContext context) => action switch
-        {
-            Upstream => RepairProgress == SewerRepairProgress.Blocked ? "E  查看上游堵塞" : "上游观察窗",
-            ValveAction => RepairProgress switch { SewerRepairProgress.Inspected => "E  关闭阀门", SewerRepairProgress.Cleared => "E  打开阀门", _ => RepairProgress == SewerRepairProgress.Blocked ? "先查看上游观察窗" : "A 支路阀门" },
-            Inspection => RepairProgress == SewerRepairProgress.Isolated
-                ? Item.FindCarriedBy(context.Player) is Plunger ? "E  用疏通器清除堵塞" : "需要疏通器"
-                : "检修口 · 先关闭阀门",
-            Downstream => RepairProgress == SewerRepairProgress.Running ? "E  复查回流水位" : RepairProgress == SewerRepairProgress.Confirmed ? "疏通完成 · 回流正常" : "回流观察窗 · 疏通后复查",
-            _ => ""
-        };
-        public bool CanUse(int action) => point.AcceptsStep(action);
-        public bool Interact(int action, Movement player, ulong clientId) => point.TryStep(action, player);
-        private void ApplyRepairProgress(SewerRepairProgress progress)
-        { if (progress == SewerRepairProgress.Confirmed && pipes != null) foreach (var pipe in pipes) pipe?.Clear(); UpstreamWater.localPosition = upstreamRest + Vector3.up * (progress < SewerRepairProgress.Cleared ? .1f : 0); DownstreamWater.localPosition = downstreamRest - Vector3.up * (progress < SewerRepairProgress.Running ? .09f : 0); }
-        private void Update()
-        { bool isolated = RepairProgress is SewerRepairProgress.Isolated or SewerRepairProgress.Cleared; Handwheel.localRotation = Quaternion.RotateTowards(Handwheel.localRotation, handwheelRest * Quaternion.AngleAxis(isolated ? 105 : 0, Vector3.forward), Time.deltaTime * 260); InspectionLid.localRotation = Quaternion.RotateTowards(InspectionLid.localRotation, lidRest * Quaternion.AngleAxis(RepairProgress == SewerRepairProgress.Cleared ? 100 : 0, Vector3.right), Time.deltaTime * 250); AugerCrank.localRotation = RepairProgress == SewerRepairProgress.Cleared ? AugerCrank.localRotation * Quaternion.AngleAxis(Time.deltaTime * 360, Vector3.forward) : crankRest; }
-    }
+    // legacy: kept for scene deserialization until old Map2 copies have been migrated.
+    // No repair stations, shared state, or input are registered.
+    public sealed class Map2Repair : MonoBehaviour { }
 }

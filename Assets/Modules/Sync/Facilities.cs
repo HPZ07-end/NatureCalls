@@ -344,7 +344,6 @@ namespace NatureCalls.Network
             if (kind == MessKind.DirtyToilet)
                 foreach (var state in SharedMesses) if (state.Kind == kind && state.ToiletIndex == toiletIndex) return -1;
             SharedMesses.Add(new MessSnapshot { Portion = portion, DroppedAt = Mess.Now, Kind = kind, Position = position, ToiletIndex = toiletIndex, SaboteurSource = RoleRegistry.IsSaboteur(source) });
-            Map.PalaceRound.Current?.RecordMess();
             return SharedMesses.Count - 1;
         }
         public void RinseMess(int index) => SetMessRinsed(index,true);

@@ -275,6 +275,16 @@ namespace NatureCalls.UI
         public void CloseLobby()
         {
             if (toiletLobby != null && toiletLobby.Departing) return;
+            var input = LocalPlayer != null ? LocalPlayer.GetComponent<PlayerInput>() : null;
+            if (input != null && input.MapChooser == this)
+            {
+                input.MapChooser = null;
+                if (Application.isFocused && input.CaptureMouse)
+                {
+                    Cursor.lockState = CursorLockMode.Locked;
+                    Cursor.visible = false;
+                }
+            }
             pendingOfflineMap = -1;
             offlineMapSelection = false;
             mapPanelRequested = false;
@@ -293,7 +303,19 @@ namespace NatureCalls.UI
                 if (OfflineFlow.Phase != LobbyFlowPhase.MapDoorUnlocked) return;
                 offlineMapSelection = true;
             }
-            if (!view.LobbyPanel.activeSelf) OpenOverlay(FocusedWaterLobby);
+            if (mapPanelRequested) return;
+            var walker = LocalPlayer;
+            if (walker != null && !FocusedWaterLobby)
+            {
+                HidePrompts();
+                view.LobbyPanel.SetActive(true);
+                view.Blur.Set(false);
+                walker.SetControl(true);
+                var input = walker.GetComponent<PlayerInput>();
+                input.MapChooser = this;
+                PlayerInput.Unlock();
+            }
+            else if (!view.LobbyPanel.activeSelf) OpenOverlay(FocusedWaterLobby);
             mapPanelRequested = true;
             view.MapPanel.SetActive(true);
             RefreshPanels();
@@ -455,7 +477,6 @@ namespace NatureCalls.UI
                 {
                     if (!Offered(choice) || OfflineFlow.SelectMap(0, choice) != LobbyRefusal.None) return;
                     CloseLobby();
-                    LobbyRoom.PublishFeedback($"已选择{MapDisplay(choice)} · 再次长按 E 开门，Esc 重选");
                     return;
                 }
                 var index = choice == MapSelection.Random ? RandomCatalogMap() : choice;
@@ -470,7 +491,6 @@ namespace NatureCalls.UI
             room.ChooseMap(choice);
             // The door handle is the confirmation: return to the hall so the host can walk to it.
             CloseLobby();
-            LobbyRoom.PublishFeedback("地图已选。到左侧地图门，长按门把手开门。");
         }
 
         public void BackFromMap()
@@ -505,6 +525,14 @@ namespace NatureCalls.UI
         {
             UpdateHoldBar();
             UpdateToast();
+            if (doorCanvas != null && !mapPanelRequested)
+            {
+                int selected = OfflineFlow?.Phase == LobbyFlowPhase.MapSelected ? OfflineFlow.SelectedMap :
+                    Room != null && Room.Phase.Value == LobbyPhase.MapSelected ? Room.SelectedMap.Value : -1;
+                doorCanvas.gameObject.SetActive(selected >= 0);
+                doorCanvas.GetComponent<GraphicRaycaster>().enabled = false;
+                if (selected >= 0) AnimateCovers(selected);
+            }
             if (view.LobbyPanel.activeSelf || Room != null || OfflineFlow != null || mapPanelRequested)
                 RefreshPanels();
         }
@@ -533,6 +561,7 @@ namespace NatureCalls.UI
                     walker.SetPitch(0);
                 }
                 messageUntil = 0;
+                if (walker != null) walker.GetComponent<PlayerInput>().MapChooser = null;
                 mapPanelRequested = false;
                 OpenCompartmentPanel();
             }
@@ -554,7 +583,7 @@ namespace NatureCalls.UI
             if (inRoom && session != null && session.Manager.LocalClient?.PlayerObject != null)
             {
                 var walker = LocalPlayer;
-                if (walker != null && walker.Controlled) SetPlayerControl(false);
+                if (!mapPanelRequested && walker != null && walker.Controlled) SetPlayerControl(false);
             }
             if (!FocusedWaterLobby && UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
             {
@@ -587,7 +616,7 @@ namespace NatureCalls.UI
             view.Status.gameObject.SetActive(!selectingMap || offlineMapSelection);
             for (int index = 0; index < mapButtons.Count; index++)
             {
-                bool offered = Offered(index) || (LobbyRoom.AllowAllMapsForTests && OfflineFlow == null);
+                bool offered = Offered(index) || (LobbyRoom.AllowAllMapsForTests && OfflineFlow == null && !inRoom);
                 mapButtons[index].gameObject.SetActive(canChoose && offered);
             }
             view.MapOptions.gameObject.SetActive(!AwaitingMapConfirmation);
@@ -607,7 +636,10 @@ namespace NatureCalls.UI
                 view.MapHint.rectTransform.sizeDelta = new Vector2(590, AwaitingMapConfirmation ? 180 : 70);
             }
             if (selectingMap && !FocusedWaterLobby && toiletLobby != null)
-                toiletLobby.ArrangeScreenMaps(AwaitingMapConfirmation);
+            {
+                if (OfflineFlow != null || inRoom) ShowDoorMaps();
+                else toiletLobby.ArrangeScreenMaps(AwaitingMapConfirmation);
+            }
             view.MapBack.GetComponentInChildren<Text>().text = AwaitingMapConfirmation ? "重新选图" : "返回";
 
             bool busy = Busy;
@@ -626,6 +658,100 @@ namespace NatureCalls.UI
             view.Status.text = string.IsNullOrEmpty(roundResult) || status == roundResult ? status : roundResult + "\n" + status;
             RefreshLanRooms();
             RefreshServerRooms(inRoom);
+        }
+
+        private Canvas doorCanvas;
+        private readonly Dictionary<Button, RectTransform> covers = new();
+
+        private void ShowDoorMaps()
+        {
+            if (doorCanvas == null)
+            {
+                var door = FindFirstObjectByType<LobbyMapDoor>();
+                if (door == null || door.Leaf == null) { toiletLobby.ArrangeScreenMaps(false); return; }
+                var board = new GameObject("Door maps", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
+                doorCanvas = board.GetComponent<Canvas>();
+                doorCanvas.renderMode = RenderMode.WorldSpace;
+                doorCanvas.worldCamera = Hud.World.Camera.Output;
+                var rect = (RectTransform)board.transform;
+                rect.SetParent(door.Leaf, false);
+                rect.localPosition = new Vector3(-.046f, 1.34f, .39f);
+                rect.localRotation = Quaternion.Euler(0, 90, 0);
+                rect.localScale = Vector3.one * .00108f;
+                rect.sizeDelta = new Vector2(360, 690);
+                view.MapOptions.SetParent(rect, false);
+                view.MapOptions.anchorMin = view.MapOptions.anchorMax = view.MapOptions.pivot = Vector2.one * .5f;
+                view.MapOptions.sizeDelta = rect.sizeDelta;
+                view.MapOptions.anchoredPosition3D = Vector3.zero;
+                if (view.MapOptions.TryGetComponent<VerticalLayoutGroup>(out var layout)) layout.enabled = false;
+            }
+            view.MapPanel.GetComponent<Image>().enabled = false;
+            view.MapPanel.transform.Find("Title").gameObject.SetActive(false);
+            view.MapHint.gameObject.SetActive(false);
+            view.MapBack.gameObject.SetActive(false);
+            view.Status.gameObject.SetActive(false);
+            doorCanvas.gameObject.SetActive(true);
+            doorCanvas.GetComponent<GraphicRaycaster>().enabled = true;
+            int row = 0;
+            foreach (var button in mapButtons)
+            {
+                if (!button.gameObject.activeSelf) continue;
+                var slot = (RectTransform)button.transform;
+                slot.anchorMin = slot.anchorMax = slot.pivot = Vector2.one * .5f;
+                slot.anchoredPosition3D = Vector3.up * (1 - row++) * 214;
+                slot.sizeDelta = new Vector2(224, 184);
+                if (covers.ContainsKey(button)) continue;
+                var label = button.GetComponentInChildren<Text>(true);
+                label.fontSize = 36;
+                label.alignment = TextAnchor.MiddleCenter;
+                label.rectTransform.anchorMin = Vector2.zero;
+                label.rectTransform.anchorMax = Vector2.one;
+                label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+                var lid = new GameObject("Cover", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                lid.raycastTarget = false;
+                lid.color = row switch { 1 => new Color(.84f,.46f,.22f), 2 => new Color(.27f,.55f,.53f), _ => new Color(.36f,.45f,.72f) };
+                var cover = lid.rectTransform;
+                cover.SetParent(slot, false);
+                cover.anchorMin = Vector2.zero;
+                cover.anchorMax = Vector2.one;
+                cover.pivot = new Vector2(.5f, 1);
+                cover.offsetMin = cover.offsetMax = Vector2.zero;
+                var rim = lid.gameObject.AddComponent<Outline>();
+                rim.effectColor = new Color(.24f,.12f,.08f);
+                rim.effectDistance = new Vector2(3,-3);
+                void Trim(float x, float y, float width, float height, Color color)
+                {
+                    var part = new GameObject("Trim", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+                    part.transform.SetParent(cover, false);
+                    part.raycastTarget = false;
+                    part.color = color;
+                    part.rectTransform.anchoredPosition = new Vector2(x,y);
+                    part.rectTransform.sizeDelta = new Vector2(width,height);
+                }
+                var light = Color.Lerp(lid.color, Color.white, .32f);
+                var shade = Color.Lerp(lid.color, Color.black, .28f);
+                Trim(0, 82, 208, 5, light);
+                Trim(-102, 0, 5, 160, light);
+                Trim(0, -82, 208, 5, shade);
+                Trim(102, 0, 5, 160, shade);
+                Trim(0,-60,66,15,shade);
+                Trim(0,-55,62,12,new Color(1,.81f,.46f));
+                covers.Add(button, cover);
+            }
+            AnimateCovers(-1);
+        }
+
+        private void AnimateCovers(int selected)
+        {
+            var mouse = UnityEngine.InputSystem.Mouse.current;
+            foreach (var pair in covers)
+            {
+                bool open = selected >= 0 ? selected < mapButtons.Count && mapButtons[selected] == pair.Key :
+                    mouse != null && RectTransformUtility.RectangleContainsScreenPoint(
+                        (RectTransform)pair.Key.transform, mouse.position.ReadValue(), doorCanvas.worldCamera);
+                pair.Value.localRotation = Quaternion.RotateTowards(pair.Value.localRotation,
+                    Quaternion.Euler(open ? 88 : 0, 0, 0), 480 * Time.unscaledDeltaTime);
+            }
         }
 
         private static string PhaseKey(LobbyPhase phase) => phase switch
@@ -1057,7 +1183,7 @@ namespace NatureCalls.UI
         private void UpdateToast()
         {
             if (toastLabel == null) return;
-            bool show = Time.unscaledTime < messageUntil && !string.IsNullOrEmpty(feedback);
+            bool show = !mapPanelRequested && !AwaitingMapConfirmation && Time.unscaledTime < messageUntil && !string.IsNullOrEmpty(feedback);
             toastLabel.gameObject.SetActive(show);
             if (show) toastLabel.text = feedback;
         }

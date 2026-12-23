@@ -76,7 +76,6 @@ namespace NatureCalls.Map
                 case LobbyPhase.MapDoorUnlocked:
                     if (!room.IsLeader) { LobbyRoom.PublishFeedback("只有房主可以选图。"); return true; }
                     LobbyController.RequestMapPanel();
-                    LobbyRoom.PublishFeedback("选择地图后，再长按 E 开门。");
                     return true;
                 case LobbyPhase.MapSelected:
                     if (!room.IsLeader) { LobbyRoom.PublishFeedback("只有房主可以开门。"); return true; }
@@ -112,6 +111,7 @@ namespace NatureCalls.Map
             available |= LobbyLocal.Offline?.Phase is LobbyFlowPhase.MapDoorUnlocked or LobbyFlowPhase.MapSelected;
             if (instruction != null)
             {
+                instruction.gameObject.SetActive(!available || Selecting && LobbyLocal.Player?.GetComponent<PlayerInput>()?.MapChooser == null);
                 string hint = !available ? "镜前准备后解锁" : Selecting ? "短按 E 选图" : "长按 E 开门";
                 if (instruction.text != hint) instruction.text = hint;
             }

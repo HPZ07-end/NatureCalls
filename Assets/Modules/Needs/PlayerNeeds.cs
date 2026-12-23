@@ -111,7 +111,7 @@ namespace NatureCalls.Player
         public void WipeByHand() { if (!Unwiped) return; ClearUnwiped(); HandsDirty = true; }
         public void SetPaperRequired(int units) { PaperRequired = System.Math.Max(0, units); }
         public void SetUnwipedPipe(Pipe pipe) { UnwipedPipe = pipe; }
-        public void ConsumePaper(int units) { units = Math.Clamp(units, 0, PaperRequired); if (units == 0) return; transit.Wipe(); PaperRequired = System.Math.Max(0, PaperRequired - units); UnwipedPipe?.AddPaper(units); AddComfort(2f / 100f); if (PaperRequired == 0) ClearUnwiped(); }
+        public void ConsumePaper(int units) { units = Math.Clamp(units, 0, PaperRequired); if (units == 0) return; transit.Wipe(); PaperRequired = System.Math.Max(0, PaperRequired - units); AddComfort(2f / 100f); if (PaperRequired == 0) ClearUnwiped(); }
         private Toilet wipeToilet;
         public void SetWipeToilet(Toilet value) => wipeToilet = value;
         public void ConsumePaper()
@@ -265,6 +265,13 @@ namespace NatureCalls.Player
         {
             float scale = Transit.Pain ? .15f : Transit.Slowed ? .6f : 1f;
             if (Toileting && NextStoolKind != StoolKind.Loose) scale *= .4f;
+            var author = StoolOutput.AuthorOf(player);
+            foreach (var source in DirtField.Sources)
+                if (source is Mess mess && mess && mess.Slows(author, player.transform.position))
+                {
+                    scale *= .55f;
+                    break;
+                }
             return new MovementModifier(scale, 0, false, false);
         }
         public bool AppliesTo(Movement player) => player == GetComponent<Movement>();

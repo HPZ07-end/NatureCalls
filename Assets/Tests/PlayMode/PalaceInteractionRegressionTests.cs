@@ -283,7 +283,7 @@ namespace NatureCalls.Tests
             view.SelectRow(0);
             yield return null;
             Assert.That(view.SelectedId, Is.EqualTo("BA-01"));
-            Assert.That(view.SelectedHint, Does.StartWith("下一步：").And.Contain("短按 E").And.Contain("按住 F").And.Contain("线索："));
+            Assert.That(view.SelectedHint, Is.EqualTo("清洁剂 · 洗衣房"));
             Assert.That(view.SelectedHint, Does.Not.Contain("detergent"), "The clue tells where to search without revealing the internal answer id.");
             Assert.That(view.PanelRect.sizeDelta.y, Is.GreaterThan(foldedHeight + 20f), "Selecting a large task expands its steps and current action.");
             view.TogglePanel();
@@ -298,10 +298,10 @@ namespace NatureCalls.Tests
             Assert.That(view.SelectedId, Is.Null);
             view.SelectRow(1);
             yield return null;
-            Assert.That(view.SelectedHint, Does.Contain("下一步：").And.Contain("E").And.Contain("线索："));
+            Assert.That(view.SelectedHint, Does.Contain("锅具 · ").And.Not.Contain("下一步"));
             view.SelectRow(3);
             yield return null;
-            Assert.That(view.SelectedHint, Does.Contain("短按 E").And.Contain("旧印"));
+            Assert.That(view.SelectedHint, Is.EqualTo("餐桌椅A · 餐厅"));
         }
 
         private static Bounds ToolBounds(PalaceTaskTool tool)
@@ -317,7 +317,7 @@ namespace NatureCalls.Tests
         public IEnumerator KitchenCabinetsRestToolsAndFixturesOnRealSupports()
         {
             var manager = PalaceTaskManager.Current;
-            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, new[] { "KI-01", "KI-02", "KI-03", "KI-04", "KI-06" }, 321);
+            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, new[] { "KI-01", "KI-02", "KI-03", "KI-07", "KI-06" }, 321);
             yield return null;
             yield return null;
             foreach (var tool in Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None).Where(t => t.gameObject.activeInHierarchy && !t.Stored && !t.Installed))
@@ -337,9 +337,6 @@ namespace NatureCalls.Tests
             Assert.That(potBounds.min.y, Is.InRange(stoveBounds.max.y - .008f, stoveBounds.max.y + .025f), "The pot starts on its stove top.");
             Assert.That(potBounds.center.x, Is.InRange(stoveBounds.min.x, stoveBounds.max.x));
             Assert.That(potBounds.center.z, Is.InRange(stoveBounds.min.z, stoveBounds.max.z));
-            var sinkRepair = manager.GetObject("ki04_sink") as PalaceTaskObject;
-            Assert.That(sinkRepair, Is.Not.Null);
-            Assert.That(sinkRepair.GetComponent<Collider>().bounds.min.y, Is.GreaterThanOrEqualTo(1.798f), "The kitchen sink cabinet is no longer buried below the floor.");
             foreach (var flowers in Object.FindObjectsByType<Item>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                          .Where(i => i.name == "Flowers" && i is not IPalaceTaskObject))
             {
@@ -467,6 +464,8 @@ namespace NatureCalls.Tests
             var dummyAppearance = dummy.GetComponent<PlayerAppearance>();
             var avatar = dummy.GetComponent<Avatar>();
             Assert.That(item.Throw(player, Vector3.forward), Is.True);
+            item.SendMessage("CheckMovingImpact");
+            Assert.IsFalse(avatar.IsStunned, "A distant target at the same elevation has not been hit.");
             for (int frame = 0; frame < 180 && !avatar.IsStunned; frame++)
             {
                 yield return null;
@@ -490,7 +489,9 @@ namespace NatureCalls.Tests
             Assert.That(Vector3.ProjectOnPlane(dummy.transform.position - start, Vector3.up).magnitude, Is.LessThan(.01f), "Real movement input is blocked while stunned.");
             float duration = avatar.LastStunDuration;
             Assert.That(duration, Is.InRange(Avatar.MinStunSeconds, Avatar.MaxStunSeconds));
-            yield return new WaitForSeconds(Mathf.Max(0f, duration - .15f));
+            // Observe the first recovered frame, even if scene loading made earlier waits overshoot.
+            float deadline = Time.time + duration + .5f;
+            while (avatar.IsStunned && Time.time < deadline) yield return null;
             Assert.That(avatar.IsStunned, Is.False);
             Assert.That(dummyMovement.Stunned, Is.False);
             Assert.That(avatar.StunEvents, Is.EqualTo(1));

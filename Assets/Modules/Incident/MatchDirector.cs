@@ -8,10 +8,10 @@ using NatureCalls.Facility;
 
 namespace NatureCalls.Network
 {
-    public enum RandomEventKind : byte { Pressure, Blackout, Supply, StomachBug, Plumber }
+    public enum RandomEventKind : byte { Blackout = 1, Supply, StomachBug }
     public static class RandomEvents
     {
-        public static string Message(RandomEventKind kind) => kind switch { RandomEventKind.Pressure => "水压突增！", RandomEventKind.Blackout => "停电 10 秒！", RandomEventKind.Supply => "补给到货，售纸机附近有金币！", RandomEventKind.StomachBug => "集体闹肚子！", _ => "管道工路过，管路已疏通！" };
+        public static string Message(RandomEventKind kind) => kind switch { RandomEventKind.Blackout => "停电 10 秒！", RandomEventKind.Supply => "补给到货，售纸机附近有金币！", RandomEventKind.StomachBug => "集体闹肚子！", _ => "" };
     }
 
     public struct MatchSettlementNet : INetworkSerializeByMemcpy, IEquatable<MatchSettlementNet>
@@ -37,18 +37,15 @@ namespace NatureCalls.Network
         public static int EventSerial { get; private set; }
         public static void Reset() { blackoutUntil = 0; forcedEvent = null; LastEventText = ""; EventSerial = 0; ForceSaboteur = false; }
         public static void ForceNextEvent(RandomEventKind kind) => forcedEvent = kind;
-        public static RandomEventKind NextEvent() { var kind = forcedEvent ?? (RandomEventKind)UnityEngine.Random.Range(0, 5); forcedEvent = null; return kind; }
-        private static Pipe RandomPipe() { var pipes = UnityEngine.Object.FindObjectsByType<Pipe>(FindObjectsSortMode.None); return pipes.Length == 0 ? null : pipes[UnityEngine.Random.Range(0, pipes.Length)]; }
+        public static RandomEventKind NextEvent() { var kind = forcedEvent ?? (RandomEventKind)UnityEngine.Random.Range(1, 4); forcedEvent = null; return kind; }
         public static void TriggerEvent(RandomEventKind kind, Playground world = null)
         {
             world ??= UnityEngine.Object.FindFirstObjectByType<Playground>();
             switch (kind)
             {
-                case RandomEventKind.Pressure: RandomPipe()?.AddPressure(40); break;
                 case RandomEventKind.Blackout: blackoutUntil = Time.timeAsDouble + 10; break;
                 case RandomEventKind.Supply: UnityEngine.Object.FindFirstObjectByType<PaperVendingMachine>()?.RestockCoins(2); break;
                 case RandomEventKind.StomachBug: MatchContext.Schedule = MatchContext.Schedule.InsertWave((float)MatchContext.Elapsed, .8f, 10f); break;
-                case RandomEventKind.Plumber: RandomPipe()?.Clear(); break;
             }
             LastEventText = RandomEvents.Message(kind); EventSerial++; MatchContext.LastEventText = LastEventText; MatchContext.EventSerial = EventSerial; MatchContext.BlackoutRemaining = BlackoutRemaining;
         }

@@ -38,12 +38,15 @@ namespace NatureCalls.Facility
             }
         }
         public IEnumerable<IInteractable> Interactables {get{yield return this;}}
+        internal event System.Action<bool> OpenChanged;
         internal void SetOpen(bool value)
         {
+            bool changed = IsOpen != value;
             IsOpen=value;
             // Closed, the body is solid. Open, it stops intercepting the crosshair/items while the door panels stay aimable.
             if(Shape!=null)Shape.isTrigger=value;
             Physics.SyncTransforms();
+            if (changed) OpenChanged?.Invoke(value);
         }
         public override bool CanInteract(InteractionContext c)=>c.Player!=null && !c.Busy && Shape!=null && Vector3.Distance(c.Player.ViewOrigin,Shape.ClosestPoint(c.Player.ViewOrigin))<=Distance;
         public bool OpenDoorIntersects(Ray ray,out float distance)

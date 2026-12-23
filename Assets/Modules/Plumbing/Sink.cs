@@ -29,7 +29,6 @@ namespace NatureCalls.Facility
             Map.PalaceRound.Current?.RecordUse(this);
             if (Item.FindCarriedBy(context.Player) is Bucket bucket)
             {
-                if (pipe != null && pipe.IsBlocked) { Backflow(); return true; }
                 bucket.SetFilled(!bucket.HasWater);
                 return true;
             }
@@ -44,7 +43,6 @@ namespace NatureCalls.Facility
                 else water.Add(context.Player);
                 return true;
             }
-            if(Plumbing!=null) Plumbing.AddWaste(NatureCalls.Plumbing.PlumbingConstants.SinkWasteLoad, true);
             context.Player.GetComponent<PlayerNeeds>()?.WashHands(); return true;
         }
         public void Backflow() => MessSinkRegistry.Current?.AddMess(Core.MessKind.Backflow, transform.position);

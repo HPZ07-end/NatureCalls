@@ -14,6 +14,23 @@ namespace NatureCalls.Tests
         }
 
         [Test]
+        public void FirstWaveAdvancesEveryOtherTickForOnePointTwoSeconds()
+        {
+            var bowel = new Bowel();
+            for (int i = 0; i < 200 && !bowel.State.Contracting; i++) bowel.Advance(Bowel.Step, normal);
+            Assert.That(Bowel.WaveDuration * Bowel.Step, Is.EqualTo(1.2).Within(1e-6));
+            Assert.That(bowel.State.WaveTicks, Is.EqualTo(23));
+            var noProduction = new BowelContext(StoolKind.Soft, rate: 0);
+            for (int remaining = 23; remaining > 0; remaining--)
+            {
+                var before = bowel.State.Cells;
+                bowel.Advance(Bowel.Step, noProduction);
+                Assert.That(bowel.State.Cells == before, Is.EqualTo(remaining % 2 == 1));
+            }
+            Assert.IsFalse(bowel.State.Contracting);
+        }
+
+        [Test]
         public void SameTimeDifferentFrameCadence()
         {
             var whole = new Bowel();

@@ -29,7 +29,6 @@ namespace NatureCalls.Editor
             if (!AssetDatabase.IsValidFolder(Folder)) AssetDatabase.CreateFolder("Assets/Settings","Repair");
             var tap = Config("Faucet","修复水龙头",RepairToolKind.Wrench,5,RepairMethod.Install);
             var handle = Config("FlushHandle","更换冲水把手",RepairToolKind.Wrench,5,RepairMethod.Install);
-            var drain = Config("DrainPipe","疏通排污管",RepairToolKind.Plunger,8,RepairMethod.Clear);
             var tank = Config("WaterTank","修复漏水水箱",RepairToolKind.Wrench,5,RepairMethod.Install);
             var lamp = Config("Chandelier","更换灯泡",RepairToolKind.Screwdriver,6,RepairMethod.Replace);
             var hearth = Config("Fireplace","修复壁炉",RepairToolKind.Wrench,5,RepairMethod.Replace);
@@ -67,7 +66,6 @@ namespace NatureCalls.Editor
                     if(anchor==null){anchor=new GameObject("Seat").transform;anchor.SetParent(prop,false);anchor.localPosition=new Vector3(0,0,-.4f);}
                     toilet.Anchor=anchor;
                     Point(prop,"FlushHandlePoint",new Vector3(.28f,1.0f,0),handle).AffectedToilet=toilet;
-                    Point(prop,"DrainPipePoint",new Vector3(.28f,.32f,0),drain).AffectedToilet=toilet;
                     Point(prop,"WaterTankPoint",new Vector3(-.28f,1.0f,0),tank).AffectedToilet=toilet;
                 }
                 if (prop.name=="Chandelier")

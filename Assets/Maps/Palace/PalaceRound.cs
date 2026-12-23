@@ -8,24 +8,21 @@ using UnityEngine;
 
 namespace NatureCalls.Map
 {
-    public enum PalaceRoundPhase : ushort { Waiting, Playing, Succeeded, Failed }
+    public enum PalaceRoundPhase : ushort { Waiting, Playing, Succeeded }
     public sealed class PalaceRound : MonoBehaviour, ISharedState, ISharedStateAuthority
     {
         public static PalaceRound Current { get; private set; }
         public const float Duration = Core.RoundClock.MapSeconds;
-        // First-pass tuning, exposed independently of the approved duration and failure limit.
-        public float CollapsePerMess = 5;
+        // First-pass tuning, exposed independently of the approved round duration.
         public float WearLimit = 8;
         public float FrequentUseWindow = 12;
         public PalaceRoundPhase Phase { get; private set; }
         private double elapsed, lastTick;
         public float Elapsed => (float)elapsed;
         public float Remaining => (float)Math.Max(0, Duration - elapsed);
-        public float Collapse { get; private set; }
-        public ushort FailureReason { get; private set; }
-        public bool Ended => Phase == PalaceRoundPhase.Failed || Phase == PalaceRoundPhase.Succeeded;
+        public bool Ended => Phase == PalaceRoundPhase.Succeeded;
         public bool IsAuthority { get; private set; }
-        public int SharedEntryCount => 4;
+        public int SharedEntryCount => 2;
 
         private sealed class WearEntry
         {
@@ -68,8 +65,7 @@ namespace NatureCalls.Map
             }
             Phase = PalaceRoundPhase.Playing;
             lastTick = Time.timeAsDouble;
-            elapsed = Collapse = 0;
-            FailureReason = 0;
+            elapsed = 0;
             MatchContext.Phase = MatchPhase.Playing;
             MatchContext.Schedule = Core.UrgeSchedule.None;
             RoleRegistry.Clear();
@@ -97,13 +93,6 @@ namespace NatureCalls.Map
             }
         }
 
-        public void RecordMess()
-        {
-            if (!IsAuthority || Phase != PalaceRoundPhase.Playing) return;
-            Collapse = Mathf.Clamp(Collapse + CollapsePerMess, 0, 100);
-            CheckFailure();
-        }
-
         internal void Tick()
         {
             // Scaled time excludes pauses, pre-start time and duplicate ticks.
@@ -124,17 +113,8 @@ namespace NatureCalls.Map
                 entry.FirstFault = true;
                 entry.Point.Break();
             }
-            CheckFailure();
             if (Phase == PalaceRoundPhase.Playing && elapsed >= Duration) Phase = PalaceRoundPhase.Succeeded;
             if (Ended) FreezePlayers();
-        }
-
-        private void CheckFailure()
-        {
-            if (Collapse < 100) return;
-            FailureReason = 1;
-            Phase = PalaceRoundPhase.Failed;
-            FreezePlayers();
         }
 
         private void FreezePlayers()
@@ -147,8 +127,7 @@ namespace NatureCalls.Map
         {
             0 => (int)Phase,
             1 => (int)(elapsed * 10),
-            2 => Mathf.RoundToInt(Collapse * 100),
-            _ => FailureReason
+            _ => 0
         }));
 
         public void ApplyShared(int index, SharedFacilityValue value)
@@ -168,8 +147,6 @@ namespace NatureCalls.Map
                 case 1:
                     if (Phase != PalaceRoundPhase.Succeeded) elapsed = Math.Min(Duration, value.State / 10d);
                     break;
-                case 2: Collapse = value.State / 100f; break;
-                case 3: FailureReason = value.State; break;
             }
             if (index == 0 && Ended) FreezePlayers();
         }

@@ -239,14 +239,14 @@ namespace NatureCalls.Tests
             var pipe = toilet.ConnectedPipe;
             Assert.That(pipe, Is.Not.Null);
             toilet.SetBackflowShared(true);
-            var before = pipe.Accumulation;
+            var before = toilet.Water.Load;
             var landing = toilet.TargetCenter + Vector3.forward;
             var beforeDroppingCount = world.Messes.Count(m => m != null && m.Kind == MessKind.Dropping);
             Transit.Reserve(player);
             PlayerInput.ApplyResult(player, toilet, 1, landing, PlayerInput.ToiletIndex(toilet));
             Assert.That(needs.Unwiped, Is.True);
             Assert.That(needs.Disgust, Is.EqualTo(NeedsRules.OutsideStallDisgust));
-            Assert.That(pipe.Accumulation, Is.EqualTo(before));
+            Assert.That(toilet.Water.Load, Is.EqualTo(before));
             var dropping = world.Messes.Where(m => m != null && m.Kind == MessKind.Dropping).ToArray();
             Assert.That(dropping, Has.Length.EqualTo(beforeDroppingCount + 1));
             Assert.That(dropping.Single().transform.position, Is.EqualTo(landing + Vector3.up * .11f));
@@ -292,34 +292,30 @@ namespace NatureCalls.Tests
             Assert.That(input.TryInteract(), Is.True); Assert.That(needs.HandsDirty, Is.False);
         }
 
-        [Test] public void BlockedPipeFlushBackflowsAtThatToilet()
+        [Test] public void BlockedToiletDoesNotFloodOtherFixtures()
         {
             var toilet = Object.FindFirstObjectByType<Toilet>();
-            var pipe = toilet.ConnectedPipe; Assert.That(pipe, Is.Not.Null);
-            pipe.AddPaper(20); Assert.That(pipe.IsBlocked, Is.True);
-            var button = toilet.GetComponentInChildren<ToiletFlushButton>(true); Assert.That(button, Is.Not.Null);
-            Place(button.transform.position - button.transform.forward * .6f, button.transform.forward);
-            TestAim.AimAt(player, button); input.RefreshFocus();
-            Assert.That(input.TryInteract(), Is.True);
-            Assert.That(toilet.IsBackflow, Is.True);
-            var toiletIndex = PlayerInput.ToiletIndex(toilet);
-            Assert.That(world.Messes.Count(m => m != null && m.Kind == MessKind.Backflow && m.ToiletIndex == toiletIndex), Is.EqualTo(1));
+            toilet.AddBlockage(100);
+            Assert.That(toilet.Blocked);
+            toilet.Flush();
+            Assert.That(toilet.IsBackflow, Is.False);
+            Assert.That(world.Messes.Any(m => m && m.Kind == MessKind.Backflow), Is.False);
         }
 
         [Test] public void MopClearsBackflowAndToiletCanAddStoolAfterward()
         {
             var toilet = Object.FindFirstObjectByType<Toilet>(); var pipe = toilet.ConnectedPipe; Assert.That(pipe, Is.Not.Null);
-            pipe.AddPaper(20); pipe.TriggerBackflow(toilet);
+            toilet.Backflow();
             var toiletIndex = PlayerInput.ToiletIndex(toilet);
             var mess = world.Messes.Single(m => m != null && m.Kind == MessKind.Backflow && m.ToiletIndex == toiletIndex);
             var box = Object.FindFirstObjectByType<Toolbox>(); Place(box.transform.position, Vector3.forward); Assert.That(box.Interact(player), Is.True);
             Place(mess.transform.position - Vector3.forward * .5f, Vector3.forward);
             Assert.That(input.BeginCleaning(mess), Is.True); input.ContinueCleaning(true, NeedsRules.CleaningSeconds);
             Assert.That(toilet.IsBackflow, Is.False); Assert.That(world.Messes.Count(m => m != null && m.Kind == MessKind.Backflow && m.ToiletIndex == toiletIndex), Is.Zero);
-            var before = pipe.Accumulation;
+            var before = toilet.Water.Load;
             Transit.Reserve(player);
             PlayerInput.ApplyResult(player, toilet, 1f, toilet.TargetCenter, toiletIndex);
-            Assert.That(pipe.Accumulation, Is.EqualTo(before));
+            Assert.That(toilet.Water.Load, Is.EqualTo(before));
             Assert.That(toilet.BowlStools, Is.EqualTo(1));
             Assert.That(needs.PaperRequired, Is.EqualTo(1));
         }
@@ -393,20 +389,16 @@ namespace NatureCalls.Tests
             Assert.That(Enumerable.Range(0, Facilities.Current.SharedItems.Count).Any(i => Facilities.Current.SharedItems[i].Mode == ItemSnapshot.Stored), Is.True);
         }
 
-        [UnityTest] public IEnumerator HostPublishesAndAppliesPipeAccumulation()
+        [UnityTest] public IEnumerator HostPublishesAndAppliesToiletBlockage()
         {
             var session = Object.FindFirstObjectByType<Session>(); Assert.That(session.StartDirect(true), Is.True);
             float deadline = Time.time + 5;
             while (session.Manager.LocalClient.PlayerObject == null && Time.time < deadline) yield return null;
-            var pipe = Object.FindFirstObjectByType<Pipe>(); Assert.That(pipe, Is.Not.Null);
-            pipe.AddPaper(7); var expected = pipe.Accumulation;
+            var toilet = Object.FindFirstObjectByType<Toilet>();
+            toilet.AddBlockage(100);
             Facilities.Current.PublishShared(); yield return null;
-            Assert.That(Facilities.Current.TryGetShared(pipe, 0, out var entry), Is.True);
-            Assert.That(entry.State, Is.EqualTo(expected));
-            var replica = new GameObject("Pipe shared replica").AddComponent<Pipe>();
-            replica.ApplyShared(0, new SharedFacilityValue(entry.State));
-            Assert.That(replica.Accumulation, Is.EqualTo(expected));
-            Object.Destroy(replica.gameObject);
+            Assert.That(Facilities.Current.TryGetShared(toilet, 4, out var entry), Is.True);
+            Assert.That(entry.State, Is.EqualTo(10000));
         }
     }
 }

@@ -354,14 +354,14 @@ namespace NatureCalls.UI
             View.CreateButton.gameObject.SetActive(!joining);
             View.JoinButton.gameObject.SetActive(!joining);
             View.CloseButton.gameObject.SetActive(joining || Inside);
-            Item(View.OfflineButton, 0, Inside ? 100 : -50, 300, 60, 30);
-            Item(View.CreateButton, -108, Inside ? 25 : 48, 200, 60, 34);
-            Item(View.JoinButton, 108, Inside ? 25 : 48, 200, 60, 34);
+            Item(View.OfflineButton, 0, Inside ? -44 : -78, 310, 58, 29);
+            Item(View.CreateButton, 0, Inside ? 100 : 78, 310, 58, 30);
+            Item(View.JoinButton, 0, Inside ? 28 : 0, 310, 58, 30);
             At(View.LanRooms, 0, 50, 430, 190);
             At(Lobby.ServerRooms, 0, 50, 430, 190);
             At((RectTransform)View.CodeInput.transform, 0, -78, 380, 60);
             View.CodeInput.textComponent.fontSize = 30; View.CodeInput.placeholder.GetComponent<Text>().fontSize = 26;
-            Item(View.CloseButton, 0, joining ? -138 : -58, 260, 50, 26);
+            Item(View.CloseButton, 0, joining ? -138 : -110, 260, 50, 26);
             View.CloseButton.GetComponentInChildren<Text>().text = joining ? "返回" : "返回准备房";
 
             Label(View.RoomCode, 0, 142, 400, 40, 22);
@@ -396,15 +396,12 @@ namespace NatureCalls.UI
             int count = 0;
             foreach (var option in Lobby.MapButtons)
                 if (option.gameObject.activeSelf) count++;
-            int rows = (count + 1) / 2;
-            float step = Mathf.Min(100f, 380f / Mathf.Max(1, rows));
+            float step = Mathf.Min(115f, 380f / Mathf.Max(1, count));
             int index = 0;
             foreach (var option in Lobby.MapButtons)
             {
                 if (!option.gameObject.activeSelf) continue;
-                var x = index % 2 == 1 ? 149 : index == count - 1 ? 0 : -149;
-                Item(option, x, ((rows - 1) * .5f - index / 2) * step, 278, step - 12, 28);
-                index++;
+                Item(option, 0, ((count - 1) * .5f - index++) * step, 300, step - 12, 28);
             }
         }
 

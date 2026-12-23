@@ -40,6 +40,26 @@ namespace NatureCalls.Tasks
         public string ObjectIdValue => ObjectId;
         string IPalaceTaskObject.ObjectId => ObjectId;
         public float HoldSeconds => HoldDuration;
+        public override float Distance => InteractionDistance;
+        public override Vector3 AimPoint => TryGetComponent<Collider>(out var shape) && shape.enabled ? shape.bounds.center : transform.position;
+        internal bool ReadyFor(Item held) => presented && AvailableRule(held) != null;
+        // The bright stain, leak or bedding may extend outside the fixture's original box.
+        // Give each visible mesh its own trigger; toggling the visual also toggles its hit area.
+        internal void BindVisuals()
+        {
+            foreach (var visual in Visuals)
+            {
+                if (!visual.Target) continue;
+                foreach (var mesh in visual.Target.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (!mesh.sharedMesh || mesh.TryGetComponent<Collider>(out _)) continue;
+                    var box = mesh.gameObject.AddComponent<BoxCollider>();
+                    box.isTrigger = true;
+                    box.center = mesh.sharedMesh.bounds.center;
+                    box.size = Vector3.Max(mesh.sharedMesh.bounds.size, Vector3.one * .01f);
+                }
+            }
+        }
 
         protected override void OnEnable()
         {
@@ -70,6 +90,16 @@ namespace NatureCalls.Tasks
         public bool TryReadTaskField(string field, out float value)
         {
             EnsureInitialized();
+            if (control && field == switchField)
+            {
+                value = control.IsOn ? 1 : 0;
+                return true;
+            }
+            if (cabinet && field == doorField)
+            {
+                value = cabinet.IsOpen ? 1 : 0;
+                return true;
+            }
             return values.TryGetValue(field, out value);
         }
 
@@ -80,6 +110,18 @@ namespace NatureCalls.Tasks
 
         public void ResetTaskState()
         {
+            if (dishHome is Pose home && Source && Source.TryGetComponent<PlaceableItem>(out var dishes) &&
+                NatureCalls.Network.Facilities.Current == null)
+            {
+                dishes.ApplySharedRest(home.position, home.rotation);
+                Source.SetParent(dishParent, true);
+                transform.position = Source.TransformPoint(offset);
+                dishHome = null;
+            }
+            if (cabinet && presented && cabinet.IsOpen && NatureCalls.Network.Facilities.Current == null)
+                cabinet.SetOpen(false);
+            if (control && presented && NatureCalls.Network.Facilities.Current == null)
+                control.SetOn(control.InitiallyOn);
             uses.Clear();
             EnsureInitialized();
             values.Clear();
@@ -98,40 +140,110 @@ namespace NatureCalls.Tasks
         }
 
         private bool presented = true;
-        private Transform original;
+        public Transform Source;
         private Vector3 offset;
+        private HingedContainer cabinet;
+        private string doorField;
+        private FixtureSwitch control;
+        private string switchField;
+        private Pose? dishHome;
+        private Transform dishParent;
+        private void SwitchChanged(bool on)
+        {
+            if (!presented) return;
+            foreach (var rule in Rules)
+                if (rule.RuleId == (switchField == "TapOpen" ? "open_tap" : on ? "turn_on" : "turn_off")
+                    && (switchField != "TapOpen" || on))
+                    uses[rule] = Uses(rule) + 1;
+        }
 
-        internal void Reuse(Transform source, Vector3 point, Vector3 size)
+        private Renderer[] blooms = Array.Empty<Renderer>();
+        internal void SelectFlower(PlaceableItem flower)
+        {
+            ShowBloom(true);
+            Source = flower.transform;
+            // The original Blender asset groups petals, leaves and vase by surface.
+            var parts = new List<Renderer>();
+            foreach (var part in Source.GetComponentsInChildren<MeshRenderer>(true))
+                if (part.bounds.max.y > Source.position.y + .54f) parts.Add(part);
+            blooms = parts.ToArray();
+            offset = Source.InverseTransformPoint(Source.position + Vector3.up * .46f);
+            transform.position = Source.TransformPoint(offset);
+            var box = GetComponent<BoxCollider>();
+            box.center = Vector3.up * .08f;
+            box.size = new Vector3(.73f,.56f,.73f);
+        }
+
+        private void ShowBloom(bool visible)
+        {
+            foreach (var part in blooms) if (part) part.forceRenderingOff = !visible;
+        }
+
+        private void DoorChanged(bool open)
+        {
+            if (!presented) return;
+            foreach (var rule in Rules)
+                if (IsDoorRule(rule) && rule.RuleId.StartsWith("open_") == open)
+                    uses[rule] = Uses(rule) + 1;
+        }
+
+        private bool IsDoorRule(TaskRule rule) => cabinet != null &&
+            rule.RuleId is "open_cabinet" or "close_cabinet" or "open_closet" or "close_closet";
+
+        private void OnDestroy()
+        {
+            if (cabinet != null) cabinet.OpenChanged -= DoorChanged;
+            if (control) control.Changed -= SwitchChanged;
+        }
+
+        internal void SelectFurniture(Transform source)
+        {
+            if (source == Source) return;
+            if (cabinet) cabinet.OpenChanged -= DoorChanged;
+            var rotation = source.rotation * Quaternion.Inverse(Source.rotation) * transform.rotation;
+            transform.SetPositionAndRotation(source.TransformPoint(offset), rotation);
+            Source = source;
+            Reuse(source);
+        }
+
+        internal void Reuse(Transform source)
         {
             if (source == null) return;
-            original = source;
-            offset = point - source.position;
-            transform.position = point;
-            if (TryGetComponent<BoxCollider>(out var box))
+            offset = source.InverseTransformPoint(transform.position);
+            if (ObjectId == "ki01_sink") control = source.GetComponent<Sink>().SupplySwitch;
+            if (ObjectId == "ha03_switch") control = source.GetComponent<FixtureSwitch>();
+            if (control)
             {
-                box.center = Vector3.zero;
-                box.size = size;
+                switchField = ObjectId == "ki01_sink" ? "TapOpen" : "PowerOn";
+                control.Changed += SwitchChanged;
+            }
+            if (source.TryGetComponent(out cabinet))
+            {
+                doorField = ObjectId == "be02_wardrobe" ? "ClosetOpen" :
+                    ObjectId == "ki03_cabinet" ? "CabinetOpen" : "IsOpen";
+                cabinet.OpenChanged += DoorChanged;
             }
         }
 
         internal void Present(bool visible)
         {
             presented = visible;
-            bool hide = !visible || original != null;
+            ShowBloom(!visible);
+            bool hide = !visible || Source != null;
             foreach (var part in GetComponentsInChildren<Renderer>(true)) part.forceRenderingOff = hide || ObjectId.EndsWith("_floor");
             foreach (var visual in Visuals)
                 if (visual.Target != null)
                     foreach (var part in visual.Target.GetComponentsInChildren<Renderer>(true))
                         part.forceRenderingOff = !visible;
-            GetComponent<Collider>().enabled = visible;
+            foreach (var shape in GetComponentsInChildren<Collider>(true)) shape.enabled = visible;
         }
 
         public override bool CanInteract(InteractionContext context)
         {
             if (!presented || context.Player == null || context.Busy || !InReach(context)) return false;
             // Keep the original seat, cabinet and plumbing controls usable outside a task action.
-            if (original == null) return true;
-            if (original.TryGetComponent<Item>(out var item) && (item.Stored || item.IsPickedUp)) return false;
+            if (Source == null) return true;
+            if (Source.TryGetComponent<Item>(out var item) && (item.Stored || item.IsPickedUp)) return false;
             if (OwnerTaskIds.Length == 1 && PalaceTaskManager.Current?.GetTask(OwnerTaskIds[0])?.Completed == true) return false;
             return AvailableRule(Item.FindInSlot(context.Player, context.Player.ActiveHand)) != null;
         }
@@ -142,7 +254,13 @@ namespace NatureCalls.Tasks
             var origin = context.Player.ViewOrigin;
             var shape = GetComponent<Collider>();
             var point = shape != null ? shape.ClosestPoint(origin) : transform.position;
-            return Vector3.Distance(origin, point) <= InteractionDistance;
+            if (Vector3.Distance(origin, point) <= InteractionDistance) return true;
+            foreach (var visual in Visuals)
+                if (visual.Target && visual.Target.activeInHierarchy)
+                    foreach (var part in visual.Target.GetComponentsInChildren<BoxCollider>())
+                        if (part.enabled && (part.ClosestPoint(origin) - origin).sqrMagnitude <= InteractionDistance * InteractionDistance)
+                            return true;
+            return false;
         }
 
         internal static bool Matches(string required, Item held)
@@ -177,7 +295,7 @@ namespace NatureCalls.Tasks
             TaskRule best = null;
             foreach (var rule in Rules)
             {
-                if (rule == null || !ToolMatches(rule, held) || !Ready(rule)) continue;
+                if (rule == null || IsDoorRule(rule) || !ToolMatches(rule, held) || !Ready(rule)) continue;
                 // Prefer a gated finishing action over a generic reopen/remove action.
                 // Equal specificity keeps the authored order.
                 if (best == null || (rule.Requirements?.Length ?? 0) > (best.Requirements?.Length ?? 0))
@@ -200,6 +318,7 @@ namespace NatureCalls.Tasks
             var held = Item.FindInSlot(context.Player, context.Player.ActiveHand);
             var rule = AvailableRule(held);
             if (rule == null) return false;
+            if (control) return control.Perform(context);
             Apply(rule, held, context);
             return true;
         }
@@ -207,13 +326,16 @@ namespace NatureCalls.Tasks
         /// <summary>Explicit rule execution used by scripted validation and tests. The rule still validates reach, tool and prerequisites.</summary>
         public bool TryRule(string ruleId, InteractionContext context)
         {
-            if (!CanInteract(context)) return false;
+            if (!presented || !InReach(context) || context.Busy) return false;
             var held = Item.FindInSlot(context.Player, context.Player.ActiveHand);
             foreach (var rule in Rules)
             {
                 if (rule == null || rule.RuleId != ruleId) continue;
                 if (!ToolMatches(rule, held)) return false;
                 if (!Ready(rule)) return false;
+                if (IsDoorRule(rule)) return cabinet.Perform(context);
+                if (!CanInteract(context)) return false;
+                if (control) return control.Perform(context);
                 Apply(rule, held, context);
                 return true;
             }
@@ -256,6 +378,20 @@ namespace NatureCalls.Tasks
                         next = Mathf.Clamp(next, field.Min, field.Max);
                     values[change.Field] = next;
                 }
+            }
+            if (ObjectId == "ki01_dishes" && rule.RuleId == "load_sink" && !context.Online &&
+                Source && Source.TryGetComponent<PlaceableItem>(out var dishes) &&
+                PalaceTaskManager.Current.GetObject("ki01_sink") is PalaceTaskObject sink && sink.Source)
+            {
+                dishHome = new Pose(Source.position, Source.rotation);
+                dishParent = Source.parent;
+                var basin = sink.Source.GetComponent<Collider>().bounds;
+                var tray = dishes.GetComponent<Collider>().bounds;
+                var point = basin.center;
+                point.y = basin.max.y + tray.extents.y + .002f;
+                dishes.ApplySharedRest(Source.position + point - tray.center, Source.rotation);
+                transform.position = Source.TransformPoint(offset);
+                Physics.SyncTransforms();
             }
             if (ObjectId == "ba08_bin" && rule.RuleId == "open_bin" &&
                 PalaceTaskManager.Current?.Supply("BA-08", "bag_full") is PalaceTaskTool bag)
@@ -314,13 +450,47 @@ namespace NatureCalls.Tasks
 
         private void LateUpdate()
         {
-            if (original != null && presented) transform.position = original.position + offset;
+            if (Source != null && presented) transform.position = Source.TransformPoint(offset);
             RefreshVisuals();
         }
+
+        private float modelState = float.NaN;
 
         private void RefreshVisuals()
         {
             if (Visuals == null) return;
+            if (ObjectId == "ba05_valve" || ObjectId == "ba06_bottle")
+            {
+                float state = Value(ObjectId == "ba05_valve" ? "ValveOpen" : "SoapAmount");
+                if (modelState == state) return;
+                modelState = state;
+                var model = transform.Find("Model");
+                if (model)
+                {
+                    if (ObjectId == "ba05_valve")
+                        model.localRotation = Quaternion.Euler(0, 0, Value("ValveOpen") > 0 ? 0 : 90);
+                    else
+                    {
+                        var tint = new MaterialPropertyBlock();
+                        tint.SetColor("_BaseColor", Value("SoapAmount") > 0 ? new Color(.19f,.76f,.77f) : Color.white);
+                        foreach (var part in model.GetComponentsInChildren<Renderer>()) part.SetPropertyBlock(tint);
+                    }
+                }
+            }
+            if (ObjectId == "ha07_vase" && Source)
+            {
+                bool carried = Source.TryGetComponent<Item>(out var flower) && (flower.IsPickedUp || flower.Stored);
+                if (Visuals.Length == 2)
+                {
+                    var installed = Visuals[1].Target.transform;
+                    installed.localRotation = Quaternion.Euler(0, 0, Value("Aligned") > 0 ? 0 : 18f);
+                }
+                if (carried)
+                {
+                    foreach (var part in Visuals) if (part.Target) part.Target.SetActive(false);
+                    return;
+                }
+            }
             foreach (var visual in Visuals)
             {
                 if (visual == null || visual.Target == null) continue;

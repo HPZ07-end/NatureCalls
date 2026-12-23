@@ -112,12 +112,32 @@ namespace NatureCalls.Facility
                 // Like a block-game crosshair: the first usable target along the ray wins. Reach is limited by each
                 // target's own distance check (CanInteract) and the ray length.
                 var self = context.Player != null ? context.Player.transform : null;
-                foreach (var value in Physics.RaycastAll(ray, Mathf.Max(1f, candidates.Max(item => item.Distance)), Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide)
-                    .OrderBy(value => value.distance))
+                var hits = Physics.RaycastAll(ray, Mathf.Max(1f, candidates.Max(item => item.Distance)),
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide);
+                System.Array.Sort(hits, (a,b) => a.distance.CompareTo(b.distance));
+                if (palaceHands)
+                {
+                    // Small supplies often share a tabletop with a much larger decorative prop.
+                    // Only favour a direct trigger hit within the same setting, never through a wall.
+                    float limit = float.PositiveInfinity;
+                    foreach (var hit in hits)
+                    {
+                        if (self != null && hit.transform.IsChildOf(self)) continue;
+                        if (hit.distance > limit) break;
+                        var item = hit.collider.GetComponentInParent<Item>();
+                        if (item is Tasks.PalaceTaskMovable movable && movable.SeatAt(ray) is FurnitureSeat seat &&
+                            candidates.Contains(seat)) return seat;
+                        if (item is Tasks.IPalaceTaskObject && candidates.Contains(item)) return item;
+                        if (hit.collider.isTrigger || item && item.IsPickedUp) continue;
+                        if (item is not PlaceableItem) break;
+                        limit = Mathf.Min(limit, hit.distance + .35f);
+                    }
+                }
+                foreach (var value in hits)
                 {
                     if (self != null && value.transform.IsChildOf(self)) continue;
                     var target = candidates.Where(item => item is InteractableComponent component
-                        ? component.Owns(value.transform) : value.transform == item.Target || value.transform.IsChildOf(item.Target))
+                        ? component.Owns(value.collider.transform) : value.transform == item.Target || value.transform.IsChildOf(item.Target))
                         .OrderByDescending(item => { int depth=0; for(var node=item.Target;node!=null;node=node.parent)depth++; return depth; })
                         .ThenBy(item=>item.Priority).FirstOrDefault();
                     if (target != null) return target;
