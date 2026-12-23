@@ -177,7 +177,8 @@ namespace NatureCalls.Facility
             var half = new Vector3(Mathf.Max(.004f, extent.x - .008f), Mathf.Max(.004f, extent.y - .008f), Mathf.Max(.004f, extent.z - .008f));
             foreach (var hit in Physics.OverlapBox(center, half, rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
             {
-                if (hit == null || hit.transform.IsChildOf(player.transform) || hit.transform.IsChildOf(item.transform)) continue;
+                if (hit == null || hit.transform.IsChildOf(player.transform) || hit.transform.IsChildOf(item.transform) ||
+                    hit.TryGetComponent<PalaceItem>(out var prize) && prize.Harmless) continue;
                 reason = "此处无法放置：" + hit.name + " 阻挡";
                 return false;
             }

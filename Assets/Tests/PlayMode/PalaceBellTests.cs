@@ -271,6 +271,25 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator RewardsLandAtTheFeetWithoutStunningTheirWinner()
+        {
+            var avatar = player.GetComponent<Network.Avatar>();
+            var floor = player.transform.position;
+            for (int i = 0; i < PalaceTaskManager.TasksPerPlayer; i++)
+            {
+                var prize = PalaceItem.Grant(player, i);
+                for (float t = 0; t < 1.2f; t += Time.deltaTime)
+                {
+                    Assert.That(avatar.IsStunned, Is.False, prize.Spec.model);
+                    yield return null;
+                }
+                Assert.That(prize.transform.position.y, Is.GreaterThan(floor.y - .05f), prize.Spec.model + " fell through the floor.");
+                Assert.That(Vector3.Distance(prize.transform.position, floor), Is.LessThan(2.2f), prize.Spec.model);
+                Assert.That(prize.CanPickup(player), Is.True, prize.Spec.model);
+            }
+        }
+
+        [UnityTest]
         public IEnumerator WideMopTakesTheFloorAroundItAndCountsAsOneStrokeOfDisgust()
         {
             var mop = PalaceItem.Grant(player, 0);

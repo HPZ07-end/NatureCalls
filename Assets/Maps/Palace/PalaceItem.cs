@@ -57,6 +57,7 @@ namespace NatureCalls.Facility
     {
         public PalaceItemSpec Spec { get; private set; }
         public bool Reward { get; private set; }
+        internal override bool Harmless => Reward && !Handled;
         private const int Lock = 1, Unlock = 2;
         private int charges;
         internal int ChargeMask => charges;
@@ -182,8 +183,12 @@ namespace NatureCalls.Facility
             if (!player || model == null) return null;
             var item = FindObjectsByType<PalaceItem>(FindObjectsSortMode.None).FirstOrDefault(i =>
                 i.Reward && i.Stored && i.charges != 0 && i.Spec.model == model);
-            if (item != null)
-                item.ReleaseAt(player.transform.position + Vector3.up * .4f + player.transform.forward * .45f, Quaternion.identity);
+            if (item == null) return null;
+            // Clear of the floor and of the player's own body, whatever its size: the mop is a metre tall.
+            var half = item.GetComponent<BoxCollider>().size * .5f;
+            half.Scale(item.transform.lossyScale);
+            item.ReleaseAt(player.transform.position + Vector3.up * Mathf.Max(.4f, Mathf.Abs(half.y) + .1f) +
+                player.transform.forward * Mathf.Max(.45f, Mathf.Abs(half.x) + .4f), player.transform.rotation);
             return item;
         }
 

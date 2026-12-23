@@ -31,6 +31,7 @@ namespace NatureCalls.Network
             public string[] wateredPlants;
             public bool clientStunSynced, hostStunSynced;
             public int hostStunEvents, clientStunEvents;
+            public int hostTrail, clientTrail, sealedPatches, turtlePatches;
         }
         private string reportPath;
         private Report report;
@@ -686,6 +687,74 @@ namespace NatureCalls.Network
             }
         }
 
+        private static IEnumerator Press(ItemSync sync, PalaceItem item)
+        {
+            for (int i = 1; i <= 8 && item.IsPickedUp; i++)
+            {
+                Debug.Log($"Bell probe: press {i} on {item.Spec.model}");
+                sync.UsePalaceItem(item, null);
+                yield return new WaitForSeconds(1);
+            }
+        }
+
+        // Both have done one task, so the second bell catches both. Then the client is paid its other rewards and uses two.
+        private IEnumerator BellProbe(bool host, Map.PalaceRound round, Avatar hostAvatar, Avatar clientAvatar)
+        {
+            var world = FindFirstObjectByType<Map.Playground>();
+            var sprays = new[] { hostAvatar.GetComponent<Spray>(), clientAvatar.GetComponent<Spray>() };
+            var client = clientAvatar.GetComponent<Movement>();
+            Core.Author Of(Component player) => StoolOutput.AuthorOf(player.GetComponent<Movement>());
+            Mess[] Trail(Avatar of) => world.Messes.Where(m => m && m.Portion.Trail && m.Portion.Author.Equals(Of(of))).ToArray();
+            if (host) round.Advance(2 * Map.PalaceRound.BellInterval - round.Elapsed + .1f);
+            yield return FacilityStep("palace-bell", false, null, () =>
+                sprays.All(s => s.Phase != SprayPhase.None && Mathf.Approximately(s.Seconds, Spray.BaseSeconds)));
+            if (finished) yield break;
+            yield return FacilityStep("palace-spray", false, null, () =>
+                sprays.All(s => s.Phase == SprayPhase.Spraying) && Trail(hostAvatar).Length > 5 && Trail(clientAvatar).Length > 5);
+            if (finished) yield break;
+            yield return FacilityStep("palace-spray-over", false, null, () => sprays.All(s => s.Phase == SprayPhase.None));
+            if (finished) yield break;
+            report.hostTrail = Trail(hostAvatar).Length;
+            report.clientTrail = Trail(clientAvatar).Length;
+            var sync = clientAvatar.GetComponent<ItemSync>();
+            if (!host)
+            {
+                var feet = Trail(clientAvatar)[0].transform.position + Vector3.up * .04f;
+                clientAvatar.GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(feet, Quaternion.identity, clientAvatar.transform.localScale);
+                Physics.SyncTransforms();
+                yield return new WaitForSeconds(.5f);
+                for (int i = 1; i < Tasks.PalaceTaskManager.TasksPerPlayer; i++) sync.RequestPalaceReward(i);
+            }
+            PalaceItem Prize(string model) => FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
+                .FirstOrDefault(i => i.Reward && !i.Stored && i.Spec.model == model);
+            yield return FacilityStep("palace-rewards", false, null, () =>
+                new[] { "Sprayer", "Scraper", "Turtle", "Stamp" }.All(model => Prize(model)));
+            if (finished) yield break;
+            var seal = Prize("Stamp");
+            var turtle = Prize("Turtle");
+            if (!host) sync.RequestPickup(seal);
+            yield return FacilityStep("palace-seal-held", false, null, () => seal.PickedUpBy == client);
+            if (finished) yield break;
+            // A stunned or fallen player cannot use anything. Press again, as a person would.
+            Debug.Log($"Bell probe: seal held, fallen {client.GaitFalling}, stunned {client.Stunned}, traversing {client.IsTraversing}");
+            if (!host) StartCoroutine(Press(sync, seal));
+            yield return FacilityStep("palace-seal-used", false, null, () => seal.Stored &&
+                Trail(hostAvatar).Length > report.hostTrail && Trail(clientAvatar).Length < report.clientTrail &&
+                Trail(hostAvatar).Length + Trail(clientAvatar).Length == report.hostTrail + report.clientTrail);
+            if (finished) yield break;
+            report.sealedPatches = Trail(hostAvatar).Length - report.hostTrail;
+            int left = Trail(clientAvatar).Length;
+            if (!host) sync.RequestPickup(turtle);
+            yield return FacilityStep("palace-turtle-held", false, null, () => turtle.PickedUpBy == client);
+            if (finished) yield break;
+            if (!host) StartCoroutine(Press(sync, turtle));
+            yield return FacilityStep("palace-turtle", false, null, () => !turtle.IsPickedUp &&
+                Trail(clientAvatar).Length <= left - 4 && Trail(hostAvatar).Length == report.hostTrail + report.sealedPatches);
+            if (finished) yield break;
+            report.turtlePatches = left - Trail(clientAvatar).Length;
+            yield return FacilityStep("palace-turtle-spent", false, null, () => turtle.Stored);
+        }
+
         private IEnumerator PalaceProbe(bool host)
         {
             yield return new WaitUntil(() => Map.PalaceRound.Current &&
@@ -737,6 +806,8 @@ namespace NatureCalls.Network
                 report.palaceTasks.SequenceEqual(view.Rows.Select(row => row.TaskId)));
             if (finished) yield break;
             yield return GardenProbe(host, ownAvatar, peerAvatar, view);
+            if (finished) yield break;
+            yield return BellProbe(host, round, hostAvatar, clientAvatar);
             if (finished) yield break;
             var room = LobbyRoom.Current;
             if (host) round.Advance(Map.PalaceRound.Duration);
@@ -900,7 +971,7 @@ namespace NatureCalls.Network
         }
         private void Update()
         {
-            if (!finished && Time.realtimeSinceStartup > 120)
+            if (!finished && Time.realtimeSinceStartup > (System.Environment.GetCommandLineArgs().Contains("-palace-probe") ? 175 : 120))
             {
                 var room = LobbyRoom.Current;
                 Finish(room ? $"Probe timed out in {room.Phase.Value} with {room.Members.Count} members, map {room.SelectedMap.Value}." :

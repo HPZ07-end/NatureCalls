@@ -81,6 +81,7 @@ namespace NatureCalls.Facility
         public bool Place(Movement player)
         {
             if (player == null || PickedUpBy != player) return false;
+            using var aside = Aside.Begin();
             var shape = GetComponent<BoxCollider>();
             var yaw = Quaternion.Euler(0, player.transform.eulerAngles.y, 0);
             var half = Vector3.Scale(shape.size, transform.lossyScale) * .5f;

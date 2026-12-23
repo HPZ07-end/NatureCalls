@@ -1290,7 +1290,8 @@ namespace NatureCalls.Tests
                 Assert.That(key.Use(player, cabinet, true));
                 Assert.That(key.RemainingUses, Is.Zero);
                 Assert.That(cabinet.IsOpen && key.Stored);
-                var spare = PalaceItem.Grant(player, 0);
+                var spare = stock.First(i => i.Spec.model == "Key" && !i.Reward);
+                spare.RestoreCharges(3);
                 spare.Take(player);
                 PlaceNear(stall);
                 Assert.That(spare.Use(player, stall, true));
