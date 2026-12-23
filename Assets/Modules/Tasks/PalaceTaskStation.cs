@@ -213,7 +213,17 @@ namespace NatureCalls.Tasks
             int prior = 0;
             for (int j = 0; j < i; j++)
                 if (steps[j].ObjectId == step.ObjectId && steps[j].RuleId == step.RuleId) prior++;
-            return fixture.Uses(rule) > prior;
+            if (fixture.Uses(rule) <= prior) return false;
+            // A switch can be pressed again at any time. Send the player back when a later step needs its other position.
+            for (int j = i + 1; j < steps.Length; j++)
+            {
+                if (steps[j].Kind == TaskStepKind.Wait || manager.GetObject(steps[j].ObjectId) is not PalaceTaskObject next) continue;
+                var action = System.Array.Find(next.Rules, r => r.RuleId == steps[j].RuleId);
+                if (action?.Requirements != null && System.Array.Exists(action.Requirements,
+                        r => (r.ObjectId == step.ObjectId || next == fixture && string.IsNullOrEmpty(r.ObjectId)) && fixture.Undone(rule, r)) &&
+                    !Done(manager, steps, j)) return false;
+            }
+            return true;
         }
 
         /// <summary>The next thing to find or act on. The journal draws Subject (and Onto) and writes only Place.</summary>
@@ -247,7 +257,7 @@ namespace NatureCalls.Tasks
             "close_valve" or "open_valve" or "tighten_joint" or "open_tap" or "close_tap" or "test_flow" or
                 "turn_knob1" or "turn_knob2" or "turn_lock" or "open_cap" or "close_cap" => "turn",
             "agent_apply" or "apply_soap" or "apply_agent" or "apply_cleaner" or "spray" or "pour_soap" or "pour_water" or
-                "pour_glass" or "fill_kettle" or "add_water" or "rinse" => "pour",
+                "pour_glass" or "fill_kettle" or "add_water" or "water" or "rinse" => "pour",
             "scrub" or "wipe" or "wipe_table" or "wipe_painting" or "wipe_frame" or "clean_edges" or "mop" or "mop_puddle" or
                 "dry" or "sweep" or "pull_sheet" or "spread_quilt" or "spread_cloth" => "wipe",
             "align_roll" or "align_slots" or "align_setting" or "align_cloth" or "align_pillows" or "arrange" or
@@ -343,6 +353,14 @@ namespace NatureCalls.Tasks
                 }
                 // Cabinet doors open with either hand, whatever it holds.
                 else clue.EmptyHand = !isDoor;
+                if (step.RuleId is "turn_off" or "turn_on" or "open_tap" or "close_tap" && fixture.Fault is { } fault)
+                {
+                    clue.Point = fault.AimPoint;
+                    clue.Subject = fault;
+                    clue.Gesture = "turn";
+                    clue.EmptyHand = false;
+                    clue.Say = $"{fixture.DisplayName}坏了，先修好它";
+                }
             }
             clue.Place = manager.RoomAt(clue.Point,task.Area) + suffix;
             return clue;

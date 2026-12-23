@@ -366,9 +366,9 @@ namespace NatureCalls.Tests
             view.Refresh();
             view.SelectRow(0);
             yield return null;
-            Assert.That(view.SelectedHint, Is.EqualTo("清洁剂 · 洗衣房"));
+            Assert.That(view.SelectedHint, Is.EqualTo("清洁剂 · 综合储藏间"));
             Assert.That(view.SaidStep, Is.EqualTo("去拿清洁剂"));
-            Assert.That(view.WrittenHint, Does.StartWith("洗衣房").And.Contain("第 1 步"));
+            Assert.That(view.WrittenHint, Does.StartWith("综合储藏间").And.Contain("第 1 步"));
             Capture("journal-find");
             var detergent = manager.Supply("BA-01", "detergent");
             detergent.ApplySharedPickup(player, HandSide.Right);

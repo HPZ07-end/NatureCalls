@@ -133,7 +133,7 @@ namespace NatureCalls.Tests
             };
             if (front != Vector2.zero && !search)
             {
-                var side = fixture.transform.rotation * new Vector3(front.x, 0, front.y);
+                var side = (fixture.ObjectId == "ha03_switch" ? fixture.Source.rotation : fixture.transform.rotation) * new Vector3(front.x, 0, front.y);
                 var stand = new Vector3(at.x, floor, at.z) + side;
                 return (stand, stand + Vector3.up * Movement.StandingEyeHeight);
             }
@@ -286,6 +286,58 @@ namespace NatureCalls.Tests
                 }
             }
             Assert.That(weak, Is.Empty, string.Join("\n", weak));
+        }
+
+        /// <summary>The lamp's switch is an ordinary switch: it can be pressed at the wrong moment, and round wear must not lock it.</summary>
+        [UnityTest]
+        public IEnumerator ChandelierCanBeFinishedAfterStraySwitchPresses()
+        {
+            var lamp = (PalaceTaskObject)manager.GetObject("ha03_chandelier");
+            var power = (PalaceTaskObject)manager.GetObject("ha03_switch");
+            Assert.That(PalaceRound.Current.Phase, Is.EqualTo(PalaceRoundPhase.Playing));
+            PalaceRound.Current.Advance(PalaceRound.Duration - 5);
+            Assert.That(Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).Count(p => p.State != RepairState.Normal), Is.GreaterThan(0));
+            PalaceRound.Current.enabled = false;
+            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, Five(manager, "HA-03"), 123);
+            Unlock(manager);
+            yield return null;
+            var task = manager.GetDefinition("HA-03");
+            var real = power.Source.GetComponent<FixtureSwitch>();
+            string Next()
+            {
+                int i = 0;
+                while (i < task.Steps.Length && PalaceTaskHint.Done(manager, task.Steps, i)) i++;
+                return i < task.Steps.Length ? task.Steps[i].RuleId : "done";
+            }
+            void Do(PalaceTaskObject fixture, string rule)
+            {
+                Assert.That(Next(), Is.EqualTo(rule));
+                if (rule == "install_bulb") manager.Supply("HA-03", "new_bulb").ApplySharedPickup(player, player.ActiveHand);
+                Stand(Spot(fixture).feet, fixture.AimPoint);
+                Assert.That(fixture.TryRule(rule, Context), Is.True, rule);
+            }
+            // The random fault of this very lamp must not lock the switch the task depends on.
+            var bulb = lamp.Source.GetComponent<RepairPoint>();
+            bulb.Break();
+            Assert.That(bulb.State, Is.EqualTo(RepairState.Broken));
+            Do(power, "turn_off");
+            Do(lamp, "position_ladder");
+            real.SetOn(true);
+            Do(power, "turn_off");
+            Do(lamp, "remove_damaged_bulb");
+            Do(lamp, "remove_damaged_bulb");
+            Do(lamp, "install_bulb");
+            yield return null;
+            Do(lamp, "install_bulb");
+            yield return null;
+            Do(power, "turn_on");
+            real.SetOn(false);
+            Do(power, "turn_on");
+            Do(lamp, "test_lights");
+            yield return null;
+            Assert.That(Next(), Is.EqualTo("done"));
+            yield return new WaitForSeconds(.3f);
+            Assert.That(manager.GetTask("HA-03").Completed, Is.True);
         }
 
         [UnityTest]

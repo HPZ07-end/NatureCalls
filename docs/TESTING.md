@@ -9,6 +9,8 @@
 - 大厅地图门：瞄准把手短按 E，镜头应转到三张地图正前方；途中按 WASD 立即恢复行走。
 - Palace 道具按 F 使用。万能钥匙图标旁的锁和开锁标记随剩余次数消失。
 - 任务反馈：`PalaceTaskFeedbackTests` 逐步执行全部任务，要求每一步画面有变化，并从站位向目标投射视线，要求至少一半落在可见模型上的视线能选中目标。每步前后画面写入 `Artifacts/GraphicHud/steps/<任务>.png`，改任务外观后须看图。
+- 悬空检查：`python3 scripts/unity.py test-editmode --test-filter PalaceFittingsTests`，要求每个灯开关、冲水按钮、厕纸架和门把手都贴着支撑面。移动墙、门或柜子后先运行 `python3 scripts/unity.py palace-fittings`。
+- 修理吊灯：中途多按几次开关，手记应退回「关闭吊灯电源」或「恢复吊灯供电」，仍能做完（`ChandelierCanBeFinishedAfterStraySwitchPresses`）。
 - 手测短按与长按：任务期间对床、窗帘、椅子短按 E 使用家具，长按 E 执行任务；完成一步时准星上方出现对勾。
 - 太空、监狱检查底部提示不与双手栏重叠。
 

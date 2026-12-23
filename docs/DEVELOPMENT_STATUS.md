@@ -14,6 +14,8 @@ Unity 6000.3.26f1。EditMode 全量通过。PlayMode 全量 370 项：364 通过
 
 同日试玩后：用户看不懂只有图标的任务，手记补回一句当前步骤（PalaceTaskHint.Clue.Say）和「第几步，共几步」。大厅、宫殿、太空中需要长按的目标不再写「长按」，改为准星空圆环（Crosshair.AsksToHold）和进度条；操作说明页仍保留。拉下地图门把手后 LobbyController.FaceDoorMaps 用 0.35 秒把角色移到三张地图正前方并正视，移动即中断。
 
+同日合入 feat/palace-compact abfecb0（PR 85，尚未进 dev）的新宫殿布局，仅文档有冲突。随后修正悬空小件和 HA-03：PalaceFittings 把灯开关、冲水按钮、厕纸架和门把手贴到支撑面（`python3 scripts/unity.py palace-fittings`，palace-layout 也会执行），PalaceTaskProps 的道具跟随任务点的新位置，灯泡损坏时灯开关仍可操作，开关被多按后手记退回对应步骤。改掉的与没改的见[排查记录](records/palace-task-feedback-2026-12-23.md)。EditMode 143/143（063104Z-c95219）。合并后 PlayMode 398 项：387 通过、9 失败、2 跳过（063159Z-d34523）；其中 6 项来自新布局（5 项测试仍写旧房间、坐标或座椅位置，1 项是「浇水」缺图标），修正后所在测试组重跑通过；另 3 项（IndependentToiletPoints、FullToileting、ToiletingHud）在 dev 上同样失败，未处理。双人联机与 Windows 未测。
+
 Semantic-Diff: changed
 
 Added:

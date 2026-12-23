@@ -54,8 +54,8 @@ namespace NatureCalls.Tests
         public void EverySurfaceInSightLiesInARoomThatIsDrawn()
         {
             Assert.That(visibility && visibility.enabled, Is.True);
-            Assert.That(visibility.RoomCount, Is.EqualTo(33));
-            Assert.That(visibility.PortalCount, Is.GreaterThanOrEqualTo(51));
+            Assert.That(visibility.RoomCount, Is.EqualTo(16));
+            Assert.That(visibility.PortalCount, Is.EqualTo(28));
             var spots = visibility.transform.Cast<Transform>().Where(room => room.Find("Floor") && room.Find("Ceiling"))
                 .Select(room => room.Find("Floor").GetComponent<Renderer>().bounds).Select(floor => new Vector3(floor.center.x, floor.max.y + 1.5f, floor.center.z))
                 .Concat(visibility.transform.Find("Door apertures").Cast<Transform>().Select(door => door.position + new Vector3(.15f, 1.5f, .15f)));
@@ -81,8 +81,8 @@ namespace NatureCalls.Tests
         [Test]
         public void HiddenRoomsRestWhileUsableThingsStayAndEverythingReturns()
         {
-            Look(new Vector3(-25, 3.35f, 10), 270);
-            Assert.That(visibility.HiddenPieces, Is.GreaterThan(1000), "A guest room facing its outer wall hides most of the palace.");
+            Look(new Vector3(-17, 3.35f, 10), 270);
+            Assert.That(visibility.HiddenPieces, Is.GreaterThan(1000), "The royal suite facing its outer wall hides most of the palace.");
             Assert.That(visibility.LampsOff, Is.Positive);
             foreach (var item in Object.FindObjectsByType<Item>(FindObjectsSortMode.None))
                 foreach (var renderer in item.GetComponentsInChildren<Renderer>(true)) Assert.That(visibility.Manages(renderer), Is.False, item.name);
@@ -100,7 +100,7 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator SceneryThatIsMovedComesBackIntoView()
         {
-            Look(new Vector3(-25, 3.35f, 10), 270);
+            Look(new Vector3(-17, 3.35f, 10), 270);
             var moved = visibility.GetComponentsInChildren<Renderer>().First(renderer => renderer.forceRenderingOff && visibility.Manages(renderer));
             moved.transform.position += Vector3.up * .5f;
             for (int i = 0; i < 35; i++) { visibility.Refresh(); yield return null; }

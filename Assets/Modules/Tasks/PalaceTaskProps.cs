@@ -63,10 +63,26 @@ namespace NatureCalls.Tasks
                     foreach (var material in part.sharedMaterials)
                         if (material) materials.TryAdd(material.name.Replace("Duty_", ""), material);
             }
+            // Lay the parts out around the authored spot, then let them follow the fixture to where the map has it now.
+            var now = new Pose(owner.transform.position, owner.transform.rotation);
+            if (Authored(owner.ObjectId) is { } drawn) owner.transform.SetPositionAndRotation(drawn, Quaternion.identity);
             Build();
+            owner.transform.SetPositionAndRotation(now.position, now.rotation);
             BindFurniture();
             Refresh(true);
         }
+
+        private static Vector3? Authored(string id) => id switch
+        {
+            "ba03_holder" => P(5.45f, 2.75f, 26.7f),
+            "di04_table" => P(-16.78f, 2.77f, 40.18f),
+            "di05_cart" => P(-9.4f, 1.8f, 40.55f),
+            "di06_table" => P(-18.22f, 2.77f, 36.74f),
+            "di07_table" => P(-16.78f, 2.77f, 37.98f),
+            "be04_curtain" => P(-28.44f, 3.34f, 26.43f),
+            "ha03_switch" => P(-7.67f, 3f, 7.56f),
+            _ => null
+        };
 
         private float V(string field) => owner.Value(field);
         private Func<bool> Has(string field, float more = 0) => () => V(field) > more;
@@ -254,7 +270,7 @@ namespace NatureCalls.Tasks
             {
                 case "ba01_toilet":
                     owner.Cover(P(6.90f, 2.20f, 24.42f), P(7.70f, 2.48f, 25.08f), true);
-                    owner.Cover(P(7.20f, 2.64f, 24.88f), P(7.54f, 2.96f, 25.18f));
+                    owner.Cover(P(7.34f, 2.90f, 24.82f), P(7.56f, 3.14f, 25.08f));
                     Dirt("DirtLevel", P(7.02f, 2.44f, 24.76f), up, new Vector2(.16f, .34f));
                     Foam(P(7.02f, 2.45f, 24.76f), up, new Vector2(.16f, .42f), () => V("AgentApplied") > 0 && V("DirtLevel") > 0);
                     break;
@@ -273,10 +289,20 @@ namespace NatureCalls.Tasks
                         .Move(Not("JointFixed"), P(0, .06f, 0), P(0, 0, 8));
                     Stream(P(.34f, 2.95f, 20.5f), .22f, Recent("test_flow", 4));
                     break;
-                case "ba05_valve": owner.Cover(P(.44f, 2.30f, 20.36f), P(.76f, 2.60f, 20.64f)); break;
+                case "ba05_valve":
+                    owner.Cover(P(.44f, 2.30f, 20.36f), P(.76f, 2.60f, 20.64f));
+                    // The supply comes up from the floor, through the valve and into the pedestal.
+                    Add(RodAt("Copper", P(.74f, 2.115f, 20.5f), .055f, .66f)).Show(() => true);
+                    Add(RodAt("Copper", P(.72f, 2.42f, 20.5f), .055f, .08f, P(0, 0, 90))).Show(() => true);
+                    Add(RodAt("Copper", P(.29f, 2.42f, 20.5f), .055f, .42f, P(0, 0, 90))).Show(() => true);
+                    Add(RodAt("Gilt", P(.74f, 1.81f, 20.5f), .12f, .02f)).Show(() => true);
+                    break;
                 case "ba06_bottle":
                 {
                     owner.Cover(P(3.62f, 3.02f, 20.40f), P(3.94f, 3.54f, 20.72f));
+                    // The dispenser is a wall model. On the cabinet it needs a foot and a post.
+                    Add(SlabAt("Gilt", P(3.78f, 3.04f, 20.55f), P(.24f, .025f, .22f))).Show(() => true);
+                    Add(SlabAt("Gilt", P(3.78f, 3.22f, 20.655f), P(.10f, .36f, .03f))).Show(() => true);
                     var body = Group("reservoir", P(3.78f, 3.27f, 20.565f));
                     if (owner.transform.Find("Model") is { } model) body.SetParent(model, true);
                     foreach (var part in owner.GetComponentsInChildren<MeshRenderer>(true))
@@ -502,14 +528,16 @@ namespace NatureCalls.Tasks
                     break;
                 }
                 case "be04_curtain":
-                    owner.Cover(P(-28.90f, 2.60f, 25.45f), P(-28.50f, 4.70f, 27.70f));
+                    var size = owner.Source.lossyScale;
+                    float w = size.x / .9953f, h = size.y / 1.3707f, middle = 2.46f + 2.04f * h;
+                    owner.Cover(P(-28.90f, 2.60f, 26.43f - 1.13f * w), P(-28.50f, 4.70f, 26.43f + 1.13f * w));
                     // The real panels stay a separate control. While the task is open its own panels hang in front of the glass.
                     for (int i = 0; i < 2; i++)
                     {
                         string field = i == 0 ? "LeftPosition" : "RightPosition";
-                        var panel = Group("curtain panel", P(-28.62f, 4.5f, i == 0 ? 27.32f : 25.54f));
+                        var panel = Group("curtain panel", P(-28.62f, middle, 26.43f + (i == 0 ? .89f : -.89f) * w));
                         for (int j = 0; j < 7; j++)
-                            RodAt(j % 2 == 0 ? "Blue" : "Sage", P(-28.62f + j % 2 * .03f, 4.5f, (i == 0 ? 27.24f : 25.62f) + (i == 0 ? -1 : 1) * j * .125f), .15f, 3.6f, default, panel);
+                            RodAt(j % 2 == 0 ? "Blue" : "Sage", P(-28.62f + j % 2 * .03f, middle, 26.43f + (i == 0 ? 1 : -1) * (.81f - j * .125f) * w), .15f * w, 3.6f * h, default, panel);
                         Add(panel).Show(() => true).Grow(() => V(field), P(1, 1, .3f));
                     }
                     break;
@@ -560,6 +588,7 @@ namespace NatureCalls.Tasks
                         Add(Model("new_bulb", at, P(.12f, .2f, .12f), 0, "Flame")).Show(() => V("WorkingBulbs") > n && Powered());
                         // The socket shows where a bulb is missing.
                         Add(RodAt("Gilt", at + up * .22f, .07f, .07f)).Show(() => true);
+                        Add(RodAt("Gilt", at + up * .33f, .028f, .24f)).Show(() => true);
                     }
                     break;
                 case "ha03_switch": owner.Cover(P(-7.95f, 2.84f, 7.42f), P(-7.70f, 3.16f, 7.70f)); break;
@@ -581,6 +610,17 @@ namespace NatureCalls.Tasks
                     // The rim can be above eye level, so the pouring itself has to show.
                     Stream(owner.transform.position + up * .42f, .38f, Recent("add_water", 2.5f));
                     break;
+                case "wg01_west":
+                case "wg01_middle":
+                case "wg01_east":
+                {
+                    // The whole plant is the target, not one spot on the pot.
+                    var plant = owner.Source.GetComponentInChildren<Renderer>().bounds;
+                    foreach (var part in owner.Source.GetComponentsInChildren<Renderer>()) plant.Encapsulate(part.bounds);
+                    plant.Expand(P(-.2f, -.1f, -.2f));
+                    owner.Cover(plant.min, plant.max);
+                    break;
+                }
                 case "ha07_waste": break;
             }
         }

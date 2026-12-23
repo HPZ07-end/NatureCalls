@@ -184,6 +184,29 @@ namespace NatureCalls.Tasks
         private string doorField;
         private FixtureSwitch control;
         private string switchField;
+        /// <summary>The breakage that keeps the real switch or tap from answering, if any.</summary>
+        internal RepairPoint Fault
+        {
+            get
+            {
+                if (!control) return null;
+                if (control.Locked) return control.Repair;
+                if (control.Sink && control.Sink.IsBroken)
+                    foreach (var point in FindObjectsByType<RepairPoint>(FindObjectsSortMode.None))
+                        if (point.AffectedSink == control.Sink && point.State != RepairState.Normal) return point;
+                return null;
+            }
+        }
+        /// <summary>True when the switch was used but has since been put back, so the step has to be done again.</summary>
+        internal bool Undone(TaskRule rule, TaskRequirement needed)
+        {
+            if (!control || needed.Field != switchField || rule.Changes == null) return false;
+            foreach (var change in rule.Changes)
+                if (change.Set && change.Field == switchField)
+                    return TaskCompareOps.Test(change.Value, needed.Compare, needed.Value) &&
+                           !TaskCompareOps.Test(Value(switchField), needed.Compare, needed.Value);
+            return false;
+        }
         private Pose? dishHome;
         private Transform dishParent;
         private void SwitchChanged(bool on)

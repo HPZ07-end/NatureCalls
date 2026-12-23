@@ -170,9 +170,15 @@ namespace NatureCalls.Tests
                 appearance.SetBodyType(body);yield return null;
                 foreach(string name in new[]{"Armchair","Bed","Bath"})
                 {
-                    var seat=Object.FindObjectsByType<FurnitureSeat>(FindObjectsSortMode.None).First(s=>s.name==name);
-                    var start=seat.Anchor.position+seat.transform.forward*(name=="Bed"?2.3f:name=="Bath"?1.5f:1.1f);start.y=PalaceBuilderFloor;
-                    Place(start,seat.Anchor.position);
+                    var start=Vector3.zero;
+                    // Some armchairs face a tea table and are entered from the side. This walks straight in, so it needs a free one.
+                    var seat=Object.FindObjectsByType<FurnitureSeat>(FindObjectsSortMode.None).First(s=>
+                    {
+                        if(s.name!=name)return false;
+                        start=s.Anchor.position+s.transform.forward*(name=="Bed"?2.3f:name=="Bath"?1.5f:1.1f);start.y=PalaceBuilderFloor;
+                        Place(start,s.Anchor.position);
+                        return s.CanInteract(Context);
+                    });
                     Assert.That(seat.Perform(Context),Is.True,name+" enter");yield return new WaitForSeconds(.85f);
                     var expected=name=="Bed"?PostureState.Lying:PostureState.Seated;
                     Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(expected));
