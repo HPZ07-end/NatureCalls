@@ -18,7 +18,7 @@ namespace NatureCalls.UI
         internal static void ReadKeys(int count, Action toggle, Action<int> select, Action locate)
         {
             var keys = Keyboard.current;
-            if (keys == null) return;
+            if (keys == null || Hud.ControlsOpen) return;
             if (keys.jKey.wasPressedThisFrame) toggle();
             for (int i = 0; i < count; i++)
                 if (keys[(Key)((int)Key.Digit1 + i)].wasPressedThisFrame) select(i);
@@ -79,7 +79,7 @@ namespace NatureCalls.UI
 
         void OnGUI()
         {
-            if (!visible || !player) return;
+            if (!visible || !player || Hud.ControlsOpen) return;
             label ??= new GUIStyle(GUI.skin.label) { font = HandwritingFont.Shared, fontSize = 24 };
             var theme = HudTheme.Current;
             var previous = GUI.matrix;

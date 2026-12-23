@@ -31,25 +31,13 @@ namespace NatureCalls.Player
         }
         public void Apply(float balance, float fall, int side)
         { Balance = balance; FallSeconds = fall; FallSide = side; }
-        private AudioSource steps;
-        private AudioClip footstep;
         private int previousSample;
         public void PlayStepSound(int sample)
         {
-            if (Mathf.Abs(sample) == 2 && sample != previousSample && !NatureCalls.Core.RuntimeMode.Dedicated)
-            {
-                if (steps == null)
-                {
-                    steps = gameObject.AddComponent<AudioSource>(); steps.playOnAwake = false; steps.spatialBlend = .6f; steps.volume = .18f;
-                    const int count = 2205; var data = new float[count]; uint noise = 17;
-                    for (int i = 0; i < count; i++) { noise = unchecked(noise * 1664525 + 1013904223); data[i] = ((noise & 65535) / 32768f - 1) * Mathf.Exp(-i / 360f); }
-                    footstep = AudioClip.Create("Palace foot contact", count, 1, 22050, false); footstep.SetData(data, 0);
-                }
-                steps.pitch = Mathf.Abs(Balance) >= 60 ? .7f : 1; steps.PlayOneShot(footstep);
-            }
+            if (Mathf.Abs(sample) == 2 && sample != previousSample)
+                Audio.GameAudio.Play(Audio.Sound.Step, transform.position, Mathf.Abs(Balance) >= 60 ? .7f : 1);
             previousSample = sample;
         }
-        private void OnDestroy() { if (footstep != null) Destroy(footstep); }
         public static Gait Ensure(GameObject target) => target.GetComponent<Gait>() ?? target.AddComponent<Gait>();
     }
 }

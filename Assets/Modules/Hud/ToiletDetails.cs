@@ -24,6 +24,7 @@ namespace NatureCalls.UI
         public void Close()=>Selected=null;
         private void OnGUI()
         {
+            if (Hud.ControlsOpen) return;
             if(Selected==null)return;HandwritingFont.ApplyGui();
             var style=new GUIStyle(GUI.skin.label){font=HandwritingFont.Shared,fontSize=19,wordWrap=true};
             float x=20,y=Screen.height*.32f;

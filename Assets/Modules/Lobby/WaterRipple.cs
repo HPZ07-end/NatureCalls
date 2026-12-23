@@ -20,6 +20,7 @@ namespace NatureCalls.UI
         /// growing to at most <paramref name="maxSize"/> so they stay on the water.</summary>
         public static void Spawn(RectTransform panel, Vector2 local, float maxSize = 300)
         {
+            Audio.GameAudio.Play(Audio.Sound.Ripple);
             for (int index = 0; index < 3; index++) Create(panel, local, index * .14f, .65f - index * .17f, maxSize);
         }
 

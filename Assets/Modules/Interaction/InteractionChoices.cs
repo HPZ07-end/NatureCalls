@@ -28,6 +28,7 @@ namespace NatureCalls.UI
         }
         private void OnGUI()
         {
+            if (Hud.ControlsOpen) return;
             NatureCalls.UI.HandwritingFont.ApplyGui();
             if(Time.unscaledTime-shown>.15f || choices.Length<2 || pipe==null || pipe.Toilet!=null && !ToiletDetails.IsSelected(pipe.Toilet,context.Player))return;
             if(font==null)font=NatureCalls.UI.HandwritingFont.Shared;

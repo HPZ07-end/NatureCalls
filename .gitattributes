@@ -19,5 +19,13 @@
 *.shader text eol=lf
 *.txt text eol=lf
 *.pdf binary
-# No binary art exists yet. Add targeted LFS patterns when assets are added.
+# Original loop masters. Keep short SFX in Git.
+Assets/Resources/Audio/Orchestra/Menu.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Room.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Palace.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Prison.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Space.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Gold.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Silver.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Sprint.wav filter=lfs diff=lfs merge=lfs -text
 # Do not put .unity, .prefab, .asset or .meta in LFS indiscriminately.

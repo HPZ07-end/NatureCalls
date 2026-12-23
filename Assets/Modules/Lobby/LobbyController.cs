@@ -36,6 +36,7 @@ namespace NatureCalls.UI
         public bool CanConfirmMap => AwaitingMapConfirmation && (offlineMapSelection || Room != null && Room.OpenDoorRefusal == LobbyRefusal.None);
         private bool awaitingConnection;
         private bool wasInRoom;
+        private bool restoreWalker;
         private LobbyPhase lastPhase;
         private LanBeaconListener lanListener;
         private readonly Dictionary<string, Button> lanButtons = new();
@@ -523,6 +524,7 @@ namespace NatureCalls.UI
         // ---- View refresh ----
         private void Update()
         {
+            RestoreWalkerAfterDisconnect();
             UpdateHoldBar();
             UpdateToast();
             if (doorCanvas != null && !mapPanelRequested)
@@ -535,6 +537,27 @@ namespace NatureCalls.UI
             }
             if (view.LobbyPanel.activeSelf || Room != null || OfflineFlow != null || mapPanelRequested)
                 RefreshPanels();
+        }
+
+        // Despawning the owner unbinds Cinemachine. Wait until NGO is done with
+        // the camera before handing it back, even if the panel has already closed.
+        private void RestoreWalkerAfterDisconnect()
+        {
+            if (Room != null)
+            {
+                if (Room.IsClient) restoreWalker = true;
+                return;
+            }
+            if (!restoreWalker || Busy || (Session.Instance != null && Session.Instance.Active)) return;
+            restoreWalker = false;
+            var world = toiletLobby != null ? toiletLobby.World : Hud.World;
+            if (!world || world.gameObject.scene.path != Match.DressingRoomScenePath) return;
+            // A dressing room reloaded after a match started with network avatars only.
+            if (!world.OfflinePlayer) world.Practice();
+            var walker = world.OfflinePlayer;
+            if (!walker) return;
+            if (world.Camera.Target != walker) world.Camera.Bind(walker);
+            walker.SetControl(!AnyPanelOpen && !FocusedWaterLobby);
         }
 
         private void RefreshPanels()
@@ -980,19 +1003,16 @@ namespace NatureCalls.UI
             room.TryGetMember(room.LocalClientId, out var member) ? member : default;
 
         /// <summary>The local walker: the networked lobby avatar when inside a room, otherwise the offline player.</summary>
-        private static Movement cachedPlayer;
-        private static float cachedPlayerAt = -99;
         private static Movement LocalPlayer
         {
             get
             {
-                if (cachedPlayer != null && cachedPlayer.isActiveAndEnabled && Time.unscaledTime - cachedPlayerAt < 1f) return cachedPlayer;
-                cachedPlayerAt = Time.unscaledTime;
+                // Ownership can change between opening and closing the same panel.
                 var manager = Unity.Netcode.NetworkManager.Singleton;
                 var avatar = manager != null ? manager.LocalClient?.PlayerObject : null;
-                if (avatar != null && avatar.TryGetComponent<Movement>(out var walker)) return cachedPlayer = walker;
-                var world = FindFirstObjectByType<Playground>();
-                return cachedPlayer = world != null ? world.OfflinePlayer : null;
+                if (avatar != null && avatar.TryGetComponent<Movement>(out var walker) && walker.isActiveAndEnabled) return walker;
+                var world = Hud.World ? Hud.World : FindFirstObjectByType<Playground>();
+                return world != null ? world.OfflinePlayer : null;
             }
         }
         private static PlayerOutfitController LocalOutfits => LocalPlayer != null && LocalPlayer.TryGetComponent<PlayerOutfitController>(out var outfits)
