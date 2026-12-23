@@ -79,6 +79,90 @@ python scripts/room_e2e.py <player> --broker <host:port> --scene Prison --full-r
 
 帧率诊断在真实窗口下追加 `-map-shot-perf`，约 45 秒后退出，日志 MAP_SHOT_PERF 依次给出默认设置（含渲染上限）、原生分辨率，以及关闭抗锯齿、灯具阴影、全部阴影、降低渲染比例后的帧时间。宫殿出生点随机，诊断固定站在最大房间。追加 `-map-shot-mess 120` 改测粪便堆积，约 65 秒，看交替的 shown 与 hidden 之差，并把画面存到 `-map-shot-out`。宫殿遮挡剔除用 `-map-shot-cull`，约 4 分钟，逐房间和门洞对比剔除前后的画面，差异图存为 `*-cullNN-a/b.png`，随后交替测四处帧时间。测前关掉其他 Unity 进程，首尾两次 baseline 接近才可信。宫殿与监狱离屏截图可追加 `-map-shot-tour`，复核出生点、俯视和卷纸支架。检查镜头靠墙收回、转角与离墙恢复，工具初始位置、投掷落地、任务恢复和卷纸移走后的纸架。隔间测试用输入事件按 E 和点击，另查 `compartment-entry.png`、`compartment-room-overlay.png` 和 `toilet-lobby-room-page.png`。
 
+## 2026-12-23 Palace 冬日花园回归
+
+沿用下列紧凑版命令。新基准为 16 块地面、28 个开口、13 扇可操作门扇、35 项任务、41 个固定目标、69 件工具和 6 个搬放目标。重建检查门把手和门扇扫掠。查看 Artifacts/PalacePreview 下的 plan-*、swing-*、garden* 和 watering。旧版数量仅用于迁移对照。
+
+- GardenLoopAndTwoWayTraffic 使用角色控制器按固定时间步走环路，另测双向交错和浇水区旁通行。该项只模拟身体占位。联机需另跑双进程探针。
+- GardenWateringIsUnorderedLocalAndOncePerPlant 检查逆序、超距、实体遮挡、重复、手记计数及重置。PalaceTask_WG_01_CompletesAndPassesFiveChecks 走实际任务交互、HUD 和结算。
+- Windows Development Player 的 `python scripts/multiplayer.py <NatureCalls.exe路径> --palace` 先核对随机五项和双方眩晕恢复，再显式为两端分配 WG-01。房主按西、中、东操作，客户端按东、西、中操作。逐步检查远端位置、个人进度、重复操作、完成事件和手记勾选。探针传送到操作点，并调用交互组件，真实输入、连续对抗和网络延迟需另行实测。
+
+## 2026-12-23 Palace 紧凑布局回归（扩展前）
+
+在 Windows 关闭当前项目的 Editor，使用 PowerShell。重建命令会通过 Unity API 保存场景，已有场景可直接从第二步验证。
+
+1. `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py palace --timeout 1800`。检查 14 个地面、23 个开口、34 个任务、38 个固定对象、69 件工具、6 个搬放目标，复核 Artifacts/PalacePreview 下的平面和各室图。
+2. `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'Palace' --timeout 1800`。CompactPalaceHasConnectedApproaches 用角色胶囊沿 0.25 m 网格分别检查两层可达范围，双梯另用实际角色走查。东廊检修口使用分段实体，允许通行，出生采样只用完整地板。CompactPalaceSupplyAndFixtureViews 生成 stock、parts、faucet 和 flush 图片。
+3. 按[基准](records/palace-compact-baseline.md)核对每个 PalaceTask_*_CompletesAndPassesFiveChecks 结果。用例在操作点附近摆放测试角色并调用真实交互和判定。路径检查和交互检查互补，不能据此声称每条路线均以人工第一人称走完。
+4. 以同一工作树构建 Windows Development Player 后执行 `python scripts/multiplayer.py <NatureCalls.exe路径> --palace`。核对两个进程的独立任务、砸晕与恢复、双人结算、返回大厅及清理报告。探针使用回环网络和加速结算，不能代替异机、Relay 或真实时长验收。
+
+## 2026-12-23 建房返回与三图操作说明
+
+关闭同工程 Editor，运行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'ControlsOverlayTests;CompartmentLeaveRestoresOfflineCamera;CompartmentCreateOpensRoom;ToiletLobbyCreateOpensRoomPageWithCodeAndPlayers;LobbyExitInterruptsOpening' --timeout 1200`。
+
+建房后直接关闭面板应保留房间并控制联机角色。离房后立即关闭或回到入口再关闭，均应恢复原隔间视角和移动。宫殿、监狱、太空各按两次 Esc，检查操作说明完全遮挡玩家 UI，收起后恢复。手测时同时检查持物栏、任务提示和维修进度。
+
+## 2026-12-23 乐池与声音反馈
+
+关闭同工程 Editor。在有图形环境的 PowerShell 运行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'GameAudioTests;ToiletLobbyCreateOpensRoomPageWithCodeAndPlayers;ToiletingViewTests;ToiletLobbyLooksBlendToWaterAndReturnWithoutConnecting;PalaceInteractionFeedbackTests;SpaceAudioFollowsWarningsStormImpactAndBreach;EachCabinPlaysTransitInBothDirections' --timeout 1800`。
+
+- 核对资源解码、波形峰值与循环接缝，检查 ORCHESTRA_OUTPUT 记录。控制音效至零时仍应采到配乐。测试暂存并恢复本机音量偏好。
+- 按[清单](AUDIO.md)逐场试听。F4 面板不应解锁镜头或暂停，重启客户端后复查音量。按住移动、清扫并连续切换菜单，检查是否有堆音和爆音。
+- 双端分别准备、开门、拾物、冲水并重开两轮。检查本人操作只播一次，远处不放大，离房后不重复播放。检查并列第一和不同面积时各端选曲，太空提前结束也应等排名。测试点名、疼痛、末十秒和结算间的过渡。
+
+## 2026-12-22 Palace 出生、补给和反馈
+
+- 关闭同工程 Editor，执行 `python scripts/unity.py test-editmode --timeout 1200`。在有图形环境的 PowerShell 执行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'PalaceTaskTests;PalaceInteractionRegressionTests;PalaceTaskAssignmentTests;PalaceControlsToggleOncePerEscapeAndBlockWalking;PortionTests;PalaceTests;PalaceRoundTests;PalaceActionTests' --timeout 1800`。
+- 在单人和双端分别重开多轮，检查出生点分散、净空、主客端位置一致。检查床、衣柜和花瓶跨轮变化，重置单项时目标保持。核对冬园鲜花、杂物间架上水壶和浴室柜内卷纸，移走物品后复核定位。检查枯花移除、废物点出现花束、换花与摆正状态。
+- 无道具影响时主动排便计时 5 秒。观察单次蠕动波用时 1.2 秒，服用道具后核对原倍率。
+
+## 2026-12-22 Palace 原物件与任务复用
+
+- 关闭同工程 Editor，执行 `python scripts/unity.py test-playmode --test-filter "PalaceTaskTests;PalaceTaskAssignmentTests;PalaceInteractionRegressionTests;PalacePlantersAndThronesClearTheirNeighbours;CabinetsMoveActualPanelsAndTapControlsWater;PalaceTests" --timeout 1800`，需图形环境，PowerShell 先设 `$env:UNITY_NOGRAPHICS='0'`。
+- 检查 DI-03 椅面与椅背、占用、原位恢复，检查同局 KI-03、DI-04、DI-07 的柜锁、左右门扇、开关状态和提前关门后的提示。HA-06 需等实际摆件停止运动。地毯以露出家具的边缘为操作点。
+- 双端手测一人开关餐厅柜、操作吊灯和水龙头，另一人确认状态同步。分别重置本地任务，检查另一端持有的共享物品及占用座位不被移走。沿入口、冬园和王座两侧步行检查通道。
+
+## 2026-12-22 投掷接触、选图与 Palace 任务回归
+
+- 在 DressingRoom 执行 OfflineCompartmentToPalace。选图时按 W，检查角色沿前方发生位移。核对 door-maps.png 和 door-selected.png，三个翻盖都要入镜。补测贴门时后退、左右平移与选定后重新行走。
+- PalaceInteractionRegressionTests 检查同高度远处玩家、接触后的眩晕与去重。双端手测还需交换投手和被击者，分别从侧边掠过和正面命中。
+- PalaceTaskTests 按 34 个任务逐步选择工具、可移动道具与目标。检查视觉提示对应的触发器，验证不同纸张高度和定位标记层级。TaskKeyboardPicksUpAndUsesDetergent 用模拟键盘执行短按 E 拾取与长按 F 使用。
+- PalaceRoundTests 和 PortionTests 验证四向拖动、远近污物、停止和切手、跨楼层、作者豁免、减速倍率、圈色及清理回收。联机双端补测另一玩家观察清扫结果，检查不同身份色与断开后状态。
+- PalaceReliefRequiresPantsAndBodyAlignmentAndFinishesOnItsTimer 与 HostUsesPalacePropsThroughServerRequests 检查离线和主机计时。保留提前提交拒绝和道具倍率检查。
+
+## 2026-12-22 大厅、清理与马桶回归
+
+- 短按 E 选图，检查门上三个小方盖，WASD 离开或 Esc 取消，重选后长按 E 出发。检查十字准星、物品名、左右手框和右下角操作说明。
+- 分别用普通拖把、任务拖把长按 F 清理。中断、切手、清理后重复按键，检查清理结果与手中工具。联机复核主机验证。
+- 检查任务池共有 34 项，每人抽 5 项。验证浴缸清洁后可直接注水、马桶堵塞不影响其他设备、Map2 可往返竖井。本文早期排水管网和维修用例仅作历史记录。
+
+## 三图统一交互回归
+
+1. 分别进 Palace、Prison 和 Space。确认初始倒计时为 10:00，监狱 08:00 已过仍能继续。暂停后恢复，切图重开，检查结算只出现一次。另测 Palace 多次排污仍持续至计时结束、监狱警戒、逃出、缺氧和全员倒地等原有提前结束条件。
+2. 地面按空格起跳，空中再按不连跳，坐下后不能跳。太空空格上升、Ctrl 下降，扶手保留蓄力。滚轮缩放，Tab 切手，短按 E 拾放，持可投物长按 E 再松开，Esc 取消。F 使用工具，松开中断清洁。
+3. 满足便意后穿裤按 C，允许入座但不排便。双键下拉时再按 C 仍应阻止排便，脱裤完成后再按 C。地面验证入桶、E 取纸、F 擦拭、E 起身和双键上拉。太空验证胶囊内外、V 排尿与制氧。
+4. 检查 J 收放、数字选择、L 定位、任务进度、左右手、风险与生理提示。联机两端各操作一次，尤其复核太空服务器拒绝未脱裤的请求、结算前拒绝回房请求，结束后 Enter 和按钮都可回房。
+
+## Palace 任务模型与交互
+
+运行 `python scripts/unity.py test-playmode --test-filter "PalaceTask;HandFreedomTests;ActiveHandTests" --timeout 1800`。检查未分配道具隐藏、复位后子模型和材质可用、过道投放与地面接触、F 使用工具、空手 E 操作设施、Tab 换手、L 定位及 34 项任务验收。
+
+## 宫殿、监狱与房间回归
+
+使用同一份 Development Build。Windows 的 `<player>` 为 NatureCalls.exe 绝对路径。Unity Editor 串行运行，构建使用 `--no-deploy`，公网测试使用现有课程服务器。
+
+```text
+python scripts/unity.py test-playmode --test-filter "Palace;Prison;DressingRoomTests;ToiletingViewTests;HandFreedomTests;OverviewCollisionTests" --timeout 2400
+python scripts/multiplayer.py <player> --palace
+python scripts/multiplayer.py <player> --prison
+python scripts/room_e2e.py <player> --broker <host:port> --scene Palace --full-round
+python scripts/room_e2e.py <player> --broker <host:port> --scene Prison --full-round
+```
+
+本机宫殿双端检查五项任务分配和计时后，由主机推进至结算，客机请求回房。公网模式从 MapCatalog 读取场景编号，等待真实时钟、双方排名、客机请求返回、两人同处原房间、退出与空房回收。省略 `--full-round` 仅验证进图、外观与退出。遇到超时对照两端日志中的 `ROUND_SAMPLE` 和对应阶段的 marker，不能把进图成功记作整局通过。
+
+宫殿与监狱离屏截图可追加 `-map-shot-tour`，复核出生点、俯视和卷纸支架。检查镜头靠墙收回、转角与离墙恢复，工具初始位置、投掷落地、任务恢复和卷纸移走后的纸架。隔间测试用输入事件按 E 和点击，另查 `compartment-entry.png`、`compartment-room-overlay.png` 和 `toilet-lobby-room-page.png`。
+
 ## 客户端渲染管线与启动检查
 
 手动打包和脚本打包都会运行 `ScenePipelineBuildCheck`。准备房和宫殿通过 `LobbyLighting` 在运行时切换管线。若构建提示遗漏场景引用的 URP 资产，执行 Unity 菜单 `NatureCalls/Rendering/Include Scene Pipelines`，核对 Build Settings 中已启用的场景，再打包。构建日志应同时列出 `PlaygroundPipeline` 和 `PalacePipeline`，并包含 `ScreenSpaceAmbientOcclusion.shader`。

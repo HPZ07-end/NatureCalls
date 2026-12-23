@@ -6,104 +6,102 @@ namespace NatureCalls.Editor
 {
     public static partial class PalaceBuilder
     {
+        private static void WinterGarden(Transform room)
+        {
+            var vault=room.Find("Vault");
+            for(int i=0;i<10;i++)
+            {
+                float x=(i-4.5f)*3.54f;
+                var sky=Place(room,"Skylight",new Vector3(x,UpperLevel+6.42f,31.5f));
+                sky.transform.SetParent(vault,true);
+                if(i%2==0)Lamp(room,"Skylight bounce",new Vector3(x,UpperLevel+4,31.5f),2.1f,7,false);
+            }
+            void Plant(float x,float z,float scale,float yaw)
+            {
+                var pot=Place(room,"OrangeryPot",new Vector3(x,UpperLevel,z),yaw,Vector3.one*scale);
+                // The spreading foliage overhangs the solid terracotta base.
+                var box=pot.GetComponent<BoxCollider>();
+                pot.transform.localScale*=.82f;
+                box.center=Vector3.up*.62f;
+                box.size=new Vector3(.92f,1.24f,.92f);
+            }
+            foreach(var (x,z,s) in new[]{(-16.7f,29.1f,1f),(-16f,33.9f,.9f),(-14.8f,34f,.65f),
+                (-11f,33.8f,.73f),(-8.7f,29.1f,.83f),(-7.5f,29.2f,.65f),(-6f,33.8f,1f),
+                (2.7f,33.8f,.78f),(5.6f,29.2f,1f),(9.2f,34f,.65f),(16.8f,29.2f,.92f)})
+                Plant(x,z,s,x*31);
+            foreach(float x in new[]{-12.4f,-3.5f,7.5f})
+            {
+                Plant(x,33.75f,.88f,0);
+                var stand=Place(room,"SoftBlock",new Vector3(x+.61f,UpperLevel+.32f,33.4f),0,new Vector3(.44f,.64f,.43f));
+                stand.name="Watering stand";
+                Paint(stand,ArtMaterials["Walnut"]);
+                stand.AddComponent<BoxCollider>().size=Vector3.one;
+                var lip=Place(room,"SoftBlock",new Vector3(x+.61f,UpperLevel+.65f,33.4f),0,new Vector3(.49f,.04f,.48f));
+                Paint(lip,ArtMaterials["Gilt"]);
+            }
+            Rug(room,"FloralRug",0,33.25f,4.3f,2.35f);
+            Prop(room,"Bench",0,34.15f);
+            Prop(room,"CoffeeTable",0,32.94f);
+            Prop(room,"Armchair",-1.78f,33.27f,-66);
+            Prop(room,"Armchair",1.78f,33.27f,66);
+            Prop(room,"Bench",-1,28.76f,180);
+            Prop(room,"Cabinet",2.4f,28.62f,180);
+            Prop(room,"Flowers",2.4f,28.62f,180,UpperLevel+1.14f);
+            Prop(room,"StorageRack",16.95f,33,90);
+            Prop(room,"Worktable",12.2f,34.03f);
+            var bench=room.Find("Worktable");
+            var surface=bench.GetComponent<BoxCollider>();
+            var seedling=Place(bench,"OrangeryPot",new Vector3(.48f,surface.center.y+surface.size.y/2,0),26,Vector3.one*.23f);
+            Object.DestroyImmediate(seedling.GetComponent<BoxCollider>());
+            Prop(room,"Crate",14.4f,34);
+            Prop(room,"Barrel",15.38f,34);
+            Prop(room,"Teacup",0,32.94f,elevation:UpperLevel+.58f);
+            Prop(room,"Journal",11.84f,34.03f,elevation:UpperLevel+.89f);
+        }
+
         private static void StateRooms(Transform art)
         {
-            var scullery=art.Find("Scullery");
-            Prop(scullery,"Worktable",-25,4.9f);
-            Prop(scullery,"Fireplace",-28.37f,3,-90);
-            Prop(scullery,"Barrel",-27.8f,1.1f);
-            var plates=art.Find("Plate room");
-            Prop(plates,"Worktable",-19.5f,.85f);
-            for(int i=-1;i<=1;i++)Prop(plates,"Teacup",-19.5f+.45f*i,.85f,elevation:UpperLevel+.96f);
             var stores=art.Find("Store room");
             Prop(stores,"StorageRack",-14,5.4f);
             Prop(stores,"Barrel",-12,.92f);
             Prop(stores,"Crate",-13,.89f);
-            var staff=art.Find("Staff room");
-            Prop(staff,"Bed",12.8f,3,-90);
-            Prop(staff,"Chair",15.75f,5);
-            Prop(staff,"Cabinet",14.1f,.57f,180);
-            var laundry=art.Find("Laundry");
-            Prop(laundry,"Worktable",19.5f,.9f);
-            for(int i=0;i<4;i++)
-            {
-                var towel=Place(laundry,"SoftBlock",new Vector3(19.5f,UpperLevel+1+i*.086f,.9f),i*3,new Vector3(.74f,.45f,.085f));
-                Paint(towel,ArtMaterials[i%2==0?"Linen":"Blue"]);
-            }
-            var utility=art.Find("Utility room");
-            Prop(utility,"StorageRack",28.4f,3,90);
-            Prop(utility,"Barrel",26,5);
-            Prop(utility,"Crate",27,5);
-            var throne = art.Find("Throne room");
-            Rug(throne,"HeraldicRug",18.4f,37.7f,4.6f,8);
-            Place(throne,"StateArch",new Vector3(18.29f,UpperLevel,42.32f));
-            Place(throne,"Baldachin",new Vector3(18.29f,UpperLevel,42.05f),180,new Vector3(1,1.052f,1));
-            foreach(float x in new[]{17.55f,19.03f}) Prop(throne,"Throne",x,41.21f,180);
-            foreach (float x in new[]{16.62f,19.96f})
-                Prop(throne,"Candelabrum",x,40.89f);
-
-            Lamp(throne,"Throne wash",new Vector3(18.4f,UpperLevel+3.8f,40.3f),6.8f,7,true);
-            foreach (float z in new[]{34.1f,39.7f})Prop(throne,"Bench",9,z,-90);
-            var ballroom = art.Find("Ballroom");
-            Rug(ballroom,"EntryMedallion",0,37.5f,8,8);
-            foreach (int side in new[]{-1,1})
-            foreach (float z in new[]{33.15f,41.85f})
-            {
-                Place(ballroom,"Pilaster",new Vector3(side*6.5f,UpperLevel,z),side*90,new Vector3(1.4f,1.68f,1.4f));
-                Prop(ballroom,"OrangeryPot",side*5.3f,z);
-                Lamp(ballroom,"Gallery wash",new Vector3(side*5.1f,UpperLevel+3.6f,z),.72f,6,false);
-            }
+            Prop(stores,"Worktable",-16,.9f);
+            Prop(stores,"StorageRack",-19.4f,3,-90);
+            Prop(stores,"OrangeryPot",-18.76f,1);
+            Prop(stores,"Luggage",-12,4.89f);
+            Prop(stores,"Chair",-11.82f,2.8f,90);
+            Lamp(stores,"Table wash",new Vector3(-16,UpperLevel+3.1f,1.6f),4.4f,5,true);
+            var salon=art.Find("Central salon");
+            Prop(salon,"Pianoforte",6.48f,15.68f,90);
+            Prop(salon,"Bench",5.12f,15.68f,90);
+            var suite=art.Find("Royal suite");
+            Rug(suite,"BedRug",-15.5f,12,4.6f,4.9f);
+            Prop(suite,"Bed",-17.4f,12,-90);
+            Prop(suite,"Wardrobe",-18.3f,17.39f);
+            Prop(suite,"Cabinet",-15.55f,17.37f);
+            Prop(suite,"Flowers",-15.55f,17.37f,elevation:UpperLevel+1.14f);
+            Prop(suite,"Bookcase",-11.62f,11,90);
+            Prop(suite,"Desk",-13.96f,9.9f,180);
+            Prop(suite,"Chair",-13.96f,11.1f);
+            Prop(suite,"Candelabrum",-14.46f,9.9f,elevation:UpperLevel+.88f);
             var banquet = art.Find("State dining");
-            foreach(float z in new[]{35.55f,39.45f})
-                Lamp(banquet,"Table wash",new Vector3(-17.25f,UpperLevel+3.7f,z),6.4f,5.5f,true);
-            Rug(banquet,"DiningRug",-17.5f,37.5f,4.7f,9.5f);
-            foreach (float z in new[]{35.55f,39.45f})
+            foreach(float z in new[]{-1.45f,2.45f})
+                Lamp(banquet,"Table wash",new Vector3(14.75f,UpperLevel+3.7f,z),6.4f,5.5f,true);
+            Rug(banquet,"DiningRug",14.5f,.5f,4.7f,9.5f);
+            foreach (float z in new[]{-1.45f,2.45f})
             {
-                Prop(banquet,"DiningTable",-17.5f,z);
-                Prop(banquet,"Flowers",-17.5f,z,elevation:UpperLevel+.91f);
+                Prop(banquet,"DiningTable",14.5f,z);
+                Prop(banquet,"Flowers",14.5f,z,elevation:UpperLevel+.91f);
                 foreach (int side in new[]{-1,1})
                 for (int i=-1;i<=1;i++)
                 {
-                    Prop(banquet,"Chair",-17.5f+side*1.4f,z+i*1.06f,side*90);
-                    Prop(banquet,"Teacup",-17.5f+side*.54f,z+i*.988f+.162f,elevation:UpperLevel+.91f);
+                    Prop(banquet,"Chair",14.5f+side*1.4f,z+i*1.06f,side*90);
+                    Prop(banquet,"Teacup",14.5f+side*.54f,z+i*.988f+.162f,elevation:UpperLevel+.91f);
                 }
             }
-            var music = art.Find("Music room");
-            Rug(music,"FloralRug",-17.4f,46.8f,4,4);
-            Prop(music,"Pianoforte",-17.4f,47.4f,180);
-            Prop(music,"Bench",-17.4f,46,180);
-            Prop(music,"Sofa",-11,49.13f);
-            var chapel = art.Find("Chapel");
-            Rug(chapel,"Runner",14,46.5f,2,6.5f);
-            foreach(int side in new[]{-1,1})
-            {
-                for(int row=0;row<3;row++)Prop(chapel,"Bench",14+side*2.8f,44.3f+row*1.3f,180);
-                Prop(chapel,"Candelabrum",14+side*1.3f,49);
-            }
-            Prop(chapel,"Desk",14,49);
-            var garden=art.Find("Winter garden");
-            for(int i=-1;i<=1;i++)
-            {
-                Prop(garden,"Skylight",i*3.54f,46.5f,elevation:UpperLevel+6.44f);
-                Lamp(garden,"Skylight bounce",new Vector3(i*3.54f,UpperLevel+3.8f,46.5f),3,7,false);
-            }
-            for(int i=-3;i<=3;i++)
-            foreach(float z in new[]{43.88f,49.1f})
-                if(i!=0)Place(garden,"OrangeryPot",new Vector3(i*2.03f,UpperLevel,z),i*33,Vector3.one*.82f);
-            foreach(var name in new[]{"Guest one","Guest two","Guest three","Guest four","Second bedroom","Royal suite"})
-            {
-                var r=Zones.Single(z=>z.Name==name).Bounds;
-                var room=art.Find(name);
-                int side=r.center.x<0?-1:1;
-                float x=r.center.x,z=r.center.y;
-                Rug(room,"BedRug",x,z,4.6f,4.9f);
-                Prop(room,"Bed",x+side*1.9f,z,side*90);
-                Prop(room,"Cabinet",x+side*2.6f,r.yMax-1);
-                Prop(room,"Flowers",x+side*2.6f,r.yMax-1,elevation:UpperLevel+1.14f);
-                Prop(room,"Armchair",x-side*1.7f,r.yMin+1,side*145);
-                Prop(room,"Wardrobe",x-side*1.5f,r.yMax-.6f);
-                if(name=="Royal suite")Prop(room,"Baldachin",x+3.56f,z,-90);
-            }
+            Prop(banquet,"Worktable",19.2f,-1.3f,90);
+            foreach (float z in new[]{-2.9f,2.9f})
+                Prop(banquet,"Throne",19.1f,z,90);
 
             // Recessed display bays on the south wall of the salon, away from both landings.
             var gallery=art.Find("Central salon");

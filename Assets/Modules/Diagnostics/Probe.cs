@@ -28,6 +28,7 @@ namespace NatureCalls.Network
             public bool hostFacilities, clientFacilities;
             public int alert, wall, rubble;
             public string[] palaceTasks;
+            public string[] wateredPlants;
             public bool clientStunSynced, hostStunSynced;
             public int hostStunEvents, clientStunEvents;
         }
@@ -651,6 +652,49 @@ namespace NatureCalls.Network
             }, () => !host || input.Rescue == null);
         }
 
+        // Run after verifying the original random assignment on both peers. Give each
+        // player the same plants in a different order to detect leaked progress.
+        private IEnumerator GardenProbe(bool host, Avatar own, Avatar peer, Tasks.PalaceTaskView view)
+        {
+            var manager = view.Manager;
+            var player = own.GetComponent<Movement>();
+            var assignment = manager.BeginRoundWithTasks(Tasks.PalaceTaskManager.LocalPlayerId, player,
+                new[] { "WG-01", "BA-01", "BA-05", "DI-06", "HA-07" }, 55);
+            var task = assignment.GetTask("WG-01");
+            var plants = task.Definition.Steps.Select(s => (Tasks.PalaceTaskObject)manager.GetObject(s.ObjectId)).ToArray();
+            var context = new InteractionContext(player, own.OwnerClientId, true, own.GetComponent<DoorSync>());
+            var network = own.GetComponent<Unity.Netcode.Components.NetworkTransform>();
+            report.wateredPlants = new string[plants.Length];
+            for (int i = 0; i < plants.Length; i++)
+            {
+                int next = (i + plants.Length - 1) % plants.Length;
+                var plant = plants[host ? i : next];
+                var other = plants[host ? next : i];
+                var feet = plant.AimPoint - Vector3.forward * .95f;
+                feet.y = plant.GetComponentInParent<Tasks.PalaceTaskStation>().FloorY + .04f;
+                network.Teleport(feet, Quaternion.identity, own.transform.localScale);
+                Physics.SyncTransforms();
+                yield return FacilityStep("palace-garden-arrival-" + i, false, null, () =>
+                    Vector3.Distance(peer.transform.position, other.AimPoint - Vector3.forward * .95f) < .85f &&
+                    Vector3.Distance(own.transform.position, feet) < .25f);
+                if (finished) yield break;
+                player.LookAt(plant.AimPoint);
+                if (plant.Value("Watered") != 0 || !plant.Perform(context) || plant.Perform(context))
+                {
+                    Finish("Unexpected watering state at " + plant.ObjectId);
+                    yield break;
+                }
+                report.wateredPlants[i] = plant.ObjectId;
+                manager.Refresh();
+                view.Refresh();
+                yield return FacilityStep("palace-garden-progress-" + i, false, null, () =>
+                    plants.Count(p => p.Value("Watered") == 1) == i + 1 &&
+                    task.CompletionEvents == (i == plants.Length - 1 ? 1 : 0) &&
+                    view.Rows.Single(r => r.TaskId == "WG-01").Checked == task.Completed);
+                if (finished) yield break;
+            }
+        }
+
         private IEnumerator PalaceProbe(bool host)
         {
             yield return new WaitUntil(() => Map.PalaceRound.Current &&
@@ -701,6 +745,8 @@ namespace NatureCalls.Network
                 report.palaceTasks.SequenceEqual(assignment.Tasks.Select(task => task.Definition.TaskId)) &&
                 report.palaceTasks.SequenceEqual(view.Rows.Select(row => row.TaskId)));
             if (finished) yield break;
+            yield return GardenProbe(host, ownAvatar, peerAvatar, view);
+            if (finished) yield break;
             var room = LobbyRoom.Current;
             if (host) round.Advance(Map.PalaceRound.Duration);
             yield return FacilityStep("palace-results", false, null, () =>
@@ -732,8 +778,9 @@ namespace NatureCalls.Network
             if (!session || !session.Manager.IsListening) { Finish("Lobby failed to connect"); yield break; }
             yield return new WaitUntil(() => LobbyRoom.Current && LobbyRoom.Current.Members.Count == 2);
             var room = LobbyRoom.Current;
-            if (!host) room.SetReady(true);
-            else
+            // The host must ready in the compartment as well as at the mirror.
+            room.SetReady(true);
+            if (host)
             {
                 yield return new WaitUntil(() => room.CanStart);
                 room.RequestStart();
@@ -862,7 +909,12 @@ namespace NatureCalls.Network
         }
         private void Update()
         {
-            if (!finished && Time.realtimeSinceStartup > 120) Finish("Probe timed out.");
+            if (!finished && Time.realtimeSinceStartup > 120)
+            {
+                var room = LobbyRoom.Current;
+                Finish(room ? $"Probe timed out in {room.Phase.Value} with {room.Members.Count} members, map {room.SelectedMap.Value}." :
+                    "Probe timed out without a lobby room.");
+            }
         }
         private static void Capture(UnityEngine.Camera camera, string path)
         {

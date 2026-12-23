@@ -283,7 +283,7 @@ namespace NatureCalls.Tests
             view.SelectRow(0);
             yield return null;
             Assert.That(view.SelectedId, Is.EqualTo("BA-01"));
-            Assert.That(view.SelectedHint, Is.EqualTo("清洁剂 · 洗衣房"));
+            Assert.That(view.SelectedHint, Is.EqualTo("清洁剂 · 综合储藏间"));
             Assert.That(view.SelectedHint, Does.Not.Contain("detergent"), "The clue tells where to search without revealing the internal answer id.");
             Assert.That(view.PanelRect.sizeDelta.y, Is.GreaterThan(foldedHeight + 20f), "Selecting a large task expands its steps and current action.");
             view.TogglePanel();
@@ -463,6 +463,7 @@ namespace NatureCalls.Tests
             dummyInput.enabled = true;
             var dummyAppearance = dummy.GetComponent<PlayerAppearance>();
             var avatar = dummy.GetComponent<Avatar>();
+            Physics.SyncTransforms();
             Assert.That(item.Throw(player, Vector3.forward), Is.True);
             item.SendMessage("CheckMovingImpact");
             Assert.IsFalse(avatar.IsStunned, "A distant target at the same elevation has not been hit.");

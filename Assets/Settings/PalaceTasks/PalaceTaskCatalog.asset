@@ -1964,3 +1964,45 @@ MonoBehaviour:
       RuleId: adjust_bouquet
       ToolId: 
       WaitSeconds: 0
+  - TaskId: WG-01
+    TaskName: "\u7ED9\u690D\u7269\u6D47\u6C34"
+    Area: "\u51AC\u65E5\u82B1\u56ED"
+    Description: "\u6CBF\u5317\u7A97\u627E\u5230\u897F\u3001\u4E2D\u3001\u4E1C\u4E09\u76C6\u6807\u8BB0\u82B1\u6728\uFF0C\u9760\u8FD1\u540E\u6309\u4F4F
+      E \u9010\u76C6\u6D47\u6C34\uFF0C\u987A\u5E8F\u4E0D\u9650\u3002"
+    TaskType: "\u8BBE\u5907\u64CD\u4F5C"
+    TargetObjectIds:
+    - wg01_west
+    - wg01_middle
+    - wg01_east
+    Conditions:
+    - Label: "\u897F\u6BB5\u82B1\u6728\u5DF2\u6D47\u6C34"
+      ObjectId: wg01_west
+      Field: Watered
+      Compare: 0
+      Value: 1
+    - Label: "\u4E2D\u6BB5\u82B1\u6728\u5DF2\u6D47\u6C34"
+      ObjectId: wg01_middle
+      Field: Watered
+      Compare: 0
+      Value: 1
+    - Label: "\u4E1C\u6BB5\u82B1\u6728\u5DF2\u6D47\u6C34"
+      ObjectId: wg01_east
+      Field: Watered
+      Compare: 0
+      Value: 1
+    Steps:
+    - Kind: 0
+      ObjectId: wg01_west
+      RuleId: water
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: wg01_middle
+      RuleId: water
+      ToolId: 
+      WaitSeconds: 0
+    - Kind: 0
+      ObjectId: wg01_east
+      RuleId: water
+      ToolId: 
+      WaitSeconds: 0

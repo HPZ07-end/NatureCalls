@@ -1749,12 +1749,19 @@ namespace NatureCalls.Tests
                 Assert.That(sync.RequestInteract(seat),Is.True);yield return new WaitForSeconds(.8f);
                 Assert.That(seat.Occupant,Is.Null);
                 gaitInput.enabled=true;
-                var cabinet=Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None).First(c=>c.transform.position.y>1);
+                // The dining and salon cabinets require a key. Exercise ordinary opening here.
+                var cabinet=Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None)
+                    .Single(c=>c.name=="Cabinet" && c.transform.parent.name=="Bathroom");
+                Assert.That(cabinet.Locked,Is.False);
+                Assert.That(cabinet.IsOpen,Is.False);
                 point=cabinet.transform.position+cabinet.transform.forward*.8f;point.y=1.84f;yield return Teleport(movement,point);
-                Assert.That(sync.RequestInteract(cabinet),Is.True);yield return new WaitForSeconds(.5f);Assert.That(cabinet.IsOpen,Is.True);
+                Assert.That(sync.RequestInteract(cabinet),Is.True,"Bathroom cabinet request");
+                yield return new WaitForSeconds(.5f);
+                Assert.That(cabinet.IsOpen,Is.True,"Bathroom cabinet server state");
                 Assert.That(Facilities.Current.TryGetShared(cabinet,0,out var doorValue),Is.True);Assert.That(doorValue.State,Is.EqualTo(1));
-                var flower=Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None).First(p=>p.name=="Flowers" && p.transform.position.y>1.8f);
-                point=flower.transform.position+Vector3.forward*.7f;point.y=1.84f;yield return Teleport(movement,point);
+                var flower=Object.FindObjectsByType<PlaceableItem>(FindObjectsSortMode.None)
+                    .Single(p=>p.name=="Flowers" && p.transform.parent.name=="Bathroom");
+                point=flower.transform.position+cabinet.transform.forward*.8f;point.y=1.84f;yield return Teleport(movement,point);
                 Assert.That(sync.GetComponent<ItemSync>().RequestPickup(flower),Is.True);yield return null;yield return null;
                 Assert.That(flower.PickedUpBy,Is.SameAs(movement));Assert.That(flower.GetComponent<HeldItemVisual>().Visual,Is.Not.Null);
                 yield return Teleport(movement,new Vector3(0,1.84f,12));

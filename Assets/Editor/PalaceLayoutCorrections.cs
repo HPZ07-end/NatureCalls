@@ -1,5 +1,6 @@
 using NatureCalls.Facility;
 using NatureCalls.Tasks;
+using System.Linq;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -15,19 +16,66 @@ namespace NatureCalls.Editor
             var scene = EditorSceneManager.OpenScene("Assets/Scenes/Palace.unity", OpenSceneMode.Single);
             Physics.SyncTransforms();
             var manager = Object.FindFirstObjectByType<PalaceTaskManager>();
+            AlignFurniture(manager.transform.Find("Palace art"));
             Bind(manager);
             int moved = 0, total = 0;
             foreach (var item in Object.FindObjectsByType<Item>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                // Only the decorative flowers were sinking into the cabinet tops; functional paper rolls, tools,
-                // trays and furniture must keep their authored coordinates.
-                if (item.name != "Flowers" || item is IPalaceTaskObject) continue;
+                // Only authored tabletop props. Leave tools, trays and functional supplies at their own anchors.
+                if (item.name is not ("Flowers" or "Service" or "Teacup" or "Candelabrum" or "Journal" or "Cookware")
+                    || item is IPalaceTaskObject) continue;
                 total++;
                 if (SnapToSupport(item)) moved++;
             }
             EditorSceneManager.MarkSceneDirty(scene);
             if (!EditorSceneManager.SaveScene(scene)) throw new System.IO.IOException("Palace save failed");
             Debug.Log($"PALACE_LAYOUT_CORRECTIONS total={total} moved={moved}");
+        }
+
+        internal static void AlignFurniture(Transform art)
+        {
+            // These imports have their working side on local +Z. The seat anchor
+            // inherits the same rotation as the rendered frame.
+            var salon = art.Find("Central salon");
+            var piano = salon.Find("Pianoforte");
+            var stool = salon.Find("Bench");
+            piano.forward = (stool.position - piano.position).normalized;
+            stool.forward = -piano.forward;
+            foreach (var seat in art.GetComponentsInChildren<FurnitureSeat>(true))
+            {
+                var t = seat.transform;
+                if (t.name == "Throne")
+                {
+                    t.forward = Vector3.left;
+                    if (t.position.z < 0) t.position = new Vector3(t.position.x, t.position.y, -3.5f);
+                }
+                if (t.name != "Bench") continue;
+                switch (t.parent.name)
+                {
+                    case "Entrance porch": t.forward = t.position.x < 0 ? Vector3.right : Vector3.left; break;
+                    case "Entrance hall": t.forward = Vector3.forward; break;
+                    case "Bathroom": t.forward = Vector3.left; break;
+                    case "Winter garden":
+                        t.forward = t.position.z > t.parent.Find("CoffeeTable").position.z ? Vector3.back : Vector3.forward;
+                        break;
+                }
+            }
+
+            var kitchen = art.Find("Kitchen");
+            var stove = kitchen.Find("Fireplace");
+            stove.GetComponent<FixtureSwitch>().IsCooktop = true;
+            var rack = kitchen.Find("PlateRail");
+            rack.position = stove.position + Vector3.up * 2.42f + Vector3.forward * .28f;
+            // Give the plate rack a solid envelope. Measure every mesh in rack space,
+            // excluding any child triggers or editor-only controls.
+            var vertices = rack.GetComponentsInChildren<MeshFilter>()
+                .SelectMany(f => f.sharedMesh.vertices.Select(p => rack.InverseTransformPoint(f.transform.TransformPoint(p))));
+            var bounds = new Bounds(Vector3.zero, Vector3.zero);
+            foreach (var v in vertices) bounds.Encapsulate(v);
+            if (!rack.TryGetComponent<BoxCollider>(out var box)) box = rack.gameObject.AddComponent<BoxCollider>();
+            box.center = bounds.center;
+            box.size = bounds.size;
+            Physics.SyncTransforms();
         }
 
         private static void RemoveModel(Transform root)
@@ -38,33 +86,16 @@ namespace NatureCalls.Editor
 
         internal static void Bind(PalaceTaskManager manager)
         {
+            Physics.SyncTransforms();
 
             var anchors = System.Array.FindAll(manager.GetComponentsInChildren<Transform>(true),
                 t => !t.GetComponentInParent<PalaceTaskStation>());
-            // Clear the wall and neighbouring planters, keeping the existing rows and floor pivots.
             foreach (var t in anchors)
             {
-                if (!t.parent) continue;
-                var position = t.position;
-                if (t.name == "OrangeryPot" && t.parent.name is "Entrance hall" or "Winter garden" or "Ballroom")
-                {
-                    var box = t.GetComponent<BoxCollider>();
-                    if (!box) continue;
-                    var size = box.bounds.size;
-                    float limit = t.parent.name == "Entrance hall" ? 1.38f : 1.56f;
-                    float span = Mathf.Max(size.x, size.z);
-                    if (span > limit + .001f) t.localScale *= limit / span;
-                    if (t.parent.name == "Winter garden")
-                    {
-                        position.z = Mathf.Clamp(position.z, 43.98f, 49f);
-                        t.position = position;
-                    }
-                }
-                if (t.parent.name != "Throne room") continue;
-                if (t.name == "Throne") position.x = position.x < 18.29f ? 17.39f : 19.19f;
-                else if (t.name == "Candelabrum") position.x = position.x < 18.29f ? 16.10f : 20.48f;
-                else continue;
-                t.position = position;
+                if (t.name != "OrangeryPot" || !t.TryGetComponent<BoxCollider>(out var box)) continue;
+                float limit = t.parent.name == "Entrance hall" ? 1.38f : 1.05f;
+                var span = Mathf.Max(box.bounds.size.x, box.bounds.size.z);
+                if (span > limit + .001f) t.localScale *= limit / span;
             }
             void Anchor(PalaceTaskObject fixture, string name, float x, float z, float height, float width = .34f)
             {
@@ -95,6 +126,9 @@ namespace NatureCalls.Editor
             }
             foreach (var station in manager.GetComponentsInChildren<PalaceTaskStation>(true))
             {
+                // Keep the cart and its authored children clear of the north throne.
+                if (station.TaskId == "DI-05")
+                    station.transform.position = PalaceTaskSpecs.Build().Single(s => s.TaskId == station.TaskId).Position;
                 foreach (var movable in station.GetComponentsInChildren<PalaceTaskMovable>(true))
                 {
                     var (name, x, z) = movable.ObjectId switch
@@ -102,7 +136,7 @@ namespace NatureCalls.Editor
                         "di03_chair_a" => ("Chair", 13.2f, 13.21f),
                         "di03_chair_b" => ("Chair", 13.2f, 15.19f),
                         "ha02_carpet" => ("HeraldicRug", -6.7f, 4.53f),
-                        "be06_carpet" => ("BedRug", 25f, 27.5f),
+                        "be06_carpet" => ("BedRug", -15.5f, 12f),
                         "ha06_vase" => ("Flowers", 0f, 14.7f),
                         "ha06_candle" => ("Candelabrum", 14.6f, 15.27f),
                         _ => (null, 0f, 0f)
@@ -137,12 +171,17 @@ namespace NatureCalls.Editor
                         case "di07_cabinet": Anchor(fixture,"Cabinet",16.6f,17.02f,.9f); break;
                         case "di01_table": Anchor(fixture,"DiningTable",14.6f,15.86f,.96f); break;
                         case "di02_table": Anchor(fixture,"DiningTable",14.6f,12.78f,.96f); break;
-                        case "di04_table": Anchor(fixture,"DiningTable",-16.78f,40.18f,.97f); break;
-                        case "di06_table": Anchor(fixture,"DiningTable",-18.22f,36.74f,.97f); break;
-                        case "di07_table": Anchor(fixture,"DiningTable",-16.78f,37.98f,.97f); break;
-                        case "be04_curtain": Anchor(fixture,"Window",-28.44f,27.46f,1.54f); break;
+                        case "di04_table": Anchor(fixture,"DiningTable",15.22f,3.18f,.97f); break;
+                        case "di06_table": Anchor(fixture,"DiningTable",13.78f,-.26f,.97f); break;
+                        case "di07_table": Anchor(fixture,"DiningTable",15.22f,.98f,.97f); break;
+                        case "be04_curtain": Anchor(fixture,"Window",-19.44f,10.55f,1.54f); break;
                         case "be05_fireplace": Anchor(fixture,"Fireplace",-9.25f,26.98f,.85f); break;
                         case "ha01_painting": Anchor(fixture,"ClayLandscape",9.24f,5.49f,2.67f,.65f); break;
+                        case "wg01_west": case "wg01_middle": case "wg01_east":
+                            Anchor(fixture,"OrangeryPot",fixture.transform.position.x,33.2f,.83f,.56f);
+                            var planter=fixture.Source.GetComponent<BoxCollider>().bounds;
+                            fixture.transform.position=new Vector3(planter.center.x,planter.center.y,planter.min.z-.06f);
+                            break;
                         case "ha03_chandelier": Anchor(fixture,"BulbPoint",0,12,2.7f); break;
                         case "ha03_switch": Anchor(fixture,"Light switch",-7.67f,7.56f,1.2f,.15f); break;
                         case "ha05_window": Anchor(fixture,"Window",10.53f,4.39f,1.37f); break;
@@ -158,6 +197,7 @@ namespace NatureCalls.Editor
 
         private static void ConfigureVisuals(PalaceTaskManager manager)
         {
+            var anchorsForGarden=System.Array.FindAll(manager.GetComponentsInChildren<Transform>(true),t=>t.name=="Watering stand");
             var library = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Palace/Models/Floristry.fbx");
             var taskModels = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Resources/PalaceTaskModels.fbx");
             GameObject Make(Transform parent, string meshName, string label, Vector3 size, float bottom)
@@ -212,6 +252,13 @@ namespace NatureCalls.Editor
                 float top = shape.center.y + shape.size.y * .5f;
                 switch (item.ObjectId)
                 {
+                    case "wg01_west": case "wg01_middle": case "wg01_east":
+                        var stand=System.Array.Find(anchorsForGarden, t=>Mathf.Abs(t.position.x-item.transform.position.x-.61f)<.01f);
+                        if(!stand)throw new System.InvalidOperationException("Missing watering stand "+item.ObjectId);
+                        var offset=stand.position-item.transform.position;
+                        State("Watered","WateringCan",new(.36f,.26f,.2f),offset.y+.35f,offset.x,offset.z);
+                        item.Visuals[0].VisibleWhenAbove=false;
+                        break;
                     case "ba03_holder": State("Installed","paper_roll",new(.14f,.14f,.14f),-.07f,0,.07f); break;
                     case "ba04_bucket": State("MopWet","ba04_floor_state",new(.31f,.015f,.31f),-.16f); break;
                     case "ba08_bin": State("TrashCount","bag_full",new(.25f,.17f,.25f),top-.09f); break;

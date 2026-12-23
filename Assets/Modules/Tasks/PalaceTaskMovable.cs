@@ -50,7 +50,7 @@ namespace NatureCalls.Tasks
             TargetRotation = source.rotation;
             TargetPosition = new Vector3(source.position.x, FloorY, source.position.z);
             // Grab the exposed rug edge. Its centre may sit underneath a bed or a cabinet.
-            if (!seat) TargetPosition += ObjectId == "be06_carpet" ? Vector3.left * 1.8f : Vector3.back * .48f;
+            if (!seat) TargetPosition += ObjectId == "be06_carpet" ? Vector3.right * 1.8f : Vector3.back * .48f;
             transform.SetPositionAndRotation(TargetPosition, TargetRotation);
             source.SetParent(transform, true);
             if (seat && seat.Shape is BoxCollider body)

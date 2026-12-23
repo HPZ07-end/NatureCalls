@@ -539,9 +539,10 @@ namespace NatureCalls.Network
                 var spawn = world.Spawns[Mathf.Clamp(member.Slot, 0, world.Spawns.Length - 1)];
                 var player = Instantiate(NetworkManager.NetworkConfig.PlayerPrefab, spawn.position, spawn.rotation);
                 var appearance = player.GetComponent<AvatarAppearance>();
-                appearance.OutfitIndex.Value = member.Outfit;
-                appearance.BodyType.Value = member.BodyType;
-                appearance.ColorIndex.Value = member.Color;
+                // Set the initial snapshot before NGO attaches these variables to the spawned avatar.
+                appearance.OutfitIndex.Reset(member.Outfit);
+                appearance.BodyType.Reset(member.BodyType);
+                appearance.ColorIndex.Reset(member.Color);
                 player.GetComponent<NetworkObject>().SpawnAsPlayerObject(member.ClientId, true);
             }
             // The global round clock and everyone's needs start once everyone is on the map.
@@ -698,9 +699,9 @@ namespace NatureCalls.Network
                 if (appearance != null)
                 {
                     // In the hall the identity is the mirror color; the chosen outfit belongs to the map.
-                    appearance.OutfitIndex.Value = -1;
-                    appearance.BodyType.Value = member.BodyType;
-                    appearance.ColorIndex.Value = member.Color;
+                    appearance.OutfitIndex.Reset(-1);
+                    appearance.BodyType.Reset(member.BodyType);
+                    appearance.ColorIndex.Reset(member.Color);
                 }
                 player.GetComponent<NetworkObject>().SpawnAsPlayerObject(member.ClientId, true);
                 placed.Add(member.ClientId);

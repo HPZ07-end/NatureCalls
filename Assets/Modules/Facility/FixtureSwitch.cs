@@ -12,6 +12,7 @@ namespace NatureCalls.Facility
         public RepairPoint Repair;
         public string Label="灯";
         public bool InitiallyOn;
+        public bool IsCooktop;
         public bool IsOn{get;private set;}
         public int SharedEntryCount=>1;
         public IEnumerable<IInteractable> Interactables{get{yield return this;}}

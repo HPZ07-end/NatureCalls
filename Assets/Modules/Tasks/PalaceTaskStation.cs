@@ -124,18 +124,18 @@ namespace NatureCalls.Tasks
             // Supplies have homes in service rooms. Reusable tools keep the same home for every task.
             switch (id)
             {
-                case "detergent": tool.FloorY = 1.8f; Put(18.87f,.77f,.96f); return;
-                case "cloth": tool.FloorY = 1.8f; Put(19.24f,.79f,.96f); return;
-                case "spray_bottle": Put(19.61f,.79f,.96f); return;
-                case "broom": tool.FloorY = 1.8f; Put(27.87f,2.09f); return;
+                case "detergent": tool.FloorY = 1.8f; Put(-16.63f,.77f,.96f); return;
+                case "cloth": tool.FloorY = 1.8f; Put(-16.26f,.79f,.96f); return;
+                case "spray_bottle": Put(-15.89f,.79f,.96f); return;
+                case "broom": tool.FloorY = 1.8f; Put(-18.88f,2.09f); return;
                 case "new_bag": Put(-13f,.89f,.47f); return;
-                case "soap_refill": Put(20.07f,.8f,.96f); return;
+                case "soap_refill": Put(-15.43f,.8f,.96f); return;
                 case "new_bulb": Put(-14.56f+i*.28f,5.25f,2.08f); return;
                 case "seal_ring": Put(-13.86f,5.25f,2.08f); return;
-                case "water_can": Put(28.26f,3.41f,2.08f); return;
-                case "fresh_bouquet": Put(2.96f,48.58f); return;
-                case "new_tablecloth": Put(19.37f,1.17f,.96f); return;
-                case "tieback": Put(20.08f,1.17f,.96f); return;
+                case "water_can": Put(-19.26f,3.41f,2.08f); return;
+                case "fresh_bouquet": Put(-18.13f,1.14f); return;
+                case "new_tablecloth": Put(-16.13f,1.17f,.96f); return;
+                case "tieback": Put(-15.42f,1.17f,.96f); return;
                 case "fire_tongs": Put(-13.46f,5.25f,2.08f); return;
                 case "bottle": Put(13.8f,18.65f,2.08f); return;
             }
@@ -146,7 +146,7 @@ namespace NatureCalls.Tasks
                 case "BA-05": Put(4.48f,19.82f); break;
                 case "BA-08": Put(4.48f,21.92f); break;
                 case "BA-09": Put(4.19f,18.58f); break;
-                case "KI-01": Put(12.20f, id == "sponge" ? 24.07f : 24.49f, .96f); break;
+                case "KI-01": Put(id == "sponge" ? 17.04f : 17.46f, 25.83f, .96f); break;
                 case "KI-03": Put(id == "ingredient_sugar" ? 12.89f : 13.23f, 19.07f); break;
                 case "KI-06": Put(id == "mop" ? 11.98f : id == "cloth" ? 12.20f : 12.48f, 26.73f); break;
                 case "KI-07": Put(16.91f, id == "tea_leaves" ? 19.88f : 20.26f); break;
@@ -156,15 +156,14 @@ namespace NatureCalls.Tasks
                     break;
                 case "DI-02": Put(14.6f,13.55f,.91f); break;
                 case "DI-04":
-                    Put(-19.5f + (id == "plate" ? -.52f : id == "cup" ? 0 : .52f),
-                        i == 0 ? .55f : 1.15f, .96f);
+                    Put(i == 0 ? 19f : 19.4f, -1.3f + (id == "plate" ? -.52f : id == "cup" ? 0 : .52f), .96f);
                     break;
                 case "DI-05":
                     bool plate = id == "dirty_plate";
-                    Put(-17.5f + (i % 2 == 0 ? -1 : 1) * (plate ? .44f : .64f),
-                        i < 2 ? 34.97f : 35.97f, plate ? .901f : .89f);
+                    Put(14.5f + (i % 2 == 0 ? -1 : 1) * (plate ? .44f : .64f),
+                        i < 2 ? -2.03f : -1.03f, plate ? .901f : .89f);
                     break;
-                case "DI-06": Put(-17.5f,37.92f,.91f); break;
+                case "DI-06": Put(14.5f,.92f,.91f); break;
                 case "BE-02":
                     if (id == "folded_clothes") Put(-16.7f, 20.55f + i*.9f, 1.13f);
                     else Put(-5.04f, 27.55f - i*.28f);

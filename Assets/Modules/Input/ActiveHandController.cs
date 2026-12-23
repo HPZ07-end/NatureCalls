@@ -214,6 +214,8 @@ namespace NatureCalls.Input
                 HandPlacement.Trace(owner.movement, ray, owner.HandReach, out pickable, out surfaceHit);
 
                 bool facility = !AimingThrow && FacilityPriority();
+                if (ActiveItem && surfaceHit.HasValue && HandPlacement.Cooktop(surfaceHit.Value) &&
+                    owner.Focus is FixtureSwitch) facility = false;
                 // Task tools are trigger pickups. The registry also resolves reachable targets
                 // within crosshair tolerance, unlike the placement ray's solid surface check.
                 if (Map.MapRules.Current.Palace && !AimingThrow)

@@ -160,6 +160,149 @@ Reason:
 Human Approval:
 - 2026-12-22 本次用户「按以下需求统一实现」第 2、5–7、9–11 条，以及后续「删除原来所有排水系统及相关任务」第 1–5 条，见 GLOSSARY 同日修订。
 
+## 2026-12-23 Palace 朝向与灶台接触复查
+
+中央沙龙琴键对准琴凳。宴会厅两把高背椅向厅内，南椅与备餐桌、北椅与 DI-05 回收车留出间距。入口门廊、门厅、浴室和冬日花园共七张长凳调整入座方向。厨房抬高盘架并补足实体碰撞。KI-02 归位和准星放置按整组锅具的偏心碰撞盒贴合灶面，近距离释放先移出炉体，高速投掷使用预测式连续碰撞。
+
+Unity 6000.3.26f1 重新保存场景并复拍。PlayMode 专项 16/16 通过（20261223T054840Z-8bfde3），含座位朝向和间距、准星放置、近距离投掷、8 m/s 下落、低位释放、KI-02 归位和重置、KI-05、DI-03 至 DI-07、WG-01 等。运行时检查可设置 PALACE_PASS=contacts 并运行 PalaceSeatDirections、CookwarePlacement 和 PalaceTask_KI_02。未重跑全量、构建或双进程联机。下方全量结果属于本次复查前版本。
+
+Semantic-Diff: none（仅本次修复，沿用 FurnitureSeat、HandPlacement、KI-02、DI-05，无领域名称增删或任务规则变化）。
+
+## 2026-12-23 Palace 北侧冬日花园
+
+已在 feat/palace-compact 现有工作树重建 Palace。保留十二房间和东西两廊，北侧新增 36 × 7 m 冬日花园，入口双门连接门廊。四个花园入口、16 块地面、28 个开口、小地图和覆盖层已更新。任务池为原有 34 项加 WG-01，每局仍分配五项。花园复用原有安神露、手记和个人结算规则。详见[分区记录及 Semantic Diff](records/palace-garden.md)。
+
+Windows 专项 PlayMode 10 项通过。首轮厨房实走和后续全量回归分别发现工作台挡路与锅具落入炉体的问题，已修正布局和投放边界。最终 Palace PlayMode 140 项全部通过，含 35 项任务。Windows 开发构建、本机双进程 NGO 探针、51 项脚本测试和仓库检查通过。两端以不同顺序浇水并各自结算一次。联机探针使用传送定位和加速结算，异机、Relay、真人对抗与性能仍待验证。
+
+## 2026-12-23 Palace 十二房间改造
+
+基线为 2cc0693，公共分支 dev 26da0dd、main e43122a。分支 feat/palace-compact 保留此前的界面和音频工作。沿用 Palace、PalaceTask、PalaceItem，移除对独立书房、客房和分散后勤区的场景依赖。入口标高、双弧梯、东廊检修夹层和单马桶供水链保留。布局及重建入口见 [Buckingham](Buckingham.md)，任务与道具逐项清单见[迁移基准](records/palace-compact-baseline.md)。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Content/Map/Palace
+- NatureCalls/Gameplay/PalaceTask
+- NatureCalls/Gameplay/Facility/Item
+
+Removed:
+- none
+
+Reason:
+- 将 28 间和 5 廊整合为 12 间和 2 廊，集中补给并重定位操作点。任务数量、条件、道具效果与网络消息不变。
+
+Human Approval:
+- 2026-12-23 用户要求“按照你先前生成的地图设计提案”实施并优先保留机制，见 GLOSSARY.md 同日 Palace 紧凑布局修订。
+
+验证见[逐项验收记录](records/palace-compact-results.md)。Palace PlayMode 137/137 通过，随后修正联机外观初始化与普通柜门测试选点，定向补测 8/8 通过。Windows 开发版已通过本机双进程加速对局，未验证跨机 Relay。
+
+## 2026-12-23 建房返回与三图操作说明
+
+Semantic-Diff: none
+
+基于 feat/lobby-palace-ui 5748aaa，origin/dev 2f0cb49，origin/main e43122a。LobbyController 移除本地角色的一秒缓存，关闭面板时使用当前角色，断开后恢复准备房镜头。宫殿、监狱、太空共用 Hud.ControlsOpen，操作说明覆盖玩家界面，关闭后恢复。保留原有 Esc 取消优先级。
+
+Windows Unity 6000.3.26f1 筛选 PlayMode 8/8 通过，覆盖建房返回、离房两种关闭时序、打断开场过渡与三图操作说明。未验证双客户端及其他平台。
+
+## 2026-12-23 原创配乐与声音反馈
+
+Semantic-Diff: none
+
+任务起点 feat/lobby-palace-ui 5748aaa，已包含 origin/dev 2f0cb49，origin/main e43122a。同步确认 dev 的 Glossary 无新增差异。本次仅增加客户端表现与本地设置，未改术语树、判定或网络协议。沿用 InteractionAudio、SpaceAudio 和 PrisonView，新增 GameAudio，移除脚步及设施的临时合成和逐次创建声源。详见[音频清单与替换方式](AUDIO.md)。
+
+新增 8 条音乐轨与 33 个短音效。F4 调节配乐、音效与静音。Unity 6000.3.26f1 Windows 初轮 EditMode 141/141，最终筛选 PlayMode 16/16（含 F4 按键、本机建房、四场景与音效音量为零时的配乐输出采样），脚本测试 51/51，仓库检查通过。切场空档提示未找到监听器，四个场景就绪日志均有启用的监听器。尚未完成双客户端听感、其他平台或长时间性能验收。
+
+## 2026-12-22 Palace 出生与任务反馈
+
+Semantic-Diff: changed
+
+Playground 从房间地面抽取净空位置。PalaceTaskManager 按本地轮次种子指定花瓶、床和衣柜，保留恒定任务编号及原有家具交互。PalaceTaskStation 按实际补给位置生成短提示。Floristry.fbx 由 scripts/blender/palace_flowers.py 生成。Bowel 每两刻推进一次蠕动，PlayerInput 主动排便基础用时 5 秒。
+
+## 2026-12-22 Palace 任务复用与场景校正
+
+基于 feat/lobby-palace-ui dbf277c，已核对 origin/dev 2f0cb49。沿用 PalaceTask、FurnitureSeat、PlaceableItem、HingedContainer 和 FixtureSwitch。Palace 场景将 28 个固定目标和 6 个可移动目标绑定到原物件，移除 34 个任务 Model 子树。保留任务状态、交互范围、独立消耗品和任务编号。联机时共享设施仍由原交互链处理，客户端不强制复位共享开关或移动共享摆件。
+
+餐厅两把餐椅以场景姿态为归位目标，地毯沿外露边缘放回。食材、餐具和饮品共用原餐厅柜，保留柜锁。门厅、舞厅、冬园盆栽及王座两侧烛台按实际碰撞范围调整。可用 `python scripts/unity.py palace-layout` 通过 Unity API 重新校正，重建任务时也应用同一绑定。
+
+Unity 6000.3.26f1 PlayMode 相关回归 80/80 通过，覆盖 34 项任务、分配、原柜双门、坐卧、桌面物品、场景通行及盆栽与王座间距。脚本单测 51/51，仓库检查通过。未做双客户端联调或逐网格视觉验收。
+
+Semantic-Diff: none
+
+## 2026-12-22 投掷接触、选图与 Palace 任务
+
+基于 feat/lobby-palace-ui dbf277c、dev a9f68c4。投掷检测使用人物胶囊与投掷物碰撞形状。选图时移动可退出并恢复走动。任务视觉模型在运行时绑定触发器，餐具与桌饰分开布置，手记按实测文字高度排版。未改场景文件、预制体或资源 GUID。
+
+本轮调参采用 Palace 基础排便 8 秒，保留效果倍率。拖动清扫累计速度为普通按住 F 的 4 倍，完成时同时清理目标周围 1.5 米内可触及的有效污物。服务器单独校验、计时和清除，清扫 RPC 有变化，联机两端须同版。排出者以外的玩家在同层两倍半径内降至 55% 移速，重叠减速不叠加，内圈保留阻挡。范围按地面 Portion 计算。
+
+Windows Unity 6000.3.26f1。首轮 PlayMode 136/140，修正餐具遮挡与旧计时预期。最终相关 PlayMode 143/143（112036Z-5d7563），包括 34 项任务准星和执行链路、任务视觉触发器、纸张长度、投掷命中、鼠标清扫、选图位移、主机与离线计时、减速与圈色。已查看站立选图截图。全量 EditMode 140/140（112859Z-3e545b），脚本单测 51/51，仓库检查通过。未做双客户端 LAN 或全图装饰材质逐像素验收。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/Facility/Item
+- NatureCalls/Gameplay/Player
+- NatureCalls/Gameplay/Mess
+- NatureCalls/Gameplay/PalaceTask
+- NatureCalls/Gameplay/UI
+- NatureCalls/Gameplay/UI/Lobby
+- NatureCalls/Content/Map/Palace
+
+Removed:
+- none
+
+Reason:
+- 接触后才砸晕，选图可走动，增加拖把扫动和地面粪便减速范围，放慢 Palace 排便并修复任务交互与手记长度。
+
+Human Approval:
+- 2026-12-22 用户「投掷物砸晕」第 1–8 项，见 GLOSSARY 同日接触、清扫与侍从手记修订。
+
+## 2026-12-22 大厅与 Palace 交互调整
+
+基于 origin/dev a9f68c4。水面纵排、门上悬盖、进门镜头和跨场景进度使用运行时 UI。Movement.TravelMultiplier 默认 1.3，爬行不变。Palace 打乱现有四个出生点，地图标记按剩余面积缩放。移除 Collapse、FailureReason 和对应结算分支，共享状态只保留阶段和时钟，服务器和客户端须同版。对局中 Esc 开关操作页，联机计时继续。
+
+Unity 6000.3.26f1 PlayMode 首轮 64 通过、3 失败、2 个可选截图用例跳过。更新门上点击投影、步幅预期、操作页和输入测试后，最终定向复测 10/10 通过，含四人模拟房间、离线进门与主机进入 Palace。未做独立双客户端实机验收。
+
+同轮后续调整使用玩家身份色十字准星、物品名和右下角操作说明。地图门缩至原宽度 62%，移动或取消退出选图。两类拖把共用清理校验。Palace 任务目录、场景和生成器同步为 34 项，保留每人五项。Unity API 更新 Palace、Prison；Map2Repair 和 Drain 只保留 legacy 空组件以兼容既有场景，待旧场景迁移后删除。原 PlumbingNetwork、管段数据类与 PlumbingRules 是未接入运行时的 legacy 源文件，待共享源文件清理获准后移除。现有清水供应使用 PlumbingSystem，堵塞使用 Toilet.Blocked 和 AddBlockage。
+
+EditMode 全量 140/140 通过。PlayMode 相关回归初测 104/108 通过，修正旧模型数量、清洁车卸载点和污物测试落点后，定向复测 36/36 通过，包含此前 4 个失败项、W 退出选图和任务拖把清理。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/GameFlow/PalaceRound
+- NatureCalls/Content/Map/Palace
+- NatureCalls/Content/Map/MapSelection
+- NatureCalls/Gameplay/UI
+- NatureCalls/Gameplay/UI/Lobby
+- NatureCalls/Gameplay/Player
+- NatureCalls/Gameplay/PalaceTask
+- NatureCalls/Gameplay/Facility/Toilet
+- NatureCalls/Gameplay/Facility/Pipe
+- NatureCalls/Gameplay/Facility/Toolbox
+- NatureCalls/Gameplay/Incident/Backflow
+- NatureCalls/Gameplay/GameFlow/RandomEvent
+- NatureCalls/Content/Map/Prison
+- NatureCalls/Content/Map/Map2
+- NatureCalls/Infrastructure/Input
+
+Removed:
+- NatureCalls/Gameplay/GameFlow/PalaceRound/Collapse
+
+Reason:
+- 宫殿取消崩坏提前结算，入场随机分配出生点，更新地图门和操作提示，移除排水玩法及任务，保留马桶自身堵塞。
+
+Human Approval:
+- 2026-12-22 本次用户「按以下需求统一实现」第 2、5–7、9–11 条，以及后续「删除原来所有排水系统及相关任务」第 1–5 条，见 GLOSSARY 同日修订。
+
 ## 2026-12-22 太空个人排名与共用操作整合（#77）
 
 基于 dev a9f68c4 与太空分支 41fe905。用户确认太空按个人剩余粪便面积排名，任务失败仍排名，同面积并列。保留 Ctrl 下降、Shift 憋便、F 维修、Esc 取消投掷和 Enter 回房。刷洗请求由服务器核对激活手。Semantic-Diff: changed，见 GLOSSARY 的 GameFlow 和 Space。

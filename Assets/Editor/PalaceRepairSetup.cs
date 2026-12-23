@@ -153,7 +153,7 @@ namespace NatureCalls.Editor
             stand=Cabinet("Wardrobe");
             var plunger=(GameObject)PrefabUtility.InstantiatePrefab(AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Gallery/Props/Tools-DrainAuger.prefab"),stand);
             PlaceTool(plunger,stand);
-            stand=Cabinet("Library");
+            stand=Cabinet("Royal suite");
             var screwdriver=GameObject.CreatePrimitive(PrimitiveType.Cube); screwdriver.name="Screwdriver prototype";
             screwdriver.transform.SetParent(stand,false);
             screwdriver.transform.localRotation=Quaternion.Euler(0,90,0);

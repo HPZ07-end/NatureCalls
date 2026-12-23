@@ -7,7 +7,7 @@ namespace NatureCalls.Editor
 {
     public static partial class PalaceBuilder
     {
-        private static Texture2D grain, impression, weave, boards, stoneware, damask, porcelain, tapestry, windowLight, garden;
+        private static Texture2D grain, impression, weave, boards, stoneware, damask, porcelain, tapestry, windowLight, garden, winter;
 
         // Periodic fields keep the kneaded surface seamless. Colour and relief share coordinates.
         private static void MakeSurfaces()
@@ -23,6 +23,7 @@ namespace NatureCalls.Editor
             var tiles=new Color32[n*n];
             var daylight=new Color32[n*n];
             var outdoors=new Color32[n*n];
+            var snow=new Color32[n*n];
             var height=new float[n*n];
             float Noise(float x,float y,int size)
             {
@@ -109,6 +110,25 @@ namespace NatureCalls.Editor
                 var foliage=Color.Lerp(new Color(.52f,.67f,.54f),new Color(.81f,.849f,.649f),v*3+a*.25f);
                 float cloud=Mathf.SmoothStep(0,1,Mathf.Clamp01((a+.4f*b-.052f)*4));
                 day=Color.Lerp(day,Color.white,cloud*.33f);
+                // Cold sky, distant ridge and three staggered layers of snow-laden firs.
+                var vista=Color.Lerp(new Color(.99f,.88f,.75f),new Color(.35f,.61f,.85f),v);
+                if(v<horizon+.19f)vista=new Color(.65f,.76f,.88f)*tone;
+                for(int layer=0;layer<3;layer++)
+                {
+                    float tree=u*(9-3*layer)+.37f*layer;
+                    float trunk=Mathf.Floor(tree);
+                    float h=.27f+Mathf.PerlinNoise(trunk*.67f,layer+.3f)*.34f;
+                    float t=(v-.19f+.04f*layer)/h;
+                    float w=Mathf.Abs(Mathf.Repeat(tree,1)-.5f);
+                    float branch=Mathf.Repeat(t*5,1);
+                    float branchEdge=(1-t)*.37f+.15f*(1-branch)+b*.08f;
+                    if(t>0 && t<1 && w<branchEdge)
+                        vista=Color.Lerp(new Color(.39f,.56f,.64f),new Color(.12f,.31f,.34f),layer*.5f)*tone;
+                    if(t>0 && t<1 && w<branchEdge && (branch>.66f || t>.93f))
+                        vista=new Color(.9f,.95f,1)*tone;
+                }
+                if(v<.19f+.036f*Mathf.Sin(u*7)+.024f*a)vista=new Color(.85f,.92f,1)*tone;
+                snow[i]=c>.31f?Color.white:vista;
                 outdoors[i]=Color.Lerp(foliage,day,Mathf.SmoothStep(0,1,Mathf.InverseLerp(horizon-.045f,horizon+.047f,v)))*(.97f+.035f*b);
             }
             for(int i=0;i<body.Length;i++)
@@ -144,6 +164,7 @@ namespace NatureCalls.Editor
             grain=Save("PressedClay",body);
             impression=Save("ClayImprint",relief,true);
             garden=Save("Garden sky",outdoors);
+            winter=Save("Winter park",snow);
             windowLight=Save("Window projection",daylight);
             weave=Save("Rosette",wool);
             tapestry=Save("Tapestry",blueFelt);
@@ -153,7 +174,7 @@ namespace NatureCalls.Editor
             stoneware=Save("HoneyStone",stone);
         }
 
-        private static void DaylightPane(GameObject frame)
+        private static void DaylightPane(GameObject frame,bool snowy)
         {
             var pane=frame.GetComponentsInChildren<MeshRenderer>().Single(r=>r.sharedMaterial.name=="Glass");
             var filter=pane.GetComponent<MeshFilter>();
@@ -172,9 +193,9 @@ namespace NatureCalls.Editor
                 AssetDatabase.CreateAsset(mesh,path);
             }
             filter.sharedMesh=mesh;
-            var glass=Finish("Morning glass","#D3E4EA",smoothness:.32f,emission:true);
-            glass.SetTexture("_BaseMap",garden);
-            glass.SetTexture("_EmissionMap",garden);
+            var glass=Finish(snowy?"Winter glass":"Morning glass","#D3E4EA",smoothness:.32f,emission:true);
+            glass.SetTexture("_BaseMap",snowy?winter:garden);
+            glass.SetTexture("_EmissionMap",snowy?winter:garden);
             glass.SetColor("_EmissionColor",new Color(.58f,.60f,.63f));
             pane.sharedMaterial=glass;
         }
@@ -216,9 +237,10 @@ namespace NatureCalls.Editor
                 Moulding(r.center.x,r.center.y+side*(r.height/2-.18f),r.width-.2f,.32f);
                 Moulding(r.center.x+side*(r.width/2-.18f),r.center.y,.32f,r.height-.2f);
             }
-            if(zone.Name=="Winter garden")return;
+            if(zone.Name is "State dining" or "Winter garden" or "Entrance porch")return;
             var chain=Place(room,"SoftBlock",origin-Vector3.up*(zone.Height-zone.Suspension)*.5f,
                 0,new Vector3(.053f,zone.Height-zone.Suspension+.07f,.053f));
+            chain.name="Pendant chain";
             Paint(chain,ArtMaterials["Walnut"]);
             if(zone.Height<6)return;
             var bounce=Node(room,"Cove bounce",origin-Vector3.up*(zone.Rise+1.3f)).gameObject.AddComponent<Light>();
@@ -231,7 +253,7 @@ namespace NatureCalls.Editor
             bounce.intensity=zone.Domed?17:6;
             foreach(int sign in new[]{-1,1})
             {
-                bool chamber=zone.Name.StartsWith("Guest") || zone.Name is "Second bedroom" or "Royal suite" or "Bedchamber";
+                bool chamber=zone.Name is "Royal suite" or "Bedchamber";
                 var offset=new Vector3(sign*r.width*.26f,-zone.Rise-(chamber?.67f:1.8f),0);
                 var grazing=Node(room,"Reflected light",origin+offset).gameObject.AddComponent<Light>();
                 grazing.type=LightType.Point;
