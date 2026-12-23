@@ -31,6 +31,8 @@ namespace NatureCalls.Map
             }
         }
 
+        private void Start() => gameObject.AddComponent<PalaceVisibility>();
+
         private void OnEnable()
         {
             if (Pipeline != null && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
