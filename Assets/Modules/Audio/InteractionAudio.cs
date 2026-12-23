@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using NatureCalls.Facility;
@@ -10,81 +11,66 @@ namespace NatureCalls.Audio
     /// <summary>Sound follows committed shared state. Repeated snapshots and initial state are silent.</summary>
     public sealed class InteractionAudio : MonoBehaviour
     {
-        public enum Cue { Cabinet, Flush, Pickup, Door, Release, Throw, Feedback }
-        private readonly Dictionary<HingedContainer,bool> cabinets=new();
-        private readonly Dictionary<Door,bool> doors=new();
-        private readonly Dictionary<Toilet,int> toilets=new();
-        private readonly Dictionary<Item,Movement> items=new();
-        private readonly Dictionary<Toilet,bool> backflow=new();
-        private readonly Dictionary<FixtureSwitch,bool> switches=new();
-        private readonly Dictionary<StallDoor,StallDoorState> stalls=new();
-        private FixtureSwitch[] switchKeys=System.Array.Empty<FixtureSwitch>();
-        private StallDoor[] stallKeys=System.Array.Empty<StallDoor>();
-        private readonly int[] counts=new int[System.Enum.GetValues(typeof(Cue)).Length];
-        private HingedContainer[] cabinetKeys=System.Array.Empty<HingedContainer>();
-        private Door[] doorKeys=System.Array.Empty<Door>();
-        private Toilet[] toiletKeys=System.Array.Empty<Toilet>();
-        private Item[] itemKeys=System.Array.Empty<Item>();
-        private T[] SceneComponents<T>(bool inactive) where T : Component =>
-            gameObject.scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>(inactive)).ToArray();
+        private readonly int[] counts = new int[Enum.GetValues(typeof(Sound)).Length];
+        private readonly List<Action> watches = new();
 
         private void Start()
         {
-            if(!MapRules.Current.InteractionAudio || Core.RuntimeMode.Dedicated){enabled=false;return;}
-            cabinetKeys=SceneComponents<HingedContainer>(true);doorKeys=SceneComponents<Door>(true);toiletKeys=SceneComponents<Toilet>(true);itemKeys=SceneComponents<Item>(true);
-            foreach(var c in cabinetKeys)cabinets[c]=c.IsOpen;
-            foreach(var d in doorKeys)doors[d]=d.IsOpen;
-            switchKeys=SceneComponents<FixtureSwitch>(true);
-            stallKeys=SceneComponents<StallDoor>(true);
-            foreach(var s in switchKeys)switches[s]=s.IsOn;
-            foreach(var s in stallKeys)stalls[s]=s.State;
-            foreach(var t in toiletKeys){toilets[t]=t.FlushCount;backflow[t]=t.IsBackflow;}
-            foreach(var item in itemKeys)items[item]=item.PickedUpBy;
+            if (!MapRules.Current.InteractionAudio || Core.RuntimeMode.Dedicated) { enabled = false; return; }
+            Watch<HingedContainer, bool>(c => c.IsOpen, (c, _) => Play(Sound.Cabinet, c.transform.position));
+            Watch<Door, bool>(d => d.IsOpen, (d, _) => Play(Sound.Door, d.transform.position));
+            Watch<StallDoor, StallDoorState>(d => d.State, (d, _) => Play(Sound.Door, d.transform.position));
+            Watch<FixtureSwitch, bool>(s => s.IsOn,
+                (s, on) => Play(on && s.Sink ? Sound.Splash : Sound.Switch, s.transform.position));
+            Watch<Toilet, int>(t => t.FlushCount, (t, _) => Play(Sound.Flush, t.transform.position));
+            Watch<Toilet, bool>(t => t.IsBackflow, (t, on) => { if (on) Play(Sound.Jam, t.transform.position); });
+            Watch<Item, Movement>(i => i.PickedUpBy, Carried);
         }
-        private void LateUpdate()=>Poll();
-        public int Count(Cue cue)=>counts[(int)cue];
-        public void Poll()
+
+        private void Carried(Item item, Movement holder)
         {
-            foreach(var c in cabinetKeys)if(c!=null && cabinets[c]!=c.IsOpen){cabinets[c]=c.IsOpen;Play(Cue.Cabinet,c.transform.position);}
-            foreach(var d in doorKeys)if(d!=null && doors[d]!=d.IsOpen){doors[d]=d.IsOpen;Play(Cue.Door,d.transform.position);}
-            foreach(var s in switchKeys)
+            if (holder) Play(Sound.Pickup, holder.transform.position);
+            else if (!item.Stored)
             {
-                if(!s || switches[s]==s.IsOn)continue;
-                switches[s]=s.IsOn;
-                GameAudio.Play(s.Sink && s.IsOn ? Sound.Splash : Sound.Switch,s.transform.position);
+                bool flying = item.IsFollowing || item.TryGetComponent<Rigidbody>(out var body) && !body.isKinematic;
+                Play(flying ? Sound.Throw : Sound.Release, item.transform.position);
             }
-            foreach(var s in stallKeys)
+        }
+
+        /// <summary>Remembers every scene instance's current state and reports later changes on each poll.</summary>
+        private void Watch<T, TState>(Func<T, TState> read, Action<T, TState> changed) where T : Component
+        {
+            var sources = gameObject.scene.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<T>(true)).ToArray();
+            var last = sources.Select(read).ToArray();
+            watches.Add(() =>
             {
-                if(!s || stalls[s]==s.State)continue;
-                stalls[s]=s.State;
-                GameAudio.Play(Sound.Door,s.transform.position);
-            }
-            foreach(var t in toiletKeys)
-            {
-                if(!t)continue;
-                if(toilets[t]!=t.FlushCount){toilets[t]=t.FlushCount;Play(Cue.Flush,t.transform.position);}
-                if(!backflow[t] && t.IsBackflow)GameAudio.Play(Sound.Jam,t.transform.position);
-                backflow[t]=t.IsBackflow;
-            }
-            foreach (var item in itemKeys)
-            {
-                if (item == null || items[item] == item.PickedUpBy) continue;
-                items[item] = item.PickedUpBy;
-                if (item.PickedUpBy != null) Play(Cue.Pickup, item.PickedUpBy.transform.position);
-                else if (!item.Stored)
+                for (int i = 0; i < sources.Length; i++)
                 {
-                    bool flying = item.IsFollowing || item.TryGetComponent<Rigidbody>(out var body) && !body.isKinematic;
-                    Play(flying ? Cue.Throw : Cue.Release, item.transform.position);
+                    if (!sources[i]) continue;
+                    var now = read(sources[i]);
+                    if (Same(last[i], now)) continue;
+                    last[i] = now;
+                    changed(sources[i], now);
                 }
-            }
+            });
         }
-        public void PlayFeedback(Vector3 at) => Play(Cue.Feedback, at);
-        private void Play(Cue cue,Vector3 at)
+
+        // Unity treats a destroyed object as null, so a despawned holder is not a second change.
+        private static bool Same<TState>(TState a, TState b) =>
+            typeof(UnityEngine.Object).IsAssignableFrom(typeof(TState))
+                ? (a as UnityEngine.Object) == (b as UnityEngine.Object)
+                : EqualityComparer<TState>.Default.Equals(a, b);
+
+        private void LateUpdate() => Poll();
+        public void Poll() { foreach (var watch in watches) watch(); }
+        internal int Count(Sound sound) => counts[(int)sound];
+        public void PlayFeedback(Vector3 at) => Play(Sound.Feedback, at);
+
+        private void Play(Sound sound, Vector3 at)
         {
-            if(!MapRules.Current.InteractionAudio || Core.RuntimeMode.Dedicated)return;
-            counts[(int)cue]++;
-            GameAudio.Play((Sound)cue, at);
+            counts[(int)sound]++;
+            GameAudio.Play(sound, at);
         }
-        public AudioClip Clip(Cue cue) => Resources.Load<AudioClip>("Audio/Orchestra/" + cue);
     }
 }

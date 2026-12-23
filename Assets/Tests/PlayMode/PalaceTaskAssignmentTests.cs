@@ -419,7 +419,7 @@ namespace NatureCalls.Tests
             Assert.That(components.All(component => component != null), Is.True, "Palace scene contains no missing scripts/components");
             Assert.That(AssetDatabase.LoadAssetAtPath<Material>("Assets/Materials/Palace/ObserverEye.mat"), Is.Null);
             Assert.That(AssetDatabase.LoadAssetAtPath<Shader>("Assets/Materials/Palace/ObserverEye.shader"), Is.Null);
-            Assert.That(Enum.GetNames(typeof(InteractionAudio.Cue)), Is.EqualTo(new[] { "Cabinet", "Flush", "Pickup", "Door", "Release", "Throw", "Feedback" }));
+            Assert.That(Enum.GetNames(typeof(Sound)).Any(name => name.IndexOf("observer", StringComparison.OrdinalIgnoreCase) >= 0), Is.False, "no observer sound remains");
             var round = PalaceRound.Current;
             Assert.That(round, Is.Not.Null);
             round.Advance(100);

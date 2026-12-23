@@ -16,7 +16,6 @@ namespace NatureCalls.Audio
         LobbyRoom observed;
         LobbyPhase phase;
         ToiletLobby lobby;
-        SpacePracticeRound practice;
         Movement local;
         PlayerNeeds needs;
         Gait gait;
@@ -36,7 +35,6 @@ namespace NatureCalls.Audio
                 "SpaceMapV2Prototype" => "Space", "Palace" => "Palace", "Prison" => "Prison", _ => null };
             lobby = dressing ? FindFirstObjectByType<ToiletLobby>() : null;
             view = dressing ? FindFirstObjectByType<LobbyView>() : null;
-            practice = null;
             running = finished = panel = false;
             lastSecond = int.MaxValue;
             streak = 0;
@@ -95,39 +93,8 @@ namespace NatureCalls.Audio
         void Round(LobbyRoom room, Playground world)
         {
             if (finished) return;
-            if (arena == "Space" && world && !room && !practice)
-                practice = world.GetComponent<SpacePracticeRound>();
-            bool ended = arena == "Space"
-                ? (practice && practice.Result.Ended) || (room && Facilities.Current && Facilities.Current.Result.Ended)
-                : Match.Frozen;
-            // Results can still contain the previous round during network scene loading.
-            if (ended)
-            {
-                if (room)
-                {
-                    for (int i=0; i<room.Results.Count; i++)
-                    {
-                        var row = room.Results[i];
-                        if (row.Author.Id != room.LocalClientId) continue;
-                        Change(Medal(row.Tiles, room.Results[0].Tiles));
-                        finished = true;
-                        break;
-                    }
-                    if (!finished) Change(null);
-                }
-                else if (Match.Mode != MatchMode.Networked)
-                {
-                    Change("Gold");
-                    finished = true;
-                }
-                return;
-            }
-            double seconds = room ? room.RoundRemaining : arena switch {
-                "Space" => practice ? practice.Remaining : -1,
-                "Palace" => PalaceRound.Current && PalaceRound.Current.Phase == PalaceRoundPhase.Playing
-                    ? PalaceRound.Current.Remaining : -1,
-                "Prison" => Prison.Current && Match.IsPlaying ? Prison.Current.Config.Duration - MatchContext.Elapsed : -1,
-                _ => -1 };
+            if (arena == "Space" ? Hud.SpaceEnded : Match.Frozen) { Finish(room); return; }
+            double seconds = Remaining(room, world);
             if (seconds < 0) { if (!running) Change(null); return; }
             if (!running) { running = true; Change(arena); Play(Sound.Start); }
             int second = Mathf.CeilToInt((float)seconds);
@@ -137,6 +104,46 @@ namespace NatureCalls.Audio
             intensity = Mathf.Max(Mathf.InverseLerp(55, 7, (float)seconds),
                 needs && (needs.IsOutOfControl || needs.Transit.Pain) ? .48f : 0);
             if (arena == "Prison" && Prison.Current && local) PrisonFeedback(Prison.Current);
+        }
+
+        // Results can still contain the previous round during network scene loading, so an
+        // online ending waits in silence for the local player's row.
+        void Finish(LobbyRoom room)
+        {
+            if (!room)
+            {
+                if (Match.Mode == MatchMode.Networked) return;
+                Change("Gold");
+                finished = true;
+                return;
+            }
+            for (int i=0; i<room.Results.Count; i++)
+            {
+                var row = room.Results[i];
+                if (row.Author.Id != room.LocalClientId) continue;
+                Change(Medal(row.Tiles, room.Results[0].Tiles));
+                finished = true;
+                return;
+            }
+            Change(null);
+        }
+
+        /// <summary>Seconds left on the current map's own clock, or -1 before the round starts.</summary>
+        double Remaining(LobbyRoom room, Playground world)
+        {
+            if (room) return room.RoundRemaining;
+            switch (arena)
+            {
+                case "Space":
+                    return world && world.TryGetComponent<SpacePracticeRound>(out var practice) ? practice.Remaining : -1;
+                case "Palace":
+                    var palace = PalaceRound.Current;
+                    return palace && palace.Phase == PalaceRoundPhase.Playing ? palace.Remaining : -1;
+                case "Prison":
+                    return Prison.Current && Match.IsPlaying ? Prison.Current.Config.Duration - MatchContext.Elapsed : -1;
+                default:
+                    return -1;
+            }
         }
 
         void PrisonFeedback(Prison prison)
@@ -183,6 +190,14 @@ namespace NatureCalls.Audio
             falling = cleaning = holding = alarm = pain = stunned = false;
         }
 
+        /// <summary>Stores the new state and reports whether it just became true.</summary>
+        static bool Rose(ref bool state, bool now)
+        {
+            bool rose = now && !state;
+            state = now;
+            return rose;
+        }
+
         void Body()
         {
             if (arena == "Palace")
@@ -197,24 +212,19 @@ namespace NatureCalls.Audio
             {
                 if (serial != input.DropSerial) Play(Sound.Charge);
                 serial = input.DropSerial;
-                if (!cleaning && input.Phase == PlayerInput.Stage.Cleaning) Play(Sound.Scrub);
-                cleaning = input.Phase == PlayerInput.Stage.Cleaning;
-                if (!holding && input.HoldingBowel) Play(Sound.Charge, null, .72f);
-                holding = input.HoldingBowel;
+                if (Rose(ref cleaning, input.Phase == PlayerInput.Stage.Cleaning)) Play(Sound.Scrub);
+                if (Rose(ref holding, input.HoldingBowel)) Play(Sound.Charge, null, .72f);
             }
-            if (gait && gait.Falling && !falling) Play(Sound.Tumble);
-            falling = gait && gait.Falling;
-            if (local.Stunned && !stunned) Play(Sound.Tumble);
-            stunned = local.Stunned;
+            if (Rose(ref falling, gait && gait.Falling)) Play(Sound.Tumble);
+            if (Rose(ref stunned, local.Stunned)) Play(Sound.Tumble);
             if (!needs) return;
             if (needs.PaperRequired < paper || (!dirty && needs.HandsDirty)) Play(Sound.Wipe);
             if (dirty && !needs.HandsDirty) Play(Sound.Splash);
             dirty = needs.HandsDirty;
             paper = needs.PaperRequired;
-            bool danger = needs.IsOutOfControl || needs.Vomiting;
-            if ((danger && !alarm) || (!pain && needs.Transit.Pain)) Play(Sound.Alarm);
-            alarm = danger;
-            pain = needs.Transit.Pain;
+            // Not short-circuited: both states must be recorded every frame.
+            if (Rose(ref alarm, needs.IsOutOfControl || needs.Vomiting) | Rose(ref pain, needs.Transit.Pain))
+                Play(Sound.Alarm);
         }
 
         void Accident(Core.MessKind kind) => Land(false, false);

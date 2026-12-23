@@ -170,6 +170,19 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator StationMapReadsFourCabinFloors()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var hud = Object.FindFirstObjectByType<NatureCalls.UI.ObjectiveHud>();
+            Assert.That(hud, Is.Not.Null);
+            Assert.That(hud.ReadDecks(), Is.True);
+            Assert.That(Object.FindObjectsByType<CabinDoorTransit>(FindObjectsSortMode.None), Has.Length.EqualTo(3));
+            Match.End();
+        }
+
+        [UnityTest]
         public IEnumerator AutomaticWarningsFollowRoundClockAndImpactPrecedesLeak()
         {
             Match.End();
@@ -177,9 +190,7 @@ namespace NatureCalls.Tests
             yield return null;
             var round = Object.FindFirstObjectByType<SpacePracticeRound>();
             round.enabled = false;
-            // Scene startup advances by a fractional frame. Sample 1 ms past each boundary
-            // so rounding the public float clock cannot leave us just short of the event.
-            void At(float elapsed) => round.Advance(round.Remaining - (SpacePracticeRound.Duration - elapsed) + .001f);
+            void At(float elapsed) => round.AdvanceTo(elapsed);
             At(89);
             Assert.That(round.Radiation, Is.EqualTo(SpacePracticeRound.RadiationStage.Idle));
             foreach (float time in new[] { 90f, 390f, 510f })

@@ -38,6 +38,28 @@ Human Approval:
 - 2026-12-23 用户要求“按照你先前生成的地图设计提案”实施并优先保留机制，见 GLOSSARY.md 同日 Palace 紧凑布局修订。
 
 验证见[逐项验收记录](records/palace-compact-results.md)。Palace PlayMode 137/137 通过，随后修正联机外观初始化与普通柜门测试选点，定向补测 8/8 通过。Windows 开发版已通过本机双进程加速对局，未验证跨机 Relay。
+## 太空任务小地图
+
+基于 f36eef6，远程刷新超时。Semantic-Diff: none。ObjectiveHud 按四舱地板范围和舱门绘制俯视图，标出朝向、队友、屏蔽舱和任务高差。PlayMode 58/58 通过（124842Z-7a08a6），含四舱三门场景检查。联机颜色和布局待目视。
+
+## 太空漂浮粪便抽吸与定位
+
+基于 35bacc4。Semantic-Diff: changed。用户确认 Space 抽吸装置兼容漂浮粪便，扣除对应面积，仅尿液回收制氧。附着后沿用刷洗。太空定位距离移至小地图下方。PlayMode 57/57 通过（111935Z-43c3cd），双端及布局目视待验。
+
+## 太空状态栏与任务提示
+
+基于 35bacc4。Semantic-Diff: none。太空状态栏移至任务列表下方，左下退出，保留右上定位图。清洁提示按污染物状态区分，AED 提示区分单人练习与队友状态。PlayMode 57/57 通过（110710Z-493b7a），宽屏目视与双端定位待验。
+
+## 太空尿意倒计时与事件计时
+
+基于 35bacc4，dev a9f68c4。Semantic-Diff: none。沿用三图个人面积排名，太空任务失败仍显示个人排名与胜者。尿意满值后由服务器同步剩余整秒。预警判定使用双精度剩余时间，保留四个预警时点测试。macOS Unity 专项 PlayMode 68/68 通过（104914Z-954603）。本轮未做双端实测。
+## 2026-12-23 音频实现整理
+
+Semantic-Diff: none
+
+基于 fix/lobby-hud-audio 2cc0693，origin/dev 26da0dd。InteractionAudio 的逐类字典轮询改为通用 Watch，移除 Cue，音效名统一为 Sound。GameAudio 合并冷却与增益表，太空结束判断统一为 Hud.SpaceEnded。不改变触发条件、音量和网络协议。
+
+macOS Unity 6000.3.26f1 EditMode 141/141，筛选 PlayMode 30/30，脚本测试 51/51，仓库检查通过。未验证双客户端和真人听感。
 
 ## 2026-12-23 建房返回与三图操作说明
 

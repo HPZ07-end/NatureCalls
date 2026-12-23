@@ -4,11 +4,10 @@ using UnityEngine.SceneManagement;
 
 namespace NatureCalls.Audio
 {
+    // Each name is also the file name under Resources/Audio/Orchestra.
     internal enum Sound
     {
-        Cabinet = InteractionAudio.Cue.Cabinet, Flush = InteractionAudio.Cue.Flush,
-        Pickup = InteractionAudio.Cue.Pickup, Door = InteractionAudio.Cue.Door,
-        Release = InteractionAudio.Cue.Release, Throw = InteractionAudio.Cue.Throw, Feedback = InteractionAudio.Cue.Feedback,
+        Cabinet, Flush, Pickup, Door, Release, Throw, Feedback,
         Hover, Click, Back, Confirm, Join, Leave, Ready, Start, Tick, Step, Tumble,
         Charge, Bullseye, Miss, Wipe, Scrub, Splash, Alarm, Task, Royal, Chip, Rubble, Dose, Switch, Jam, Ripple
     }
@@ -17,6 +16,7 @@ namespace NatureCalls.Audio
     public sealed partial class GameAudio : MonoBehaviour
     {
         const string Folder = "Audio/Orchestra/";
+        const float Range = 14;
         internal static GameAudio Current { get; private set; }
         internal const string MusicKey = "NatureCalls.Audio.Music", EffectsKey = "NatureCalls.Audio.Effects",
             MuteKey = "NatureCalls.Audio.Muted";
@@ -52,7 +52,7 @@ namespace NatureCalls.Audio
             source.dopplerLevel = 0;
             source.rolloffMode = AudioRolloffMode.Linear;
             source.minDistance = 2;
-            source.maxDistance = 14;
+            source.maxDistance = Range;
             return source;
         }
 
@@ -111,6 +111,9 @@ namespace NatureCalls.Audio
             PlayerPrefs.Save();
         }
 
+        // Match tracks share the tempo and length that the Sprint drums are synchronised to.
+        static bool HasSprint(string track) => track is "Palace" or "Prison" or "Space";
+
         internal void Change(string next)
         {
             if (next == Track) return;
@@ -124,7 +127,7 @@ namespace NatureCalls.Audio
             if (!deck.clip) return;
             double downbeat = AudioSettings.dspTime + .08;
             deck.PlayScheduled(downbeat);
-            if ((next is "Palace" or "Prison" or "Space") && sprint.clip)
+            if (HasSprint(next) && sprint.clip)
             {
                 sprint.Stop();
                 sprint.volume = 0;
@@ -147,9 +150,27 @@ namespace NatureCalls.Audio
                 if (i != active && deck.volume == 0 && deck.isPlaying) deck.Stop();
             }
             sprint.volume = Mathf.MoveTowards(sprint.volume, .24f * mix * duck * intensity, dt*(Muted ? 4 : .6f));
-            if (sprint.volume == 0 && sprint.isPlaying && Track is not ("Palace" or "Prison" or "Space"))
+            if (sprint.volume == 0 && sprint.isPlaying && !HasSprint(Track))
                 sprint.Stop();
         }
+
+        // Important cues may use every voice and keep a fixed pitch.
+        static bool Important(Sound sound) =>
+            sound is Sound.Start or Sound.Tick or Sound.Miss or Sound.Bullseye or Sound.Alarm;
+
+        static (float gap, float gain) Shape(Sound sound) => sound switch
+        {
+            Sound.Flush => (1.3f, .32f),
+            Sound.Splash => (.35f, .32f),
+            Sound.Hover => (.105f, .11f),
+            Sound.Step => (.075f, .14f),
+            Sound.Ripple or Sound.Rubble => (.115f, .14f),
+            Sound.Wipe or Sound.Scrub => (.115f, .19f),
+            Sound.Alarm => (4, .49f),
+            Sound.Tick => (.45f, .49f),
+            Sound.Start or Sound.Miss or Sound.Bullseye => (.115f, .49f),
+            _ => (.115f, .32f)
+        };
 
         internal static void Play(Sound sound, Vector3? position = null, float pitch = 1)
         {
@@ -161,8 +182,8 @@ namespace NatureCalls.Audio
             int id = (int)sound;
             float now = Time.unscaledTime;
             if (Muted || Effects <= 0 || !cues[id] || now < cooldown[id]) return false;
-            if (position.HasValue && local && (local.transform.position-position.Value).sqrMagnitude > 196) return false;
-            bool important = sound is Sound.Start or Sound.Tick or Sound.Miss or Sound.Bullseye or Sound.Alarm;
+            if (position.HasValue && local && (local.transform.position-position.Value).sqrMagnitude > Range*Range) return false;
+            bool important = Important(sound);
             int limit = important ? voices.Length : voices.Length-2;
             AudioSource free = null;
             int same = 0;
@@ -173,16 +194,13 @@ namespace NatureCalls.Audio
                 else if (voice.clip == cues[id]) same++;
             }
             if (!free || same >= 2) return false;
-            cooldown[id] = now + (sound switch {
-                Sound.Flush => 1.3f, Sound.Alarm => 4, Sound.Hover => .105f,
-                Sound.Step => .075f, Sound.Tick => .45f, Sound.Splash => .35f, _ => .115f });
+            var (gap, gain) = Shape(sound);
+            cooldown[id] = now + gap;
             free.transform.position = position ?? Vector3.zero;
             free.spatialBlend = position.HasValue ? 1 : 0;
             free.clip = cues[id];
             free.pitch = pitch * (important ? 1 : .963f + (float)variation.NextDouble()*.074f);
-            free.volume = sound switch {
-                Sound.Step or Sound.Ripple or Sound.Rubble => .14f, Sound.Hover => .11f, Sound.Flush => .32f,
-                Sound.Wipe or Sound.Scrub => .19f, _ => important ? .49f : .32f };
+            free.volume = gain;
             free.Play();
             if (sound == Sound.Miss) duckUntil = now+.54f;
             if (sound == Sound.Flush && now >= nextRoyal && variation.Next(24)==0)
