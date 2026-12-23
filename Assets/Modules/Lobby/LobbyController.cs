@@ -166,11 +166,11 @@ namespace NatureCalls.UI
             if (outfitText != null && outfitText.transform.parent == null) Destroy(outfitText.gameObject);
         }
 
-        // ---- Prompts and mirror (wired from DressingMirror / LobbyDoor UnityEvents) ----
+        // Legacy UnityEvent bindings until DressingMirror and LobbyDoor are rebuilt without prompt events.
 
-        public void ShowMirrorPrompt() { if (!AnyPanelOpen) view.MirrorPrompt.SetActive(true); }
+        public void ShowMirrorPrompt() { HideMirrorPrompt(); }
         public void HideMirrorPrompt() => view.MirrorPrompt.SetActive(false);
-        public void ShowDoorPrompt() { if (!AnyPanelOpen) view.DoorPrompt.SetActive(true); }
+        public void ShowDoorPrompt() { HideDoorPrompt(); }
         public void HideDoorPrompt() => view.DoorPrompt.SetActive(false);
 
         public void OpenOutfitPanel()

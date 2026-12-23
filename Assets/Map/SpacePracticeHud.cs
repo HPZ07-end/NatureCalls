@@ -74,8 +74,6 @@ namespace NatureCalls.Map
                 GUI.matrix = previousMatrix;
                 return;
             }
-            if (health > 0 && needs && needs.InsideCapsule())
-                Box(new Rect(width * .5f - 300, height - 310, 600, 54), "C 排便 · V 排尿");
             // Keep the shared objective map clear. The task list ends at y=224.
             const float left = 24, statusOffset = 216;
             Theme.Frame(new Rect(left, statusOffset + 24, 390, 216));
@@ -181,7 +179,6 @@ namespace NatureCalls.Map
                 Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), input.FPrompt);
             if (holding)
             {
-                Box(new Rect(width * .5f - 310, height - HandBarTop - 98, 620, 56), "E 松手   ·   按住空格蓄力，松开发射");
                 Bar(new Rect(width * .5f - 200, height - HandBarTop - 34, 400, 20), rail.Charge);
             }
             else if (health > 0) DrawTools(input, width, height);

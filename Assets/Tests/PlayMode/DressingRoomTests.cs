@@ -36,6 +36,18 @@ namespace NatureCalls.Tests
         private int timedMapIndex;
 
         [UnityTest]
+        public IEnumerator EntryKeepsHandAreaFreeOfTextPrompts()
+        {
+            lobby.ShowMirrorPrompt();
+            lobby.ShowDoorPrompt();
+            yield return null;
+            Assert.That(view.MirrorPrompt.activeSelf, Is.False);
+            Assert.That(view.DoorPrompt.activeSelf, Is.False);
+            var hint = Object.FindFirstObjectByType<DressingRoomHints>();
+            if (hint) Assert.That(hint.Label.enabled, Is.False);
+        }
+
+        [UnityTest]
         public IEnumerator CompartmentEntryPointerTargets()
         {
             LobbyController.RequestCompartmentPanel();

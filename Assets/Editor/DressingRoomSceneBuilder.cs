@@ -63,7 +63,6 @@ namespace NatureCalls.Editor
             Prop(room.transform, "Entrance Door", "Structure/Structure-DressingDoor", new Vector3(-1.62f, 0, -1.88f), 0);
             Prop(room.transform, "Entrance Frame", "Structure/Structure-DressingDoorFrame", new Vector3(-1.62f, 0, -1.88f), 0);
             Sign(room.transform, "入口", new Vector3(-1.15f, 2.42f, -1.87f), 180);
-            AddHints(canvas.transform, world, lobby);
             new GameObject("EventSystem", typeof(EventSystem), typeof(StandaloneInputModule));
             if (!EditorSceneManager.SaveScene(scene, ScenePath)) throw new IOException("Could not save " + ScenePath);
             if (!string.IsNullOrEmpty(oldGuid) && oldGuid != AssetDatabase.AssetPathToGUID(ScenePath)) throw new InvalidOperationException("DressingRoom GUID changed unexpectedly.");
@@ -174,15 +173,6 @@ namespace NatureCalls.Editor
                 return PrefabUtility.SaveAsPrefabAsset(stool, StoolPath);
             }
             finally { Object.DestroyImmediate(stool); }
-        }
-        private static void AddHints(Transform parent, NatureCalls.Map.Playground world, LobbyController lobby)
-        {
-            var text = new GameObject("Dressing Room Interaction Hint", typeof(RectTransform), typeof(Text)).GetComponent<Text>(); text.transform.SetParent(parent, false);
-            text.font = NatureCalls.UI.HandwritingFont.Shared; text.fontSize = 24; text.alignment = TextAnchor.MiddleCenter; text.color = Color.white; text.raycastTarget = false;
-            text.rectTransform.anchorMin = text.rectTransform.anchorMax = new Vector2(.5f, 0); text.rectTransform.pivot = new Vector2(.5f, 0);
-            text.rectTransform.anchoredPosition = new Vector2(0, 24); text.rectTransform.sizeDelta = new Vector2(1100, 88);
-            text.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(1, -1);
-            var hints = text.gameObject.AddComponent<DressingRoomHints>(); hints.World = world; hints.Lobby = lobby; hints.Label = text;
         }
         private static void ConfigureMirrorMaterial()
         {

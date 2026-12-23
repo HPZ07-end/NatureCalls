@@ -294,7 +294,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator PrisonPromptsStayAboveTheHands()
+        public IEnumerator PrisonShowsHandsWithoutTextPrompts()
         {
             Match.End();
             yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/Prison.unity", new LoadSceneParameters(LoadSceneMode.Single));
@@ -307,16 +307,9 @@ namespace NatureCalls.Tests
             Assert.That(bar.Visible, Is.True);
             Capture("prison");
             yield return null;
-            static float Edge(RectTransform rect, int corner)
-            {
-                var corners = new Vector3[4];
-                rect.GetWorldCorners(corners);
-                return corners[corner].y;
-            }
-            float hands = Edge((RectTransform)bar.transform.Find("Right hand"), 1);
             var hud = Object.FindFirstObjectByType<PrisonHud>().transform;
-            Assert.That(Edge((RectTransform)hud.Find("Hint"), 0), Is.GreaterThanOrEqualTo(hands));
-            Assert.That(Edge((RectTransform)hud.Find("Controls"), 0), Is.GreaterThanOrEqualTo(Edge((RectTransform)hud.Find("Hint"), 1)));
+            foreach (var name in new[] { "Hint", "Controls", "Left hand", "Right hand" })
+                Assert.That(hud.Find(name), Is.Null, name);
         }
 
         [UnityTest]

@@ -21,7 +21,6 @@ namespace NatureCalls.UI
         private Canvas canvas;
         private Font font;
         private Text timer, resultTitle, resultReason;
-        private Text controls;
         private GameObject result;
         private RectTransform map;
         private Sprite circle;
@@ -61,9 +60,6 @@ namespace NatureCalls.UI
             timer.alignment = TextAnchor.MiddleCenter;
             BuildDial(root);
             timer.color=HudTheme.For("Palace").Paper;
-            var bottom = new Vector2(.5f, 0);
-            controls = Label(root, "Palace controls", bottom, bottom, new Vector2(0, HandBar.Top + 2), new Vector2(680, 26), 16);
-            controls.alignment = TextAnchor.MiddleCenter;
             var panel = Rect(root, "Live map", Vector2.one, Vector2.one, new Vector2(-18, -18), new Vector2(280, 244));
             HudTheme.For("Palace").Frame(Image(panel, Color.white));
             Label(panel, "Map legend", new Vector2(0, 1), new Vector2(0, 1), new Vector2(10, -5), new Vector2(260, 27), 16).text = "PALACE   ○ 玩家   × 维修";
@@ -296,14 +292,6 @@ namespace NatureCalls.UI
         {
             if (canvas == null || !world || !round) return;
             DrawCoverage();
-            var target = world.Camera.Target;
-            var input = !round.Ended && target != null ? target.GetComponent<Input.PlayerInput>() : null;
-            controls.enabled = input != null;
-            if (input == null) return;
-            var gait = target.GetComponent<Gait>();
-            controls.text = gait != null && gait.Prompt.Length > 0 ? gait.Prompt : input.ToiletPrompt.Length > 0 ? input.ToiletPrompt : input.HoldingBowel
-                ? "正在憋便"
-                : "";
         }
 
         private void Update()
