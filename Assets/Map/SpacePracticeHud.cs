@@ -26,7 +26,7 @@ namespace NatureCalls.Map
 
         private void OnGUI()
         {
-            if (world == null) return;
+            if (world == null || Hud.ControlsOpen) return;
             bool online = Match.Mode == MatchMode.Networked;
             if (online ? !LobbyRoom.Current || !world.Camera : !round) return;
             var player = online ? world.Camera.Target : world.OfflinePlayer;

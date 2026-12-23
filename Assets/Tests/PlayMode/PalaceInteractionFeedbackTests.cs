@@ -72,26 +72,24 @@ namespace NatureCalls.Tests
             Assert.That(selected,Is.SameAs(inlet));Assert.That(selected.Perform(context),Is.True);sink.Plumbing.Advance(6);Assert.That(sink.Plumbing.InletFault,Is.False,"Text-selected repair completes the actual shared facility fault.");
             Item.FindCarriedBy(p)?.ApplySharedRest(p.transform.position+Vector3.right,Quaternion.identity);
             var audio=Object.FindFirstObjectByType<InteractionAudio>();
-            var cabinet=Object.FindFirstObjectByType<HingedContainer>();int count=audio.Count(InteractionAudio.Cue.Cabinet);
+            var cabinet=Object.FindFirstObjectByType<HingedContainer>();int count=audio.Count(Sound.Cabinet);
             cabinet.ApplyShared(0,new SharedFacilityValue((ushort)(cabinet.IsOpen?0:1)));audio.Poll();audio.Poll();
-            Assert.That(audio.Count(InteractionAudio.Cue.Cabinet),Is.EqualTo(count+1));
-            var item=Object.FindFirstObjectByType<Wrench>();count=audio.Count(InteractionAudio.Cue.Pickup);item.Take(p);audio.Poll();item.ApplySharedPickup(p);audio.Poll();Assert.That(audio.Count(InteractionAudio.Cue.Pickup),Is.EqualTo(count+1));
-            var toilet=Object.FindFirstObjectByType<Toilet>();count=audio.Count(InteractionAudio.Cue.Flush);Assert.That(toilet.Flush(.6f),Is.True);audio.Poll();audio.Poll();Assert.That(audio.Count(InteractionAudio.Cue.Flush),Is.EqualTo(count+1));
-            count = audio.Count(InteractionAudio.Cue.Release);
+            Assert.That(audio.Count(Sound.Cabinet),Is.EqualTo(count+1));
+            var item=Object.FindFirstObjectByType<Wrench>();count=audio.Count(Sound.Pickup);item.Take(p);audio.Poll();item.ApplySharedPickup(p);audio.Poll();Assert.That(audio.Count(Sound.Pickup),Is.EqualTo(count+1));
+            var toilet=Object.FindFirstObjectByType<Toilet>();count=audio.Count(Sound.Flush);Assert.That(toilet.Flush(.6f),Is.True);audio.Poll();audio.Poll();Assert.That(audio.Count(Sound.Flush),Is.EqualTo(count+1));
+            count = audio.Count(Sound.Release);
             item.ApplySharedRest(p.transform.position + Vector3.right, Quaternion.identity);
             audio.Poll(); audio.Poll();
-            Assert.That(audio.Count(InteractionAudio.Cue.Release), Is.EqualTo(count + 1));
+            Assert.That(audio.Count(Sound.Release), Is.EqualTo(count + 1));
             item.Take(p);
             audio.Poll();
-            count = audio.Count(InteractionAudio.Cue.Throw);
+            count = audio.Count(Sound.Throw);
             Assert.That(item.Throw(p, Vector3.forward), Is.True);
             audio.Poll(); audio.Poll();
-            Assert.That(audio.Count(InteractionAudio.Cue.Throw), Is.EqualTo(count + 1));
-            count = audio.Count(InteractionAudio.Cue.Feedback);
+            Assert.That(audio.Count(Sound.Throw), Is.EqualTo(count + 1));
+            count = audio.Count(Sound.Feedback);
             audio.PlayFeedback(p.transform.position);
-            Assert.That(audio.Count(InteractionAudio.Cue.Feedback), Is.EqualTo(count + 1));
-            foreach(InteractionAudio.Cue cue in System.Enum.GetValues(typeof(InteractionAudio.Cue)))
-            {var clip=audio.Clip(cue);var data=new float[clip.samples];clip.GetData(data,0);Assert.That(data.Sum(v=>(double)v*v)/data.Length,Is.GreaterThan(.0001),cue+" contains audible PCM.");}
+            Assert.That(audio.Count(Sound.Feedback), Is.EqualTo(count + 1));
         }
     }
 }

@@ -10,6 +10,8 @@ Unity 6000.3.26f1。EditMode 全量通过。PlayMode 全量 370 项：364 通过
 
 任务反馈全量排查：逐步执行全部 34 项任务，对比每步前后画面，并检查目标能否瞄中。原先约一半步骤画面不变，不少污渍悬在半空，多个目标只有一小块能选中。现由 PalaceTaskProps 按任务字段在运行时生成各状态外观（旧桌布取下、污渍和泡沫随擦拭缩小、灶火熄灭、抽屉、窗扇、摆盘等），只读字段，不改规则。PalaceTaskObject.Cover 把可瞄准范围扩大到整件家具。目标前方的椅子和管件不再挡住任务，空手短按仍使用家具。完成一步时准星上方出现对勾。冲水任务接受真实冲水。橱柜在 Palace 的交互距离增至 2.1 米，联机两端须同版。上锁提示的开锁键由 G 更正为 F。未改场景或预制体。改掉的与没改的清单见[排查记录](records/palace-task-feedback-2026-12-23.md)。
 
+同日合入 feat/lobby-water-loading 3c17bea（PR 83）供一起试玩，仅文档有冲突；描边宽度改为按实际渲染高度计算，不随其高分屏降采样变粗。
+
 Semantic-Diff: changed
 
 Added:
@@ -29,6 +31,44 @@ Reason:
 
 Human Approval:
 - 2026-12-23 用户在 UI 与交互更新任务中的要求，见 GLOSSARY 同日图形化交互提示修订。
+
+## 2026-12-23 大厅水声、马桶加载页与脱裤减速
+
+Semantic-Diff: changed
+
+基于 fix/lobby-hud-audio fbe9b4a，origin/dev 26da0dd。用户试玩后要求。大厅马桶水面与水中按钮统一播放重新合成的 Ripple 落水声。RoomLoading 改为俯视马桶，水位即真实加载进度，本地玩家可操作时冲水退场，联机显示等待队友，超过 4 秒才显示用时。PlayerNeeds.GetModifier 按外裤脱下程度减速，倍率 TrousersDownSpeed 暂定 0.5。PlayerMapShot 新增 -map-shot-perf，逐项关闭渲染开销并记录帧时间。
+
+RenderBudget 把 3D 渲染限制在约 260 万像素，2940×1846 按约 69% 渲染，1920×1200 及以下不变，叠加界面保持原生分辨率。粪便堆积的绘制也已合并。同一玩家的沉积物与圈线共用着色材质，每处气味合成一个网格并在镜头外暂停，贴地的稀便、呕吐物和水渍不再投影。规则和联机数据不变。宫殿最大房间、120 处沉积物，显示与隐藏交替各 8 组，帧时间中位数的差由约 5.5 ms 降到约 1.8 ms，额外 SetPass 由约 430 降到约 8。该房间在机器有其他负载时，空场景仍约 25 ms，主要开销是灯具阴影和像素。
+
+PalaceVisibility 按 Door apertures 的门洞逐间推视线，隐藏看不见房间里的固定布景，关掉光照不到可见房间的投影灯，隔墙镜子停止渲染。物品、可交互物、任务所用家具和无阴影灯不受管理，检修口打开时全部照画。新增或移动门洞须同步 Door apertures，PalaceVisibilityTests 会检出遗漏。
+
+macOS 筛选 PlayMode 165/165（Palace 全部、镜子、LobbyWater、Stool、Portion、Gallery）。1176 个视角剔除前后对比，1 个有差异，为冬季花园望向 46 米外的窗略亮。四处帧时间中位数，中央大厅 33.7 到 26.7 ms，舞厅 23.6 到 22.5 ms，东走廊 35.1 到 32.6 ms，客房 27.9 到 22.4 ms，测量时有其他 Unity 运行。双客户端未验证。
+
+macOS Unity 6000.3.26f1 筛选 PlayMode 42/42（LobbyWater、GameAudio、PalaceRound、HandFreedom、PrisonGameplay）。未验证双客户端、慢速网络下的加载页和真人听感。
+
+## 2026-12-23 音频实现整理
+
+Semantic-Diff: none
+
+基于 fix/lobby-hud-audio 2cc0693，origin/dev 26da0dd。InteractionAudio 的逐类字典轮询改为通用 Watch，移除 Cue，音效名统一为 Sound。GameAudio 合并冷却与增益表，太空结束判断统一为 Hud.SpaceEnded。不改变触发条件、音量和网络协议。
+
+macOS Unity 6000.3.26f1 EditMode 141/141，筛选 PlayMode 30/30，脚本测试 51/51，仓库检查通过。未验证双客户端和真人听感。
+
+## 2026-12-23 建房返回与三图操作说明
+
+Semantic-Diff: none
+
+基于 feat/lobby-palace-ui 5748aaa，origin/dev 2f0cb49，origin/main e43122a。LobbyController 移除本地角色的一秒缓存，关闭面板时使用当前角色，断开后恢复准备房镜头。宫殿、监狱、太空共用 Hud.ControlsOpen，操作说明覆盖玩家界面，关闭后恢复。保留原有 Esc 取消优先级。
+
+Windows Unity 6000.3.26f1 筛选 PlayMode 8/8 通过，覆盖建房返回、离房两种关闭时序、打断开场过渡与三图操作说明。未验证双客户端及其他平台。
+
+## 2026-12-23 原创配乐与声音反馈
+
+Semantic-Diff: none
+
+任务起点 feat/lobby-palace-ui 5748aaa，已包含 origin/dev 2f0cb49，origin/main e43122a。同步确认 dev 的 Glossary 无新增差异。本次仅增加客户端表现与本地设置，未改术语树、判定或网络协议。沿用 InteractionAudio、SpaceAudio 和 PrisonView，新增 GameAudio，移除脚步及设施的临时合成和逐次创建声源。详见[音频清单与替换方式](AUDIO.md)。
+
+新增 8 条音乐轨与 33 个短音效。F4 调节配乐、音效与静音。Unity 6000.3.26f1 Windows 初轮 EditMode 141/141，最终筛选 PlayMode 16/16（含 F4 按键、本机建房、四场景与音效音量为零时的配乐输出采样），脚本测试 51/51，仓库检查通过。切场空档提示未找到监听器，四个场景就绪日志均有启用的监听器。尚未完成双客户端听感、其他平台或长时间性能验收。
 
 ## 2026-12-22 Palace 出生与任务反馈
 

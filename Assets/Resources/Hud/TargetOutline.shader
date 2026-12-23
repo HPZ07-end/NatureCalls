@@ -45,8 +45,8 @@ Shader "Hidden/NatureCalls/TargetOutline"
             half4 Frag(Varyings input) : SV_Target
             {
                 float2 uv = input.texcoord;
-                // Three pixels at 1080p, the same share of the picture at any resolution.
-                float2 radius = _BlitTexture_TexelSize.xy * max(1.5, _ScreenParams.y / 1080.0 * 3.0);
+                // Three pixels at 1080p, the same share of the picture at any resolution or render scale.
+                float2 radius = _BlitTexture_TexelSize.xy * max(1.5, _BlitTexture_TexelSize.w / 1080.0 * 3.0);
                 half near = 0, far = 0;
                 for (int i = 0; i < 16; i++)
                 {

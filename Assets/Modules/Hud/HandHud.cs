@@ -63,10 +63,7 @@ namespace NatureCalls.UI
 
         private void LateUpdate()
         {
-            var world = Hud.World;
-            var player = world != null && world.Camera != null ? world.Camera.Target : null;
-            bool show = player != null && player.Controlled && !Match.Frozen &&
-                player.GetComponent<PlayerInput>()?.ShowingControls == true;
+            bool show = Hud.ControlsOpen;
             if (show && menu == null) BuildControls();
             if (menu != null && menu.activeSelf != show) menu.SetActive(show);
         }
@@ -77,7 +74,7 @@ namespace NatureCalls.UI
             menu.transform.SetParent(transform, false);
             var canvas = menu.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = 30000;
+            canvas.sortingOrder = 31000; // Above the Palace journal, below scene loading.
             var scaler = menu.GetComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1100,650);
@@ -87,7 +84,7 @@ namespace NatureCalls.UI
             backdrop.rectTransform.anchorMin = Vector2.zero;
             backdrop.rectTransform.anchorMax = Vector2.one;
             backdrop.rectTransform.sizeDelta = Vector2.zero;
-            backdrop.color = new Color(.075f,.055f,.05f,.96f);
+            backdrop.color = new Color(.075f,.055f,.05f,1f);
             void Line(string value, float x, float y, int size, TextAnchor anchor)
             {
                 var line = new GameObject(value, typeof(RectTransform), typeof(Text)).GetComponent<Text>();
@@ -111,7 +108,7 @@ namespace NatureCalls.UI
                 Line(action,x,-142+i*42,23,TextAnchor.MiddleLeft);
                 Line(key,x,-142+i*42,23,TextAnchor.MiddleRight);
             }
-            bool space = MapRules.Current.Space;
+            bool space = MapRules.Current.Space || Hud.World.SpacePractice;
             Row(0,"移动","W A S D");
             Row(1,space ? "上升 / 下降" : "跳跃 / 下蹲","空格 / Ctrl");
             Row(2,"交互 / 蓄力投掷","短按 / 长按 E");

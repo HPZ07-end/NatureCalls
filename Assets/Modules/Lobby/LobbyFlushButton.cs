@@ -19,6 +19,7 @@ namespace NatureCalls.UI
         public override bool Perform(InteractionContext context) => Room != null && Room.ActivateButton(Mode);
         private IEnumerator Animate()
         {
+            Audio.GameAudio.Play(Audio.Sound.Flush);
             Pressing = true;
             var rest = Head.localPosition;
             var press = Head.parent != null ? Head.parent.InverseTransformVector(Vector3.down * .004f) : Vector3.down * .004f;

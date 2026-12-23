@@ -11,6 +11,24 @@ namespace NatureCalls.UI
         private static readonly Dictionary<Type, Action<Playground>> installers = new();
         internal static Playground World { get; private set; }
 
+        // IMGUI is drawn independently of Canvas sorting. Both paths must follow
+        // the local camera owner, including offline Space where Round is None.
+        internal static bool ControlsOpen
+        {
+            get
+            {
+                var player = World && World.Camera ? World.Camera.Target : null;
+                if (!player || !player.Controlled || !player.TryGetComponent<Input.PlayerInput>(out var input) ||
+                    !input.ShowingControls || Match.Frozen) return false;
+                return !SpaceEnded;
+            }
+        }
+
+        // Space reports its ending through its own result, in practice and online, not through Match.
+        internal static bool SpaceEnded => World && World.SpacePractice
+            ? World.TryGetComponent<SpacePracticeRound>(out var round) && round.Result.Ended
+            : MapRules.Current.Space && Network.Facilities.Current && Network.Facilities.Current.Result.Ended;
+
         internal static void Register<T>(string name, Func<MapRules, bool> visible) where T : MonoBehaviour
         {
             installers[typeof(T)] = world =>

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using NatureCalls.Core;
 using NatureCalls.Player;
 using UnityEngine;
@@ -21,16 +22,40 @@ namespace NatureCalls.Facility
         private MeshRenderer meshRenderer;
         private GameObject extra;
         private bool registered;
-        // Renderer.SetPropertyBlock copies its argument. Reuse one buffer without
-        // mutating the shared material or retaining a native block per pooled piece.
-        private static MaterialPropertyBlock pigment;
+        // One shared material per source material and player colour. A property block on each piece would keep the
+        // SRP batcher from grouping them, which made a floor full of deposits expensive to draw.
+        private static readonly Dictionary<(Material, Color), Material> tinted = new();
+        private static readonly Dictionary<Material, Material> sources = new();
+        private static readonly List<Material> slots = new();
+        private static Color Clay(Color identity) => Color.Lerp(new Color(.42f,.20f,.08f),identity,.83f);
+
+        private static Material Tinted(Material source, Color color)
+        {
+            if (!source) return source;
+            if (sources.TryGetValue(source, out var original) && original) source = original;
+            if (tinted.TryGetValue((source, color), out var material) && material) return material;
+            material = new Material(source) { name = source.name + " tint", hideFlags = HideFlags.DontSave };
+            material.SetColor("_BaseColor", color);
+            material.SetColor("_Color", color);
+            tinted[(source, color)] = material;
+            sources[material] = source;
+            return material;
+        }
+
         internal static void Paint(Renderer target, Color identity)
         {
-            pigment ??= new MaterialPropertyBlock();
-            var clay = Color.Lerp(new Color(.42f,.20f,.08f),identity,.83f);
-            pigment.SetColor("_BaseColor",clay);
-            pigment.SetColor("_Color",clay);
-            target.SetPropertyBlock(pigment);
+            var clay = Clay(identity);
+            target.GetSharedMaterials(slots);
+            for (int i = 0; i < slots.Count; i++) slots[i] = Tinted(slots[i], clay);
+            target.SetSharedMaterials(slots);
+        }
+
+        private static void Unpaint(Renderer target)
+        {
+            target.GetSharedMaterials(slots);
+            for (int i = 0; i < slots.Count; i++)
+                if (slots[i] && sources.TryGetValue(slots[i], out var source) && source) slots[i] = source;
+            target.SetSharedMaterials(slots);
         }
         private MeshRenderer perimeter;
         private static Mesh dashes;
@@ -72,10 +97,7 @@ namespace NatureCalls.Facility
             var scale = transform.lossyScale;
             float radius = GetComponent<Mess>().SlowRadius;
             perimeter.transform.localScale = new Vector3(radius / scale.x, 1, radius / scale.z);
-            pigment.Clear();
-            pigment.SetColor("_BaseColor", color);
-            pigment.SetColor("_Color", color);
-            perimeter.SetPropertyBlock(pigment);
+            perimeter.sharedMaterial = Tinted(ink, color);
         }
 
         internal void Tint(Portion portion)
@@ -84,16 +106,15 @@ namespace NatureCalls.Facility
             if (!portion.Present)
             {
                 if (perimeter) perimeter.enabled = false;
-                meshRenderer.SetPropertyBlock(null);
-                if (extra) extra.GetComponent<MeshRenderer>().SetPropertyBlock(null);
-                GetComponent<Renderer>().SetPropertyBlock(null);
+                Unpaint(meshRenderer);
+                if (extra) Unpaint(extra.GetComponent<MeshRenderer>());
                 return;
             }
             var identity = LobbyPalette.ForAuthor(portion.Author);
             Paint(meshRenderer,identity);
             ShowRadius(identity);
             if (extra && extra.activeSelf) Paint(extra.GetComponent<MeshRenderer>(),identity);
-            if (!filter.sharedMesh) Paint(GetComponent<Renderer>(),identity);
+            if (!filter.sharedMesh) GetComponent<Renderer>().material.color = Clay(identity); // primitive fallback owns its material
         }
 
         /// <summary>Hook for Mess.Configure: dresses the pooled object for its kind at <paramref name="position"/>.</summary>
@@ -121,6 +142,9 @@ namespace NatureCalls.Facility
             var yaw = Quaternion.Euler(0, seed * 360f, 0);
             SlipRadius = kind is MessKind.LooseStool or MessKind.Accident ? .35f * (kind == MessKind.Accident ? 1.3f : 1f) : kind == MessKind.Puddle ? .45f : 0f; // water on the floor is a wet, slippery patch
             OdorWeight = StoolRules.Odor(kind);
+            // A flat splat's shadow is hidden under itself, yet every lamp and cascade would draw it again.
+            meshRenderer.shadowCastingMode = kind is MessKind.Dropping or MessKind.Rubble
+                ? UnityEngine.Rendering.ShadowCastingMode.On : UnityEngine.Rendering.ShadowCastingMode.Off;
             var art = MessArt.Current;
             if (extra != null) extra.SetActive(false);
             if (art != null)

@@ -624,6 +624,7 @@ namespace NatureCalls.Tasks
                         if (sync != null && sync.IsSpawned) sync.RequestPalaceReward(index);
                         else if (PalaceItem.Grant(assignment.Owner, index) is PalaceItem reward)
                             assignment.Owner.GetComponent<Input.PlayerInput>()?.ShowReward(reward.Spec.label);
+                        Audio.GameAudio.Play(Audio.Sound.Task);
                         runtime.Rewarded = true;
                     }
                     TaskCompleted?.Invoke(assignment, runtime);
