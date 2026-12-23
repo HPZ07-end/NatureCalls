@@ -10,7 +10,7 @@ namespace NatureCalls.Facility
     [Serializable]
     public sealed class PalaceItemSpec
     {
-        public string model, label, room;
+        public string model, label, room, extraRoom;
         public bool locked;
         public float move, release, seconds, mass, size, x;
     }
@@ -102,7 +102,7 @@ namespace NatureCalls.Facility
                     return item;
                 }
 
-                foreach (var cabinet in cabinets.Where(c => c.name == "Cabinet" && c.transform.parent.name == spec.room))
+                foreach (var cabinet in cabinets.Where(c => c.name == "Cabinet" && (c.transform.parent.name == spec.room || c.transform.parent.name == spec.extraRoom)))
                 {
                     cabinet.Locked = spec.locked;
                     var item = Create(cabinet.transform, "");

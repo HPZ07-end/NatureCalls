@@ -18,7 +18,7 @@ using PlayerInput = NatureCalls.Input.PlayerInput;
 namespace NatureCalls.Tests
 {
     /// <summary>
-    /// Executes every one of the 34 palace tasks through its real scene stations, tools and state objects.
+    /// Executes every one of the 35 palace tasks through its real scene stations, tools and state objects.
     /// Each case covers: normal completion, incomplete state, wrong operation, reset and duplicate trigger.
     /// </summary>
     public sealed class PalaceTaskTests
@@ -34,7 +34,7 @@ namespace NatureCalls.Tests
             yield return "BE-01"; yield return "BE-02"; yield return "BE-03"; yield return "BE-04"; yield return "BE-05";
             yield return "BE-06";
             yield return "HA-01"; yield return "HA-02"; yield return "HA-03"; yield return "HA-04"; yield return "HA-05";
-            yield return "HA-06"; yield return "HA-07";
+            yield return "HA-06"; yield return "HA-07"; yield return "WG-01";
         }
 
         private Playground world;
@@ -42,6 +42,118 @@ namespace NatureCalls.Tests
         private PlayerInput input;
         private PalaceTaskManager manager;
         private InteractionContext Context => new InteractionContext(player, 0, false, null);
+
+        private static void CaptureContact(string label, Vector3 eye, Vector3 target)
+        {
+            if (Environment.GetEnvironmentVariable("PALACE_PASS") != "contacts") return;
+            const string folder = "Artifacts/PalaceReview/contacts";
+            System.IO.Directory.CreateDirectory(folder);
+            var camera = new GameObject("Contact review").AddComponent<UnityEngine.Camera>();
+            var buffer = RenderTexture.GetTemporary(1024, 640, 24);
+            var image = new Texture2D(buffer.width, buffer.height, TextureFormat.RGB24, false);
+            var previous = RenderTexture.active;
+            try
+            {
+                camera.enabled = false;
+                camera.nearClipPlane = .06f;
+                camera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(target - eye));
+                camera.targetTexture = buffer;
+                camera.Render();
+                RenderTexture.active = buffer;
+                image.ReadPixels(new Rect(0,0,buffer.width,buffer.height),0,0);
+                System.IO.File.WriteAllBytes($"{folder}/{label}.jpg",image.EncodeToJPG(94));
+            }
+            finally
+            {
+                RenderTexture.active = previous;
+                camera.targetTexture = null;
+                RenderTexture.ReleaseTemporary(buffer);
+                UnityEngine.Object.Destroy(camera.gameObject);
+                UnityEngine.Object.Destroy(image);
+            }
+        }
+
+        [Test]
+        public void PalaceSeatDirectionsFaceTheRoomOrInstrument()
+        {
+            var art = GameObject.Find("Palace/Palace art").transform;
+            var piano = art.Find("Central salon/Pianoforte");
+            var bench = art.Find("Central salon/Bench");
+            Assert.That(Vector3.Dot(piano.forward, (bench.position - piano.position).normalized), Is.GreaterThan(.99f));
+            int checkedSeats = 0;
+            foreach (var seat in art.GetComponentsInChildren<FurnitureSeat>())
+            {
+                var t = seat.transform;
+                Vector3 expected = (t.parent.name, t.name) switch
+                {
+                    ("Central salon","Bench") => -piano.forward,
+                    ("State dining","Throne") or ("Bathroom","Bench") => Vector3.left,
+                    ("Entrance porch","Bench") => -Mathf.Sign(t.position.x) * Vector3.right,
+                    ("Entrance hall","Bench") => Vector3.forward,
+                    ("Winter garden","Bench") => Mathf.Sign(t.parent.Find("CoffeeTable").position.z - t.position.z) * Vector3.forward,
+                    _ => Vector3.zero
+                };
+                if (expected == Vector3.zero) continue;
+                Assert.That(Vector3.Dot(seat.PoseAnchor.forward, expected), Is.GreaterThan(.99f), t.parent.name + "/" + t.name);
+                if (t.name == "Throne")
+                {
+                    var neighbour = t.position.z < 0 ? t.parent.Find("Worktable") :
+                        ((PalaceTaskObject)manager.GetObject("di05_cart")).transform;
+                    var gap = Mathf.Abs(t.position.z - neighbour.position.z) -
+                        t.GetComponent<BoxCollider>().bounds.extents.z - neighbour.GetComponent<BoxCollider>().bounds.extents.z;
+                    Assert.That(gap, Is.GreaterThan(.2f), neighbour.name);
+                }
+                checkedSeats++;
+            }
+            Assert.That(checkedSeats, Is.EqualTo(10));
+            CaptureContact("north",new Vector3(16.9f,3.48f,1.2f),new Vector3(19.1f,2.78f,2.9f));
+            CaptureContact("south",new Vector3(16.9f,3.48f,-1.45f),new Vector3(19.1f,2.78f,-3.5f));
+        }
+
+        [UnityTest]
+        public IEnumerator CookwarePlacementAndThrowsStayOutsideTheStove()
+        {
+            AssignFiveIncluding("KI-02");
+            var pot = (PlaceableItem)manager.Supply("KI-02","pot");
+            var shape = pot.GetComponent<BoxCollider>();
+            var stove = GameObject.Find("Palace/Palace art/Kitchen/Fireplace").GetComponent<BoxCollider>();
+            var top = stove.bounds.center + Vector3.up * stove.bounds.extents.y;
+            var controller = player.GetComponent<CharacterController>();
+            controller.enabled = false;
+            player.transform.position = stove.transform.position + Vector3.back * 1.3f + Vector3.up * .02f;
+            controller.enabled = true;
+            Physics.SyncTransforms();
+            pot.Take(player);
+            var ray = new Ray(player.ViewOrigin, top - player.ViewOrigin);
+            HandPlacement.Trace(player, ray, HandPlacement.MaxDistance, out _, out var hit);
+            Assert.That(hit?.collider, Is.EqualTo(stove), player.ViewOrigin.ToString());
+            Assert.That(HandPlacement.TryCompute(pot, player, ray, hit, out var point, out var rotation, out var reason), Is.True, reason);
+            pot.ReleaseAt(point, rotation);
+            for (int scenario = 0; scenario < 3; scenario++)
+            {
+                if (scenario != 0)
+                {
+                    pot.Take(player);
+                    pot.transform.rotation = Quaternion.Euler(0, scenario == 1 ? 90 : 180, 0);
+                    var launch = top + Vector3.up * (scenario == 1 ? -.06f : .47f);
+                    Assert.IsTrue(pot.ThrowWithVelocity(player, launch, Vector3.down * 8));
+                }
+                for (int frame = 0; frame < 20; frame++)
+                {
+                    yield return new WaitForFixedUpdate();
+                    Assert.That(shape.bounds.min.y, Is.GreaterThanOrEqualTo(top.y - .02f), $"scenario {scenario}, frame {frame}");
+                }
+                Assert.That(shape.bounds.min.y, Is.EqualTo(top.y).Within(.02f));
+                CaptureContact("pan"+scenario, new Vector3(13.38f,3.97f,25.86f), top);
+                Assert.That(shape.bounds.min.z, Is.GreaterThan(stove.bounds.min.z));
+                Assert.That(shape.bounds.max.z, Is.LessThan(stove.bounds.max.z));
+            }
+            pot.Take(player);
+            pot.transform.rotation = Quaternion.Euler(0, 90, 0);
+            Assert.IsTrue(pot.Drop(player, stove.bounds.center));
+            Physics.SyncTransforms();
+            Assert.That(shape.bounds.max.z, Is.LessThan(stove.bounds.min.z));
+        }
 
         [UnitySetUp]
         public IEnumerator Load()
@@ -57,6 +169,251 @@ namespace NatureCalls.Tests
             input.enabled = false;
             manager = UnityEngine.Object.FindFirstObjectByType<PalaceTaskManager>();
             Assert.That(manager, Is.Not.Null, "PalaceTaskManager must exist in the Palace scene.");
+        }
+
+        [Test]
+        public void GardenLoopAndTwoWayTraffic()
+        {
+            var body=player.GetComponent<CharacterController>();
+            player.enabled=false;
+            const float dt=1f/60;
+            void StartAt(float x,float z)
+            {
+                body.enabled=false;
+                player.transform.position=new Vector3(x,1.84f,z);
+                body.enabled=true;
+                Physics.SyncTransforms();
+            }
+            float Walk(params (float x,float z)[] path)
+            {
+                int frames=0;
+                foreach(var (x,z) in path)
+                {
+                    var goal=new Vector3(x,1.8f,z);
+                    for(int i=0;i<900;i++)
+                    {
+                        var delta=goal-player.transform.position;
+                        delta.y=0;
+                        if(delta.magnitude<.05f)break;
+                        body.Move(Vector3.ClampMagnitude(delta,player.Speed*dt)+Vector3.down*.045f);
+                        frames++;
+                    }
+                    Assert.Less(Vector3.Distance(goal,player.transform.position),.17f,$"{goal} from {player.transform.position}");
+                }
+                return frames*dt;
+            }
+            StartAt(-13,20);
+            float garden=Walk((-13,31),(15,31),(15,25.6f));
+            float indoor=Walk((15,24),(9.5f,24),(9.5f,11),(-9.5f,11),(-9.5f,14),(-13,14),(-13,20));
+            Debug.Log($"GARDEN_LOOP dt={dt} speed={player.Speed} radius={body.radius} garden={garden:F2} indoor={indoor:F2}");
+            var crowd=new GameObject("Blocked salon");
+            try
+            {
+                crowd.transform.position=new Vector3(0,3,12);
+                crowd.AddComponent<BoxCollider>().size=new Vector3(1,2.4f,12);
+                Physics.SyncTransforms();
+                Walk((-13,31),(15,31),(-13,31));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(crowd); }
+            foreach(float x in new[]{-3.7f,9.5f})
+                foreach(float end in new[]{15f,-13f})
+                    Walk((end,31),(x,31),(x,26.9f),(x,31));
+            // Opposite-moving second capsule and a stationary gardener outside the two travel lanes.
+            var other=new GameObject("Oncoming controller");
+            var gardener=new GameObject("Watering controller");
+            try
+            {
+                CharacterController Copy(GameObject go,float x,float z)
+                {
+                    go.transform.position=new Vector3(x,1.84f,z);
+                    var c=go.AddComponent<CharacterController>();
+                    c.radius=body.radius;
+                    c.height=body.height;
+                    c.center=body.center;
+                    return c;
+                }
+                StartAt(-13,30.83f);
+                var peer=Copy(other,15,31.84f);
+                Copy(gardener,-3.5f,32.85f);
+                Physics.SyncTransforms();
+                for(int i=0;i<480;i++)
+                {
+                    var step=Vector3.right*(28f/480);
+                    body.Move(step+Vector3.down*.045f);
+                    peer.Move(-step+Vector3.down*.045f);
+                }
+                Assert.That(player.transform.position.x,Is.EqualTo(15).Within(.15f));
+                Assert.That(peer.transform.position.x,Is.EqualTo(-13).Within(.15f));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(other);
+                UnityEngine.Object.DestroyImmediate(gardener);
+            }
+            Assert.That(NatureCalls.UI.PalaceRoundView.MapPosition(new Vector3(18,0,35)).y,
+                Is.EqualTo(NatureCalls.UI.PalaceRoundView.MapHeight).Within(.01f));
+        }
+
+        [Test]
+        public void GardenWateringIsUnorderedLocalAndOncePerPlant()
+        {
+            var task=AssignFiveIncluding("WG-01").GetTask("WG-01");
+            var targets=task.Definition.Steps.Reverse().Select(s=>(PalaceTaskObject)manager.GetObject(s.ObjectId)).ToArray();
+            PlaceNear(targets[0]);
+            Assert.False(targets[1].TryRule("water",Context));
+            int progress=0;
+            var view=UnityEngine.Object.FindFirstObjectByType<PalaceTaskView>();
+            foreach(var target in targets)
+            {
+                PlaceNear(target);
+                var body=player.GetComponent<CharacterController>();
+                body.enabled=false;
+                player.transform.position-=Vector3.forward*.95f;
+                body.enabled=true;
+                Physics.SyncTransforms();
+                var screen=new GameObject("Occlusion");
+                try
+                {
+                    screen.transform.position=(player.ViewOrigin+target.AimPoint)*.5f;
+                    screen.AddComponent<BoxCollider>().size=new Vector3(1,2,.05f);
+                    Physics.SyncTransforms();
+                    Assert.False(target.TryRule("water",Context),"Watered through a solid screen");
+                    Assert.AreEqual(0,target.Value("Watered"));
+                }
+                finally { UnityEngine.Object.DestroyImmediate(screen); }
+                Assert.True(target.TryRule("water",Context), target.ObjectId);
+                Assert.False(target.TryRule("water",Context));
+                manager.Refresh();
+                view.Refresh();
+                Assert.That(view.Rows.Single(r=>r.TaskId=="WG-01").NameText.text,Does.EndWith($"{++progress}/3"));
+            }
+            Assert.True(task.Completed);
+            Assert.AreEqual(1,task.CompletionEvents);
+            manager.ResetTask("WG-01");
+            Assert.True(targets.All(t=>t.Value("Watered")==0));
+        }
+
+        [Test]
+        public void CompactPalaceHasConnectedApproaches()
+        {
+            var root = GameObject.Find("Palace").transform;
+            var floors = root.Cast<Transform>().Select(room => room.Find("Floor"))
+                .Where(t => t).ToArray();
+            Assert.AreEqual(16, floors.Length);
+            // The double entrance starts closed. Test the accessible footprint in its open pose.
+            foreach(var door in root.GetComponentsInChildren<Door>().Where(d=>!d.InitiallyOpen))
+            {
+                door.SetOpen(true);
+                door.Leaf.localRotation=Quaternion.Euler(0,door.OpenAngle,0);
+            }
+            // The east gallery uses separate solids around the maintenance hatch.
+            var surfaces = floors.SelectMany(t => t.GetComponentsInChildren<BoxCollider>()
+                .Where(c => c.enabled && !c.isTrigger).Select(c => (room:t.parent.name, bounds:c.bounds))).ToArray();
+            var controller = player.GetComponent<CharacterController>();
+            controller.enabled = false;
+            Physics.SyncTransforms();
+            // The two levels are joined by the separate real-controller stair test.
+            var reached = new HashSet<Vector2Int>();
+            var rooms = new HashSet<string>();
+            foreach (var start in new[] { new Vector3(0,0,1), new Vector3(3,1.8f,8) })
+            {
+                var pending = new Queue<Vector2Int>();
+                var seen = new HashSet<Vector2Int>();
+                pending.Enqueue(new Vector2Int((int)start.x*4,(int)start.z*4));
+                while (pending.Count > 0)
+                {
+                    var point = pending.Dequeue();
+                    if (!seen.Add(point)) continue;
+                    var feet = new Vector3(point.x*.25f,start.y,point.y*.25f);
+                    var floor = surfaces.FirstOrDefault(f => f.bounds.Contains(feet-Vector3.up*.05f));
+                    if (floor.room==null || Physics.CheckCapsule(feet+Vector3.up*(controller.radius+.05f),
+                            feet+Vector3.up*(controller.height-controller.radius),controller.radius,
+                            Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)) continue;
+                    rooms.Add(floor.room);
+                    reached.Add(point);
+                    pending.Enqueue(point+Vector2Int.right);
+                    pending.Enqueue(point+Vector2Int.left);
+                    pending.Enqueue(point+Vector2Int.up);
+                    pending.Enqueue(point+Vector2Int.down);
+                }
+            }
+            CollectionAssert.AreEquivalent(floors.Select(f => f.parent.name),rooms);
+            var missing = new List<string>();
+            void Check(string label, Vector3 position)
+            {
+                if (!reached.Any(cell => (new Vector2(cell.x*.25f,cell.y*.25f) -
+                    new Vector2(position.x,position.z)).sqrMagnitude <= input.HandReach*input.HandReach))
+                    missing.Add(label+" "+position);
+            }
+            var tools = UnityEngine.Object.FindObjectsByType<PalaceTaskTool>(FindObjectsInactive.Include,FindObjectsSortMode.None);
+            Assert.AreEqual(69,tools.Length);
+            Assert.AreEqual(38,tools.Select(t=>t.ToolId).Distinct().Count());
+            foreach (var t in tools) Check(t.ToolId,t.HomePosition);
+            foreach (var f in manager.GetComponentsInChildren<PalaceTaskObject>(true)) Check(f.ObjectId,f.transform.position);
+            foreach (var m in manager.GetComponentsInChildren<PalaceTaskMovable>(true))
+            {
+                Check(m.ObjectId,m.HomePosition);
+                Check(m.ObjectId,m.TargetPosition);
+            }
+            foreach (var cabinet in root.GetComponentsInChildren<HingedContainer>()) Check(cabinet.name,cabinet.transform.position);
+            Assert.IsEmpty(missing,string.Join(", ",missing));
+            foreach(var r in root.GetComponentsInChildren<MeshRenderer>(true))
+                Assert.IsFalse(r.sharedMaterials.Any(m=>!m || !m.shader || m.shader.name=="Hidden/InternalErrorShader"),r.name);
+        }
+
+        [Test]
+        public void CompactPalaceSupplyAndFixtureViews()
+        {
+            var ids = new[] { "BA-01", "BA-05", "DI-06", "HA-07", "BE-04" };
+            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, ids, 55);
+            foreach (var id in ids) Assert.NotNull(manager.GetTask(id));
+            var stock = new[] { ("BA-01","detergent"), ("BA-05","seal_ring"), ("HA-07","fresh_bouquet"),
+                ("DI-06","new_tablecloth"), ("BE-04","tieback") };
+            foreach (var (id,tool) in stock)
+            {
+                var item = manager.Supply(id,tool);
+                Assert.IsTrue(item && !item.Stored && item.gameObject.activeInHierarchy,tool);
+                Assert.AreEqual("综合储藏间",manager.RoomAt(item.transform.position,""),tool);
+            }
+            if (!Application.isBatchMode || SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;
+            var camera = new GameObject("Palace inspection").AddComponent<UnityEngine.Camera>();
+            camera.CopyFrom(world.Camera.Output);
+            camera.enabled=false;
+            camera.fieldOfView=65;
+            var old=RenderTexture.active;
+            var rt=RenderTexture.GetTemporary(1400,1000,24);
+            var image=new Texture2D(1400,1000,TextureFormat.RGB24,false);
+            try
+            {
+                System.IO.Directory.CreateDirectory("Artifacts/PalacePreview");
+                void Capture(string name, Vector3 eye, Vector3 point)
+                {
+                    camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(point-eye));
+                    camera.targetTexture=rt;
+                    camera.Render();
+                    RenderTexture.active=rt;
+                    image.ReadPixels(new Rect(0,0,1400,1000),0,0);
+                    image.Apply();
+                    System.IO.File.WriteAllBytes("Artifacts/PalacePreview/"+name+".png",image.EncodeToPNG());
+                }
+                manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId,player,new[]{"WG-01","BA-01","BA-05","HA-07","DI-06"},55);
+                var plant=(PalaceTaskObject)manager.GetObject("wg01_middle");
+                Capture("watering",new Vector3(-3.48f,3.45f,31.91f),plant.AimPoint);
+                Capture("garden-rest",new Vector3(-3.28f,3.45f,30.53f),new Vector3(0,2.86f,33.49f));
+                Capture("garden-bench",new Vector3(10.65f,3.45f,31.63f),new Vector3(12.5f,2.9f,34));
+                Capture("stock",new Vector3(-16.6f,3.42f,2.58f),new Vector3(-16,2.92f,.9f));
+                Capture("parts",new Vector3(-14.4f,3.51f,3.48f),new Vector3(-14,3.52f,5.4f));
+                Capture("faucet",new Vector3(1.91f,3.43f,21.2f),new Vector3(.24f,2.95f,20.5f));
+                Capture("flush",new Vector3(5.66f,3.4f,23.48f),new Vector3(7.26f,2.46f,24.75f));
+            }
+            finally
+            {
+                camera.targetTexture=null;
+                RenderTexture.active=old;
+                RenderTexture.ReleaseTemporary(rt);
+                UnityEngine.Object.DestroyImmediate(image);
+                UnityEngine.Object.DestroyImmediate(camera.gameObject);
+            }
         }
 
         [Test]
@@ -289,6 +646,14 @@ namespace NatureCalls.Tests
             for (int n = 0; n < 8; n++)
             {
                 var offset = Quaternion.Euler(0, n * 45, 0) * Vector3.forward * .85f;
+                // A clear view alone can put the capsule inside the stove, where
+                // its head pushes the pans away as soon as physics resumes.
+                if (target is PalaceTaskObject { ObjectId: "ki02_stove" } stove && stove.Source)
+                {
+                    var shape = stove.Source.GetComponent<BoxCollider>();
+                    var at = new Vector3(center.x, shape.bounds.center.y, center.z) + offset;
+                    if (Vector3.Distance(at, shape.ClosestPoint(at)) < controller.radius + controller.skinWidth) continue;
+                }
                 controller.enabled = false;
                 player.transform.position = new Vector3(center.x, floor, center.z) + offset;
                 controller.enabled = true;
@@ -360,7 +725,8 @@ namespace NatureCalls.Tests
             int previous = target.Uses(expected);
             Assert.That(target.Prompt(Context), Does.Contain(string.IsNullOrEmpty(step.ToolId) ? "按住 E" : "按住 F"), taskId);
             bool performed = input.TryInteract();
-            Assert.That(target.Uses(expected), Is.EqualTo(previous + 1), taskId + " " + step.RuleId);
+            Assert.That(target.Uses(expected), Is.EqualTo(previous + 1),
+                $"{taskId} {step.RuleId} performed={performed} at {player.transform.position} focus={input.Focus} state={StateDump(taskId)}");
             Assert.That(performed, Is.True, $"{taskId}: rule {step.RuleId} on {step.ObjectId} with tool '{step.ToolId}' failed. State: " + StateDump(taskId));
         }
 
@@ -449,10 +815,10 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator AllTaskDefinitionsBindToSceneStationsAndFields()
         {
-            Assert.That(manager.TotalCount, Is.EqualTo(34));
+            Assert.That(manager.TotalCount, Is.EqualTo(35));
             Assert.That(manager.ValidateDefinitions(out var error), Is.True, error);
             var ids = manager.Catalog.Definitions.Select(definition => definition.TaskId).ToArray();
-            Assert.That(ids.Distinct().Count(), Is.EqualTo(34));
+            Assert.That(ids.Distinct().Count(), Is.EqualTo(35));
             var local = manager.LocalAssignment;
             Assert.That(local, Is.Not.Null, "The local player must receive five tasks at round start.");
             Assert.That(local.Tasks.Length, Is.EqualTo(5));
@@ -600,7 +966,7 @@ namespace NatureCalls.Tests
             view.Refresh();
             view.SelectRow(0);
             yield return null;
-            Assert.AreEqual("清洁剂 · 洗衣房", view.SelectedHint);
+            Assert.AreEqual("清洁剂 · 综合储藏间", view.SelectedHint);
             ExecuteSteps(id, runtime.Definition, 1);
             yield return null;
             Assert.That(view.SelectedHint, Does.Contain("刷").And.Contain("厕间"));
@@ -610,7 +976,7 @@ namespace NatureCalls.Tests
             view.TogglePanel();
             manager.ResetTask(id);
             yield return null;
-            Assert.AreEqual("清洁剂 · 洗衣房", view.SelectedHint);
+            Assert.AreEqual("清洁剂 · 综合储藏间", view.SelectedHint);
         }
 
         [Test]
@@ -631,9 +997,12 @@ namespace NatureCalls.Tests
                     rooms.Add(hit.collider.transform.parent.name);
                 }
             }
-            Assert.Greater(rooms.Count, 24);
+            // The maintenance hatch splits the east gallery floor. Only intact floors are spawn candidates.
+            Assert.Contains("Winter garden",rooms.ToList());
+            Assert.AreEqual(15, rooms.Count,string.Join(", ",rooms));
+            Assert.IsFalse(rooms.Contains("East gallery"));
             Assert.Contains("Entrance hall", rooms.ToList());
-            Assert.Contains("Winter garden", rooms.ToList());
+            Assert.Contains("Store room", rooms.ToList());
             Assert.AreEqual(5f, PlayerInput.BowelSeconds);
         }
 
@@ -709,6 +1078,19 @@ namespace NatureCalls.Tests
             {
                 // 1. Normal completion through actual station rules and physical props.
                 ExecuteSteps(taskId, definition, definition.Steps.Length);
+                if (taskId == "KI-02")
+                {
+                    for (int i = 0; i < 10; i++) yield return new WaitForFixedUpdate();
+                    CaptureContact("returned", new Vector3(13.38f,3.97f,25.86f), new Vector3(12.55f,3.41f,27.35f));
+                    var stove = GameObject.Find("Palace/Palace art/Kitchen/Fireplace").GetComponent<BoxCollider>();
+                    var pans = manager.Supply(taskId, "pot").GetComponent<BoxCollider>().bounds;
+                    Assert.That(pans.min.y, Is.EqualTo(stove.bounds.max.y).Within(.02f), "Returned cookware must rest on the stove.");
+                    Assert.That(pans.center.z, Is.EqualTo(stove.bounds.center.z).Within(.05f));
+                    Assert.That(pans.min.z, Is.GreaterThan(stove.bounds.min.z));
+                    Assert.That(pans.max.z, Is.LessThan(stove.bounds.max.z));
+                    Assert.That(pans.min.x, Is.GreaterThan(stove.bounds.min.x));
+                    Assert.That(pans.max.x, Is.LessThan(stove.bounds.max.x));
+                }
                 if (taskId == "HA-06") yield return WaitForDecorations(definition);
                 Assert.That(manager.AllConditionsMet(definition.Conditions), Is.True, taskId + " conditions not met after solution: " + StateDump(taskId));
                 Assert.That(runtime.Completed, Is.True, taskId);
@@ -778,6 +1160,16 @@ namespace NatureCalls.Tests
                     AssertSnapshot(before, definition, taskId + " after wrong tool");
                     wrongTool.ResetToHome();
                 }
+                else if(taskId=="WG-01")
+                {
+                    // Any first plant is legal. A repeat on that plant must leave the other two dry.
+                    var step=definition.Steps.Last();
+                    ExecuteAction(taskId,step);
+                    var target=(PalaceTaskObject)manager.GetObject(step.ObjectId);
+                    var before=Snapshot(definition);
+                    Assert.False(target.TryRule(step.RuleId,Context));
+                    AssertSnapshot(before,definition,"repeat watering");
+                }
                 else
                 {
                     var lastAction = definition.Steps.LastOrDefault(step => step.Kind == TaskStepKind.Action);
@@ -840,6 +1232,7 @@ namespace NatureCalls.Tests
             var stock = UnityEngine.Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
                 .Where(item => !item.Reward).ToArray();
             Assert.That(stock.Select(i => i.Spec.model).Distinct().Count(), Is.EqualTo(6));
+            Assert.That(stock.Count(i=>i.PickupContainer.transform.parent.name=="Winter garden" && i.Spec.model=="Calm"),Is.EqualTo(1));
             foreach (var item in stock)
             {
                 Assert.That(item.GetComponent<Rigidbody>().isKinematic);
@@ -1010,8 +1403,11 @@ namespace NatureCalls.Tests
             var station = UnityEngine.Object.FindObjectsByType<PalaceTaskStation>(FindObjectsSortMode.None).First(value => value.TaskId == taskId);
             var controller = player.GetComponent<CharacterController>();
             controller.enabled = false;
-            player.transform.position = new Vector3(target.transform.position.x - .75f,station.FloorY,target.transform.position.z);
-            player.LookAt(target is PalaceTaskObject taskObject ? taskObject.AimPoint : target.transform.position);
+            var point = target.transform.position;
+            player.transform.position = target is PalaceTaskTool tool
+                ? new Vector3(point.x,tool.FloorY,point.z+1.05f)
+                : new Vector3(point.x-.75f,station.FloorY,point.z);
+            player.LookAt(((IInteractable)target).AimPoint);
             controller.enabled = true;
             Physics.SyncTransforms();
         }
@@ -1301,6 +1697,12 @@ namespace NatureCalls.Tests
         public IEnumerator PalaceTask_HA_06_CompletesAndPassesFiveChecks()
         {
             yield return RunTaskChecks("HA-06");
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceTask_WG_01_CompletesAndPassesFiveChecks()
+        {
+            yield return RunTaskChecks("WG-01");
         }
 
         [UnityTest]

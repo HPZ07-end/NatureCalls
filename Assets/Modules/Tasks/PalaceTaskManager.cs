@@ -43,7 +43,7 @@ namespace NatureCalls.Tasks
     }
 
     /// <summary>
-    /// Owns the 34-task catalog, scene state registry and per-player five-task rounds.
+    /// Owns the 35-task catalog, scene state registry and per-player five-task rounds.
     /// Only a player's assigned five tasks are tracked and automatically validated; no rewards, bonus or score.
     /// </summary>
     public sealed class PalaceTaskManager : MonoBehaviour
@@ -90,7 +90,7 @@ namespace NatureCalls.Tasks
 
         private PalaceTaskTool[] supplies;
         private Item[] mapItems;
-        private BoxCollider[] roomFloors;
+        private MeshRenderer[] roomFloors;
         private PlaceableItem[] flowers;
         private PalaceItem[] keys;
         private Transform[] furniture;
@@ -103,18 +103,12 @@ namespace NatureCalls.Tasks
                 if (point.x < b.min.x || point.x > b.max.x || point.z < b.min.z || point.z > b.max.z) continue;
                 return floor.transform.parent.name switch
                 {
-                    "Entrance hall" => "门厅", "Central salon" => "会客厅", "Library" => "书房",
+                    "Winter garden" => "冬日花园", "Entrance hall" or "Entrance porch" => "门厅", "Central salon" => "会客厅",
                     "Dining room" => "餐厅", "State dining" => "宴会厅", "Kitchen" => "厨房",
                     "Pantry" => "食品储藏间", "WC" => "厕间", "Bathroom" => "浴室",
                     "Wardrobe" => "更衣间", "Bedchamber" => "寝宫", "Royal suite" => "套房",
-                    "Guest one" => "客房一", "Guest two" => "客房二", "Guest three" => "客房三",
-                    "Guest four" => "客房四", "Second bedroom" => "次卧", "Winter garden" => "冬园",
-                    "Store room" => "库房", "Utility room" => "杂物间", "Scullery" => "洗涤间",
-                    "Plate room" => "餐具间", "Laundry" => "洗衣房", "Staff room" => "佣人房",
-                    "West gallery" => "西廊", "East gallery" => "东廊", "Ballroom" => "舞厅",
-                    "Throne room" => "王座厅", "Music room" => "音乐厅", "Chapel" => "礼拜堂",
-                    "North service corridor" => "北勤务廊", "West service corridor" => "西勤务廊",
-                    "East service corridor" => "东勤务廊", _ => fallback
+                    "Store room" => "综合储藏间", "West gallery" => "西廊", "East gallery" => "东廊",
+                    _ => fallback
                 };
             }
             return fallback;
@@ -174,7 +168,8 @@ namespace NatureCalls.Tasks
             supplies = GetComponentsInChildren<PalaceTaskTool>(true);
             mapItems = FindObjectsByType<Item>(FindObjectsSortMode.None)
                 .Where(item => item.gameObject.scene == gameObject.scene && item is not IPalaceTaskObject).ToArray();
-            roomFloors = GetComponentsInChildren<BoxCollider>(true).Where(c => c.name == "Floor").ToArray();
+            // The maintenance opening divides the east gallery collider into smaller pieces.
+            roomFloors = GetComponentsInChildren<MeshRenderer>(true).Where(c => c.name == "Floor").ToArray();
             flowers = mapItems.OfType<PlaceableItem>().Where(t => t.name == "Flowers")
                 .OrderBy(t => t.transform.position.x).ThenBy(t => t.transform.position.z).ToArray();
             PalaceTaskStation.Arrange(this);
@@ -331,8 +326,8 @@ namespace NatureCalls.Tasks
                     if (definition == null) { errors.Add("null definition"); continue; }
                     if (!ValidateDefinition(definition, out var detail)) errors.Add(detail);
                 }
-                if (Catalog.Definitions.Length != 34)
-                    errors.Add("expected 34 tasks, got " + Catalog.Definitions.Length);
+                if (Catalog.Definitions.Length != 35)
+                    errors.Add("expected 35 tasks, got " + Catalog.Definitions.Length);
                 if (ValidDefinitions().Count < TasksPerPlayer)
                     errors.Add("fewer than " + TasksPerPlayer + " valid tasks for random assignment");
             }

@@ -14,17 +14,12 @@ namespace NatureCalls.Editor
         // Fixed player-height views. X, Z, yaw and elevation angle in zone order.
         private static readonly Vector4[] Views =
         {
-            new(0,.47f,0,22), new(1,7,-7,15), new(-9.5f,6.7f,0,6), new(9.5f,15,180,7),
-            new(-12.3f,8.6f,-23,7), new(12.6f,9.4f,18,7), new(-11.5f,19.25f,-33,9),
-            new(-3.75f,19.22f,-2,4), new(3.9f,22,-37,1), new(5.65f,21.8f,22,-7),
-            new(15.25f,22.43f,177,2), new(16.68f,24.18f,-53,3), new(19.5f,30,-90,5),
-            new(-10.5f,33.6f,-43,17), new(-6.7f,35.1f,68,16), new(12.25f,34.2f,31,16),
-            new(-12.8f,44,-53,13), new(-6.6f,45.3f,78,11), new(9.6f,44.7f,56,13),
-            new(-23.15f,1.2f,-53,4), new(-21.3f,4.8f,145,1), new(-11.95f,1.3f,-30,4),
-            new(16.15f,.86f,-50,4), new(21,4.95f,-155,1), new(23,1.1f,62,3),
-            new(-22,7.2f,-51,6), new(-22,15.2f,-48,7), new(-22,24.2f,-47,7),
-            new(22,7.2f,51,6), new(22,15.2f,48,7), new(22,24.2f,47,10),
-            new(-19.5f,11,0,5), new(19.5f,7,0,5)
+            new(0,-2.9f,0,4), new(0,.47f,0,22), new(1,7,-7,15),
+            new(-9.5f,6.7f,0,6), new(9.5f,15,0,7), new(-12.3f,8.6f,-23,7),
+            new(12.6f,9.4f,18,7), new(-11.5f,19.25f,-33,9), new(-3.75f,19.22f,-2,4),
+            new(3.9f,22,-37,1), new(5.65f,21.8f,22,-7), new(15.25f,22.43f,177,2),
+            new(16.68f,24.18f,-53,3), new(-12.25f,3.68f,-115,2),
+            new(-15.5f,31,81,5), new(17.6f,5.32f,-148,6)
         };
 
         public static void Review()
@@ -71,6 +66,25 @@ namespace NatureCalls.Editor
                         shot.ReadPixels(new Rect(0,0,w,h),0,0);
                     }
                     Shoot(0);
+                    if (i == 0)
+                    {
+                        foreach (var (name, eye, target) in new[]
+                        {
+                            ("piano",new Vector3(4.4f,3.55f,13.65f),new Vector3(6.28f,2.62f,15.68f)),
+                            ("thrones",new Vector3(16.9f,3.48f,1.2f),new Vector3(19.1f,2.78f,2.9f)),
+                            ("south-seat",new Vector3(16.9f,3.48f,-1.45f),new Vector3(19.1f,2.78f,-3.5f)),
+                            ("stove",new Vector3(13.6f,3.46f,25.8f),new Vector3(12.55f,2.95f,27.38f)),
+                            ("cookware",new Vector3(15.2f,3.44f,24.7f),new Vector3(17.24f,2.88f,25.12f))
+                        })
+                        {
+                            cam.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye));
+                            cam.Render();
+                            RenderTexture.active=rt;
+                            shot.ReadPixels(new Rect(0,0,w,h),0,0);
+                            File.WriteAllBytes(Path.Combine(folder,name+".jpg"),shot.EncodeToJPG(94));
+                        }
+                        Shoot(0);
+                    }
                     File.WriteAllBytes(Path.Combine(folder,$"{i:00}.jpg"),shot.EncodeToJPG(94));
                     if (i%12==0) sheet.SetPixels32(new Color32[sw*3*sh*4]);
                     Graphics.Blit(rt,small);

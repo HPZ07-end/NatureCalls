@@ -128,11 +128,11 @@ namespace NatureCalls.Tests
             Assert.That(world.Spawns.Length,Is.EqualTo(4));
             Assert.That(world.OfflinePlayer,Is.Not.Null);
             var roofs=root.GetComponentsInChildren<Transform>().Where(t=>t.name=="Ceiling").ToArray();
-            Assert.That(roofs.Length,Is.EqualTo(33));
+            Assert.That(roofs.Length,Is.EqualTo(16));
             foreach(var roof in roofs)
             {
                 Assert.That(roof.GetComponent<Renderer>().enabled,Is.True);
-                var floor=roof.parent.Find("Floor").GetComponent<Collider>().bounds;
+                var floor=roof.parent.Find("Floor").GetComponent<Renderer>().bounds;
                 var crown=roof.GetComponent<Collider>().bounds.min.y;
                 Assert.That(crown-floor.max.y,Is.GreaterThan(5.3f));
                 var vault=root.Find("Palace art/"+roof.parent.name+"/Vault").GetComponentInChildren<MeshCollider>();
@@ -142,7 +142,7 @@ namespace NatureCalls.Tests
                 Assert.That(vault.Raycast(new Ray(side,Vector3.up),out var edge,14),Is.True,roof.parent.name);
                 Assert.That(center.point.y-edge.point.y,Is.GreaterThan(.2f),$"{roof.parent.name} center {center.point}, edge {edge.point}");
                 Assert.That(Physics.Raycast(p,Vector3.down,3),Is.True,roof.parent.name);
-                if(roof.parent.name=="Ballroom")Assert.That(center.point.y-floor.max.y,Is.EqualTo(13.5f).Within(.1f));
+                if(roof.parent.name=="State dining")Assert.That(center.point.y-floor.max.y,Is.EqualTo(9.6f).Within(.1f));
             }
             var player=world.OfflinePlayer;
             player.GetComponent<PlayerInput>().enabled=false;
@@ -158,11 +158,10 @@ namespace NatureCalls.Tests
             Assert.That(root.Find("Service route"),Is.Null);
             foreach(var (name, points) in new[]
             {
-                ("Audience", new[]{new Vector2(3,8),new Vector2(3,11),new Vector2(9.5f,11),new Vector2(9.5f,8),new Vector2(14,8),new Vector2(14,10),new Vector2(19.5f,10),new Vector2(19.5f,30),new Vector2(-19.5f,30),new Vector2(-19.5f,10),new Vector2(-13,10),new Vector2(-13,8),new Vector2(-9.5f,8),new Vector2(-3,8),new Vector2(3,8)}),
-                ("West service", new[]{new Vector2(-19.5f,8),new Vector2(-19.5f,3),new Vector2(-25,3),new Vector2(-14,3)}),
-                ("East service", new[]{new Vector2(19.5f,8),new Vector2(19.5f,3),new Vector2(25,3),new Vector2(15,3)}),
-                ("State", new[]{new Vector2(0,30),new Vector2(0,37),new Vector2(14,37),new Vector2(14,46),new Vector2(14,37),new Vector2(0,37),new Vector2(0,46),new Vector2(-14,46),new Vector2(-14,37),new Vector2(-14,30)}),
-                ("Service", new[]{new Vector2(-19.5f,24),new Vector2(-19.5f,30),new Vector2(19.5f,30),new Vector2(19.5f,25.5f),new Vector2(15,25.5f),new Vector2(15,20.5f),new Vector2(9.5f,20.5f),new Vector2(9.5f,30),new Vector2(6.5f,30),new Vector2(6.5f,20)})
+                ("Salon", new[]{new Vector2(-13,8),new Vector2(-9.5f,8),new Vector2(-3,8),new Vector2(3,8),new Vector2(9.5f,8),new Vector2(17,8),new Vector2(17,1)}),
+                ("Stores", new[]{new Vector2(-17,3),new Vector2(-17,8),new Vector2(-13,8)}),
+                ("Service", new[]{new Vector2(9.5f,8),new Vector2(9.5f,20.5f),new Vector2(15,20.5f),new Vector2(15,25.5f)}),
+                ("Suite", new[]{new Vector2(-9.5f,14),new Vector2(-13,14),new Vector2(-13,20),new Vector2(-13,21)})
             })
             {
                 controller.enabled=false;

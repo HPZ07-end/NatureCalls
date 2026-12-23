@@ -70,7 +70,7 @@ namespace NatureCalls.Tasks
         public List<TaskStep> Steps = new List<TaskStep>();
     }
 
-    /// <summary>Authoritative data definitions for all 34 Buckingham Palace servant tasks (no rewards or bonus).</summary>
+    /// <summary>Authoritative data definitions for all 35 Buckingham Palace servant tasks.</summary>
     public static class PalaceTaskSpecs
     {
         private static Color Hex(string value)
@@ -687,7 +687,7 @@ namespace NatureCalls.Tasks
                 all.Add(s);
             }
             {
-                var s = Station("DI-04", "补充餐具", "宴会厅与餐厅", "打开餐具柜取出缺少的餐具，搬运到餐桌并分类摆放整齐。", "搬运与补充", "State dining", -9.4f, 33.6f);
+                var s = Station("DI-04", "补充餐具", "宴会厅与餐厅", "打开餐具柜取出缺少的餐具，搬运到餐桌并分类摆放整齐。", "搬运与补充", "State dining", 18.6f, -3.4f);
                 var cabinet = Obj(s, "di04_cabinet", "餐具柜", "Sideboard", new Vector3(-.25f, .9f, -.55f), new Vector3(.6f, .85f, .35f), wood,
                     new[] { F("IsOpen", 0, 0, 1) },
                     new[] { Rule("open_cabinet", "打开餐具柜", "hand", R(Req("", "IsOpen", TaskCompare.Less, 1)), C(Set("IsOpen", 1))), Rule("close_cabinet", "关闭餐具柜", "hand", R(Req("", "IsOpen", TaskCompare.GreaterOrEqual, 1)), C(Set("IsOpen", 0))) });
@@ -722,7 +722,7 @@ namespace NatureCalls.Tasks
                 all.Add(s);
             }
             {
-                var s = Station("DI-05", "清理餐盘", "宴会厅与餐厅", "逐个拿起用过的餐盘和餐具，放入托盘并搬运至餐具回收车指定回收区域。", "搬运与补充", "State dining", -9.4f, 40.55f);
+                var s = Station("DI-05", "清理餐盘", "宴会厅与餐厅", "逐个拿起用过的餐盘和餐具，放入托盘并搬运至餐具回收车指定回收区域。", "搬运与补充", "State dining", 18.6f, 4.65f);
                 var cart = Obj(s, "di05_cart", "餐具回收车", "Recycling cart", new Vector3(0, .72f, 0), new Vector3(.7f, .75f, .6f), steel,
                     new[] { F("PlatesInCart", 0, 0, 4), F("CutleryInCart", 0, 0, 4) },
                     new[]
@@ -744,7 +744,7 @@ namespace NatureCalls.Tasks
                 all.Add(s);
             }
             {
-                var s = Station("DI-06", "更换桌布", "宴会厅与餐厅", "移走桌面餐具，取下旧桌布，拿新桌布展开铺平并调整边缘位置。", "组合", "State dining", -9.4f, 42.0f);
+                var s = Station("DI-06", "更换桌布", "宴会厅与餐厅", "移走桌面餐具，取下旧桌布，拿新桌布展开铺平并调整边缘位置。", "组合", "State dining", 18.6f, 5.0f);
                 var table = Obj(s, "di06_table", "长餐桌", "Cloth table", new Vector3(0, .82f, 0), new Vector3(.8f, .12f, .65f), wood,
                     new[] { F("ItemsCleared", 0, 0, 1), F("OldClothRemoved", 0, 0, 1), F("NewClothInstalled", 0, 0, 1), F("Coverage", 0, 0, 100), F("Flatness", 0, 0, 100), F("Aligned", 0, 0, 1) },
                     new[]
@@ -773,7 +773,7 @@ namespace NatureCalls.Tasks
                 all.Add(s);
             }
             {
-                var s = Station("DI-07", "补充饮品", "宴会厅与餐厅", "从储藏柜取出饮品，搬至餐桌并向酒杯倒入饮品，最后将容器放回指定位置。", "搬运与补充", "State dining", -9.4f, 39.1f);
+                var s = Station("DI-07", "补充饮品", "宴会厅与餐厅", "从储藏柜取出饮品，搬至餐桌并向酒杯倒入饮品，最后将容器放回指定位置。", "搬运与补充", "State dining", 18.6f, 2.1f);
                 var cabinet = Obj(s, "di07_cabinet", "饮品储藏柜", "Drink cabinet", new Vector3(-.25f, .9f, -.55f), new Vector3(.6f, .85f, .35f), wood,
                     new[] { F("IsOpen", 0, 0, 1) },
                     new[] { Rule("open_cabinet", "打开饮品储藏柜", "hand", R(Req("", "IsOpen", TaskCompare.Less, 1)), C(Set("IsOpen", 1))) });
@@ -830,7 +830,7 @@ namespace NatureCalls.Tasks
                 all.Add(s);
             }
             {
-                var s = Station("BE-02", "整理衣柜", "卧室与寝宫", "打开衣柜和抽屉，把散落衣物分别挂上衣架或折叠放入抽屉，最后关闭抽屉和衣柜。", "组合", "Bedchamber", -8.15f, 21.25f);
+                var s = Station("BE-02", "整理衣柜", "卧室与寝宫", "打开衣柜和抽屉，把散落衣物分别挂上衣架或折叠放入抽屉，最后关闭抽屉和衣柜。", "组合", "Wardrobe", -5.97f, 25.85f);
                 var wardrobe = Obj(s, "be02_wardrobe", "衣柜", "Wardrobe station", new Vector3(0, .95f, 0), new Vector3(.7f, 1.2f, .45f), wood,
                     new[] { F("ClosetOpen", 0, 0, 1), F("DrawerOpen", 0, 0, 1), F("HangingClothes", 0, 0, 2), F("FoldedClothes", 0, 0, 2) },
                     new[]
@@ -862,7 +862,7 @@ namespace NatureCalls.Tasks
                 all.Add(s);
             }
             {
-                var s = Station("BE-03", "擦拭梳妆镜", "卧室与寝宫", "用清洁剂喷洒梳妆镜，再用抹布擦净镜面指纹和灰尘。", "清洁", "Bedchamber", -17.35f, 26.1f);
+                var s = Station("BE-03", "擦拭梳妆镜", "卧室与寝宫", "用清洁剂喷洒梳妆镜，再用抹布擦净镜面指纹和灰尘。", "清洁", "Wardrobe", -1.4f, 19.5f);
                 var mirror = Obj(s, "be03_mirror", "梳妆镜", "Dressing mirror", new Vector3(0, 1.18f, 0), new Vector3(.55f, .85f, .1f), Hex("#C4D8DE"),
                     new[] { F("DirtLevel", 100, 0, 100), F("RegionsRemaining", 3, 0, 3), F("Sprayed", 0, 0, 1) },
                     new[]
@@ -882,7 +882,7 @@ namespace NatureCalls.Tasks
                 all.Add(s);
             }
             {
-                var s = Station("BE-04", "整理窗帘", "卧室与寝宫", "抓住左右窗帘边缘沿轨道拉至打开位置，调整两侧对称，并用绑带固定（本任务目标为打开并绑扎）。", "位置调整", "Royal suite", 21.75f, 30.55f);
+                var s = Station("BE-04", "整理窗帘", "卧室与寝宫", "抓住左右窗帘边缘沿轨道拉至打开位置，调整两侧对称，并用绑带固定（本任务目标为打开并绑扎）。", "位置调整", "Royal suite", -19.3f, 10.55f);
                 var curtain = Obj(s, "be04_curtain", "宫廷窗帘", "Curtain station", new Vector3(.1f, 1.15f, 0), new Vector3(.35f, 1.15f, .14f), clothRed,
                     new[] { F("LeftPosition", 0, 0, 1), F("RightPosition", 0, 0, 1), F("OnTrack", 1, 0, 1), F("TiebackInstalled", 0, 0, 1), F("TiebackRequired", 1, 0, 1) },
                     new[]
@@ -907,7 +907,7 @@ namespace NatureCalls.Tasks
                 all.Add(s);
             }
             {
-                var s = Station("BE-05", "补充壁炉燃料", "卧室与寝宫", "打开壁炉防护门，用火钳分次放入三块木柴并调整位置，火焰恢复后关闭防护门。", "组合", "Royal suite", 21.65f, 28.1f);
+                var s = Station("BE-05", "补充壁炉燃料", "卧室与寝宫", "打开壁炉防护门，用火钳分次放入三块木柴并调整位置，火焰恢复后关闭防护门。", "组合", "Bedchamber", -9.25f, 26.98f);
                 var fireplace = Obj(s, "be05_fireplace", "壁炉", "Fireplace station", new Vector3(0, .75f, 0), new Vector3(.7f, .85f, .35f), Hex("#6C5B4E"),
                     new[] { F("DoorOpen", 0, 0, 1), F("WoodCount", 0, 0, 3), F("FireIntensity", 20, 0, 100), F("WoodAdjusted", 0, 0, 1) },
                     new[]
@@ -934,7 +934,7 @@ namespace NatureCalls.Tasks
                 all.Add(s);
             }
             {
-                var s = Station("BE-06", "整理卧室地毯", "卧室与寝宫", "抓住卧室地毯边缘拖动，调整方向并铺平，使地毯位置和方向回到目标范围。", "位置调整", "Royal suite", 23.2f, 27.8f);
+                var s = Station("BE-06", "整理卧室地毯", "卧室与寝宫", "抓住卧室地毯边缘拖动，调整方向并铺平，使地毯位置和方向回到目标范围。", "位置调整", "Royal suite", -14.1f, 13.6f);
                 Movable(s, "be06_carpet", "卧室地毯", new Vector3(-.6f, 0, -1.2f), 25f, Vector3.zero, 0f, new Vector3(1.4f, .05f, 1.0f), clothRed, .35f, 20f, 60f, 5f);
                 s.Conditions.AddRange(new[]
                 {
@@ -1117,6 +1117,18 @@ namespace NatureCalls.Tasks
                 all.Add(s);
             }
 
+            {
+                var s = Station("WG-01", "给植物浇水", "冬日花园", "沿北窗找到西、中、东三盆标记花木，靠近后按住 E 逐盆浇水，顺序不限。", "设备操作", "Winter garden", 0, 33.75f);
+                foreach (var (id, label, x) in new[] { ("wg01_west","西段花木",-12.4f), ("wg01_middle","中段花木",-3.5f), ("wg01_east","东段花木",7.5f) })
+                {
+                    Obj(s, id, label, "Garden planter", new Vector3(x, .8f, -.5f), new Vector3(.5f,.5f,.24f), brass,
+                        new[] { F("Watered",0,0,1) },
+                        new[] { Rule("water", "给" + label + "浇水", "", R(Req("", "Watered", TaskCompare.Less, 1)), C(Set("Watered",1))) });
+                    s.Conditions.Add(Cond(label+"已浇水",id,"Watered",TaskCompare.GreaterOrEqual,1));
+                    s.Steps.Add(Step(id,"water"));
+                }
+                all.Add(s);
+            }
             return all;
         }
     }

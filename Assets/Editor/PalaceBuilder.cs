@@ -25,20 +25,18 @@ namespace NatureCalls.Editor
             public readonly string Name, Color;
             public readonly Rect Bounds;
             public readonly float Suspension;
-            public bool Domed => Name is "Ballroom" or "Music room" or "Chapel" or "Central salon";
+            public bool Domed => Name == "Central salon";
             public float Height => Name switch
             {
-                "Ballroom" => 13.5f,
-                "State dining" or "Throne room" => 9.6f,
+                "State dining" => 9.6f,
                 "Central salon" or "Entrance hall" => 9f,
-                "Chapel" or "Music room" => 8.6f,
                 "Royal suite" or "Bedchamber" or "Winter garden" => 7.4f,
-                "Library" or "Dining room" => 7f,
+                "Dining room" => 7f,
                 _ => Bounds.width>=7 && Bounds.height>=7 ? 6.6f : 5.4f
             };
             public float Rise => Domed ? Height*.37f : Mathf.Min(Height*.26f,Mathf.Min(Bounds.width,Bounds.height)*.32f);
             public float Spring => Height-Rise;
-            public float Elevation => Name == "Entrance hall" ? 0 : UpperLevel;
+            public float Elevation => Name is "Entrance hall" or "Entrance porch" ? 0 : UpperLevel;
             public Zone(string name,float x,float z,float w,float d,float h,string color)
             { Name=name;Bounds=new Rect(x,z,w,d);Suspension=h;Color=color; }
         }
@@ -49,14 +47,15 @@ namespace NatureCalls.Editor
             public readonly float Line,Center,Width;
             public Opening(string name,bool along,float line,float center,float width=1.8f)
             {Name=name;AlongX=along;Line=line;Center=center;Width=width;}
-            public Vector3 Position => AlongX?new Vector3(Center,UpperLevel,Line):new Vector3(Line,UpperLevel,Center);
+            public Vector3 Position => AlongX?new Vector3(Center,Line==0?0:UpperLevel,Line):new Vector3(Line,UpperLevel,Center);
         }
         private static readonly Zone[] Zones = {
+            new("Entrance porch",-3,-3.6f,6,3.6f,4.2f,"#B5ADA0"),
             new("Entrance hall",-11,0,22,6,5.4f,"#B5ADA0"),
             new("Central salon",-8,6,16,12,5.4f,"#CBC1AF"),
             new("West gallery",-11,6,3,12,4.2f,"#A8ADB2"),
             new("East gallery",8,6,3,22,4.2f,"#A8ADB2"),
-            new("Library",-18,6,7,12,4.6f,"#ABA896"),
+            new("Royal suite",-20,6,9,12,4.6f,"#ABA896"),
             new("Dining room",11,6,7,12,4.6f,"#B6A49B"),
             new("Bedchamber",-18,18,11,10,4.6f,"#BAA9AE"),
             new("Wardrobe",-7,18,6,10,4.2f,"#ABA99D"),
@@ -64,53 +63,26 @@ namespace NatureCalls.Editor
             new("WC",5,18,3,10,4.2f,"#A3B5A9"),
             new("Pantry",11,18,7,5,4.2f,"#B4AA98"),
             new("Kitchen",11,23,7,5,4.2f,"#A2ACAA"),
-            new("North service corridor",-21,28,42,4,4.2f,"#989DA4"),
-            new("State dining",-21,32,13,11,5.2f,"#BD9655"),
-            new("Ballroom",-8,32,16,11,5.6f,"#EADBBE"),
-            new("Throne room",8,32,13,11,5.2f,"#873F48"),
-            new("Music room",-21,43,13,7,4.8f,"#805137"),
-            new("Winter garden",-8,43,16,7,5.4f,"#94AE82"),
-            new("Chapel",8,43,13,7,5.2f,"#EADBBE"),
-            new("Scullery",-29,0,7,6,4.2f,"#B49B80"),
-            new("Plate room",-22,0,5,6,4.2f,"#CBB490"),
-            new("Store room",-17,0,6,6,4.2f,"#B49B80"),
-            new("Staff room",11,0,6,6,4.2f,"#B49B80"),
-            new("Laundry",17,0,5,6,4.2f,"#CBD1C4"),
-            new("Utility room",22,0,7,6,4.2f,"#B49B80"),
-            new("Guest one",-29,6,8,8,4.2f,"#91ADBE"),
-            new("Guest two",-29,14,8,9,4.2f,"#91ADBE"),
-            new("Guest three",-29,23,8,9,4.2f,"#91ADBE"),
-            new("Guest four",21,6,8,8,4.2f,"#DEA5A5"),
-            new("Second bedroom",21,14,8,9,4.2f,"#DEA5A5"),
-            new("Royal suite",21,23,8,9,4.2f,"#DEA5A5"),
-            new("West service corridor",-21,6,3,22,4.2f,"#989DA4"),
-            new("East service corridor",18,6,3,22,4.2f,"#989DA4")
+            new("Store room",-20,0,9,6,4.2f,"#B49B80"),
+            new("Winter garden",-18,28,36,7,5.4f,"#94AE82"),
+            new("State dining",11,-5,9,11,5.2f,"#BD9655")
         };
         private static readonly Opening[] Openings = {
-            new("West staff",true,6,-19.5f,2.2f),new("East staff",true,6,19.5f,2.2f),
-            new("Dishes",false,-22,3,2.1f),new("Stores",false,-17,3,2.1f),
-            new("Linen",false,17,3,2.1f),new("Brooms",false,22,3,2.1f),
+            new("Front entry",true,0,0,2.24f),
             new("Gallery west",true,6,-3,2.7f),new("Gallery east",true,6,3,2.7f),
-            new("Formal dining",true,32,-14,3),new("Dance",true,32,0,4),new("Audience",true,32,14,3),
-            new("Music",true,43,-14,2.6f),new("Garden",true,43,0,4),new("Chapel",true,43,14,2.6f),
-            new("Reception west",false,-8,37,3),new("Reception east",false,8,37,3),
-            new("Glasshouse west",false,-8,46,2.4f),new("Glasshouse east",false,8,46,2.4f),
-            new("Guest I",false,-21,11,2.2f),new("Guest II",false,-21,18,2.2f),new("Guest III",false,-21,26,2.2f),
-            new("Guest IV",false,21,11,2.2f),new("Secondary",false,21,18,2.2f),new("Queen",false,21,26,2.2f),
             new("West passage",false,-8,8,2.2f),new("East passage",false,8,8,2.2f),
             new("Salon west",false,-8,11,2.4f),new("Salon east",false,8,11,2.4f),
-            new("Library platform",false,-11,8,2),new("Dining platform",false,11,8,2),
+            new("Suite platform",false,-11,8,2),new("Dining platform",false,11,8,2),
+            new("Suite gallery",false,-11,14,2),new("Dining gallery",false,11,14,2),
+            new("Stores",true,6,-17,2.1f),new("Formal dining",true,6,17,2.1f),
             new("Bedroom south",true,18,-13,2),new("Wardrobe south",true,18,-4),
             new("Bath south",true,18,2),new("WC south",true,18,6.5f,1.4f),
             new("Bedroom wardrobe",false,-7,23,1.6f),new("Wardrobe bath",false,-1,23,1.6f),
-            new("Bath WC",false,5,23,1.4f),new("Library service",false,-18,10),
-            new("Bedroom service",false,-18,24),new("Dining service",false,18,10),
-            new("Pantry gallery",false,11,20.5f),new("Pantry kitchen",true,23,15),
-            new("Kitchen service",false,18,25.5f),new("Bedroom north",true,28,-13),
-            new("Wardrobe north",true,28,-4),new("Bath north",true,28,2),
-            new("WC north",true,28,6.5f,1.4f),new("Gallery north",true,28,9.5f,2.2f),
-            new("Kitchen north",true,28,15),new("West service north",true,28,-19.5f,2.2f),
-            new("East service north",true,28,19.5f,2.2f)
+            new("Bath WC",false,5,23,1.4f),new("Pantry gallery",false,11,20.5f),
+            new("Pantry kitchen",true,23,15),new("Kitchen gallery",false,11,24,1.65f),
+            new("Garden west",true,28,-13,2.2f),new("Garden dressing",true,28,-3.7f,2),
+            new("Garden gallery",true,28,9.5f,2.2f),new("Garden east",true,28,15,2),
+            new("Dining pantry",true,18,15,1.7f)
         };
 
         [MenuItem("NatureCalls/Build Palace")]
@@ -171,6 +143,7 @@ namespace NatureCalls.Editor
             RenderSettings.fog=false;
             LobbyFlowBuilder.AddMatchHud();
             PalacePropSetup.ConfigureScene(scene);
+            PalaceLayoutCorrections.AlignFurniture(root.Find("Palace art"));
             ConfigureClayProps(root);
             const string pipelinePath="Assets/Settings/PalacePipeline.asset";
             var pipeline=AssetDatabase.LoadAssetAtPath<UnityEngine.Rendering.RenderPipelineAsset>(pipelinePath);
@@ -190,8 +163,9 @@ namespace NatureCalls.Editor
             settings.FindProperty("m_ShadowDistance").floatValue=20;
             ConfigureRendering(root,world.Camera.Output,settings);
             root.gameObject.AddComponent<Map.PalaceLighting>().Pipeline=pipeline;
-            using(new Map.PalaceLighting.Override(pipeline)) RoomReflections(root);
+            CheckDoorSwings(root);
             Verify();
+            using(new Map.PalaceLighting.Override(pipeline)) RoomReflections(root);
             RegisterMap();
             AssetDatabase.SaveAssets();
             if(!EditorSceneManager.SaveScene(scene,ScenePath))throw new IOException("Could not save Palace");
@@ -200,6 +174,8 @@ namespace NatureCalls.Editor
                 using(new Map.PalaceLighting.Override(pipeline)) Capture(root,world.Camera.Output);
             }
             PalacePlumbingSetup.Apply();
+            PalaceTaskSetup.Apply();
+            PalaceLayoutCorrections.Apply();
             Debug.Log($"PALACE_ART_SCENE_OK | {Zones.Length} zones | {Openings.Length} apertures | ceilings | no route markers | four practice spawns");
         }
         public static void Verify()
@@ -212,16 +188,49 @@ namespace NatureCalls.Editor
                 if(!room.Find("Floor").GetComponent<Collider>().Raycast(new Ray(p,Vector3.down),out _,1.2f))throw new Exception(zone.Name+" floor missing");
                 if(!room.Find("Ceiling").GetComponent<Collider>().Raycast(new Ray(p,Vector3.up),out _,zone.Height))throw new Exception(zone.Name+" ceiling missing");
             }
-            foreach(var o in Openings)
-                if(Physics.CheckCapsule(o.Position+Vector3.up*.4f,o.Position+Vector3.up*1.95f,.32f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))throw new Exception(o.Name+" aperture blocked");
+            // Inspect the clear opening behind the normally closed pair, then restore the authored pose.
+            var closed=GameObject.Find("Palace").GetComponentsInChildren<NatureCalls.Facility.Door>()
+                .Where(d=>!d.InitiallyOpen).ToArray();
+            foreach(var door in closed)door.Leaf.localRotation=Quaternion.Euler(0,door.OpenAngle,0);
+            Physics.SyncTransforms();
+            var blocked = Openings.SelectMany(o => Physics.OverlapCapsule(o.Position+Vector3.up*.4f,
+                o.Position+Vector3.up*1.95f,.32f,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore)
+                .Select(c => $"{o.Name}: {c.transform.parent?.name}/{c.name} {c.bounds}")).ToArray();
+            foreach(var door in closed)door.Leaf.localRotation=Quaternion.identity;
+            Physics.SyncTransforms();
+            if(blocked.Length>0) throw new Exception("Blocked apertures: "+string.Join(" | ",blocked));
         }
+        private static void CheckDoorSwings(Transform root)
+        {
+            Physics.SyncTransforms();
+            foreach(var door in root.GetComponentsInChildren<NatureCalls.Facility.Door>())
+            {
+                var box=door.Panel;
+                var t=door.transform;
+                var hits=new System.Collections.Generic.HashSet<string>();
+                for(int i=0;i<=45;i++)
+                {
+                    var rotation=t.rotation*Quaternion.Euler(0,door.OpenAngle*i/45,0);
+                    var center=t.position+rotation*box.center;
+                    foreach(var other in Physics.OverlapBox(center,box.size*.5f-Vector3.one*.005f,
+                        rotation,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
+                    {
+                        if(other==box)continue;
+                        hits.Add(other.transform.parent.name+"/"+other.name+" "+other.bounds.center.ToString("F1"));
+                    }
+                }
+                Debug.Log("PALACE_SWEEP "+door.name+" | "+string.Join(", ",hits));
+                if(hits.Count>0)throw new InvalidOperationException("Obstructed "+door.name+": "+string.Join(", ",hits));
+            }
+        }
+
         private static void RegisterMap()
         {
             var catalog=AssetDatabase.LoadAssetAtPath<MapCatalog>(LobbyFlowBuilder.MapCatalogPath);
             var entries=Enumerable.Range(0,catalog.Count).Select(i=>catalog[i]).ToList();
             var entry=entries.SingleOrDefault(e=>e.ScenePath==ScenePath);
             if(entry==null){entry=new MapCatalog.Entry{ScenePath=ScenePath};entries.Add(entry);}
-            entry.DisplayName="Buckingham Palace";
+            entry.DisplayName="白金汉宫";
             entry.RoundSeconds=Map.PalaceRound.Duration;
             catalog.SetMaps(entries.ToArray());EditorUtility.SetDirty(catalog);
             var scenes=EditorBuildSettings.scenes.ToList();
@@ -302,18 +311,37 @@ namespace NatureCalls.Editor
                 foreach(var r in roofs)r.enabled=false;
                 foreach(var r in lintels)r.enabled=false;
                 foreach(var label in labels)label.gameObject.SetActive(true);
-                camera.transform.SetPositionAndRotation(new Vector3(0,65,25),Quaternion.Euler(90,0,0));camera.orthographic=true;camera.orthographicSize=27;Shot(camera,"layout");
+                camera.transform.SetPositionAndRotation(new Vector3(0,65,15),Quaternion.Euler(90,0,0));camera.orthographic=true;camera.orthographicSize=21;Shot(camera,"layout");
                 foreach(var label in labels)label.gameObject.SetActive(false);
+                foreach(var zone in Zones)
+                {
+                    var b=zone.Bounds;
+                    camera.transform.position=new Vector3(b.center.x,45,b.center.y);
+                    camera.orthographicSize=Mathf.Max(b.height,b.width/1.4f)*.55f;
+                    Shot(camera,"plan-"+zone.Name);
+                }
                 foreach(var r in lintels)r.enabled=true;
                 foreach(var r in roofs)r.enabled=true;camera.orthographic=false;camera.fieldOfView=75;
-                camera.transform.SetPositionAndRotation(new Vector3(-6.7f,3.45f,35.1f),Quaternion.Euler(-30,67,0));Shot(camera,"ballroom");
-                camera.transform.SetPositionAndRotation(new Vector3(-11,3.45f,33.5f),Quaternion.Euler(-22,-42,0));Shot(camera,"state-dining");
-                camera.transform.SetPositionAndRotation(new Vector3(22.1f,3.45f,24.5f),Quaternion.Euler(-16,51,0));Shot(camera,"royal-suite");
-                camera.transform.SetPositionAndRotation(new Vector3(0,4,38),Quaternion.Euler(-88,0,0));Shot(camera,"dome");
-                camera.transform.SetPositionAndRotation(new Vector3(14,3.45f,37),Quaternion.Euler(-5,43,0));Shot(camera,"throne");
-                camera.transform.SetPositionAndRotation(new Vector3(-14,3.45f,33),Quaternion.Euler(3,-36,0));Shot(camera,"banquet");
-                camera.transform.SetPositionAndRotation(new Vector3(-6,3.45f,46),Quaternion.Euler(-14,80,0));Shot(camera,"garden");
-                camera.transform.SetPositionAndRotation(new Vector3(-13,3.45f,44),Quaternion.Euler(2,-52,0));Shot(camera,"music");
+                foreach(var door in root.GetComponentsInChildren<NatureCalls.Facility.Door>())
+                {
+                    var old=door.Leaf.localRotation;
+                    var t=door.transform;
+                    var at=t.TransformPoint(new Vector3(door.Panel.size.x*.5f,1.25f,0));
+                    var eye=at+t.forward*Mathf.Sign(door.OpenAngle)*1.9f+Vector3.up*.5f;
+                    if(!door.InitiallyOpen)eye=at+Vector3.forward*2.36f+Vector3.up*.4f;
+                    camera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(at-eye));
+                    foreach(int angle in new[]{0,45,90})
+                    {
+                        door.Leaf.localRotation=Quaternion.Euler(0,angle*Mathf.Sign(door.OpenAngle),0);
+                        Shot(camera,"swing-"+door.name+"-"+angle);
+                    }
+                    door.Leaf.localRotation=old;
+                }
+                camera.transform.SetPositionAndRotation(new Vector3(-16,3.45f,30.6f),Quaternion.Euler(-6,80,0));Shot(camera,"garden");
+                camera.transform.SetPositionAndRotation(new Vector3(15,3.45f,30.65f),Quaternion.Euler(-3,-56,0));Shot(camera,"garden-east");
+                camera.transform.SetPositionAndRotation(new Vector3(17.6f,3.6f,5.32f),Quaternion.Euler(-6,-148,0));Shot(camera,"state-dining");
+                camera.transform.SetPositionAndRotation(new Vector3(-12.1f,3.45f,7.5f),Quaternion.Euler(-5,-37,0));Shot(camera,"royal-suite");
+                camera.transform.SetPositionAndRotation(new Vector3(-12.25f,3.68f,3.96f),Quaternion.Euler(9,-119,0));Shot(camera,"supplies");
                 camera.transform.SetPositionAndRotation(new Vector3(4,3.45f,8),Quaternion.Euler(-6,128,0));Shot(camera,"shelf");
                 camera.transform.SetPositionAndRotation(new Vector3(0,2.8f,.42f),Quaternion.Euler(10,0,0));camera.fieldOfView=98;Shot(camera,"foyer");camera.fieldOfView=75;
                 camera.transform.SetPositionAndRotation(new Vector3(0,1.65f,1.2f),Quaternion.identity);Shot(camera,"entrance");
@@ -321,16 +349,15 @@ namespace NatureCalls.Editor
                 camera.transform.SetPositionAndRotation(new Vector3(0,3.8f,1),Quaternion.Euler(12,45,0));Shot(camera,"east-stairs");
                 camera.transform.SetPositionAndRotation(new Vector3(0,UpperLevel+1.65f,8),Quaternion.Euler(-12,0,0));Shot(camera,"salon");
                 camera.transform.SetPositionAndRotation(new Vector3(6.5f,UpperLevel+1.65f,19.5f),Quaternion.identity);Shot(camera,"wc");
-                camera.transform.SetPositionAndRotation(new Vector3(-13f,UpperLevel+1.65f,8.6f),Quaternion.Euler(0,-18,0));Shot(camera,"library");
                 camera.transform.SetPositionAndRotation(new Vector3(14f,UpperLevel+1.65f,9.5f),Quaternion.Euler(0,4,0));Shot(camera,"dining");
                 camera.transform.SetPositionAndRotation(new Vector3(-11.9f,UpperLevel+1.65f,19.3f),Quaternion.Euler(0,-25,0));Shot(camera,"bedchamber");
                 camera.transform.SetPositionAndRotation(new Vector3(2,UpperLevel+1.65f,22.4f),Quaternion.Euler(0,-22,0));Shot(camera,"bath");
                 camera.transform.SetPositionAndRotation(new Vector3(14.5f,UpperLevel+1.65f,23.7f),Quaternion.Euler(0,-23,0));Shot(camera,"kitchen");
                 camera.transform.SetPositionAndRotation(new Vector3(15f,UpperLevel+1.65f,21.65f),Quaternion.Euler(0,145,0));Shot(camera,"pantry");
                 camera.transform.SetPositionAndRotation(new Vector3(-4.2f,UpperLevel+1.65f,20f),Quaternion.Euler(0,0,0));Shot(camera,"wardrobe");
-                camera.transform.SetPositionAndRotation(new Vector3(19.5f,UpperLevel+1.65f,30f),Quaternion.Euler(0,-90,0));Shot(camera,"service");
             }
-            finally{foreach(var r in roofs)r.enabled=true;foreach(var r in lintels)r.enabled=true;foreach(var label in labels)label.gameObject.SetActive(false);Object.DestroyImmediate(temp);}
+            finally{foreach(var r in roofs)r.enabled=true;foreach(var r in lintels)r.enabled=true;foreach(var label in labels)label.gameObject.SetActive(false);
+                Object.DestroyImmediate(temp);}
         }
         private static void Shot(UnityEngine.Camera camera,string name)
         {

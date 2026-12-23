@@ -1027,7 +1027,7 @@ namespace NatureCalls.Tests
             int Painted() => texture.GetPixels32().Count(pixel => pixel.a != 0);
             Assert.That(rows[0].Tiles, Is.Positive);
             Assert.That(Painted(), Is.EqualTo(rows[0].Tiles));
-            int x = texture.width / 2, y = 10 * Footprint.TilesPerMetre;
+            int x = texture.width / 2, y = (10 + 5) * Footprint.TilesPerMetre;
             Assert.That((Color32)texture.GetPixel(x, y), Is.EqualTo((Color32)LobbyPalette.ColorOf(1)));
             var marker = GameObject.Find("Deposit").GetComponent<UnityEngine.UI.Image>();
             Assert.That(marker.color, Is.EqualTo(LobbyPalette.ColorOf(1)));

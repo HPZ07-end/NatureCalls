@@ -243,6 +243,8 @@ namespace NatureCalls.Tasks
             if (!presented || context.Player == null || context.Busy || !InReach(context)) return false;
             // Keep the original seat, cabinet and plumbing controls usable outside a task action.
             if (Source == null) return true;
+            // Task hotspots must respect the tap or switch's physical reach and repair state.
+            if (control && !control.CanInteract(context)) return false;
             if (Source.TryGetComponent<Item>(out var item) && (item.Stored || item.IsPickedUp)) return false;
             if (OwnerTaskIds.Length == 1 && PalaceTaskManager.Current?.GetTask(OwnerTaskIds[0])?.Completed == true) return false;
             return AvailableRule(Item.FindInSlot(context.Player, context.Player.ActiveHand)) != null;
@@ -254,6 +256,9 @@ namespace NatureCalls.Tasks
             var origin = context.Player.ViewOrigin;
             var shape = GetComponent<Collider>();
             var point = shape != null ? shape.ClosestPoint(origin) : transform.position;
+            if (ObjectId != null && ObjectId.StartsWith("wg01_"))
+                return Vector3.Distance(origin,point) <= InteractionDistance &&
+                    !Physics.Linecast(origin,point,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore);
             if (Vector3.Distance(origin, point) <= InteractionDistance) return true;
             foreach (var visual in Visuals)
                 if (visual.Target && visual.Target.activeInHierarchy)
@@ -403,9 +408,28 @@ namespace NatureCalls.Tasks
                 var point = player != null
                     ? player.transform.position + Vector3.ProjectOnPlane(player.transform.right, Vector3.up).normalized * .55f
                     : transform.position;
+                var drop = point + Vector3.up * .75f;
+                // The stove backs onto the north wall. A sideways drop from an oblique
+                // approach can bury the shared pot in the firebox and prevent re-pickup.
+                if (ObjectId == "ki02_stove" && held.name == "Cookware" && Source &&
+                    Source.TryGetComponent<BoxCollider>(out var stove))
+                {
+                    if (rule.RuleId == "return_pot" &&
+                        HandPlacement.FitCookware(held, stove, stove.bounds.center, out var top, out var aligned))
+                    {
+                        held.transform.rotation = aligned;
+                        drop = top;
+                    }
+                    else
+                    {
+                        var bounds = HandPlacement.LocalBounds(held);
+                        var reach = Vector3.Scale(bounds.extents, held.transform.lossyScale).magnitude;
+                        drop.z = Mathf.Min(drop.z, stove.bounds.min.z - reach - held.transform.TransformVector(bounds.center).z - .02f);
+                    }
+                }
                 if (held is PalaceTaskTool released) released.ReleaseTo(point);
-                else if (!context.Online) held.Drop(player, point + Vector3.up * .75f);
-                else player.GetComponent<NatureCalls.Network.ItemSync>()?.RequestDrop(held, point + Vector3.up * .75f);
+                else if (!context.Online) held.Drop(player, drop);
+                else player.GetComponent<NatureCalls.Network.ItemSync>()?.RequestDrop(held, drop);
             }
             RefreshVisuals();
             PalaceTaskManager.Current?.OnWorldChanged();
