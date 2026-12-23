@@ -233,7 +233,7 @@ Unity 6000.3.26f1 的场景依赖收集可以保留 SSAO 资源，但仍可能�
 
 B 舱 AED 手动验收（太空联机试验）。两人空手靠近红柜。关门时不能取走黄色 AED。客户端对准柜门按 E，双方都应看到门打开。两人同时对准 AED 按 E，只应有一人持有。持有人在空旷处按 E，确认物品停在视野前方，另一人可按 E 接手。再交换角色验证。此步不含复苏。双进程脚本直接调用交互请求，未模拟键鼠或同时争抢。
 
-使用同一版本启动各端。全员完成会合准备后，由房主在地图门手选「太空」，长按门把手确认。随机地图应跳过该项。单人离线保留练习玩法。左隔间创建局域网房间，同机第二个窗口在左隔间输入 `127.0.0.1:7777`（默认端口）。右隔间的三位房间号需要课程服务器也部署含此地图的版本，再新开房间。
+使用同一版本启动各端。全员完成会合准备后，由房主在地图门手选「太空」，长按门把手确认。随机地图应跳过该项。单人离线保留练习玩法。三位房间号需要课程服务器也部署含此地图的版本，再新开房间。
 
 ```sh
 python3 scripts/unity.py test-playmode --test-filter 'HostLoadsSpacePreviewAndReturns|SpaceEngineeringTests|SpaceWallRepairTests|SpaceMapV2CapsuleTests|HostClicksPalaceInRemoteWaterMenu'
@@ -395,14 +395,6 @@ python3 scripts/room_e2e.py Builds/macOS/<build-id>/NatureCalls.app --broker 127
 ```
 
 该探针使用 `-server -port <动态端口> -idle-exit 20 -logFile <日志>`，断言两个客户端进入同一房间、成员数为 2、领队顺序、外观和双方可见玩家，双方离开后轮询房间号直到 404。它不连接课程服务器。部署后可使用同一脚本但省略 `--local`，例如 `--broker 49.233.132.244:8100`；线上房间空置 300 秒才关闭，远程模式默认等待 360 秒（`--close-timeout` 可调）。
-
-局域网列表点击探针：
-
-```sh
-python3 scripts/room_e2e.py Builds/macOS/<build-id>/NatureCalls.app --broker 127.0.0.1:18101 --lan
-```
-
-该模式启动直连 PreferLan Host，等待 `RefreshLanRooms` 产生可点击按钮并调用按钮事件加入。端口 47777 在 macOS 回环无法收到时必须保留失败日志，不能改成手动 IP 加入冒充通过。
 
 构建后运行（路径以当次输出为准）：
 

@@ -48,7 +48,6 @@ namespace NatureCalls.Network
         private bool destroyed;
         private IdleExitTimer idleExit;
         private bool idleExitRequested;
-        private LanBeaconBroadcaster beacon;
 
         private void Awake()
         {
@@ -213,6 +212,10 @@ namespace NatureCalls.Network
             Debug.Log(Status);
             return started;
         }
+
+        /// <summary>A course-server room port typed as a room code: 8000 (always on) to 8099.</summary>
+        public static bool TryServerPort(string value, out ushort port) =>
+            ushort.TryParse(value?.Trim(), out port) && port >= 8000 && port <= 8099;
 
         /// <summary>Literal IP, IP:port, or [IPv6]:port; no DNS or Cloud lookup.</summary>
         public static bool TryAddress(string value, ushort defaultPort, out string address, out ushort port)
@@ -410,36 +413,7 @@ namespace NatureCalls.Network
                 return error;
             }
         }
-        /// <summary>The most likely reachable IPv4 address, shown as the room code of a direct (no Relay) room.</summary>
-        public static string LocalAddress() => LocalAddresses().FirstOrDefault() ?? "127.0.0.1";
 
-        /// <summary>
-        /// Usable IPv4 addresses, best first: adapters with a gateway, then private LAN ranges, then the rest
-        /// (e.g. Tailscale). Self-assigned 169.254.x.x addresses (adapters without a network) are skipped.
-        /// </summary>
-        public static string[] LocalAddresses()
-        {
-            var found = new List<(string address, int rank)>();
-            foreach (var adapter in System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces())
-            {
-                if (adapter.OperationalStatus != System.Net.NetworkInformation.OperationalStatus.Up ||
-                    adapter.NetworkInterfaceType == System.Net.NetworkInformation.NetworkInterfaceType.Loopback) continue;
-                System.Net.NetworkInformation.IPInterfaceProperties properties;
-                try { properties = adapter.GetIPProperties(); } catch (Exception) { continue; }
-                bool hasGateway;
-                try { hasGateway = properties.GatewayAddresses.Any(gateway => gateway.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork); }
-                catch (Exception) { hasGateway = false; }
-                foreach (var unicast in properties.UnicastAddresses)
-                {
-                    if (unicast.Address.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork) continue;
-                    var bytes = unicast.Address.GetAddressBytes();
-                    if (bytes[0] == 169 && bytes[1] == 254) continue;
-                    bool lan = bytes[0] == 10 || (bytes[0] == 172 && bytes[1] >= 16 && bytes[1] <= 31) || (bytes[0] == 192 && bytes[1] == 168);
-                    found.Add((unicast.Address.ToString(), (hasGateway ? 0 : 2) + (lan ? 0 : 1)));
-                }
-            }
-            return found.OrderBy(item => item.rank).Select(item => item.address).Distinct().ToArray();
-        }
         public bool StartDirect(bool host, string address = "127.0.0.1")
         {
             if (Busy || Active) return false;
@@ -454,7 +428,7 @@ namespace NatureCalls.Network
                 }
                 if (!LobbyMode) World.StopPractice();
                 slots.Clear();
-                Transport.UseWebSockets = false; // LAN rooms use plain UDP.
+                Transport.UseWebSockets = false; // Direct connections use plain UDP.
                 UsingWebSockets = false;
                 if (!TryAddress(address, Port, out var ip, out var port))
                     throw new ArgumentException("Enter an IP address with an optional port (1–65535).");
@@ -462,11 +436,6 @@ namespace NatureCalls.Network
                 Transport.SetConnectionData(ip, Port, host ? "0.0.0.0" : null);
                 Status = host ? "Local test Host (no Relay)." : "Connecting to local test Host...";
                 bool started = host ? Manager.StartHost() : Manager.StartClient();
-                if (started && host && LobbyMode)
-                {
-                    beacon = gameObject.GetComponent<LanBeaconBroadcaster>() ?? gameObject.AddComponent<LanBeaconBroadcaster>();
-                    beacon.GamePort = Port; beacon.MaxPlayers = MaxPlayers;
-                }
                 if (!started) Status = "Local transport could not start. Check address and port.";
                 return started;
             }
@@ -486,7 +455,6 @@ namespace NatureCalls.Network
                     session = null;
                 }
                 else if (Manager.IsListening) Manager.Shutdown();
-                if (beacon != null) { Destroy(beacon); beacon = null; }
                 Status = "Disconnected. Offline practice is available.";
             }
             catch (Exception error)
