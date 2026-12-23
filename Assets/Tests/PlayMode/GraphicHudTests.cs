@@ -316,6 +316,79 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator RewardShinesUntilPickedUpAndShowsInTheJournal()
+        {
+            var manager = PalaceTaskManager.Current;
+            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, new[] { "DI-06", "BA-01", "KI-02", "HA-07", "BE-02" }, 123);
+            var flower = AimAtFlowers();
+            yield return null;
+            var prize = PalaceItem.Grant(player, 4);
+            Assert.That(prize.Spec.model, Is.EqualTo("Scraper"));
+            Assert.That(prize.RemainingUses, Is.EqualTo(3));
+            input.ShowReward(prize);
+            yield return new WaitForSeconds(.6f);
+            var beam = prize.GetComponent<RewardBeam>();
+            Assert.That(beam.Lit, Is.True);
+            Assert.That(bar.GiftShown, Is.True);
+            Assert.That(ItemIcons.Glyph("scrape"), Is.Not.Null);
+            Assert.That(ItemIcons.Glyph("rays"), Is.Not.Null);
+            var back = player.transform.position - player.transform.forward * 1.3f;
+            Place(back, prize.transform.position + Vector3.up * .5f);
+            yield return null;
+            yield return null;
+            Capture("reward-gift");
+            yield return new WaitForSeconds(1.6f);
+            Assert.That(bar.GiftShown, Is.False);
+            Capture("reward-beam");
+            prize.Take(player);
+            yield return null;
+            yield return null;
+            Assert.That(beam.Lit, Is.False);
+            prize.ReleaseAt(player.transform.position + player.transform.forward * .6f + Vector3.up * .3f, Quaternion.identity);
+            yield return null;
+            yield return null;
+            Assert.That(beam.Lit, Is.False, "The beam marks a new reward only, not every dropped item.");
+        }
+
+        [UnityTest]
+        public IEnumerator ScraperTakesOffDriedDepositsOnlyAndWearsOut()
+        {
+            var scraper = PalaceItem.Grant(player, 4);
+            AimAtFlowers();
+            var author = StoolOutput.AuthorOf(player);
+            int Drop(float age)
+            {
+                var spot = player.transform.position + player.transform.forward * .8f;
+                int index = world.AddMess(NatureCalls.Core.MessKind.Dropping, spot);
+                world.Messes[index].SetPortion(new NatureCalls.Core.Portion(author, NatureCalls.Core.StoolKind.Soft, 5), Mess.Now - age);
+                player.LookAt(world.Messes[index].transform.position);
+                return index;
+            }
+            scraper.Take(player);
+            var open = player.transform.position - Vector3.forward * 1.2f;
+            Place(open, open - Vector3.forward);
+            yield return null;
+            int fresh = Drop(1);
+            Assert.That(world.Messes[fresh].CanClean(player), Is.False, "Fresh deposits still need the mop.");
+            world.RemoveMess(fresh);
+            for (int left = 2; left >= 0; left--)
+            {
+                int index = Drop(NatureCalls.Core.Portion.DrySeconds + 1);
+                var mess = world.Messes[index];
+                Assert.That(mess.Dry, Is.True);
+                yield return null;
+                yield return null;
+                Assert.That(bar.Actions, Does.Contain("F scrape"));
+                if (left == 2) Capture("scraper");
+                Assert.That(input.BeginCleaning(mess), Is.True);
+                input.ContinueCleaning(true, 10);
+                Assert.That(world.Messes[index], Is.Null);
+                Assert.That(scraper.RemainingUses, Is.EqualTo(left));
+            }
+            Assert.That(scraper.Stored, Is.True, "Worn out after three.");
+        }
+
+        [UnityTest]
         public IEnumerator EveryPalaceItemHasAPicture()
         {
             if (!Graphics) Assert.Ignore("Item pictures need a graphics device.");

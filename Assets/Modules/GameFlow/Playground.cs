@@ -201,13 +201,17 @@ namespace NatureCalls.Map
         public bool Clean(int index, Movement player)
         {
             if (Match.Frozen || index < 0 || index >= messes.Count || !messes[index] || !messes[index].CanClean(player)) return false;
-            return FinishCleaning(messes[index], player);
+            bool dry = messes[index].Dry;
+            var tool = Item.FindInSlot(player, player.ActiveHand) as PalaceItem;
+            if (!FinishCleaning(messes[index], player, dry)) return false;
+            if (dry && tool) tool.Wear(player);
+            return true;
         }
 
         // The prison brush and cart validate their own reach and work time before completion.
-        internal bool FinishCleaning(Mess mess, Movement player)
+        internal bool FinishCleaning(Mess mess, Movement player, bool scraping = false)
         {
-            if (Match.Frozen || !mess || mess.Dry || !player) return false;
+            if (Match.Frozen || !mess || mess.Dry && !scraping || !player) return false;
             int index = mess.Index;
             if (index < 0 || index >= messes.Count || messes[index] != mess) return false;
             var server = Facilities.Current;

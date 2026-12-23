@@ -13,6 +13,8 @@ namespace NatureCalls.Tasks
         public TaskDefinitionData Definition;
         public bool Completed;
         internal bool Rewarded;
+        /// <summary>Which reward this task paid out, or -1.</summary>
+        internal int RewardIndex = -1;
         public int CompletionEvents;
         /// <summary>Set once when the HUD starts this task's completion animation; survives UI refreshes/rebuilds.</summary>
         public bool CompletionAnimationPlayed;
@@ -618,9 +620,10 @@ namespace NatureCalls.Tasks
                         var sync = assignment.Owner.GetComponent<NatureCalls.Network.ItemSync>();
                         if (sync != null && sync.IsSpawned) sync.RequestPalaceReward(index);
                         else if (PalaceItem.Grant(assignment.Owner, index) is PalaceItem reward)
-                            assignment.Owner.GetComponent<Input.PlayerInput>()?.ShowReward(reward.Spec.label);
+                            assignment.Owner.GetComponent<Input.PlayerInput>()?.ShowReward(reward);
                         Audio.GameAudio.Play(Audio.Sound.Task);
                         runtime.Rewarded = true;
+                        runtime.RewardIndex = index;
                     }
                     TaskCompleted?.Invoke(assignment, runtime);
                 }

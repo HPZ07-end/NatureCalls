@@ -52,7 +52,7 @@ namespace NatureCalls.Network
         private void RewardReceivedRpc(int index)
         {
             if (items != null && index >= 0 && index < items.Length && items[index] is PalaceItem reward)
-                GetComponent<Input.PlayerInput>()?.ShowReward(reward.Spec.label);
+                GetComponent<Input.PlayerInput>()?.ShowReward(reward);
         }
 
         internal void UsePalaceItem(PalaceItem item, IInteractable target)
@@ -73,9 +73,17 @@ namespace NatureCalls.Network
             if (state.Mode != ItemSnapshot.Carried || state.Carrier != OwnerClientId) return;
             var target = door >= 0 && door < host.SharedInteractables.Count ? host.SharedInteractables[door] : null;
             if (!item.Use(movement, target, unlock)) return;
+            PublishUse(item);
+            if (item.Spec.seconds > 0) DoseRpc(index);
+        }
+
+        internal void PublishUse(PalaceItem item)
+        {
+            var host = IsSpawned && IsServer ? ServerFacilities() : null;
+            int index = host && items != null ? Array.IndexOf(items, item) : -1;
+            if (index < 0) return;
             host.SharedItems[index] = Facilities.Snapshot(item, item.Stored ? ItemSnapshot.Stored : ItemSnapshot.Carried, OwnerClientId);
             host.PublishShared();
-            if (item.Spec.seconds > 0) DoseRpc(index);
         }
 
         [Rpc(SendTo.Owner)]

@@ -12,6 +12,8 @@
 - 悬空检查：`python3 scripts/unity.py test-editmode --test-filter PalaceFittingsTests`，要求每个灯开关、冲水按钮、厕纸架和门把手都贴着支撑面。移动墙、门或柜子后先运行 `python3 scripts/unity.py palace-fittings`。
 - 修理吊灯：中途多按几次开关，手记应退回「关闭吊灯电源」或「恢复吊灯供电」，仍能做完（`ChandelierCanBeFinishedAfterStraySwitchPresses`）。
 - 手测短按与长按：任务期间对床、窗帘、椅子短按 E 使用家具，长按 E 执行任务；完成一步时准星上方出现对勾。
+- 任务奖励：完成一项任务，中央弹出带金色放射光的道具图片并飞向落点，道具上方有金色光束和地面光晕；拾起后光束熄灭，再放下不会重新亮起。手记已完成任务旁显示所得道具。看 `reward-gift.png`、`reward-beam.png`。
+- 鎏金刮铲：对未干粪便无效；对干透粪便按住 F 2.5 秒清掉，图标右下角次数减一，三次后消失（`ScraperTakesOffDriedDepositsOnlyAndWearsOut`）。联机时确认双方都看到粪便消失、次数一致。
 - 太空、监狱检查底部提示不与双手栏重叠。
 
 ## 2026-12-23 建房返回与三图操作说明

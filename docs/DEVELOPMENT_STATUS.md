@@ -16,6 +16,8 @@ Unity 6000.3.26f1。EditMode 全量通过。PlayMode 全量 370 项：364 通过
 
 同日合入 feat/palace-compact abfecb0（PR 85，尚未进 dev）的新宫殿布局，仅文档有冲突。随后修正悬空小件和 HA-03：PalaceFittings 把灯开关、冲水按钮、厕纸架和门把手贴到支撑面（`python3 scripts/unity.py palace-fittings`，palace-layout 也会执行），PalaceTaskProps 的道具跟随任务点的新位置，灯泡损坏时灯开关仍可操作，开关被多按后手记退回对应步骤。改掉的与没改的见[排查记录](records/palace-task-feedback-2026-12-23.md)。EditMode 143/143（063104Z-c95219）。合并后 PlayMode 398 项：387 通过、9 失败、2 跳过（063159Z-d34523）；其中 6 项来自新布局（5 项测试仍写旧房间、坐标或座椅位置，1 项是「浇水」缺图标），修正后所在测试组重跑通过；另 3 项（IndependentToiletPoints、FullToileting、ToiletingHud）在 dev 上同样失败，未处理。双人联机与 Windows 未测。
 
+任务奖励与刮铲：奖励道具加金色光束（RewardBeam）、中央弹出图片和手记图标，取代原来一行文字。新增 Scraper（鎏金刮铲），为第五项奖励，沿用 CleaningSync 的服务器校验清除干透粪便。`scripts/palace_items.py` 适配 Blender 5 的材质导出，否则重建后全部道具变白。hpz 负责清理奖励设计，合并前需告知。已知：第一人称看不到手里拿的物品（TryGetHeldItem 恒为 false，dev 上同样如此），未处理。不做任务的惩罚待用户确认。联机与 Windows 未测。
+
 同日再次试玩后：用户决定删除穿脱裤，移除 Clothing、HandsController、MapRules.Clothing、AvatarAppearance 的裤子状态与 TrousersDownSpeed，全部地图生效，联机双方须使用同一版本。规则资源里残留的 Clothing 键不再读取，下次由 Unity 保存时清除。按住 F 自动取纸并擦净，去掉 L 键并默认标出下一步位置，见 [Glossary 修订](../GLOSSARY.md#2026-12-23-删除脱裤擦拭与任务定位修订)。docs/PRISON.md 第 7、15 行和 docs/design/prison.md 仍写脱裤，用户正在主工作区改这些文件，待其提交后更新。受影响的 PlayMode 85 项通过 84 项，1 项查出左右键同按仍锁视角，已修复。随后全量 EditMode 143/143，PlayMode 397 项中 390 项通过、2 项跳过、5 项失败（20261223T072531Z-39c267）。KI-05 画面变化与 PuddleAddsDisgustOnlyNearby 单独重跑通过，全量时有试玩客户端同时运行。FullToiletingAndGaitWorkOnStandardStall 仍用鼠标右键擦拭，改按 F 后通过。IndependentToiletPoints 与 ToiletingHud 在 dev 上同样失败，未处理。未测联机与 Windows。
 
 Semantic-Diff: changed

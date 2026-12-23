@@ -43,7 +43,11 @@ namespace NatureCalls.UI
         private Slot left, right;
         private KeyRow tap, hold, use, cancel;
         private CanvasGroup swap;
-        private RectTransform keys;
+        private RectTransform keys, gift;
+        private Image rays;
+        private RawImage giftPicture;
+        private CanvasGroup giftGroup;
+        internal bool GiftShown => gift.gameObject.activeSelf;
         private HudTheme theme;
 
         internal bool Visible => canvas != null && canvas.enabled;
@@ -89,7 +93,46 @@ namespace NatureCalls.UI
             hold = BuildRow("E");
             use = BuildRow("F");
             cancel = BuildRow("Esc");
+            BuildGift();
             canvas.enabled = false;
+        }
+
+        // A finished task pays out: the prize shows large with gold rays, then flies to where it lies.
+        private void BuildGift()
+        {
+            gift = Box("Reward", transform, Vector2.zero, Vector2.one * 150);
+            giftGroup = gift.gameObject.AddComponent<CanvasGroup>();
+            rays = Picture(gift, "rays", Vector2.zero, 230);
+            rays.color = new Color(1, .8f, .3f, .9f);
+            Picture(gift, "disc", Vector2.zero, 128).color = new Color(theme.Ink.r, theme.Ink.g, theme.Ink.b, .92f);
+            Picture(gift, "ring", Vector2.zero, 140).color = new Color(1, .8f, .3f);
+            giftPicture = Box("Item", gift, Vector2.zero, Vector2.one * 104).gameObject.AddComponent<RawImage>();
+            giftPicture.raycastTarget = false;
+            gift.gameObject.SetActive(false);
+        }
+
+        private void ShowGift(PlayerInput input)
+        {
+            const float hold = 1.3f, fly = .55f;
+            float age = Time.unscaledTime - input.RewardedAt;
+            var item = input.LastReward;
+            bool show = item != null && age < hold + fly && item.PickedUpBy == null;
+            gift.gameObject.SetActive(show);
+            if (!show) return;
+            var picture = ItemIcons.For(item);
+            giftPicture.enabled = picture != null;
+            giftPicture.texture = picture;
+            rays.rectTransform.localRotation = Quaternion.Euler(0, 0, age * 40);
+            var size = ((RectTransform)transform).rect.size;
+            var from = new Vector2(0, size.y * .68f);
+            var seen = Hud.World.Camera.Output.WorldToViewportPoint(item.transform.position);
+            var to = seen.z > 0 ? new Vector2((Mathf.Clamp01(seen.x) - .5f) * size.x, Mathf.Clamp01(seen.y) * size.y) : Vector2.zero;
+            float t = Mathf.Clamp01((age - hold) / fly);
+            t *= t;
+            gift.anchoredPosition = Vector2.Lerp(from, to, t);
+            float pop = age < .3f ? Mathf.Lerp(.2f, 1.15f, age / .3f) : Mathf.Lerp(1.15f, 1, (age - .3f) / .15f);
+            gift.localScale = Vector3.one * (pop * Mathf.Lerp(1, .25f, t));
+            giftGroup.alpha = Mathf.Clamp01((1 - t) * 4);
         }
 
         private Slot BuildSlot(string name, float x)
@@ -183,7 +226,7 @@ namespace NatureCalls.UI
             bool show = !Match.Frozen && input != null && input.isActiveAndEnabled && player.Controlled &&
                 !input.ShowingControls && input.MapChooser == null && (!input.CaptureMouse || input.Captured);
             canvas.enabled = show;
-            if (show) Refresh(input);
+            if (show) { Refresh(input); ShowGift(input); }
         }
 
         internal void Refresh(PlayerInput input)
@@ -231,7 +274,7 @@ namespace NatureCalls.UI
             tap.Root.localScale = Vector3.one * (wantsEmpty && other != null ? 1 + .18f * pulse : 1);
             Row(hold, keep, 1, longPress ? held : aiming ? 1 : input.ThrowHold, ref row, count);
             Row(use, work, wiping || UseReady(active, target, input) ? 1 : .4f,
-                wiping && paper != null ? input.WipeTotal : taskTool ? held : active != null && Mop.IsMop(active) ? input.CleaningProgress : -1, ref row, count);
+                wiping && paper != null ? input.WipeTotal : taskTool ? held : active != null && Mop.IsCleaner(active) ? input.CleaningProgress : -1, ref row, count);
             Row(cancel, aiming ? "cancel" : null, 1, -1, ref row, count);
         }
 
@@ -278,13 +321,15 @@ namespace NatureCalls.UI
             bool isKey = key != null && key.Spec.model == "Key";
             slot.Lock.enabled = isKey && key.CanLock;
             slot.Unlock.enabled = isKey && key.CanUnlock;
-            slot.Count.text = item is PaperRoll paper ? paper.RemainingUses.ToString() : "";
+            slot.Count.text = item is PaperRoll paper ? paper.RemainingUses.ToString() :
+                PalaceItem.IsScraper(item) ? item.RemainingUses.ToString() : "";
         }
 
         private static string UseGlyph(Item item, IInteractable target, PlayerInput input)
         {
             if (item == null) return null;
             if (Mop.IsMop(item)) return target is PalaceTaskObject cleaned && cleaned.ReadyFor(item) ? "use" : "sweep";
+            if (PalaceItem.IsScraper(item)) return "scrape";
             if (target is PalaceTaskObject fixture && fixture.ReadyFor(item)) return "use";
             return item switch
             {
@@ -300,6 +345,7 @@ namespace NatureCalls.UI
         {
             null => false,
             _ when Mop.IsMop(item) => true,
+            _ when PalaceItem.IsScraper(item) => input.Phase == PlayerInput.Stage.Cleaning || input.CanCleanHere,
             _ when target is PalaceTaskObject fixture => fixture.ReadyFor(item),
             PalaceItem { CanLock: true } or PalaceItem { CanUnlock: true } => target is Door or HingedContainer or StallDoor,
             PaperRoll => input.Unwiped,

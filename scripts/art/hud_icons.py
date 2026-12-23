@@ -36,6 +36,9 @@ GLYPHS = {
     "sweep": [fill("M92 84 Q92 60 128 60 Q164 60 164 84 L164 172 Q164 196 128 196 Q92 196 92 172 Z"),
               line("M58 104 L30 128 L58 152", 18), line("M198 104 L226 128 L198 152", 18),
               line("M104 34 L128 12 L152 34", 18), line("M104 222 L128 244 L152 222", 18)],
+    # A flat blade lifting a dried crust.
+    "scrape": [line("M206 40 L142 126", 30), fill("M108 100 L172 148 L104 206 L64 176 Z", 14), line("M32 222 L224 222", 18),
+               line("M36 190 L52 160", 16)],
     "swap": [line("M48 92 L204 92"), line("M162 48 L208 92 L162 134"), line("M208 170 L52 170"), line("M94 128 L48 170 L94 214")],
     "wait": [line("M64 36 L192 36"), line("M64 220 L192 220"), line("M80 40 Q80 96 128 128 Q176 96 176 40", 16),
              line("M80 216 Q80 160 128 128 Q176 160 176 216", 16), fill("M96 206 Q128 162 160 206 Z")],
@@ -79,6 +82,8 @@ def main():
     images = {name: draw(parts, INK, 16) + "\n" + draw(parts, PAPER, 0) for name, parts in GLYPHS.items()}
     # White, so the HUD can tint them.
     images["ring"] = '<circle cx="128" cy="128" r="106" fill="none" stroke="#fff" stroke-width="22"/>'
+    images["rays"] = "".join(f'<path d="M128 128 L{116} 4 L{140} 4 Z" fill="#fff" fill-opacity="{.9 if i % 2 else .5}" '
+                             f'transform="rotate({i * 30} 128 128)"/>' for i in range(12))
     images["disc"] = '<circle cx="128" cy="128" r="122" fill="#fff"/>'
     images["key"] = (f'<rect x="10" y="10" width="236" height="236" rx="52" fill="{INK}"/>'
                      '<rect x="24" y="24" width="208" height="208" rx="40" fill="#cdb98f"/>'

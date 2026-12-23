@@ -24,6 +24,11 @@ namespace NatureCalls.Facility
             return true;
         }
 
+        internal const float ScrapeSeconds = 2.5f;
+
+        /// <summary>Held F cleans with it: a mop on fresh deposits, the scraper on dried ones.</summary>
+        internal static bool IsCleaner(Item item) => IsMop(item) || PalaceItem.IsScraper(item);
+
         public static bool IsMop(Item item) => item is Mop ||
             item is Tasks.PalaceTaskTool { ToolId: "mop", Installed: false, Stored: false };
     }

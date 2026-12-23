@@ -47,7 +47,7 @@ namespace NatureCalls.Facility
             return Mathf.Abs(delta.y) < 1 && new Vector2(delta.x, delta.z).magnitude < Radius;
         }
 
-        public float CleaningSeconds => Portion.Present ? Portion.CleaningTime((float)(Now - DroppedAt)) : !Map.MapRules.Current.Network ? NeedsRules.CleaningSeconds : Kind == MessKind.Puddle ? 1.5f : Kind == MessKind.Backflow ? 4f : 3f;
+        public float CleaningSeconds => Dry ? Mop.ScrapeSeconds : Portion.Present ? Portion.CleaningTime((float)(Now - DroppedAt)) : !Map.MapRules.Current.Network ? NeedsRules.CleaningSeconds : Kind == MessKind.Puddle ? 1.5f : Kind == MessKind.Backflow ? 4f : 3f;
         public int Index { get; private set; }
         public MessKind Kind { get; private set; }
         public int ToiletIndex { get; private set; }
@@ -77,13 +77,15 @@ namespace NatureCalls.Facility
             if (!Portion.Present) return Kind == MessKind.Backflow && !Rinsed && Map.MapRules.Current.Network
                 ? "先用水桶冲洗，再用拖把清理" : "按住清洁";
             string owner = Portion.Author.Equals(StoolOutput.AuthorOf(player)) ? "自己" : "他人";
-            return Dry ? $"{owner} · 已干透，无法清洁" : $"{owner} · 干燥 {Dryness:P0} · 按住清洁";
+            return Dry ? $"{owner} · 已干透 · 需要刮铲" : $"{owner} · 干燥 {Dryness:P0} · 按住清洁";
         }
 
         public bool CanClean(Movement player)
         {
-            if (Dry || (!Portion.Present && Map.MapRules.Current.Network && Kind == MessKind.Backflow && !Rinsed)) return false;
-            if (player == null || player.GaitFalling || !Mop.IsMop(Item.FindInSlot(player, player.ActiveHand))) return false;
+            if (!Portion.Present && Map.MapRules.Current.Network && Kind == MessKind.Backflow && !Rinsed) return false;
+            if (player == null || player.GaitFalling) return false;
+            var tool = Item.FindInSlot(player, player.ActiveHand);
+            if (Dry ? !PalaceItem.IsScraper(tool) : !Mop.IsMop(tool)) return false;
             var delta = Vector3.ProjectOnPlane(transform.position - player.transform.position, Vector3.up);
             return Mathf.Abs(transform.position.y - player.transform.position.y) < 1.6f && delta.magnitude <= NeedsRules.InteractionDistance && (delta.magnitude < .15f || Vector3.Dot(player.transform.forward, delta.normalized) >= NeedsRules.CleaningFacingCosine);
         }

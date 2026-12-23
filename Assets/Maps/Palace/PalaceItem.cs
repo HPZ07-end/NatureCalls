@@ -12,6 +12,7 @@ namespace NatureCalls.Facility
     {
         public string model, label, room, extraRoom;
         public bool locked;
+        public int charges;
         public float move, release, seconds, mass, size, x;
     }
 
@@ -57,9 +58,10 @@ namespace NatureCalls.Facility
         private const int Lock = 1, Unlock = 2;
         private int charges;
         internal int ChargeMask => charges;
+        internal static bool IsScraper(Item item) => item is PalaceItem { charges: > 0 } prop && prop.Spec.model == "Scraper";
         internal bool CanLock => Spec.model == "Key" && (charges & Lock) != 0;
         internal bool CanUnlock => Spec.model == "Key" && (charges & Unlock) != 0;
-        public override int RemainingUses => charges == (Lock | Unlock) ? 2 : charges == Unlock ? 1 : charges;
+        public override int RemainingUses => Spec.model != "Key" ? charges : charges == (Lock | Unlock) ? 2 : charges == Unlock ? 1 : charges;
         internal void RestoreCharges(int value)
         {
             if (charges == value && PromptLabel != null) return;
@@ -68,6 +70,7 @@ namespace NatureCalls.Facility
             {
                 "Key" => value switch { 3 => " F锁/开", Lock => " F锁", Unlock => " F开", _ => "" },
                 "Weight" => " 长按E投掷",
+                "Scraper" => " F清理干粪便",
                 _ => " F服用"
             });
         }
@@ -99,7 +102,7 @@ namespace NatureCalls.Facility
                     item.Spec = spec;
                     item.ThrowSpeed = config.throwSpeed;
                     item.ThrowUpwardSpeed = config.lift;
-                    item.RestoreCharges(spec.model == "Key" ? Lock | Unlock : spec.model == "Weight" ? -1 : 1);
+                    item.RestoreCharges(spec.model == "Key" ? Lock | Unlock : spec.model == "Weight" ? -1 : Mathf.Max(1, spec.charges));
                     return item;
                 }
 
@@ -117,6 +120,7 @@ namespace NatureCalls.Facility
                 {
                     var item = Create(manager.transform, " reward " + i);
                     item.Reward = true;
+                    item.gameObject.AddComponent<RewardBeam>();
                     item.Store(manager.transform.position);
                 }
             }
@@ -130,6 +134,22 @@ namespace NatureCalls.Facility
             body.position = position;
             body.rotation = rotation;
             base.ApplySharedThrow(position, rotation, velocity, simulate);
+        }
+
+        /// <summary>Any copy of the nth reward, to draw its picture from.</summary>
+        internal static PalaceItem Sample(int index)
+        {
+            var rewards = PalaceItemConfig.Current.rewards;
+            return index < 0 || index >= rewards.Length ? null : FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
+                .FirstOrDefault(i => i.Reward && i.Spec.model == rewards[index]);
+        }
+
+        /// <summary>Authority only: one dried deposit has been scraped off.</summary>
+        internal void Wear(Movement player)
+        {
+            RestoreCharges(charges - 1);
+            if (charges == 0) Store(transform.position);
+            player.GetComponent<ItemSync>()?.PublishUse(this);
         }
 
         public static PalaceItem Grant(Movement player, int index)
@@ -153,7 +173,7 @@ namespace NatureCalls.Facility
 
         public bool Use(Movement player, IInteractable target, bool unlock)
         {
-            if (!player || PickedUpBy != player || Stored || charges <= 0 || Map.Match.Frozen ||
+            if (!player || PickedUpBy != player || Stored || charges <= 0 || IsScraper(this) || Map.Match.Frozen ||
                 player.Stunned || player.GaitFalling || player.IsTraversing || player.Seat != null ||
                 player.GetComponent<PlayerNeeds>() is { Vomiting: true } or { Toileting: true }) return false;
             if (Spec.model == "Key")

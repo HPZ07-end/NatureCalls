@@ -334,7 +334,7 @@ namespace NatureCalls.Input
             var rotation = player.transform.rotation;
             var local = LimitOffset(hand, hand.Offset, armLength);
             var ray = new Ray(shoulder, rotation * local.normalized);
-            float toolReach = Mop.IsMop(held) ? 1.15f : held is Bucket ? .9f : held is Wrench or Plunger or Screwdriver ? .35f : 0;
+            float toolReach = Mop.IsMop(held) ? 1.15f : PalaceItem.IsScraper(held) ? .35f : held is Bucket ? .9f : held is Wrench or Plunger or Screwdriver ? .35f : 0;
             float reach = Mathf.Min(armLength, local.magnitude + .15f) + toolReach;
             hand.Point = shoulder + rotation * local;
             hand.CleanTarget = null;
@@ -378,11 +378,11 @@ namespace NatureCalls.Input
                 point = hit.point - ray.direction * .04f;
                 selected = target;
                 rail = hitRail;
-                selectedMess = Mop.IsMop(held) && hit.collider.GetComponentInParent<Mess>() is { } mess && mess.CanClean(player) ? mess : null;
+                selectedMess = Mop.IsCleaner(held) && hit.collider.GetComponentInParent<Mess>() is { } mess && mess.CanClean(player) ? mess : null;
                 pourPoint = held is Bucket && target == null && hit.normal.y >= .95f &&
                     Vector3.Distance(Vector3.ProjectOnPlane(hit.point - player.transform.position, Vector3.up), Vector3.zero) <= 1.5f ? hit.point : null;
             }
-            if (Mop.IsMop(held))
+            if (Mop.IsCleaner(held))
             {
                 // Pooled Mess deliberately has no collider; select its cleaning area without adding physics obstacles.
                 foreach (var mess in UnityEngine.Object.FindObjectsByType<Mess>(FindObjectsSortMode.None))

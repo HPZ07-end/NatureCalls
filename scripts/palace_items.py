@@ -1,4 +1,4 @@
-"""Blender 4.5 --background --factory-startup --python scripts/palace_items.py"""
+"""Blender 4.5 or 5: blender --background --factory-startup --python scripts/palace_items.py"""
 from pathlib import Path
 import bpy
 from math import pi, sin, cos
@@ -13,6 +13,10 @@ parts = []
 def material(name, color):
     mat = bpy.data.materials.new(name)
     mat.diffuse_color = (*color, 1)
+    # Blender 5 always gives materials nodes, and the exporter then reads the shader, not diffuse_color.
+    shader = mat.node_tree.nodes.get("Principled BSDF") if mat.node_tree else None
+    if shader:
+        shader.inputs["Base Color"].default_value = (*color, 1)
     return mat
 
 
@@ -98,5 +102,16 @@ for i in range(10):
 jewel(0, 0, .084, (.035, .035, .043), gold)
 ring(0, .117, .024)
 finish("Weight")
+# Scraper: a broad ivory blade on a gilt shaft, with an enamel grip.
+grip = bpy.data.materials["ReliefEnamel"]
+part(bpy.ops.mesh.primitive_cube_add, ivory, location=(0, 0, -.1)).scale = (.055, .005, .04)
+part(bpy.ops.mesh.primitive_cube_add, location=(0, 0, -.057)).scale = (.04, .009, .009)
+part(bpy.ops.mesh.primitive_cube_add, location=(0, 0, -.137)).scale = (.056, .006, .005)
+stem(0, -.012, .009, .085)
+jewel(0, 0, .072, (.019, .019, .055), grip)
+for z, r in [(.024, .014), (.118, .014)]:
+    ring(0, z, r)
+jewel(0, 0, .134, (.014, .014, .014), gold)
+finish("Scraper")
 bpy.ops.export_scene.fbx(filepath=str(out / "PalaceItems.fbx"), object_types={"MESH"},
                          bake_space_transform=True, bake_anim=False)

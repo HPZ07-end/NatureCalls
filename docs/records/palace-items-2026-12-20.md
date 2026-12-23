@@ -10,16 +10,17 @@ Windows · Unity 6000.3.26f1 · Blender 4.5.0。工作分支 `feat/palace-items`
 
 ## 配置与试玩检查
 
-`Assets/Resources/PalaceItems/Balance.json` 配置数值和投放。用 `blender --background --factory-startup --python scripts/palace_items.py` 重建同目录的 `PalaceItems.fbx`。六个独立网格使用黄铜滚边、象牙白与彩釉。运行时按柜名及房间匹配，底面贴合 0.18 m 搁板，按最大尺寸等比缩放。每件包含 MeshRenderer、BoxCollider、Rigidbody 和继承 Item 的 PalaceItem。初始和手持时刚体为运动学，投掷后恢复重力和连续碰撞。疏通器沿用 `Assets/Art/Gallery/Props/Tools-DrainAuger.prefab` 和 Plunger。
+`Assets/Resources/PalaceItems/Balance.json` 配置数值和投放。用 `blender --background --factory-startup --python scripts/palace_items.py` 重建同目录的 `PalaceItems.fbx`。七个独立网格（2026-12-23 增加刮铲）使用黄铜滚边、象牙白与彩釉。运行时按柜名及房间匹配，底面贴合 0.18 m 搁板，按最大尺寸等比缩放。每件包含 MeshRenderer、BoxCollider、Rigidbody 和继承 Item 的 PalaceItem。初始和手持时刚体为运动学，投掷后恢复重力和连续碰撞。疏通器沿用 `Assets/Art/Gallery/Props/Tools-DrainAuger.prefab` 和 Plunger。
 
 | 模型 | 柜位 | 最大尺寸 / 质量 | 默认效果 | 第几项奖励 |
 |---|---|---|---|---|
 | Key 黄铜钥匙 | 门厅，无锁 | 23 cm / 120 g | 一锁一开，顺序任意 | 1 |
 | Coffee 咖啡壶 | 餐厅，锁 | 26 cm / 450 g | 移速 ×1.20，12 s | 2 |
-| Relief 缓释露 | 浴室，无锁 | 22 cm / 240 g | 排泄 ×0.75，12 s | 5 |
+| Relief 缓释露 | 浴室，无锁 | 22 cm / 240 g | 排泄 ×0.75，12 s | —（2026-12-23 前为 5） |
 | Weight 镇纸 | 书房，无锁 | 17 cm / 650 g | 投速 5 m/s，上抛 1.5 m/s | 4 |
 | Laxative 泻剂 | 中央会客厅，锁 | 20 cm / 200 g | 排泄 ×1.30，10 s | 3 |
 | Calm 安神露 | 寝宫，无锁 | 21 cm / 220 g | 移速 ×0.85，8 s | — |
+| Scraper 鎏金刮铲 | 只作奖励，不在柜中 | 28 cm / 300 g | 按住 F 2.5 s 清掉一份干粪便，3 次 | 5 |
 | Plunger 疏通器 | 更衣室，无锁 | 现有模型 | 4 次，间隔至少 0.65 s | — |
 
 1. 用 E 开柜、取物，Tab 换手，F 服用（2026-12-23 前为 G）。与同角色匀速行走相比，咖啡在 12 秒窗口最多多走相当于 2.4 秒的路程。安神露少走 1.2 秒。同向刷新、反向抵消，倍率限 0.65–1.40。排泄开始时取倍率，5 秒基准分别变为 3.85、6.67 秒。缓释延长排泄，不降低便意。据此将 A 阶段的缓释露与泻剂对调，按直接节省时间分级，锁柜额外需要一次跨房间取钥匙，实际价值需多人试玩。

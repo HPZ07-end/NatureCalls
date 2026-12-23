@@ -27,6 +27,7 @@ namespace NatureCalls.Tasks
         internal Image BoxImage;
         internal Image CheckImage;
         internal Image StrikeImage;
+        internal RawImage Reward;
         internal Text NameText;
         internal Text AreaText;
         internal float StrikeTargetWidth;
@@ -278,6 +279,7 @@ namespace NatureCalls.Tasks
                 row.NameText.color = chosen ? checkColor : lineColor;
                 row.NameText.fontStyle = chosen ? FontStyle.Bold : FontStyle.Normal;
                 row.AreaText.text = row.TaskArea;
+                ShowReward(row, chosen);
                 if (chosen && player != null)
                     extra = Details(row,player,rect.anchoredPosition.y - RowHeight);
             }
@@ -289,6 +291,19 @@ namespace NatureCalls.Tasks
             float available = ((RectTransform)Canvas.transform).rect.height + PanelRect.anchoredPosition.y - 12;
             PanelRect.localScale = Vector3.one * Mathf.Clamp(available / PanelRect.sizeDelta.y, .1f, 1f);
         }
+
+        // The prize a finished task paid out, or faintly the one that the chosen task would pay next.
+        private void ShowReward(PalaceTaskRow row, bool chosen)
+        {
+            var runtime = row.Runtime;
+            int index = runtime.Completed ? runtime.RewardIndex : chosen ? Manager.LocalAssignment.Tasks.Count(t => t.Rewarded) : -1;
+            if (!prizes.TryGetValue(index, out var item) || item == null) prizes[index] = item = Facility.PalaceItem.Sample(index);
+            var picture = item != null ? ItemIcons.For(item) : null;
+            row.Reward.enabled = picture != null;
+            row.Reward.texture = picture;
+            row.Reward.color = new Color(1, 1, 1, runtime.Completed ? 1 : .55f);
+        }
+        private readonly Dictionary<int, Facility.PalaceItem> prizes = new();
 
         private int Details(PalaceTaskRow row, Movement player, float top)
         {
@@ -584,6 +599,15 @@ namespace NatureCalls.Tasks
             areaRect.pivot = new Vector2(0, 1);
             areaRect.anchoredPosition = new Vector2(44f, -20f);
             areaRect.sizeDelta = new Vector2(260f, 16f);
+
+            row.Reward = new GameObject("Reward", typeof(RectTransform)).AddComponent<RawImage>();
+            row.Reward.transform.SetParent(rowObject.transform, false);
+            row.Reward.raycastTarget = false;
+            var prize = row.Reward.rectTransform;
+            prize.anchorMin = prize.anchorMax = prize.pivot = Vector2.up;
+            prize.anchoredPosition = new Vector2(262, 0);
+            prize.sizeDelta = new Vector2(38, 38);
+            row.Reward.enabled = false;
 
             var lineObject = new GameObject("Strikethrough", typeof(RectTransform));
             lineObject.transform.SetParent(rowObject.transform, false);

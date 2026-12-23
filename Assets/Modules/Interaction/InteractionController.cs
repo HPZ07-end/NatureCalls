@@ -67,7 +67,7 @@ namespace NatureCalls.Input
                     intent.HoldInteraction = false;
                 bool toolTask = owner.Focus is SpaceWallRepair ||
                     owner.Focus is NatureCalls.Tasks.PalaceTaskObject fixture && owner.HeldItem != null && fixture.ReadyFor(owner.HeldItem);
-                if (intent.HoldUse && !toolTask && Mop.IsMop(owner.HeldItem))
+                if (intent.HoldUse && !toolTask && Mop.IsCleaner(owner.HeldItem))
                 {
                     owner.TickHeldInteraction(null, false, 0);
                     if (owner.Phase != Stage.Cleaning) owner.TryMop();

@@ -16,7 +16,13 @@ namespace NatureCalls.Input
         public static Vector3 TrajectoryPoint(Vector3 origin, Vector3 velocity, float seconds) =>
             origin + velocity * seconds + .5f * Physics.gravity * seconds * seconds;
 
-        internal void ShowReward(string label) => activeHandController?.Feedback($"任务奖励 · {label} 已落在脚前", false);
+        internal PalaceItem LastReward { get; private set; }
+        internal float RewardedAt { get; private set; } = float.NegativeInfinity;
+        internal void ShowReward(PalaceItem reward)
+        {
+            LastReward = reward;
+            RewardedAt = Time.unscaledTime;
+        }
         internal void HandRejected(string reason) => activeHandController?.Feedback(reason);
 
         internal bool LobbyCamera { get; set; }
@@ -130,7 +136,7 @@ namespace NatureCalls.Input
                 }
                 if (!CanUseHands()) { eHeld = false; return; }
                 if (!eHeld && intent.Use &&
-                    Item.FindInSlot(owner.movement, owner.movement.ActiveHand) is PalaceItem prop)
+                    Item.FindInSlot(owner.movement, owner.movement.ActiveHand) is PalaceItem prop && !PalaceItem.IsScraper(prop))
                 {
                     OwnsUse = true;
                     owner.RefreshFocus();

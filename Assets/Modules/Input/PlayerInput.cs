@@ -673,7 +673,7 @@ namespace NatureCalls.Input
         {
             if(NatureCalls.Map.Match.Frozen)return false;
             if (needs != null && needs.Vomiting) return false;
-            if (Mop.IsMop(HeldItem)) return TryMop();
+            if (Mop.IsCleaner(HeldItem)) return TryMop();
             var stool = DressingRoomStool.CarriedBy(movement);
             if (stool != null) return stool.Place(movement);
             if (HeldItem is Bucket { HasWater: true } filled) return Online ? facilities.GetComponent<WaterSync>().RequestPourBucket(filled) : filled.Pour(movement);
@@ -689,12 +689,15 @@ namespace NatureCalls.Input
 
         internal bool TryMop()
         {
-            if (Phase != Stage.None || !Mop.IsMop(HeldItem) || Match.Frozen || needs != null && needs.Vomiting) return false;
+            if (Phase != Stage.None || !Mop.IsCleaner(HeldItem) || Match.Frozen || needs != null && needs.Vomiting) return false;
             var ray = movement.ViewRay;
             var nearest = FindObjectsByType<Mess>(FindObjectsSortMode.None).Where(m => m.CanClean(movement))
                 .OrderBy(m => Vector3.Cross(ray.direction, m.transform.position - ray.origin).sqrMagnitude).FirstOrDefault();
             return nearest != null && BeginCleaning(nearest);
         }
+
+        /// <summary>Something here can be cleaned with what the active hand holds.</summary>
+        internal bool CanCleanHere => MessSinkRegistry.Current is Playground world && world.Messes.Any(m => m && m.CanClean(movement));
 
         private bool TryWipe(PaperRoll paper)
         {
