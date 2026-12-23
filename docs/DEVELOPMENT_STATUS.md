@@ -7,6 +7,29 @@
 ## 太空界面与主动排尿门槛
 
 基于 dev f6f590d。Semantic-Diff: changed。按用户要求主动排尿至少 30，主客端均校验，失禁不变。沿用公共免脱裤交互和手栏，太空退出移至左上，任务与状态依次下移。macOS PlayMode 114752Z-b8dd1a 通过 64/64，含 29 拒绝、30 允许及回房。双端和画面目视待验。
+## 2026-12-23 大厅只用房间号联机
+
+基于 origin/dev f6f590d。独立隔间的水面菜单固定走局域网模式，「创建房间」只在本机建房，看不到服务器房间。现在所有入口都连课程服务器：建房返回三位房间号，加入页列出现存房间，也可输入房间号或房间端口（8000–8099，8000 为常驻房间）。移除局域网发现、列表、IP 与 Relay 输入以及 `room_e2e.py --lan`。`PreferLan` 只供测试和探针在本机建房。
+
+按用户要求未跑测试：新增的 CompartmentLobbyUsesCourseServerRoomCodesOnly 和修改过的大厅用例都没有执行结果，Windows 与双端联机未测。旧客户端没有这项修正，需要更新。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/UI/Lobby
+- NatureCalls/Gameplay/Network
+
+Removed:
+- none
+
+Reason:
+- 大厅取消局域网、IP 与 Relay 入口，只用课程服务器房间号。
+
+Human Approval:
+- 2026-12-23 用户在本会话要求「不要局域网只要房间号，房间号是课程服务器的那几个端口」，见 GLOSSARY 同日条目。
 
 ## 2026-12-23 奖励递进与宫殿 2 倍速度
 

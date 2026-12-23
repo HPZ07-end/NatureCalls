@@ -37,14 +37,13 @@ namespace NatureCalls.Tests
         }
 
         [Test]
-        public void LanRoomCodesSkipSelfAssignedAddresses()
+        public void OnlyCourseServerRoomPortsCountAsRoomNumbers()
         {
-            foreach (var address in NatureCalls.Network.Session.LocalAddresses())
-            {
-                Assert.That(System.Net.IPAddress.TryParse(address, out var parsed), Is.True, address);
-                Assert.That(parsed.AddressFamily, Is.EqualTo(System.Net.Sockets.AddressFamily.InterNetwork), address);
-                Assert.That(address, Does.Not.StartWith("169.254."), "Self-assigned addresses are unreachable room codes.");
-            }
+            Assert.That(NatureCalls.Network.Session.TryServerPort(" 8000 ", out var port), Is.True);
+            Assert.That(port, Is.EqualTo(8000));
+            Assert.That(NatureCalls.Network.Session.TryServerPort("8099", out _), Is.True);
+            foreach (var other in new[] { "7999", "8100", "328", "", "127.0.0.1:8000", "80000" })
+                Assert.That(NatureCalls.Network.Session.TryServerPort(other, out _), Is.False, other);
         }
 
         [Test]
