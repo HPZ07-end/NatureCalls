@@ -98,6 +98,8 @@ namespace NatureCalls.Editor
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 if (!path.EndsWith(".fbx", StringComparison.OrdinalIgnoreCase)) continue;
                 string name = Path.GetFileNameWithoutExtension(path);
+                // Task visuals load individual meshes and their embedded materials from this library.
+                if (name == "Floristry") continue;
                 var root = new GameObject(name);
                 try
                 {
@@ -178,7 +180,7 @@ namespace NatureCalls.Editor
             foreach (var zone in Zones)
             {
                 var room = root.Find(zone.Name);
-                string stone = zone.Name is "Entrance hall" or "Central salon" or "Ballroom" or "Throne room" ? "Marble"
+                string stone = zone.Name is "Entrance hall" or "Central salon" ? "Marble"
                     : zone.Name is "Bathroom" or "WC" ? "PorcelainTile"
                     : zone.Name.Contains("corridor") || zone.Name is "Kitchen" or "Pantry" ? "ServantTile" : "Parquet";
                 var bounds = zone.Bounds;
@@ -192,10 +194,19 @@ namespace NatureCalls.Editor
                 var decor = Node(art, zone.Name, Vector3.zero);
                 FinishWalls(decor, zone);
                 InstallVault(decor,zone);
-                if (zone.Name=="Winter garden")continue;
-                bool mainHall = zone.Name is "Entrance hall" or "Central salon" or "Ballroom" or "Throne room";
+                if (zone.Name=="Winter garden") { WinterGarden(decor); continue; }
+                if (zone.Name is "State dining" or "Entrance porch") continue;
+                var focal = zone.Name switch
+                {
+                    "Dining room" => new Vector2(14.6f,14.2f),
+                    "Bedchamber" => new Vector2(-13.3f,22.9f),
+                    _ => bounds.center
+                };
+                bool mainHall = zone.Name is "Entrance hall" or "Central salon";
+                var chain=decor.Find("Pendant chain");
+                chain.position=new Vector3(focal.x,chain.position.y,focal.y);
                 var chandelier = Place(decor, "Chandelier",
-                    new Vector3(bounds.center.x, zone.Elevation + zone.Suspension - .012f, bounds.center.y),
+                    new Vector3(focal.x, zone.Elevation + zone.Suspension - .012f, focal.y),
                     scale: Vector3.one * (mainHall ? 1.55f : .81f));
                 if(zone.Height>=6)
                 {
@@ -242,9 +253,12 @@ namespace NatureCalls.Editor
                 Lamp(foyer,"Stair wash",new Vector3(sign*3.6f,3.9f,2.3f),2.2f,6,true);
             }
             Rug(foyer,"EntryMedallion",0,1.09f,2.1f,1.7f,0);
-            PlaceDoor(foyer,"Entrance west",new Vector3(-1.01f,0,.19f),0,1.0f,3.27f,false);
-            PlaceDoor(foyer,"Entrance east",new Vector3(1.01f,0,.19f),180,1.0f,3.27f,false);
-            Place(foyer,"DoorFrame",new Vector3(0,0,.19f),180,new Vector3(2.24f,3.35f,1.6f));
+            PlaceDoor(foyer,"Entrance west",new Vector3(-1.01f,0,0),0,1.0f,2.74f,false);
+            PlaceDoor(foyer,"Entrance east",new Vector3(1.01f,0,0),180,1.0f,2.74f,false);
+            var porch=art.Find("Entrance porch");
+            Rug(porch,"HeraldicRug",0,-1.8f,3.2f,2.1f,0);
+            Prop(porch,"Bench",-2.43f,-1.8f,-90,0);
+            Prop(porch,"Bench",2.43f,-1.8f,90,0);
             Prop(foyer,"Bench",-5.2f,.47f,180,0);
             Prop(foyer,"Bench",5.2f,.47f,180,0);
             foreach (float x in new[] { -1.31f, 1.31f, -5.0f, 5.0f })
@@ -289,17 +303,6 @@ namespace NatureCalls.Editor
             Picture(salon, "GardenPanel", new Vector3(-.95f,UpperLevel+1.72f,17.70f), 0, 1.88f, 1.58f);
             Prop(salon,"Cabinet",-6.9f,14.9f,-90);
             Prop(salon,"Flowers",-6.9f,14.9f,elevation:UpperLevel+1.14f);
-
-            var library = art.Find("Library");
-            Rug(library,"FloralRug",-14.75f,14.1f,4.4f,5.5f);
-            Prop(library,"Bookcase",-17.45f,12.8f,-90);
-            Prop(library,"Bookcase",-17.45f,15.2f,-90);
-            Prop(library,"Desk",-14.7f,14.18f,180);
-            Prop(library,"Chair",-14.7f,15.38f);
-            Prop(library,"Candelabrum",-15.20f,14.15f,elevation:UpperLevel+.88f);
-            Prop(library,"Armchair",-15.7f,7.4f,-35);
-            Prop(library,"Cabinet",-16.25f,17.37f);
-            Prop(library,"Flowers",-16.25f,17.37f,elevation:UpperLevel+1.14f);
 
             var dining = art.Find("Dining room");
             Rug(dining,"DiningRug",14.6f,14.2f,4.5f,6.45f);
@@ -359,19 +362,11 @@ namespace NatureCalls.Editor
 
             var kitchen = art.Find("Kitchen");
             Prop(kitchen,"Fireplace",12.55f,27.38f);
-            Prop(kitchen,"Worktable",12.91f,24.27f);
+            Prop(kitchen,"Worktable",17.24f,25.12f,90);
             Prop(kitchen,"Sink",17.38f,27.02f,90);
             Prop(kitchen,"StorageRack",11.47f,25.7f,-90);
             Prop(kitchen,"Barrel",17.3f,23.64f);
 
-            foreach (float x in new[] { -19.5f, 19.5f })
-            {
-                var corridor = art.Find(x < 0 ? "West service corridor" : "East service corridor");
-                Prop(corridor,"Crate",x+Mathf.Sign(x)*.96f,14.6f);
-                Prop(corridor,"Barrel",x+Mathf.Sign(x)*.90f,21.4f);
-            }
-            foreach (float x in new[] { -18f, -9, -4, 4, 10, 18 })
-                Prop(art.Find("North service corridor"),"Bench",x,31.36f);
             DressRooms(art);
         }
 
@@ -380,11 +375,10 @@ namespace NatureCalls.Editor
             var r = zone.Bounds;
             bool service = (zone.Bounds.yMin==0 && zone.Name!="Entrance hall") || zone.Name.Contains("service") || zone.Name is "Kitchen" or "Pantry";
             bool wet = zone.Name is "WC" or "Bathroom";
-            bool crimson=zone.Name is "State dining" or "Throne room" or "Royal suite" or "Dining room" or "Bedchamber";
+            bool crimson=zone.Name is "State dining" or "Royal suite" or "Dining room" or "Bedchamber";
             string hue=zone.Name switch
             {
-                "Guest one" => "#849FAA", "Guest two" => "#809780", "Guest three" => "#8986A2",
-                "Guest four" => "#BC8081", "Second bedroom" => "#CAB38E", "Library" => "#667B65",
+                "Royal suite" => "#55728B", "Store room" => "#667B65",
                 "Wardrobe" => "#A9B7AB", "East gallery" => "#CFB58C", "West gallery" => "#B5BBA8",
                 _ => crimson?"#912F40":"#EAD9BB"
             };
@@ -431,14 +425,14 @@ namespace NatureCalls.Editor
                         Place(parent,"RoyalCrest",At(door.Center,lintel+.28f+high*.49f,.246f),yaw,
                             new Vector3(span,span,1));
                     }
-                    if (door.Width < 2.05f && (service || wet) && edge + 1.0f < end)
+                    if (door.Name.StartsWith("Garden ") || (door.Width < 2.05f && (service || wet) && edge + 1.0f < end))
                     {
                         if (RoomDoors.Add(door.Name))
                         {
-                            float doorYaw = door.AlongX ? 0 : 90;
+                            float doorYaw = door.AlongX ? (door.Name=="Dining pantry" ? 180 : 0) : (door.Name=="Kitchen gallery" ? 270 : 90);
                             var along = Quaternion.Euler(0,doorYaw,0)*Vector3.right;
-                            PlaceDoor(parent,door.Name,door.Position-along*(door.Width/2-.06f),
-                                doorYaw,door.Width-.12f,DoorHeight-.06f,true);
+                            PlaceDoor(parent,door.Name,door.Position-along*(door.Width/2-.095f),
+                                doorYaw,door.Width-.19f,DoorHeight-.06f,true);
                         }
                     }
                 }
@@ -453,12 +447,12 @@ namespace NatureCalls.Editor
                     for (int i=0;i<modules;i++)
                     {
                         float center = a+(i+.5f)*moduleWidth;
-                        bool window = !service && !wet && size >= 3.9f && i % 3 == 1 && IsExterior(zone,side)
+                        bool window = !service && !wet && size >= 3.9f && (zone.Name=="Winter garden" ? i%3!=2 : i%3==1) && IsExterior(zone,side)
                             && !(zone.Name=="Royal suite" && side==3);
                         if (window)
                         {
-                            var windowFrame=Place(parent,"Window",At(center,.66f,.15f),yaw,new Vector3(moduleWidth/2.15f,(zone.Spring-.95f)/2.87f,1));
-                            DaylightPane(windowFrame);
+                            var windowFrame=Place(parent,"Window",At(center,zone.Name=="Winter garden"?.32f:.66f,.15f),yaw,new Vector3(moduleWidth/2.15f,(zone.Spring-(zone.Name=="Winter garden"?.61f:.95f))/2.87f,1));
+                            DaylightPane(windowFrame,zone.Name is "Winter garden" or "Entrance porch");
                             Place(parent,"Valance",At(center,zone.Spring-.46f,.48f),yaw,new Vector3(moduleWidth*.43f,1.44f,1));
                             var daylight=Node(parent,"Window light",At(center,zone.Spring*.68f,.65f)).gameObject.AddComponent<Light>();
                             daylight.type=LightType.Spot;
@@ -467,14 +461,14 @@ namespace NatureCalls.Editor
                             daylight.cookie=windowLight;
                             daylight.innerSpotAngle=48;
                             daylight.range=10;
-                            bool behindBed=zone.Name.StartsWith("Guest") || zone.Name=="Second bedroom";
+                            bool behindBed=zone.Name=="Royal suite";
                             if(behindBed)
                             {
                                 daylight.transform.position=At(center,zone.Spring*.83f,.72f);
                                 daylight.transform.rotation=Quaternion.Euler(32,yaw+158,0);
                             }
-                            daylight.intensity=behindBed?3.7f:21;
-                            daylight.shadows=LightShadows.Soft;
+                            daylight.intensity=behindBed?3.7f:zone.Name=="Winter garden"?8:21;
+                            daylight.shadows=zone.Name=="Winter garden"?LightShadows.None:LightShadows.Soft;
                             daylight.shadowStrength=.67f;
                             daylight.shadowBias=.07f;
                             daylight.shadowNormalBias=.16f;
@@ -528,10 +522,8 @@ namespace NatureCalls.Editor
                         }
                         bool clockBay=side==1 && (zone.Name=="West gallery" ||
                             (zone.Name=="Wardrobe" && center< -4) ||
-                            (zone.Name=="Music room" && center< -18) ||
-                            (zone.Name is "Guest one" or "Second bedroom" or "Royal suite" && Mathf.Abs(center)>26));
-                        bool overBed=zone.Name=="Royal suite" && side==3 && Mathf.Abs(center-27.5f)<1.55f;
-                        if (!clockBay && !overBed && (i % 3 == 0 || modules == 1) && moduleWidth > 1.15f && (side == 1 || side == 3))
+                            (zone.Name=="Royal suite" && center< -17));
+                        if (!window && !clockBay && (i % 3 == 0 || modules == 1) && moduleWidth > 1.15f && (side == 1 || side == 3))
                             Place(parent,"Sconce",At(center,2.38f,.23f),yaw);
                     }
                 }
@@ -544,23 +536,34 @@ namespace NatureCalls.Editor
             var root = Node(parent, name + " door", hinge);
             root.localRotation = Quaternion.Euler(0,yaw,0);
             var pivot = Node(root,"Hinge",Vector3.zero);
-            Place(pivot,"Door",new Vector3(width/2,0,0),180,new Vector3(width/.93f,height/2.46f,1));
+            var model=Place(pivot,"Door",new Vector3(width/2,0,0),180,new Vector3(width/.93f,height/2.46f,1));
+            // Import axes can flip the leaf. Measure both protruding brass grips at hand height.
+            var grips=model.GetComponentsInChildren<MeshFilter>()
+                .SelectMany(f=>f.sharedMesh.vertices.Select(v=>pivot.InverseTransformPoint(f.transform.TransformPoint(v))))
+                .Where(p=>Mathf.Abs(p.z)>.12f && p.y>.34f*height && p.y<.5f*height).ToArray();
+            if(grips.Length==0)throw new InvalidOperationException("Missing grips on "+name);
+            float grip=grips.Average(v=>v.x);
+            if(grip<width*.5f)model.transform.Rotate(0,180,0);
+            Debug.Log($"PALACE_GRIP {name} x={Mathf.Max(grip,width-grip):F2}/{width:F2} h={grips.Average(v=>v.y):F2}");
             var panel = pivot.gameObject.AddComponent<BoxCollider>();
             panel.center = new Vector3(width/2,height/2,0);
-            panel.size = new Vector3(width,height,.23f);
+            panel.size = new Vector3(width,height,.14f);
             var door = root.gameObject.AddComponent<Door>();
             door.Leaf = pivot;
             door.Panel = panel;
             door.InitiallyOpen = initiallyOpen;
+            door.SolidWhenOpen = true;
+            if (name.StartsWith("Garden ") || name is "Entrance west" or "Bath south" or "Pantry gallery") door.OpenAngle = -90;
             door.SetOpen(initiallyOpen);
+            pivot.localRotation=Quaternion.Euler(0,initiallyOpen?door.OpenAngle:0,0);
         }
 
         private static bool IsExterior(Zone zone,int side)
         {
             // Tall windows are inset in the outer walls only.
-            return (zone.Bounds.yMax==50 && side==1) || (zone.Bounds.xMin==-29 && side==2) || (zone.Bounds.xMax==29 && side==3)
-                || (zone.Name=="Entrance hall" && side!=1)
-                || ((zone.Name=="Library" || zone.Name=="Dining room") && side==0);
+            return (zone.Bounds.yMax==35 && side==1) || (zone.Bounds.xMin==-20 && side==2)
+                || (zone.Bounds.xMax>=18 && side==3) || (zone.Name=="Entrance hall" && side!=1)
+                || (zone.Name is "State dining" or "Entrance porch" && side==0);
         }
 
         private static void Prop(Transform parent,string model,float x,float z,float yaw=0,float elevation=UpperLevel)

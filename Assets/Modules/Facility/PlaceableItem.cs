@@ -13,6 +13,45 @@ namespace NatureCalls.Facility
     {
         public bool FloorOnly;
 
+        public override void ApplySharedThrow(Vector3 position, Quaternion rotation, Vector3 velocity, bool simulate)
+        {
+            bool cookware = simulate && name == "Cookware" && Map.MapRules.Current.Palace;
+            if (cookware && PickedUpBy)
+            {
+                // CCD covers the flight, but cannot prevent a throw starting inside
+                // the stove. Resolve the launch pose before reporting it to the host.
+                var bounds = HandPlacement.LocalBounds(this);
+                var half = Vector3.Scale(bounds.extents, transform.lossyScale);
+                var center = position + rotation * Vector3.Scale(bounds.center, transform.lossyScale);
+                foreach (var hit in Physics.OverlapBox(center, half, rotation, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    if (hit is not BoxCollider stove || !hit.TryGetComponent<FixtureSwitch>(out var fixture) || !fixture.IsCooktop) continue;
+                    if (center.y >= stove.bounds.max.y - .1f &&
+                        HandPlacement.FitCookware(this, stove, center, out var top, out var aligned))
+                    {
+                        position = top;
+                        rotation = aligned;
+                    }
+                    else
+                    {
+                        var normal = stove.transform.forward;
+                        var axis = Quaternion.Inverse(rotation) * normal;
+                        var radius = Vector3.Dot(half, new Vector3(Mathf.Abs(axis.x), Mathf.Abs(axis.y), Mathf.Abs(axis.z)));
+                        var gap = Vector3.Dot(center - stove.bounds.center, normal) - stove.size.z * stove.transform.lossyScale.z * .5f;
+                        position += normal * (radius + .02f - gap);
+                    }
+                    break;
+                }
+            }
+            base.ApplySharedThrow(position, rotation, velocity, simulate);
+            if (!cookware) return;
+            var body = GetComponent<Rigidbody>();
+            // Predict contact for the whole group, including rotating outer pans.
+            body.collisionDetectionMode = CollisionDetectionMode.ContinuousSpeculative;
+            body.position = position;
+            body.rotation = rotation;
+        }
+
         public override bool Owns(Transform hit) => base.Owns(hit) ||
             (TryGetComponent<PalaceShelf>(out var shelf) && shelf.OnShelf && hit == shelf.Pull);
 

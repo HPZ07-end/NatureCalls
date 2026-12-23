@@ -12,7 +12,7 @@ using Object = UnityEngine.Object;
 namespace NatureCalls.Editor
 {
     /// <summary>
-    /// Builds all 34 palace task stations using existing Palace/Gallery model assets (never primitive blocks)
+    /// Builds all 35 palace task stations using existing Palace/Gallery model assets (never primitive blocks)
     /// and invisible trigger volumes for interaction. Re-running replaces only the task root and catalog.
     /// </summary>
     public static class PalaceTaskSetup
@@ -52,7 +52,7 @@ namespace NatureCalls.Editor
             root.SetParent(palace, false);
 
             var specs = PalaceTaskSpecs.Build();
-            if (specs.Count != 34) throw new InvalidOperationException("Expected 34 palace tasks, got " + specs.Count);
+            if (specs.Count != 35) throw new InvalidOperationException("Expected 35 palace tasks, got " + specs.Count);
             var definitions = new List<TaskDefinitionData>();
             var roomGroups = new Dictionary<string, Transform>();
             int toolSerial = 0;
@@ -210,7 +210,7 @@ namespace NatureCalls.Editor
             EditorUtility.SetDirty(root.gameObject);
             AssetDatabase.SaveAssets();
             if (!EditorSceneManager.SaveScene(scene, PalaceBuilder.ScenePath)) throw new IOException("Could not save Palace");
-            Debug.Log("PALACE_TASKS_OK | 34 tasks | " + definitions.Count + " definitions | " + root.GetComponentsInChildren<PalaceTaskObject>(true).Length + " task objects | " + root.GetComponentsInChildren<PalaceTaskTool>(true).Length + " tools | " + root.GetComponentsInChildren<PalaceTaskMovable>(true).Length + " movable props | model visuals only");
+            Debug.Log("PALACE_TASKS_OK | 35 tasks | " + definitions.Count + " definitions | " + root.GetComponentsInChildren<PalaceTaskObject>(true).Length + " task objects | " + root.GetComponentsInChildren<PalaceTaskTool>(true).Length + " tools | " + root.GetComponentsInChildren<PalaceTaskMovable>(true).Length + " movable props | model visuals only");
         }
 
         private static string ModelForObject(string id)
@@ -240,6 +240,7 @@ namespace NatureCalls.Editor
                 case "ha01_painting": return P + "ClayLandscape.prefab";
                 case "ha03_chandelier": return P + "Chandelier.prefab";
                 case "ha03_switch": return P + "PorcelainButton.prefab";
+                case "wg01_west": case "wg01_middle": case "wg01_east":
                 case "ha07_vase": return P + "OrangeryPot.prefab";
                 default: throw new InvalidOperationException("No model mapping for Palace task object " + id);
             }

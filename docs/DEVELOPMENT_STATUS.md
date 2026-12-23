@@ -1,5 +1,43 @@
 # 当前开发状态
 
+## 2026-12-23 Palace 朝向与灶台接触复查
+
+中央沙龙琴键对准琴凳。宴会厅两把高背椅向厅内，南椅与备餐桌、北椅与 DI-05 回收车留出间距。入口门廊、门厅、浴室和冬日花园共七张长凳调整入座方向。厨房抬高盘架并补足实体碰撞。KI-02 归位和准星放置按整组锅具的偏心碰撞盒贴合灶面，近距离释放先移出炉体，高速投掷使用预测式连续碰撞。
+
+Unity 6000.3.26f1 重新保存场景并复拍。PlayMode 专项 16/16 通过（20261223T054840Z-8bfde3），含座位朝向和间距、准星放置、近距离投掷、8 m/s 下落、低位释放、KI-02 归位和重置、KI-05、DI-03 至 DI-07、WG-01 等。运行时检查可设置 PALACE_PASS=contacts 并运行 PalaceSeatDirections、CookwarePlacement 和 PalaceTask_KI_02。未重跑全量、构建或双进程联机。下方全量结果属于本次复查前版本。
+
+Semantic-Diff: none（仅本次修复，沿用 FurnitureSeat、HandPlacement、KI-02、DI-05，无领域名称增删或任务规则变化）。
+
+## 2026-12-23 Palace 北侧冬日花园
+
+已在 feat/palace-compact 现有工作树重建 Palace。保留十二房间和东西两廊，北侧新增 36 × 7 m 冬日花园，入口双门连接门廊。四个花园入口、16 块地面、28 个开口、小地图和覆盖层已更新。任务池为原有 34 项加 WG-01，每局仍分配五项。花园复用原有安神露、手记和个人结算规则。详见[分区记录及 Semantic Diff](records/palace-garden.md)。
+
+Windows 专项 PlayMode 10 项通过。首轮厨房实走和后续全量回归分别发现工作台挡路与锅具落入炉体的问题，已修正布局和投放边界。最终 Palace PlayMode 140 项全部通过，含 35 项任务。Windows 开发构建、本机双进程 NGO 探针、51 项脚本测试和仓库检查通过。两端以不同顺序浇水并各自结算一次。联机探针使用传送定位和加速结算，异机、Relay、真人对抗与性能仍待验证。
+
+## 2026-12-23 Palace 十二房间改造
+
+基线为 2cc0693，公共分支 dev 26da0dd、main e43122a。分支 feat/palace-compact 保留此前的界面和音频工作。沿用 Palace、PalaceTask、PalaceItem，移除对独立书房、客房和分散后勤区的场景依赖。入口标高、双弧梯、东廊检修夹层和单马桶供水链保留。布局及重建入口见 [Buckingham](Buckingham.md)，任务与道具逐项清单见[迁移基准](records/palace-compact-baseline.md)。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Content/Map/Palace
+- NatureCalls/Gameplay/PalaceTask
+- NatureCalls/Gameplay/Facility/Item
+
+Removed:
+- none
+
+Reason:
+- 将 28 间和 5 廊整合为 12 间和 2 廊，集中补给并重定位操作点。任务数量、条件、道具效果与网络消息不变。
+
+Human Approval:
+- 2026-12-23 用户要求“按照你先前生成的地图设计提案”实施并优先保留机制，见 GLOSSARY.md 同日 Palace 紧凑布局修订。
+
+验证见[逐项验收记录](records/palace-compact-results.md)。Palace PlayMode 137/137 通过，随后修正联机外观初始化与普通柜门测试选点，定向补测 8/8 通过。Windows 开发版已通过本机双进程加速对局，未验证跨机 Relay。
 ## 太空任务小地图
 
 基于 f36eef6，远程刷新超时。Semantic-Diff: none。ObjectiveHud 按四舱地板范围和舱门绘制俯视图，标出朝向、队友、屏蔽舱和任务高差。PlayMode 58/58 通过（124842Z-7a08a6），含四舱三门场景检查。联机颜色和布局待目视。

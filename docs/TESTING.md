@@ -1,3 +1,20 @@
+## 2026-12-23 Palace 冬日花园回归
+
+沿用下列紧凑版命令。新基准为 16 块地面、28 个开口、13 扇可操作门扇、35 项任务、41 个固定目标、69 件工具和 6 个搬放目标。重建检查门把手和门扇扫掠。查看 Artifacts/PalacePreview 下的 plan-*、swing-*、garden* 和 watering。旧版数量仅用于迁移对照。
+
+- GardenLoopAndTwoWayTraffic 使用角色控制器按固定时间步走环路，另测双向交错和浇水区旁通行。该项只模拟身体占位。联机需另跑双进程探针。
+- GardenWateringIsUnorderedLocalAndOncePerPlant 检查逆序、超距、实体遮挡、重复、手记计数及重置。PalaceTask_WG_01_CompletesAndPassesFiveChecks 走实际任务交互、HUD 和结算。
+- Windows Development Player 的 `python scripts/multiplayer.py <NatureCalls.exe路径> --palace` 先核对随机五项和双方眩晕恢复，再显式为两端分配 WG-01。房主按西、中、东操作，客户端按东、西、中操作。逐步检查远端位置、个人进度、重复操作、完成事件和手记勾选。探针传送到操作点，并调用交互组件，真实输入、连续对抗和网络延迟需另行实测。
+
+## 2026-12-23 Palace 紧凑布局回归（扩展前）
+
+在 Windows 关闭当前项目的 Editor，使用 PowerShell。重建命令会通过 Unity API 保存场景，已有场景可直接从第二步验证。
+
+1. `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py palace --timeout 1800`。检查 14 个地面、23 个开口、34 个任务、38 个固定对象、69 件工具、6 个搬放目标，复核 Artifacts/PalacePreview 下的平面和各室图。
+2. `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'Palace' --timeout 1800`。CompactPalaceHasConnectedApproaches 用角色胶囊沿 0.25 m 网格分别检查两层可达范围，双梯另用实际角色走查。东廊检修口使用分段实体，允许通行，出生采样只用完整地板。CompactPalaceSupplyAndFixtureViews 生成 stock、parts、faucet 和 flush 图片。
+3. 按[基准](records/palace-compact-baseline.md)核对每个 PalaceTask_*_CompletesAndPassesFiveChecks 结果。用例在操作点附近摆放测试角色并调用真实交互和判定。路径检查和交互检查互补，不能据此声称每条路线均以人工第一人称走完。
+4. 以同一工作树构建 Windows Development Player 后执行 `python scripts/multiplayer.py <NatureCalls.exe路径> --palace`。核对两个进程的独立任务、砸晕与恢复、双人结算、返回大厅及清理报告。探针使用回环网络和加速结算，不能代替异机、Relay 或真实时长验收。
+
 ## 2026-12-23 建房返回与三图操作说明
 
 关闭同工程 Editor，运行 `$env:UNITY_NOGRAPHICS='0'; python scripts/unity.py test-playmode --test-filter 'ControlsOverlayTests;CompartmentLeaveRestoresOfflineCamera;CompartmentCreateOpensRoom;ToiletLobbyCreateOpensRoomPageWithCodeAndPlayers;LobbyExitInterruptsOpening' --timeout 1200`。

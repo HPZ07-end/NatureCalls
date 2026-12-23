@@ -79,7 +79,7 @@ namespace NatureCalls.Facility
                     continue;
                 }
                 if (hit.collider.isTrigger) continue;
-                if (hit.collider.GetComponentInParent<InteractableComponent>() != null) break;
+                if (hit.collider.GetComponentInParent<InteractableComponent>() != null && !Cooktop(hit)) break;
                 if (pickable == null) surfaceHit = hit;
                 else
                 {
@@ -89,6 +89,28 @@ namespace NatureCalls.Facility
                 }
                 break;
             }
+        }
+
+        public static bool Cooktop(RaycastHit hit) => hit.normal.y > .95f &&
+            hit.collider is BoxCollider && hit.collider.TryGetComponent<FixtureSwitch>(out var fixture) && fixture.IsCooktop;
+
+        // The grouped pans have an off-centre pivot. Fit the entire footprint to
+        // the top, including when picked up sideways from the kitchen worktable.
+        public static bool FitCookware(Item item, BoxCollider stove, Vector3 target,
+            out Vector3 position, out Quaternion rotation)
+        {
+            var bounds = LocalBounds(item);
+            var scale = item.transform.lossyScale;
+            var half = Vector3.Scale(bounds.extents, scale);
+            rotation = stove.transform.rotation;
+            var support = Vector3.Scale(stove.size, stove.transform.lossyScale) * .5f;
+            var margin = support - half - Vector3.one * .015f;
+            var offset = Quaternion.Inverse(rotation) * (target - stove.bounds.center);
+            offset.x = Mathf.Clamp(offset.x, -margin.x, margin.x);
+            offset.z = Mathf.Clamp(offset.z, -margin.z, margin.z);
+            offset.y = support.y + half.y + Gap;
+            position = stove.bounds.center + rotation * (offset - Vector3.Scale(bounds.center, scale));
+            return margin.x >= 0 && margin.z >= 0 && Validate(item, item.PickedUpBy, position, rotation, out _);
         }
 
         /// <summary>Snap to the hit point when a surface exists, otherwise use a fixed distance in front of the crosshair.</summary>
@@ -106,6 +128,15 @@ namespace NatureCalls.Facility
             if (contact.HasValue)
             {
                 var hit = contact.Value;
+                if (item.name == "Cookware" && Cooktop(hit))
+                {
+                    if (!FitCookware(item, (BoxCollider)hit.collider, hit.point, out position, out rotation))
+                    {
+                        reason = "灶台上没有足够空间";
+                        return false;
+                    }
+                    return Validate(item, player, position, rotation, out reason);
+                }
                 var normal = hit.normal.sqrMagnitude > .000001f ? hit.normal.normalized : Vector3.up;
                 if (normal.y < -.5f) { reason = "无法放置在朝下的表面"; return false; }
                 rotation = Quaternion.FromToRotation(Vector3.up, normal) * yaw;

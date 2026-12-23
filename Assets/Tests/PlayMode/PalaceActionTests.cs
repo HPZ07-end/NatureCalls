@@ -224,9 +224,8 @@ namespace NatureCalls.Tests
         public void PalacePlantersAndThronesClearTheirNeighbours()
         {
             var boxes = GameObject.Find("Palace").GetComponentsInChildren<BoxCollider>();
-            var props = boxes.Where(box => box.name is "OrangeryPot" or "Throne" ||
-                box.name == "Candelabrum" && box.transform.parent.name == "Throne room").ToArray();
-            Assert.AreEqual(22, props.Length);
+            var props = boxes.Where(box => box.name is "OrangeryPot" or "Throne").ToArray();
+            Assert.AreEqual(19, props.Length);
             foreach (var prop in props)
             {
                 var bounds = prop.bounds;
@@ -380,7 +379,7 @@ namespace NatureCalls.Tests
                 var start=original+Vector3.forward*.65f;start.y=item.transform.parent!=null && item.transform.parent.name=="Entrance hall"?.04f:PalaceBuilderFloor;
                 Place(start,item.AimPoint);Assert.That(item.Pickup(player),Is.True,item.name+" pickup");
                 player.GetComponent<Posture>().Set(PostureState.Standing);
-                Place(new Vector3(0,PalaceBuilderFloor,29.5f),new Vector3(5,PalaceBuilderFloor,29.5f));
+                Place(new Vector3(0,PalaceBuilderFloor,10),new Vector3(5,PalaceBuilderFloor,10));
                 Assert.That(item.Place(player),Is.True,item.name+" placement on clear floor");yield return null;
                 item.Store(original);item.ApplySharedRest(original,rotation);
             }

@@ -34,8 +34,8 @@ namespace NatureCalls.UI
         public int FaultMarkers => faults.Count(pair => pair.Key != null && pair.Key.State != RepairState.Normal);
         private Button button;
         public bool ResultVisible => result != null && result.activeSelf;
-        private const int Width = 58, Depth = 50;
-        public static Vector2 MapPosition(Vector3 world) => new((world.x + Width / 2) / Width * MapWidth, world.z / Depth * MapHeight);
+        private const int Width = 40, Depth = 40, South = -5;
+        public static Vector2 MapPosition(Vector3 world) => new((world.x + Width / 2) / Width * MapWidth, (world.z - South) / Depth * MapHeight);
 
         private void Start()
         {
@@ -193,7 +193,7 @@ namespace NatureCalls.UI
                 area.Cover(at.x, at.y, at.z, portion);
                 foreach (var cell in area.Cells)
                 {
-                    int x = cell.x + coverage.width / 2, y = cell.z;
+                    int x = cell.x + coverage.width / 2, y = cell.z - South * Footprint.TilesPerMetre;
                     if (x < 0 || x >= coverage.width || y < 0 || y >= coverage.height) continue;
                     coverage.SetPixel(x, y, color);
                     painted.Add(new Vector2Int(x, y));

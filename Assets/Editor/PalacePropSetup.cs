@@ -50,7 +50,13 @@ namespace NatureCalls.Editor
                     if(floor==null)continue;
                     var bounds=floor.GetComponent<Renderer>().bounds;
                     var node=Child(prop,"Light switch",Vector3.zero);
-                    node.position=new Vector3(bounds.min.x+.18f,bounds.max.y+1.2f,bounds.min.z+.6f+index*.24f);
+                    // Leave both traffic lanes and the service access clear.
+                    node.position=prop.parent.name switch
+                    {
+                        "East gallery" => new Vector3(8.18f,bounds.max.y+1.2f,15f+index*.24f),
+                        "Kitchen" => new Vector3(12.86f+index*.23f,bounds.max.y+1.2f,23.18f),
+                        _ => new Vector3(bounds.min.x+.18f,bounds.max.y+1.2f,bounds.min.z+.6f+index*.24f)
+                    };
                     Shape(node,new Vector3(.09f,.16f,.08f),true);
                     var effect=prop.Find("Candlelight");
                     if(effect==null){effect=Child(prop,"Candlelight",Vector3.zero);var light=effect.gameObject.AddComponent<Light>();light.color=new Color(1,.8f,.5f);light.range=3;}

@@ -362,6 +362,15 @@ namespace NatureCalls.Tasks
             }
             if (assignment.RoundSerial != DisplayedRoundSerial || assignment.PlayerId != DisplayedPlayerId || !Matches(assignment))
                 BuildRows(assignment);
+            for (int i=0;i<rows.Count;i++)
+            {
+                var row=rows[i];
+                if(row.Runtime.TaskId!="WG-01")continue;
+                int count=0;
+                foreach(var id in row.Runtime.Definition.TargetObjectIds)
+                    if(Manager.TryRead(id,"Watered",out var value) && value>=1)count++;
+                row.NameText.text=$"{i+1}  {row.Runtime.Definition.TaskName}  {count}/3";
+            }
             SyncRows();
         }
 
