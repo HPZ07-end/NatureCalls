@@ -348,9 +348,9 @@ namespace NatureCalls.UI
             if (lastHeight!=height && height>0)
             {
                 lastHeight=height;
-                float size=Mathf.Clamp(height-(bodyOnly?510:palace?500:430),232,276);
-                // Palace uses a 1280 reference canvas. Reserve its 262 px map at our 1.5x scale.
-                float y = bodyOnly ? 24 : palace ? Mathf.Min(0, (height-size)*.5f-405) : 0;
+                float size=Mathf.Clamp(height-(bodyOnly||palace?500:430),232,276);
+                // Palace and Prison use a 1280 reference canvas. Reserve its 262 px map at our 1.5x scale.
+                float y = bodyOnly || palace ? Mathf.Min(0, (height-size)*.5f-405) : 0;
                 gut.sizeDelta=new Vector2(214,size);
                 gut.anchoredPosition=new Vector2(-12,y);
                 pressureTag.anchoredPosition=new Vector2(-30,y-size*.5f-32);

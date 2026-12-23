@@ -622,7 +622,7 @@ namespace NatureCalls.Network
                 if (IsServer && Prison.Current != null)
                 {
                     var published = VersusPhase.Value;
-                    VersusElapsed.Value = Prison.Current.State.Elapsed;
+                    VersusElapsed.Value = Prison.Current.Day.Elapsed;
                     Match.Evaluate(VersusElapsed.Value, 100, false, ref published);
                     VersusPhase.Value = published;
                     if (Match.Frozen) PublishResults();

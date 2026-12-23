@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System.Linq;
 using NatureCalls.Core;
 using NUnit.Framework;
 
@@ -6,31 +8,220 @@ namespace NatureCalls.Tests
     public sealed class PrisonTests
     {
         readonly PrisonSettings cfg = new();
-        [TestCase(1,0,0,0,0,20)]
-        [TestCase(0,2,0,0,0,10)]
-        [TestCase(0,0,1,0,0,25)]
-        [TestCase(0,0,0,1,0,10)]
-        [TestCase(0,0,0,0,3,9)]
-        public void Inspection(int absent,int cell,int posters,int toilets,int outside,int cost)
+        PrisonDay day;
+        Sighting[] seen;
+
+        [SetUp] public void Begin()
         {
-            var state = new PrisonState(cfg) { Result = Escape.Playing, Elapsed = 70 };
-            Assert.IsTrue(state.Calling);
-            Assert.IsFalse(state.Due);
-            state.Elapsed += 10;
-            Assert.IsTrue(state.Due);
-            state.Inspect(absent,cell,posters,toilets,outside);
-            Assert.AreEqual(cost,state.Alert);
-            Assert.AreEqual(140,state.Next);
-            state.Inspect(0,0,0,0,0);
-            Assert.AreEqual(cost,state.Alert);
+            day = new PrisonDay(cfg);
+            day.Begin(new[] { 0, 1, 2, 3 });
+            seen = Enumerable.Range(0,4).Select(_ => new Sighting { OnPost = true }).ToArray();
         }
-        [Test] public void LooseProbabilityIsRelative()
+
+        List<(Moment what, float at)> Run(float until)
         {
-            int count = 0;
-            for (int i=0;i<1000;i++)
-                if (StoolRules.Roll(false,0,false,0,(i+.5f)/1000,cfg.LooseBonus) == StoolKind.Loose) count++;
-            Assert.AreEqual(210,count);
+            var moments = new List<(Moment,float)>();
+            float left = until - day.Elapsed;
+            while (left > 0)
+            {
+                var moment = day.Advance(ref left);
+                if (moment != Moment.None) moments.Add((moment,day.Elapsed));
+            }
+            return moments;
         }
+
+        [Test] public void OneDayFollowsTheTimetable()
+        {
+            var moments = Run(1000);
+            CollectionAssert.AreEqual(new[]{19.5f,197,367,424},moments.Where(m => m.what == Moment.Check).Select(m => m.at));
+            CollectionAssert.AreEqual(new[]{30f,150,200,320,370},moments.Where(m => m.what == Moment.Segment).Select(m => m.at));
+            Assert.AreEqual((Moment.LightsOut,490f),moments[^1]);
+            Assert.AreEqual(cfg.Duration,day.Elapsed);
+            Assert.IsTrue(day.Ended);
+            float more = 5;
+            Assert.AreEqual(Moment.None,day.Advance(ref more));
+            Assert.AreEqual(490,day.Elapsed);
+        }
+
+        [Test] public void SmallStepsReachTheSameMoments()
+        {
+            int checks = 0;
+            for (int i = 0; i < 60000 && !day.Ended; i++)
+            {
+                float step = .01f;
+                while (step > 0) if (day.Advance(ref step) == Moment.Check) checks++;
+            }
+            Assert.AreEqual(4,checks);
+            Assert.IsTrue(day.Ended);
+        }
+
+        [TestCase(1,0,1,0)]
+        [TestCase(2,0,1,1)]
+        [TestCase(3,1,1,1)]
+        [TestCase(4,1,2,1)]
+        public void RanksFollowTheHeadCount(int players,int detained,int lifers,int condemned)
+        {
+            day = new PrisonDay(cfg);
+            day.Begin(Enumerable.Range(0,players).Reverse().ToArray());
+            int Count(Rank rank) => day.Inmates.Count(i => i.Present && i.Rank == rank);
+            Assert.AreEqual((detained,lifers,condemned),(Count(Rank.Detained),Count(Rank.Lifer),Count(Rank.Condemned)));
+            CollectionAssert.AllItemsAreUnique(day.Inmates.Where(i => i.Present).Select(i => i.Cell));
+        }
+
+        [Test] public void OnlyTheCondemnedIsLockedByTheTimetable()
+        {
+            CollectionAssert.AreEqual(new[]{false,false,false,true},Enumerable.Range(0,4).Select(day.Locked));
+            Assert.IsTrue(day.MayPull(3));
+            Run(31);
+            Assert.IsFalse(day.Locked(3));
+            Assert.IsFalse(day.MayPull(3));
+            Run(151);
+            Assert.IsTrue(day.MayPull(3));
+            Assert.IsFalse(day.MayPull(1));
+            CollectionAssert.AreEqual(new[]{true,false,false,false},Enumerable.Range(0,4).Select(day.LatrineOpen));
+        }
+
+        [Test] public void AbsenceLocksForFifteenSecondsAndGoesLast()
+        {
+            Run(19.5f);
+            seen[1].OnPost = seen[3].OnPost = false;
+            var verdict = day.Inspect(seen);
+            CollectionAssert.AreEqual(new[]{1},verdict.Escorted);
+            Assert.IsTrue(day.CellLocked(day.Inmates[1].Cell));
+            Run(30.1f);
+            Assert.IsTrue(day.LatrineOpen(2));
+            Assert.IsFalse(day.LatrineOpen(1));
+            Run(34.6f);
+            Assert.IsFalse(day.Locked(1));
+            Run(37.1f);
+            Assert.IsTrue(day.LatrineOpen(1));
+        }
+
+        [Test] public void LaborOrderDecidesTheQueue()
+        {
+            Run(160);
+            Assert.IsTrue(day.Owes(1));
+            Assert.IsFalse(day.Serve(0));
+            Assert.IsTrue(day.Serve(2));
+            Assert.IsFalse(day.Serve(2));
+            Assert.IsTrue(day.Serve(3));
+            Run(197);
+            Assert.IsEmpty(day.Inspect(seen).Escorted);
+            Assert.IsFalse(day.Serve(1));
+            Run(200.1f);
+            CollectionAssert.AreEqual(new[]{true,false,true,false},Enumerable.Range(0,4).Select(day.LatrineOpen));
+            Run(203.6f);
+            Assert.IsTrue(day.LatrineOpen(3));
+            Assert.IsFalse(day.LatrineOpen(1));
+            Run(207.1f);
+            Assert.IsTrue(day.LatrineOpen(1));
+        }
+
+        [Test] public void DirtiestTakesTheDetainedsPlace()
+        {
+            Run(19.5f);
+            seen[0].Public = 5;
+            seen[1].Public = .99f;
+            Assert.IsNull(day.Inspect(seen).Swap);
+            Run(197);
+            seen[1].Public = 1;
+            seen[3].Public = 1.2f;
+            var swap = day.Inspect(seen).Swap.Value;
+            Assert.AreEqual((0,3,SwapReason.Dirt),(swap.First,swap.Second,swap.Reason));
+            Assert.AreEqual(Rank.Condemned,day.Inmates[0].Rank);
+            Assert.AreEqual(PrisonDay.DeathCell,day.Inmates[0].Cell);
+            Assert.AreEqual(Rank.Detained,day.Inmates[3].Rank);
+        }
+
+        [TestCase(false,true,true)]
+        [TestCase(true,true,false)]
+        [TestCase(false,false,false)]
+        public void IdleDetainedLosesToTheFirstWorker(bool mopped,bool dirty,bool swapped)
+        {
+            Run(160);
+            day.Serve(2);
+            day.Serve(1);
+            if (mopped) day.Mopped(0);
+            seen[0].OthersWet = dirty;
+            Run(197);
+            var verdict = day.Inspect(seen);
+            Assert.AreEqual(swapped,verdict.Swap.HasValue);
+            if (swapped) Assert.AreEqual((2,SwapReason.Merit),(verdict.Swap.Value.Second,verdict.Swap.Value.Reason));
+        }
+
+        [Test] public void NewDetainedIsSparedInTheSameLabor()
+        {
+            Run(160);
+            day.Exchange(0,3,SwapReason.Rope);
+            day.Serve(1);
+            seen[3].OthersWet = true;
+            Run(197);
+            Assert.IsNull(day.Inspect(seen).Swap);
+        }
+
+        [Test] public void TunnelIsDugInStagesFoundOnceAndCostsALifer()
+        {
+            for (int i = 0; i < 4; i++) Assert.IsFalse(day.Strike(3));
+            Assert.AreEqual(8,day.Tunnel);
+            Assert.IsFalse(day.Strike(1));
+            Run(19.5f);
+            Assert.IsFalse(day.Inspect(seen).TunnelFound);
+            Assert.AreEqual(8,day.Tunnel);
+            for (int i = 0; i < 5; i++) Assert.IsFalse(day.Strike(3));
+            Assert.IsTrue(day.Strike(3));
+            Assert.IsFalse(day.MayDig(3));
+            seen[2].InTunnel = true;
+            Run(197);
+            var verdict = day.Inspect(seen);
+            Assert.IsTrue(verdict.TunnelFound);
+            CollectionAssert.AreEqual(new[]{2},verdict.Escorted);
+            Assert.AreEqual(3,day.Informer);
+            Assert.IsFalse(day.MayDig(3));
+            Assert.IsNull(day.Name(3,0));
+            Assert.IsNull(day.Name(1,2));
+            Assert.AreEqual(SwapReason.Named,day.Name(3,2).Value.Reason);
+            Assert.AreEqual(Rank.Condemned,day.Inmates[2].Rank);
+            Assert.AreEqual(Rank.Lifer,day.Inmates[3].Rank);
+            Assert.IsTrue(day.MayDig(2));
+        }
+
+        [Test] public void ClientsReadTheSegmentFromTheClock()
+        {
+            var copy = new PrisonDay(cfg);
+            foreach (float time in new[]{0f,19.4f,19.6f,150.1f,196.9f,197.1f,423,425,489})
+            {
+                Run(time);
+                copy.Show(time,true,false);
+                Assert.AreEqual(day.Index,copy.Index,time.ToString());
+                Assert.AreEqual(day.CheckIn,copy.CheckIn,.001f,time.ToString());
+            }
+        }
+
+        [Test] public void MoppingLeavesHalfAndPaysOldDebt()
+        {
+            var other = new Portion(new Author(1),StoolKind.Soft,21);
+            var left = PrisonWaste.Half(other,Trace.Scrubbed);
+            Assert.AreEqual((10,Trace.Scrubbed),((int)left.Value.Amount,left.Value.Trace));
+            float credit = PrisonWaste.Credit(other,left);
+            Assert.AreEqual(.165f,credit,.0001f);
+            var own = PrisonWaste.Pay(new Portion(new Author(2),StoolKind.Soft,30),ref credit);
+            Assert.AreEqual(25,own.Value.Amount);
+            Assert.AreEqual(.015f,credit,.0001f);
+            credit = 1;
+            Assert.IsNull(PrisonWaste.Pay(new Portion(new Author(2),StoolKind.Loose,3),ref credit));
+            Assert.AreEqual(1-.144f,credit,.0001f);
+            Assert.IsNull(PrisonWaste.Half(new Portion(new Author(1),StoolKind.Soft,1),Trace.Scrubbed));
+        }
+
+        [Test] public void FourthDepositReturnsEverythingAndBlocks()
+        {
+            var bowl = new Bowl();
+            for (int i = 0; i < 4; i++) bowl.Deposit(new Portion(new Author((ulong)i),StoolKind.Soft,5+i));
+            CollectionAssert.AreEqual(new[]{5,6,7,8},bowl.Burst().Select(p => (int)p.Amount));
+            Assert.Zero(bowl.Count);
+            Assert.IsTrue(bowl.Blocked);
+        }
+
         [TestCase(0)]
         [TestCase(1)]
         [TestCase(2)]
@@ -44,70 +235,14 @@ namespace NatureCalls.Tests
             Assert.That(gait.Balance, Is.Zero);
             Assert.That(gait.Falling, Is.False);
         }
-        [Test] public void Lockdown()
-        {
-            var state = new PrisonState(cfg) { Result = Escape.Playing };
-            state.Inspect(4,2,1,1,2);
-            Assert.AreEqual(100,state.Alert);
-            Assert.AreEqual(Escape.Failed,state.Evaluate(2,2));
-        }
-        [Test] public void Strike()
-        {
-            var p = new Progress();
-            for (int i=1;i<=45;i++) Assert.AreEqual(i<=40 && i%5==0,p.Strike(cfg.Wall,cfg.RubbleEvery));
-            Assert.AreEqual(40,p.Hits);
-        }
-        [Test] public void Pocket()
-        {
-            var p = new Pocket();
-            for (int i=0;i<4;i++) Assert.AreEqual(i<3,p.Take(3));
-            Assert.AreEqual(0,p.Drop(true,false));
-            Assert.AreEqual(2,p.Count);
-            Assert.AreEqual(1,p.Drop(false,false));
-            p.Take(3);
-            Assert.AreEqual(2,p.Drop(true,true));
-            Assert.Zero(p.Count);
-        }
-        [Test] public void Cart()
-        {
-            var state = new PrisonState(cfg);
-            for (int i=0;i<8;i++) Assert.IsTrue(state.Clean(true));
-            Assert.IsFalse(state.Clean(true));
-            Assert.IsTrue(state.Clean(false));
-            state.Dirt = 0;
-            Assert.IsTrue(state.Clean(true));
-        }
-        [TestCase(PlayerBodyType.Swift,1.4f,2,1,1,.8f,1,.7f)]
-        [TestCase(PlayerBodyType.Balanced,1,3,1.5f,.8f,1,1,1)]
-        [TestCase(PlayerBodyType.Tall,.7f,5,1,1,1.5f,1.3f,1.5f)]
-        public void Body(PlayerBodyType type,float crawl,int cap,float endurance,float balance,float dig,float load,float push)
+
+        [TestCase(PlayerBodyType.Swift,1.4f,1,.7f)]
+        [TestCase(PlayerBodyType.Balanced,1,.8f,1)]
+        [TestCase(PlayerBodyType.Tall,.7f,1,1.5f)]
+        public void Body(PlayerBodyType type,float crawl,float balance,float push)
         {
             var b = cfg.Body(type);
-            CollectionAssert.AreEqual(new[]{crawl,cap,endurance,balance,dig,load,push},
-                new[]{b.Crawl,b.Capacity,b.Endurance,b.Imbalance,b.Dig,b.Load,b.Push});
-        }
-        [Test] public void ClockStopsWhenPausedAndCannotSettleTwice()
-        {
-            var state = new PrisonState(cfg) { Result = Escape.Playing };
-            for (int i = 0; i < 59999; i++) state.Advance(.01f);
-            state.Advance(0);
-            state.Advance(-1);
-            Assert.AreEqual(Escape.Playing, state.Evaluate(0, 2));
-            state.Advance(.02f);
-            Assert.AreEqual(Escape.Failed, state.Evaluate(0, 2));
-            Assert.AreEqual(Escape.Failed, state.Evaluate(2, 2));
-            Assert.AreEqual(600, state.Elapsed);
-        }
-
-        [TestCase(600,0,Escape.Failed)]
-        [TestCase(600,1,Escape.Partial)]
-        [TestCase(480,1,Escape.Playing)]
-        [TestCase(599,1,Escape.Playing)]
-        [TestCase(599,2,Escape.Won)]
-        public void Result(float elapsed,int escaped,Escape result)
-        {
-            var state = new PrisonState(cfg){Elapsed=elapsed,Result=Escape.Playing};
-            Assert.AreEqual(result,state.Evaluate(escaped,2));
+            CollectionAssert.AreEqual(new[]{crawl,balance,push},new[]{b.Crawl,b.Imbalance,b.Push});
         }
     }
 }

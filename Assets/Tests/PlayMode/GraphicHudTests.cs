@@ -315,8 +315,7 @@ namespace NatureCalls.Tests
             }
             float hands = Edge((RectTransform)bar.transform.Find("Right hand"), 1);
             var hud = Object.FindFirstObjectByType<PrisonHud>().transform;
-            Assert.That(Edge((RectTransform)hud.Find("Hint"), 0), Is.GreaterThanOrEqualTo(hands));
-            Assert.That(Edge((RectTransform)hud.Find("Controls"), 0), Is.GreaterThanOrEqualTo(Edge((RectTransform)hud.Find("Hint"), 1)));
+            Assert.That(Edge((RectTransform)hud.Find("Controls"), 0), Is.GreaterThanOrEqualTo(hands));
         }
 
         [UnityTest]

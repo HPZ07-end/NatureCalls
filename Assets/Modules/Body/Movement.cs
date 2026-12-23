@@ -103,6 +103,17 @@ namespace NatureCalls.Player
             Body.localPosition = bodyGroundedLocalPosition;
         }
         private void OnDestroy() { if (posture != null) posture.Changed -= ApplyPosture; }
+        /// <summary>Puts the owner somewhere else at once, out of whatever they were doing.</summary>
+        internal void Place(Vector3 at, float yaw)
+        {
+            if (TryGetComponent<FurniturePose>(out var pose) && pose.Toilet) pose.Toilet.Eject(this);
+            if (posture.IsCrawling || IsCrouching) posture.Set(PostureState.Standing);
+            controller.enabled = false;
+            transform.SetPositionAndRotation(at, Quaternion.Euler(0, yaw, 0));
+            verticalSpeed = 0;
+            planarVelocity = Vector3.zero;
+            controller.enabled = Controlled;
+        }
         public void SetControl(bool value) { Controlled = value; controller.enabled = value; }
         public void Look(Vector2 delta)
         {

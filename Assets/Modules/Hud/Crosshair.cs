@@ -125,6 +125,7 @@ namespace NatureCalls.UI
             track.enabled = progress.fillAmount > 0 || (input.AimTarget ?? input.Focus) switch
             {
                 NatureCalls.Tasks.PalaceTaskObject => input.AimUsable,
+                PrisonDig => input.AimUsable,
                 LobbyMapDoor door => !door.Selecting,
                 LobbyMirrorStation or SpaceWallRepair => true,
                 _ => false

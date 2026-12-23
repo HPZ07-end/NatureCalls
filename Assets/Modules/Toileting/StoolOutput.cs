@@ -39,6 +39,12 @@ namespace NatureCalls.Facility
         {
             var points = player.GetComponent<PlayerNeeds>().Trail;
             var portion = Released(player, kind);
+            if (Map.Prison.Current)
+            {
+                // One release is one deposit here: labor and the mop count deposits.
+                if (portion.Present && !Map.Prison.Current.Caught(player, landing, portion)) Floor(player, landing, kind);
+                return;
+            }
             int count = Mathf.Min(portion.Amount, points.Count, 8);
             if (count < 2) { Floor(player, landing, kind); return; }
             var mess = kind == StoolKind.Loose ? MessKind.LooseStool : MessKind.Dropping;

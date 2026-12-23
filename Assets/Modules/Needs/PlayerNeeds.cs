@@ -239,7 +239,7 @@ namespace NatureCalls.Player
         {
             float urgency01 = (MatchContext.Versus || Map.MapRules.Current.Prison ? Bowel : Urgency) / NeedsRules.UrgencyMax;
             NextStoolKind = StoolRules.Roll(RoleRegistry.IsSaboteur(GetComponent<Movement>()), urgency01,
-                IsOutOfControl || InEndurance, Comfort, UnityEngine.Random.value, Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.LooseBonus + (outside ? .4f : 0) : outside ? .4f : 0);
+                IsOutOfControl || InEndurance, Comfort, UnityEngine.Random.value, Map.MapRules.Current.Prison ? outside ? .4f : 0 : outside ? .4f : 0);
         }
 
         /// <summary>Peers show the authority's values.</summary>
@@ -265,9 +265,10 @@ namespace NatureCalls.Player
         {
             float scale = Transit.Pain ? .15f : Transit.Slowed ? .6f : 1f;
             if (Toileting && NextStoolKind != StoolKind.Loose) scale *= .4f;
+            var prison = Map.Prison.Current;
             var author = StoolOutput.AuthorOf(player);
             foreach (var source in DirtField.Sources)
-                if (source is Mess mess && mess && mess.Slows(author, player.transform.position))
+                if (source is Mess mess && mess && mess.Slows(author, player.transform.position) && (!prison || prison.Drags(player, mess)))
                 {
                     scale *= .55f;
                     break;
@@ -298,6 +299,7 @@ namespace NatureCalls.Player
                 foreach (var source in DirtField.Sources)
                 {
                     if (source is not Mess mess || !mess || !mess.Excludes(author, player.transform.position)) continue;
+                    if (Map.Prison.Current && !Map.Prison.Current.Stops(player, mess)) continue;
                     Vector3 away = Vector3.ProjectOnPlane(player.transform.position - mess.transform.position, Vector3.up).normalized;
                     float toward = Vector3.Dot(direction, away);
                     if (toward >= 0) continue;

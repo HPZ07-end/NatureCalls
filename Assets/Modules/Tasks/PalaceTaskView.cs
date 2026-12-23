@@ -75,8 +75,8 @@ namespace NatureCalls.Tasks
 
         private readonly List<PalaceTaskRow> rows = new List<PalaceTaskRow>();
         private Text header;
-        private Image pin;
-        private Sprite paper, arrow;
+        private HudPin pin;
+        private Sprite paper;
         private Text clue, say;
         /// <summary>The sentence that says what the next step is.</summary>
         internal string SaidStep => say != null && say.enabled ? say.text : "";
@@ -85,11 +85,10 @@ namespace NatureCalls.Tasks
         {
             Folded = !Folded;
         }
-        private Text instruction;
         private PalaceTaskRuntime selected;
         private bool dismissed;
         /// <summary>The selected step is marked on screen: at its place, or at the edge towards it.</summary>
-        internal bool Located => pin != null && pin.enabled;
+        internal bool Located => pin != null && pin.Visible;
         public string SelectedId => selected?.TaskId;
 
         public void SelectRow(int index)
@@ -146,7 +145,7 @@ namespace NatureCalls.Tasks
             PanelRect.anchoredPosition = new Vector2(12f, -66f);
             PanelRect.sizeDelta = new Vector2(PanelWidth, PanelHeight);
             var background = panel.AddComponent<Image>();
-            paper = Paper();
+            paper = HudKit.Paper();
             background.sprite = paper;
             background.type = Image.Type.Sliced;
             panel.AddComponent<Shadow>().effectDistance = new Vector2(2,-3);
@@ -165,46 +164,11 @@ namespace NatureCalls.Tasks
             header.alignment = TextAnchor.MiddleLeft;
 
             BuildDetails();
-            pin = new GameObject("Task destination",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
-            pin.transform.SetParent(Canvas.transform,false);
-            pin.rectTransform.sizeDelta = new Vector2(9,9);
-            pin.color = new Color(1,.82f,.35f);
-            pin.raycastTarget = false;
-            pin.gameObject.AddComponent<Outline>().effectColor = Color.black;
-            pin.enabled = false;
-            arrow = CreateArrowSprite(32);
-            instruction = CreateText(Canvas.transform, "Task instruction", "", 21, Color.white);
-            instruction.alignment = TextAnchor.MiddleCenter;
-            instruction.rectTransform.sizeDelta = new Vector2(90,30);
-            instruction.gameObject.AddComponent<Outline>().effectColor = Color.black;
-            instruction.enabled = false;
+            pin = new HudPin(Canvas.transform);
             PanelRect.SetAsLastSibling();
         }
 
-        private Sprite Paper()
-        {
-            const int w = 192, h = 192;
-            var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            var pixels = new Color[w*h];
-            var random = new System.Random(37);
-            for (int y = 0; y < h; y++)
-            for (int x = 0; x < w; x++)
-            {
-                int edge = Mathf.Min(Mathf.Min(x,w-1-x),Mathf.Min(y,h-1-y));
-                float grain = (float)random.NextDouble() * .045f + .018f * Mathf.PerlinNoise(x*.07f,y*.6f);
-                var color = Color.Lerp(new Color(.75f,.54f,.30f),new Color(1f,.953f,.81f),Mathf.Clamp01(edge/12f));
-                color *= 1f - grain;
-                if (edge == 5 || edge == 7) color = new Color(.68f,.47f,.24f);
-                color.a = edge == 0 ? 0 : .97f;
-                pixels[y*w+x] = color;
-            }
-            texture.SetPixels(pixels);
-            texture.Apply();
-            return Sprite.Create(texture,new Rect(0,0,w,h),Vector2.one*.5f,100,0,SpriteMeshType.FullRect,
-                new Vector4(10,10,10,10));
-        }
-
-        private static void Click(Text label, UnityEngine.Events.UnityAction action)
+        internal static void Click(Text label, UnityEngine.Events.UnityAction action)
         {
             label.raycastTarget = true;
             var button = label.gameObject.AddComponent<Button>();
@@ -262,9 +226,8 @@ namespace NatureCalls.Tasks
 
         private void LateUpdate()
         {
-            if (instruction == null) return;
-            instruction.enabled = false;
-            pin.enabled = false;
+            if (pin == null) return;
+            pin.Hide();
             say.enabled = false;
             var player = Manager != null ? Manager.LocalAssignment?.Owner : null;
             if (player != null && player.Controlled && !NatureCalls.Map.Match.Frozen)
@@ -365,50 +328,8 @@ namespace NatureCalls.Tasks
                 ((RectTransform)picture).anchoredPosition -= Vector2.right * (at + 2);
             clue.rectTransform.sizeDelta = new Vector2(264 - at,clueHeight);
             clue.rectTransform.anchoredPosition = new Vector2(44 + at,top - 2);
-            if (Canvas.worldCamera != null) Locate(hint.Point,player);
+            if (Canvas.worldCamera != null) pin.Show(Canvas.worldCamera, hint.Point, player.transform.position);
             return clueHeight + sayHeight - 4;
-        }
-
-        private void Locate(Vector3 point, Movement player)
-        {
-            var camera = Canvas.worldCamera;
-            var root = (RectTransform)Canvas.transform;
-            // The screen-space canvas transform can still reflect the previous camera pose in LateUpdate.
-            var viewport = camera.WorldToViewportPoint(point);
-            bool seen = viewport.z > 0 && viewport.x is >= 0 and <= 1 && viewport.y is >= 0 and <= 1;
-            var pos = Rect.NormalizedToPoint(root.rect, viewport);
-            var turn = Quaternion.Euler(0, 0, 45);
-            if (seen) pos += Vector2.up * 12;
-            else
-            {
-                // Out of view: an arrow around the crosshair says which way to turn.
-                var local = camera.transform.InverseTransformPoint(point);
-                var way = new Vector2(local.x, local.z < 0 ? 0 : local.y);
-                way = way.sqrMagnitude < .0001f ? Vector2.right : way.normalized;
-                pos = Vector2.Scale(way, new Vector2(270, 190));
-                turn = Quaternion.Euler(0, 0, Mathf.Atan2(way.y, way.x) * Mathf.Rad2Deg);
-            }
-            pin.enabled = true;
-            pin.sprite = seen ? null : arrow;
-            pin.rectTransform.sizeDelta = Vector2.one * (seen ? 14 : 26);
-            pin.rectTransform.localRotation = turn;
-            pin.rectTransform.anchoredPosition = pos;
-            instruction.enabled = true;
-            instruction.text = $"<color=#FFDA85>{Vector3.Distance(player.transform.position, point):0} m</color>";
-            instruction.rectTransform.anchoredPosition = pos + Vector2.up * (pos.y > root.rect.height * .5f - 60 ? -28 : 26);
-        }
-
-        private static Sprite CreateArrowSprite(int size)
-        {
-            var texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
-            var pixels = new Color[size * size];
-            float middle = (size - 1) * .5f;
-            for (int y = 0; y < size; y++)
-                for (int x = 0; x < size; x++)
-                    pixels[y * size + x] = new Color(1, 1, 1, Mathf.Clamp01((size - 2 - x) * .5f - Mathf.Abs(y - middle)));
-            texture.SetPixels(pixels);
-            texture.Apply();
-            return Sprite.Create(texture, new Rect(0, 0, size, size), Vector2.one * .5f, 100f);
         }
 
         private Text CreateText(Transform parent, string name, string content, int size, Color color)
@@ -748,8 +669,8 @@ namespace NatureCalls.Tasks
 
         private void OnDestroy()
         {
-            if (paper != null) { Destroy(paper.texture); Destroy(paper); }
-            if (arrow != null) { Destroy(arrow.texture); Destroy(arrow); }
+            HudKit.Release(paper);
+            pin?.Release();
             if (boxSprite != null)
             {
                 if (boxSprite.texture != null) Destroy(boxSprite.texture);

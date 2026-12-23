@@ -35,7 +35,7 @@ namespace NatureCalls.Tests
             Assert.IsTrue(rules.Gait && rules.OverviewCamera && rules.Full && rules.Network);
             Assert.AreEqual(RoundMode.Prison,rules.Round);
             Assert.AreEqual(2f,rules.GaitDifficulty);
-            Assert.AreEqual(3f,rules.NeedsRateScale);
+            Assert.AreEqual(1f,rules.NeedsRateScale);
             Assert.IsNotNull(world.GetComponentInChildren<Facility.PlumbingSystem>());
             player=world.OfflinePlayer;
             Assert.IsNotNull(player);
@@ -44,6 +44,7 @@ namespace NatureCalls.Tests
             controller=player.GetComponent<CharacterController>();
             posture=player.GetComponent<Posture>();
             Assert.Less(Vector3.Distance(player.transform.position,world.Spawns[0].position),.25f);
+            Prison.Current.enabled=false;
         }
 
         [UnityTearDown]
@@ -94,20 +95,16 @@ namespace NatureCalls.Tests
                 string cell="Cell_"+i+"/";
                 var spawn=Hook("Spawn_"+i);
                 Assert.AreEqual(spawn,world.Spawns[i-1]);
-                foreach (var name in new[]{"Toilet","Sink","Door","Poster","RollCallLine","Mattress"})
-                    Hook(cell+name);
+                foreach (var name in new[]{"Door","RollCallLine","Mattress"}) Hook(cell+name);
                 Trigger(cell+"Bounds");
                 Assert.IsTrue(Hook(cell+"Bounds").GetComponent<BoxCollider>().bounds.Contains(spawn.position));
-                Barrier(cell+"DigWall");
             }
-            foreach (string path in new[]{"Latrine/Squat_1","Latrine/Squat_2","Latrine/Squat_3",
-                "Latrine/Shower","Latrine/Drain","Corridor/Drain","GuardBooth/Speaker",
-                "Laundry/MopCart","Laundry/Bucket","Laundry/ToothbrushRack","Sewer/Waste"})
-                Hook(path);
-            foreach (string path in new[]{"Yard/Bounds","Chase/Bounds","Sewer/Bounds","Sewer/Exit"})
-                Trigger(path);
-            Barrier("Sewer/BreakWall");
-            Assert.AreEqual(LightType.Spot,Hook("GuardBooth/Searchlight").GetComponentInChildren<Light>().type);
+            foreach (string path in new[]{"Latrine/Squat_1","Latrine/Squat_2","Latrine/Shower","Latrine/Gate","GuardBooth/Post",
+                "GuardBooth/Speaker","Cell_4/Rope","Cell_4/Chamber pot","Laundry/Tools-Mop","Laundry/Tools-DrainAuger"}) Hook(path);
+            foreach (string path in new[]{"Corridor/Bounds","Latrine/Bounds","Laundry/Bounds","Chase/Bounds"}) Trigger(path);
+            Barrier("Cell_4/DigWall");
+            Barrier("Latrine/Hole");
+            Assert.AreEqual(LightType.Spot,Hook("GuardBooth/Searchlight").GetComponentInChildren<Light>(true).type);
             for (int i=1;i<=5;i++) Assert.IsNotNull(Hook("Lights/Fluorescent_"+i).GetComponent<Light>());
         }
 
@@ -149,63 +146,25 @@ namespace NatureCalls.Tests
                 Reach(0,13.44f);
                 Reach(0,1.95f);
                 Reach(-2.3f,1.95f);
-                Reach(4.6f,1.95f);
-                Assert.IsTrue(Hook("Yard/Bounds").GetComponent<BoxCollider>().bounds.Contains(player.transform.position+Vector3.up));
             }
-        }
-
-        [Test]
-        public void VentDoesNotInterruptToiletingSquat()
-        {
-            controller.enabled=false;
-            player.transform.position=new Vector3(-4.68f,.025f,10.5f);
-            controller.enabled=true;
-            posture.Set(PostureState.Squatting);
-            Physics.SyncTransforms();
-            Assert.IsTrue(MovementEffectRegistry.ForceCrawl(player));
-            player.RefreshVentPosture();
-            Assert.AreEqual(PostureState.Squatting,posture.State);
         }
 
         [TestCase(PlayerBodyType.Swift)]
         [TestCase(PlayerBodyType.Balanced)]
         [TestCase(PlayerBodyType.Tall)]
-        public void CrouchFromEachBreachAndCrawlToGrate(PlayerBodyType body)
+        public void CrouchThroughTheTunnel(PlayerBodyType body)
         {
             player.GetComponent<PlayerAppearance>().SetBodyType(body);
-            for (int i=0;i<4;i++)
-            {
-                Spawn(i);
-                var spawn=world.Spawns[i].position;
-                int sign=spawn.x>0?1:-1;
-                string cell="Cell_"+(i+1)+"/";
-                Hook(cell+"Poster").gameObject.SetActive(false);
-                Barrier(cell+"DigWall",true);
-                player.SetCrouching(true);
-                Assert.AreEqual(player.SquattingHeight,controller.height,.002f);
-                Reach(sign*4.68f,spawn.z,PostureState.Squatting);
-                Assert.IsFalse(player.HasStandingClearance());
-                player.SetCrouching(false);
-                Assert.AreEqual(PostureState.Squatting,posture.State,"Low ceiling must prevent standing");
-                if (sign>0)
-                {
-                    Reach(4.68f,15.64f,PostureState.Squatting);
-                    Reach(-4.68f,15.64f,PostureState.Squatting);
-                }
-                Reach(-4.68f,10.5f,PostureState.Crawling);
-                Assert.AreEqual(body==PlayerBodyType.Swift?.50f:.85f,controller.height,.002f);
-                Reach(-16.96f,10.5f,PostureState.Crawling);
-                Assert.IsFalse(player.HasStandingClearance());
-                if (i==0)
-                {
-                    var gait=new GaitDriver();
-                    for (int step=0;step<60;step++) gait.Move(player,Vector3.left);
-                    Assert.Greater(player.transform.position.x,-17.58f);
-                    Barrier("Sewer/BreakWall",true);
-                }
-                Reach(-29.58f,10.5f,PostureState.Crawling);
-                Assert.IsTrue(Hook("Sewer/Exit").GetComponent<BoxCollider>().bounds.Contains(player.transform.position+Vector3.up*.4f));
-            }
+            Spawn(3);
+            Barrier("Cell_4/DigWall",true);
+            Barrier("Latrine/Hole",true);
+            player.SetCrouching(true);
+            Reach(4.68f,9.51f,PostureState.Squatting);
+            Assert.IsFalse(player.HasStandingClearance());
+            Reach(4.68f,15.62f,PostureState.Squatting);
+            Reach(-.5f,15.62f,PostureState.Squatting);
+            Reach(-.5f,13.6f,PostureState.Squatting);
+            Assert.IsTrue(player.HasStandingClearance());
         }
     }
 }

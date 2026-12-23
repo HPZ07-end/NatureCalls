@@ -23,9 +23,8 @@ namespace NatureCalls.Audio
         Input.ToiletingFx fx;
         int serial, paper;
         bool falling, cleaning, holding, alarm, dirty, stunned, pain;
-        Prison.Cell cell;
-        int wall, tunnel, pocket;
-        bool spoon, escaped;
+        Prison prison;
+        float tunnel;
         float speed, release;
 
         void SceneChanged(Scene previous, Scene scene)
@@ -145,31 +144,40 @@ namespace NatureCalls.Audio
                     var palace = PalaceRound.Current;
                     return palace && palace.Phase == PalaceRoundPhase.Playing ? palace.Remaining : -1;
                 case "Prison":
-                    return Prison.Current && Match.IsPlaying ? Prison.Current.Config.Duration - MatchContext.Elapsed : -1;
+                    return Prison.Current && Prison.Current.Day.Running ? Prison.Current.Config.Duration - MatchContext.Elapsed : -1;
                 default:
                     return -1;
             }
         }
 
-        void PrisonFeedback(Prison prison)
+        void PrisonFeedback(Prison current)
         {
-            var next = prison.Find(local);
-            if (next == null || !next.Wall || !prison.Main) return;
-            if (prison.State.Calling) intensity = Mathf.Max(intensity, .4f);
-            if (next == cell)
+            if (prison != current)
             {
-                if (next.Wall.Progress.Hits > wall) Play(Sound.Chip);
-                if (prison.Main.Progress.Hits > tunnel) Play(Sound.Chip, prison.Main.transform.position, .76f);
-                if (next.Pocket.Count < pocket) Play(Sound.Rubble);
-                if (next.Pocket.Count > pocket || (!spoon && next.Spoon)) Play(Sound.Pickup);
-                if (!escaped && next.Escaped) Play(Sound.Task);
+                if (prison) prison.Announced -= Announce;
+                prison = current;
+                prison.Announced += Announce;
+                tunnel = prison.Day.Tunnel;
             }
-            cell = next;
-            wall = cell.Wall.Progress.Hits;
-            tunnel = prison.Main.Progress.Hits;
-            pocket = cell.Pocket.Count;
-            spoon = cell.Spoon;
-            escaped = cell.Escaped;
+            if (prison.Find(local) is { } me && prison.Day.Wanted(me.Slot) && !prison.OnPost(me.Slot))
+                intensity = Mathf.Max(intensity, Mathf.InverseLerp(15, 3, prison.Day.CheckIn) * .5f);
+            if (prison.Day.Tunnel > tunnel) Play(Sound.Chip, prison.TunnelMouth.transform.position);
+            tunnel = prison.Day.Tunnel;
+        }
+
+        // The same bell and signals as in the Palace.
+        void Announce(Prison.Announcement a)
+        {
+            switch (a.Kind)
+            {
+                case Notice.Segment: case Notice.Check: Play(Sound.Bell); break;
+                case Notice.Served: Play(Sound.Task); break;
+                case Notice.SwapDirt: case Notice.SwapMerit: case Notice.SwapRope: case Notice.SwapNamed: Play(Sound.Royal); break;
+                case Notice.Absent: case Notice.Caught: case Notice.Whistle: Play(Sound.Alarm); break;
+                case Notice.TunnelOpen: case Notice.TunnelFound: Play(Sound.Rubble); break;
+                case Notice.Rope: Play(Sound.Jam); break;
+                case Notice.BucketBurst: case Notice.ToiletBurst: Play(Sound.Spray); break;
+            }
         }
 
         void Bind(Movement player)
@@ -179,7 +187,6 @@ namespace NatureCalls.Audio
             local = player;
             fx = null;
             needs = null;
-            cell = null;
             if (!player) return;
             speed = player.PalaceEffects.Move(Time.time);
             release = player.PalaceEffects.Release(Time.time);

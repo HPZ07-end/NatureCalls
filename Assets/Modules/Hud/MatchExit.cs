@@ -54,7 +54,7 @@ namespace NatureCalls.UI
             var rect = (RectTransform)face.transform;
             bool space = MapRules.Current.Space || Hud.World?.SpacePractice == true;
             rect.anchorMin = rect.anchorMax = rect.pivot = space ? Vector2.zero : Vector2.up;
-            rect.anchoredPosition = new Vector2(24, space ? 24 : MapRules.Current.Prison ? -426 : -22);
+            rect.anchoredPosition = new Vector2(24, space ? 24 : -22);
             rect.sizeDelta = new Vector2(260,52);
             var caption = new GameObject("Caption",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
             caption.transform.SetParent(rect,false);

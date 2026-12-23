@@ -22,7 +22,7 @@ namespace NatureCalls.Tests
         Playground world;
         Prison map;
         Movement player;
-        Prison.Cell cell;
+        Prison.Prisoner me;
         [UnitySetUp] public IEnumerator Load()
         {
             Match.End();
@@ -33,9 +33,9 @@ namespace NatureCalls.Tests
             player = world.OfflinePlayer;
             player.GetComponent<Input.PlayerInput>().enabled = false;
             player.GetComponent<PlayerAppearance>().SetBodyType(PlayerBodyType.Balanced);
-            cell = map.Find(player);
-            Assert.AreEqual(Escape.Playing,map.State.Result);
-            Assert.AreEqual(7,Object.FindObjectsByType<Toilet>(FindObjectsSortMode.None).Length);
+            me = map.Find(player);
+            Assert.IsTrue(map.Day.Running);
+            Assert.AreEqual(2,Object.FindObjectsByType<Toilet>(FindObjectsSortMode.None).Length);
             Assert.IsTrue(map.Rules.PlayerPush);
         }
         [UnityTearDown] public IEnumerator Unload()
@@ -55,20 +55,366 @@ namespace NatureCalls.Tests
             controller.enabled = true;
             Physics.SyncTransforms();
         }
-        void E() => map.Request(player,true,false);
-        void Hold(float duration)
+        InteractionContext Context(Movement who = null) => new(who ? who : player, 0, false, null, false, (who ? who : player).ActiveHand);
+        void Rank(Rank rank)
         {
-            map.Request(player,false,true);
-            map.Advance(duration);
-            map.Request(player,false,false);
+            me.Inmate.Rank = rank;
+            me.Inmate.Cell = rank == Core.Rank.Condemned ? PrisonDay.DeathCell : 0;
         }
-        int Count(MessKind kind) => world.Messes.Count(m => m && m.Kind == kind);
-        void Spoon()
+        /// <summary>A second inmate who only stands where a test puts them.</summary>
+        Prison.Prisoner Peer(float x, float z, Rank rank)
         {
-            Place(2.2f,4.65f,Vector3.forward);
-            E();
-            Assert.IsTrue(cell.Spoon);
+            var peer = Object.Instantiate(world.PlayerPrefab,new Vector3(x,.025f,z),Quaternion.identity).GetComponent<Movement>();
+            peer.GetComponent<Input.PlayerInput>().enabled = false;
+            peer.SetControl(true);
+            map.Register(peer,1);
+            var inmate = map.Day.Inmates[1];
+            inmate.Present = true;
+            inmate.Rank = rank;
+            inmate.Cell = rank == Core.Rank.Condemned ? PrisonDay.DeathCell : 1;
+            Physics.SyncTransforms();
+            return map.At(1);
         }
+        void Until(Segment kind)
+        {
+            for (int i = 0; i < 400 && map.Day.Now.Kind != kind; i++) map.Advance(1);
+            Assert.AreEqual(kind,map.Day.Now.Kind);
+        }
+        // Offline avatars all share client 0, so somebody else's deposits need an author of their own.
+        Author Me => StoolOutput.AuthorOf(player);
+        static readonly Author Other = new(7);
+        Mess Drop(Author owner, float x, float z, int amount = 40, bool dry = false)
+        {
+            world.AddPortion(MessKind.Dropping,new Vector3(x,.025f,z),-1,null,new Portion(owner,StoolKind.Soft,amount));
+            var mess = world.Messes.Last(m => m && m.Portion.Present);
+            if (dry) world.ChangeMess(mess.Index,mess.Portion,Mess.Now - Portion.DrySeconds - 1);
+            return world.Messes.First(m => m && m.Portion.Present && Mathf.Abs(m.transform.position.x-x)+Mathf.Abs(m.transform.position.z-z) < .1f);
+        }
+        float Area(Author owner) => world.Messes.Where(m => m && m.Portion.Present && m.Portion.Author.Equals(owner)).Sum(m => (float)m.Portion.Area);
+        static bool Sit(Toilet pit, Movement who)
+        {
+            who.LookAt(pit.TargetCenter);
+            who.SetPitch(70);
+            return pit.Sit(who);
+        }
+        static Portion Load(Author owner) => new(owner,StoolKind.Soft,30);
+
+        [UnityTest] public IEnumerator EveryScreenUsesTheSharedPieces()
+        {
+            yield return Shot("roll-call");
+            var hud = Object.FindFirstObjectByType<UI.PrisonHud>();
+            foreach (var name in new[] { "Clock", "Journal", "Live map", "Controls", "Round result" }) Assert.IsNotNull(hud.transform.Find(name),name);
+            StringAssert.StartsWith("你是终身监禁",hud.Title);
+            StringAssert.Contains("黄线",hud.Said);
+            Until(Segment.Relief);
+            me.Inmate.LockedUntil = me.Inmate.GateAt = 0;
+            Place(0,9,Vector3.forward);
+            yield return new WaitForSeconds(.6f);
+            yield return Shot("relief");
+            StringAssert.Contains("放茅",hud.News);
+            StringAssert.Contains("坑",hud.Said);
+            Peer(-.3f,4,Core.Rank.Detained);
+            Drop(Me,0,6,60,true);
+            Drop(Other,.2f,8,50);
+            Until(Segment.Labor);
+            Place(0,3.6f,Vector3.forward);
+            player.SetPitch(20);
+            yield return new WaitForSeconds(.6f);
+            yield return Shot("labor");
+            StringAssert.Contains("刮",hud.Said);
+            Rank(Core.Rank.Condemned);
+            Place(2.2f,9.5f,Vector3.right);
+            yield return Shot("condemned");
+        }
+
+        [UnityTest] public IEnumerator AloneAnyRankCanBePractisedAndTheTunnelDug()
+        {
+            Assert.IsTrue(map.Practising);
+            map.Practise(Core.Rank.Condemned);
+            Assert.IsTrue(map.InCell(PrisonDay.DeathCell,player.transform.position));
+            Place(3.4f,9.51f,Vector3.right);
+            yield return new WaitForSeconds(4);
+            yield return Shot("practice");
+            StringAssert.StartsWith("你是死刑犯",Object.FindFirstObjectByType<UI.PrisonHud>().Title);
+            var dig = Object.FindFirstObjectByType<PrisonDig>();
+            Assert.IsTrue(dig.CanInteract(Context()));
+            for (int i = 0; i < 10; i++) map.Dig(me.Slot);
+            Assert.IsTrue(map.Day.TunnelOpen);
+            map.Advance(map.Day.CheckIn > 0 ? map.Day.CheckIn + .1f : 0);
+            Until(Segment.Labor);
+            map.Advance(47.5f);
+            Assert.IsFalse(map.Day.TunnelOpen,"Found at the next check");
+            Assert.IsTrue(dig.CanInteract(Context()) || map.Day.MayDig(me.Slot),"With nobody to name, digging starts over");
+            Peer(0,5,Core.Rank.Lifer);
+            Assert.IsFalse(map.Practising);
+            map.Practise(Core.Rank.Detained);
+            Assert.AreEqual(Core.Rank.Condemned,me.Rank);
+        }
+
+        [Test] public void AbsenteesAreEscortedHomeAndLockedIn()
+        {
+            Place(0,7,Vector3.forward);
+            map.Advance(19.6f);
+            Assert.IsTrue(map.InCell(me.Inmate.Cell,player.transform.position));
+            Assert.IsTrue(map.Day.Locked(me.Slot));
+        }
+
+        [Test] public void StandingOnTheLinePassesTheCall()
+        {
+            var line = map.Line(me.Inmate.Cell).position;
+            Place(line.x,line.z,Vector3.forward);
+            map.Advance(19.6f);
+            Assert.IsFalse(map.Day.Locked(me.Slot));
+        }
+
+        [UnityTest] public IEnumerator LaborShutsTheLatrineToAllButTheDetained()
+        {
+            Until(Segment.Labor);
+            bool Through()
+            {
+                Place(0,11,Vector3.forward);
+                var driver = new GaitDriver();
+                for (int i = 0; i < 200; i++) driver.Move(player,Vector3.forward);
+                return player.transform.position.z > 12.6f;
+            }
+            yield return null;
+            Assert.IsFalse(Through(),"Lifer");
+            Rank(Core.Rank.Detained);
+            yield return null;
+            Assert.IsTrue(Through(),"Detained");
+        }
+
+        [UnityTest] public IEnumerator TheTunnelIsDugInStrokesAndLeadsToTheLatrine()
+        {
+            Rank(Core.Rank.Condemned);
+            Place(3.4f,9.51f,Vector3.right);
+            var dig = Object.FindFirstObjectByType<PrisonDig>();
+            Assert.IsTrue(dig.CanInteract(Context()));
+            for (int i = 0; i < 10; i++)
+            {
+                Assert.IsTrue(dig.Perform(Context()),"stroke "+i);
+                Assert.IsFalse(dig.Perform(Context()),"Strokes cannot be hurried");
+                yield return new WaitForSeconds(1.65f);
+            }
+            Assert.IsTrue(map.Day.TunnelOpen);
+            yield return null;
+            player.SetCrouching(true);
+            var driver = new GaitDriver();
+            foreach (var stop in new[] { new Vector3(4.68f,0,9.51f), new Vector3(4.68f,0,15.62f), new Vector3(-.5f,0,15.62f), new Vector3(-.5f,0,13.6f) })
+                for (int i = 0; ; i++)
+                {
+                    var way = Vector3.ProjectOnPlane(stop-player.transform.position,Vector3.up);
+                    if (way.magnitude < .06f) break;
+                    Assert.Less(i,1500,$"Blocked at {player.transform.position} on the way to {stop}");
+                    driver.Move(player,way.normalized);
+                }
+            Assert.IsTrue(map.InLatrine(player.transform.position));
+        }
+
+        [UnityTest] public IEnumerator FlushingReturnsAllButTheTopDepositAndTheFourthBursts()
+        {
+            var pit = map.Pits[0];
+            pit.AddBowlStool(Load(Other));
+            pit.AddBowlStool(Load(Me));
+            Assert.IsTrue(pit.Flush(.1f));
+            yield return null;
+            Assert.Zero(Area(Me));
+            Assert.Greater(Area(Other),0);
+            Assert.IsTrue(pit.Flush(.1f),"No waiting between two flushes");
+            float before = Area(Other);
+            for (int i = 0; i < 3; i++) pit.AddBowlStool(Load(Me));
+            Assert.Zero(Area(Me));
+            pit.AddBowlStool(Load(Other));
+            yield return null;
+            Assert.Greater(Area(Me),0);
+            Assert.Greater(Area(Other),before);
+            Assert.IsTrue(pit.Blocked);
+            Assert.Zero(pit.BowlStools);
+        }
+
+        [UnityTest] public IEnumerator TheRopeChangesPlacesWithWhoeverHasNotFinished()
+        {
+            Rank(Core.Rank.Condemned);
+            var peer = Peer(.5f,13.55f,Core.Rank.Detained);
+            Place(2.1f,11.45f,Vector3.forward);
+            Assert.IsTrue(Sit(map.Pits[1],peer.Player));
+            yield return null;
+            Assert.IsTrue(Object.FindFirstObjectByType<PrisonRope>().Perform(Context()));
+            Assert.AreEqual(Core.Rank.Detained,me.Rank);
+            Assert.AreEqual(Core.Rank.Condemned,peer.Rank);
+            Assert.IsTrue(map.Pits[1].Blocked);
+            Assert.IsFalse(map.Pits[1].IsOccupied);
+            yield return new WaitForSeconds(.3f);
+            Assert.IsTrue(map.InCell(PrisonDay.DeathCell,peer.Player.transform.position),"The new Condemned is taken to the death cell");
+            Assert.IsFalse(map.InCell(PrisonDay.DeathCell,player.transform.position),"Nobody stays behind the wrong locked door");
+        }
+
+        [UnityTest] public IEnumerator OnlyAFullerLiferSqueezes()
+        {
+            Until(Segment.Relief);
+            var peer = Peer(-1.5f,13.55f,Core.Rank.Condemned);
+            var pit = map.Pits[0];
+            Assert.IsTrue(Sit(pit,peer.Player));
+            Place(-1.5f,13.3f,Vector3.forward);
+            player.LookAt(pit.TargetCenter);
+            player.SetPitch(70);
+            var squeeze = pit.GetComponent<PrisonSqueeze>();
+            yield return null;
+            Transit.Ready(player);
+            Assert.IsTrue(squeeze.CanInteract(Context()));
+            Rank(Core.Rank.Detained);
+            Assert.IsFalse(squeeze.CanInteract(Context()));
+            Rank(Core.Rank.Lifer);
+            Assert.IsTrue(squeeze.Perform(Context()));
+            Assert.AreSame(player,pit.Occupant);
+        }
+
+        [Test] public void TheBucketTakesWhatFallsInAndOnlyTheCondemnedCarriesIt()
+        {
+            var at = map.Pot.transform.position;
+            for (int i = 0; i < 2; i++) Assert.IsTrue(map.Caught(player,at,Load(Me)));
+            Assert.Zero(Area(Me));
+            Place(at.x,at.z-.1f,Vector3.forward);
+            Assert.IsFalse(map.Pot.CanPickupForHand(player));
+            Rank(Core.Rank.Condemned);
+            Assert.IsTrue(map.Pot.CanPickupForHand(player));
+            map.Pot.Take(player);
+            Assert.AreEqual(2,map.Pot.Count);
+            Place(0,5,Vector3.forward);
+            Assert.IsTrue(map.Pot.Perform(Context()));
+            Assert.Zero(map.Pot.Count);
+            Assert.AreEqual(2,world.Messes.Count(m => m && m.Portion.Present));
+            Rank(Core.Rank.Detained);
+            map.Advance(.02f);
+            Assert.IsNull(map.Pot.PickedUpBy,"Whoever is no longer Condemned puts it down");
+            at = map.Pot.transform.position;
+            for (int i = 0; i < 4; i++) map.Caught(player,at,Load(Me));
+            Assert.Zero(map.Pot.Count);
+            Assert.AreEqual(6,world.Messes.Count(m => m && m.Portion.Present),"The fourth blows it up");
+        }
+
+        [Test] public void MoppingLeavesHalfAndPaysOldDebtsButNeverTheDetaineds()
+        {
+            Peer(0,9,Core.Rank.Condemned);
+            var theirs = Drop(Other,0,5);
+            var mine = Drop(Me,0,6.5f);
+            Drop(Me,-.4f,2,40,true);
+            Place(0,5,Vector3.forward);
+            Assert.IsFalse(theirs.CanClean(player),"Wet deposits need the mop");
+            map.Mop.Take(player);
+            Assert.IsTrue(theirs.CanClean(player));
+            Assert.IsFalse(mine.CanClean(player));
+            float before = Area(Other), debt = Area(Me);
+            Assert.IsTrue(world.Clean(theirs.Index,player));
+            Assert.AreEqual(before/2,Area(Other),.05f);
+            Assert.AreEqual(debt-before/4,Area(Me),.06f);
+            Rank(Core.Rank.Detained);
+            debt = Area(Me);
+            var again = Drop(Other,.2f,5.2f);
+            Assert.IsTrue(world.Clean(again.Index,player));
+            Assert.AreEqual(debt,Area(Me),.001f);
+            Assert.IsTrue(me.Inmate.Mopped);
+        }
+
+        [Test] public void LaborIsScrapedByHandOnce()
+        {
+            var own = Drop(Me,0,5,40,true);
+            Drop(Me,0,6,40,true);
+            Place(0,5,Vector3.forward);
+            Assert.IsFalse(own.CanClean(player),"Only during labor");
+            Until(Segment.Labor);
+            Place(0,5,Vector3.forward);
+            float before = Area(Me);
+            Assert.IsTrue(world.Clean(own.Index,player));
+            Assert.AreEqual(before*.75f,Area(Me),.05f);
+            Assert.AreEqual(1,me.Inmate.Served);
+            Assert.IsFalse(own.CanClean(player));
+        }
+
+        [Test] public void TheDetainedTakesTheMopOutOfOtherHands()
+        {
+            var peer = Peer(0,5.8f,Core.Rank.Lifer).Player;
+            map.Mop.Take(peer);
+            Place(0,5,Vector3.forward);
+            var seize = Object.FindFirstObjectByType<PrisonSeize>();
+            Assert.IsFalse(seize.CanInteract(Context()));
+            Rank(Core.Rank.Detained);
+            Assert.IsTrue(seize.Perform(Context()));
+            Assert.AreSame(player,map.Mop.PickedUpBy);
+        }
+
+        [Test] public void EachRankCrossesWetPoopInItsOwnWay()
+        {
+            Peer(0,9,Core.Rank.Condemned);
+            var mess = Drop(Other,0,5);
+            Assert.IsFalse(map.Stops(player,mess));
+            Assert.IsTrue(map.Drags(player,mess));
+            Place(0,5,Vector3.forward);
+            map.Advance(.02f);
+            Assert.AreEqual(1,world.Messes.Count(m => m && m.Portion.Trace == Trace.Footprint));
+            map.Advance(.02f);
+            Assert.AreEqual(1,world.Messes.Count(m => m && m.Portion.Trace == Trace.Footprint),"One crossing, one set of prints");
+            Rank(Core.Rank.Detained);
+            Assert.IsTrue(map.Stops(player,mess));
+            Rank(Core.Rank.Condemned);
+            Assert.IsFalse(map.Stops(player,mess) || map.Drags(player,mess));
+        }
+
+        [Test] public void TheWhistleClearsWhoeverSitsWithoutAResult()
+        {
+            Until(Segment.Relief);
+            var pit = map.Pits[0];
+            Place(-1.5f,13.5f,Vector3.forward);
+            Assert.IsTrue(Sit(pit,player));
+            map.Advance(14);
+            Assert.AreSame(player,pit.Occupant);
+            map.Advance(1.1f);
+            Assert.IsNull(pit.Occupant);
+            Assert.IsFalse(Sit(pit,player));
+        }
+
+        [Test] public void ReleasingUnderTheSearchlightMeansTheCell()
+        {
+            Until(Segment.Relief);
+            var lit = new Vector3(0,.025f,map.BeamZ);
+            Place(lit.x,lit.z,Vector3.forward);
+            Assert.IsFalse(map.Caught(player,lit,Load(Me)));
+            Assert.IsTrue(map.Day.Locked(me.Slot));
+            Assert.IsTrue(map.InCell(me.Inmate.Cell,player.transform.position));
+        }
+
+        [UnityTest] public IEnumerator LightsOutDropsWhatIsReadyInBedAndRanks()
+        {
+            Transit.Ready(player);
+            map.Advance(map.Config.Duration+1);
+            Assert.IsTrue(map.Ended);
+            Assert.IsTrue(Match.Frozen);
+            Assert.Greater(Area(Me),0);
+            yield return Shot("result");
+            Assert.IsTrue(Object.FindFirstObjectByType<UI.PrisonHud>().ResultVisible);
+        }
+
+        [TestCase(true)]
+        [TestCase(false)]
+        public void Collision(bool enabled)
+        {
+            var old = map.Rules;
+            var rules = Object.Instantiate(old);
+            map.Rules = rules;
+            rules.PlayerPush = enabled;
+            try
+            {
+                Place(0,5,Vector3.forward);
+                var target = Peer(0,5.65f,Core.Rank.Condemned);
+                var gait = target.Player.GetComponent<Gait>();
+                gait.State.Impact(95);
+                map.Push(me,target,Vector3.forward);
+                Assert.AreEqual(enabled,gait.Falling);
+                Assert.AreEqual(enabled,target.Player.transform.position.z>5.65f);
+            }
+            finally { map.Rules = old; Object.Destroy(rules); }
+        }
+
         [UnityTest] public IEnumerator PrisonKeepsBodySignalsWithoutVersusCards()
         {
             yield return null;
@@ -101,63 +447,6 @@ namespace NatureCalls.Tests
             finally { UI.VersusHudFeed.Transit = original; }
         }
 
-        [UnityTest] public IEnumerator DigAndScatter()
-        {
-            yield return Shot("hud");
-            Spoon();
-            Place(3,4.63f,Vector3.right);
-            E();
-            Assert.IsFalse(cell.Poster.gameObject.activeSelf);
-            for (int i=0;i<5;i++) Hold(1.2f);
-            Assert.AreEqual(1,Count(MessKind.Rubble));
-            player.SetPitch(35);
-            yield return Shot("dig");
-            for (int i=5;i<40;i++) Hold(1.2f);
-            Assert.IsTrue(cell.Wall.Open);
-            Assert.IsFalse(cell.Wall.transform.Find("Intact").gameObject.activeSelf);
-            Assert.AreEqual(8,Count(MessKind.Rubble));
-            E();
-            Assert.AreEqual(1,cell.Pocket.Count);
-            Place(4.6f,1.95f,Vector3.forward);
-            player.GetComponent<Gait>().Tick(1,true,false,.32f);
-            map.Advance(.02f);
-            Assert.Zero(cell.Pocket.Count);
-            Assert.AreEqual(7,Count(MessKind.Rubble));
-        }
-        [Test] public void CallChecksOnlyInspectedGround()
-        {
-            Place(cell.Line.position.x,cell.Line.position.z,Vector3.forward);
-            world.AddMess(MessKind.Rubble,new Vector3(2.5f,0,4.7f));
-            world.AddMess(MessKind.Puddle,new Vector3(0,0,5));
-            world.AddMess(MessKind.Dropping,new Vector3(0,0,13.5f));
-            world.AddMess(MessKind.Rubble,new Vector3(4.6f,0,1));
-            world.AddMess(MessKind.Rubble,new Vector3(4.68f,0,5));
-            world.AddMess(MessKind.Backflow,new Vector3(-18,0,10.5f));
-            map.Advance(80);
-            Assert.AreEqual(11,map.State.Alert);
-        }
-        [Test] public void CrouchingStepDropsOneStone()
-        {
-            cell.Pocket.Take(3);
-            cell.Pocket.Take(3);
-            player.SetCrouching(true);
-            var gait = player.GetComponent<Gait>();
-            gait.Tick(1,false,false,.32f);
-            map.Advance(.02f);
-            gait.Tick(1,false,false,.1f);
-            map.Advance(.02f);
-            Assert.AreEqual(1,cell.Pocket.Count);
-            Assert.AreEqual(1,Count(MessKind.Rubble));
-        }
-        [UnityTest] public IEnumerator Absent()
-        {
-            Place(0,7,Vector3.forward);
-            map.Advance(70);
-            Assert.IsTrue(map.State.Calling);
-            yield return Shot("roll-call");
-            map.Advance(10);
-            Assert.AreEqual(20,map.State.Alert);
-        }
         [UnityTest] public IEnumerator HoldQReturnsToDressingRoom()
         {
             var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -230,7 +519,8 @@ namespace NatureCalls.Tests
             Assert.AreEqual(.5f,exit.HoldProgress);
             exit.Hold(false,0);
             Assert.AreEqual(0,exit.HoldProgress);
-            Assert.AreEqual(1.2f,map.Config.WalkSpeedScale);
+            Assert.AreEqual(1f,map.Config.WalkSpeedScale);
+            var pit = map.Pits[1];
             var input = player.GetComponent<Input.PlayerInput>();
             var mouse = InputSystem.AddDevice<Mouse>();
             var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -275,26 +565,27 @@ namespace NatureCalls.Tests
                 Mouse(Vector2.zero,false,true); yield return null;
                 Assert.IsFalse(input.TryGetHand(false,out _,out _,out _),"right");
                 Mouse(Vector2.zero,false,false); yield return null;
-                Place(3.6f,4.9f,Vector3.forward);
-                player.LookAt(cell.Toilet.TargetCenter);
+                Place(pit.TargetCenter.x,pit.TargetCenter.z-.9f,Vector3.forward);
+                player.LookAt(pit.TargetCenter);
                 yield return null;
                 yield return new WaitForSeconds(.55f);
                 yield return Shot("approach");
                 yield return PressKey();
-                Assert.AreSame(player,cell.Toilet.Occupant,"sit");
+                Assert.AreSame(player,pit.Occupant,"sit");
                 yield return new WaitForSeconds(.9f);
                 Transit.Ready(player);
                 var pose = player.GetComponent<FurniturePose>();
-                var paper = cell.Toilet.GetComponentInChildren<PaperRoll>();
+                var paper = pit.GetComponentInChildren<PaperRoll>();
                 yield return Shot("sitting");
                 yield return PressKey();
                 Assert.IsTrue(input.IsToileting);
                 yield return Shot("release");
-                yield return new WaitForSeconds(5.1f);
+                float until = Time.time + 9;
+                while (input.IsToileting && Time.time < until) yield return null;
                 var needs = player.GetComponent<PlayerNeeds>();
                 yield return Shot("after");
                 Assert.IsTrue(input.Unwiped);
-                Assert.AreEqual(1,cell.Toilet.BowlStools);
+                Assert.AreEqual(1,pit.BowlStools);
                 yield return PressKey(Key.E);
                 Assert.AreSame(paper,input.HeldItem);
                 int uses = paper.RemainingUses;
@@ -324,138 +615,6 @@ namespace NatureCalls.Tests
             }
         }
 
-        [UnityTest] public IEnumerator FullToilet()
-        {
-            Place(3.6f,4.9f,Vector3.forward);
-            var toilet = cell.Toilet;
-            player.LookAt(toilet.TargetCenter);
-            Assert.IsTrue(toilet.Contains(player));
-            Assert.IsTrue(toilet.Sit(player));
-            yield return new WaitForSeconds(.9f);
-            Transit.Reserve(player);
-            Assert.IsTrue(Input.PlayerInput.CanBeginToileting(player,toilet));
-            var needs = player.GetComponent<PlayerNeeds>();
-            Input.PlayerInput.ApplyResult(player,toilet,1,toilet.TargetCenter,false);
-            Assert.AreEqual(0,needs.Bowel);
-            Assert.AreEqual(1,toilet.BowlStools);
-            Assert.AreEqual(0,toilet.Water.Load);
-            Assert.IsTrue(needs.Unwiped);
-            Assert.AreEqual(7,Object.FindObjectsByType<PaperRoll>(FindObjectsSortMode.None).Length);
-        }
-        [Test] public void FlushRubble()
-        {
-            Place(3.3f,4.8f,Vector3.forward);
-            for (int i=1;i<=4;i++)
-            {
-                cell.Pocket.Take(3);
-                E();
-                Assert.Zero(cell.Pocket.Count);
-                Assert.AreEqual(Mathf.Min(100,i*30),cell.Toilet.Water.Load);
-            }
-            Assert.IsTrue(cell.Toilet.Blocked);
-            Assert.Zero(Count(MessKind.Backflow));
-        }
-        [Test] public void CartCleansAnotherPlayersLooseDepositButLeavesDryWaste()
-        {
-            Place(-2.5f,2.42f,Vector3.left);
-            E();
-            Assert.IsTrue(map.Driving(player));
-            var cleaner = StoolOutput.AuthorOf(player);
-            var other = new Author(cleaner.Id + 1);
-            var portion = new Portion(other, StoolKind.Loose, 9);
-            int Add() => world.AddPortion(MessKind.LooseStool, new Vector3(-3,0,2.42f), -1, player, portion);
-            int events = 0;
-            world.Cleaned += e =>
-            {
-                Assert.AreEqual(other, e.Portion.Author);
-                Assert.AreEqual(cleaner, e.Cleaner);
-                events++;
-            };
-            int dry = Add();
-            world.Messes[dry].SetPortion(portion, Mess.Now - Portion.DrySeconds);
-            int fresh = Add();
-            Hold(1.3f);
-            Assert.IsNull(world.Messes[fresh]);
-            Hold(10);
-            Assert.IsTrue(world.Messes[dry].Dry);
-            Assert.AreEqual(1, map.State.Dirt);
-            Assert.AreEqual(1, events);
-        }
-
-        [Test] public void BrushCleansPuddle()
-        {
-            Place(0,5.2f,Vector3.forward);
-            world.AddMess(MessKind.Puddle,new Vector3(0,0,5.5f));
-            Hold(5);
-            Assert.AreEqual(1,Count(MessKind.Puddle));
-            Hold(1);
-            Assert.Zero(Count(MessKind.Puddle));
-            Assert.Zero(Count(MessKind.Backflow));
-        }
-        [Test] public void Cart()
-        {
-            Place(-2.5f,2.42f,Vector3.left);
-            E();
-            Assert.IsTrue(map.Driving(player));
-            for (int i=0;i<9;i++)
-            {
-                world.AddMess(MessKind.Puddle,new Vector3(-3,0,2.42f));
-                Hold(2);
-            }
-            Assert.AreEqual(8,map.State.Dirt);
-            Assert.AreEqual(1,Count(MessKind.Puddle));
-            Assert.AreEqual(1,Count(MessKind.LooseStool));
-            Place(-.5f,13.7f,Vector3.forward);
-            E();
-            Assert.Zero(map.State.Dirt);
-        }
-        [TestCase(false)]
-        [TestCase(true)]
-        public void Collision(bool enabled)
-        {
-            var old = map.Rules;
-            var rules = Object.Instantiate(old);
-            map.Rules = rules;
-            rules.PlayerPush = enabled;
-            try
-            {
-                Place(0,5,Vector3.forward);
-                var peer = Object.Instantiate(world.PlayerPrefab,new Vector3(0,.025f,5.65f),Quaternion.identity).GetComponent<Movement>();
-                peer.SetControl(true);
-                map.Register(peer,1);
-                var target = map.Find(peer);
-                target.Pocket.Take(3);
-                var gait = peer.GetComponent<Gait>();
-                gait.State.Impact(95);
-                Physics.SyncTransforms();
-                map.Push(cell,target,Vector3.forward);
-                map.Advance(.01f);
-                Assert.AreEqual(enabled,gait.Falling);
-                Assert.AreEqual(enabled?1:0,Count(MessKind.Rubble));
-                Assert.AreEqual(enabled,peer.transform.position.z>5.65f);
-            }
-            finally { map.Rules = old; Object.Destroy(rules); }
-        }
-        [UnityTest] public IEnumerator EscapeThroughMain()
-        {
-            Spoon();
-            Place(-16.85f,10.5f,Vector3.left);
-            player.RefreshVentPosture();
-            Assert.IsTrue(player.IsCrawling);
-            for (int i=0;i<30;i++) Hold(1.2f);
-            Assert.IsTrue(map.Main.Open);
-            Assert.Zero(Count(MessKind.Backflow));
-            yield return Shot("crawl");
-            var gait = new GaitDriver();
-            for (int i=0;i<1400 && !map.Ended;i++)
-            {
-                gait.Move(player,Vector3.left);
-                map.Advance(.02f);
-            }
-            Assert.AreEqual(Escape.Won,map.State.Result,player.transform.position.ToString());
-            Assert.AreEqual(1,map.Escaped);
-            Assert.IsTrue(Match.Frozen);
-        }
         IEnumerator Shot(string name)
         {
             yield return null;

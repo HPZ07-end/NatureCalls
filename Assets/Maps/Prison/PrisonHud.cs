@@ -1,343 +1,441 @@
-using UnityEngine.UI;
+using System.Collections.Generic;
+using System.Linq;
 using NatureCalls.Core;
+using NatureCalls.Facility;
 using NatureCalls.Map;
 using NatureCalls.Network;
 using NatureCalls.Player;
+using NatureCalls.Tasks;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace NatureCalls.UI
 {
-    public readonly struct PrisonModel
-    {
-        public readonly int Alert, Limit, Wall, WallGoal, Main, MainGoal, Stones, Capacity, Escaped, Players, Dirt, Dirty, Slot;
-        public readonly float Remaining, Countdown, Bowel, Composure;
-        public readonly bool Calling, Spoon, Cart, Out;
-        public readonly Escape Result;
-        public PrisonModel(Prison map, Prison.Cell cell)
-        {
-            var s = map.State;
-            var cfg = map.Config;
-            var needs = cell.Player.GetComponent<PlayerNeeds>();
-            Alert = s.Alert; Limit = cfg.Limit;
-            Wall = cell.Wall.Progress.Hits; WallGoal = cfg.Wall;
-            Main = map.Main.Progress.Hits; MainGoal = cfg.Main;
-            Stones = cell.Pocket.Count; Capacity = cell.Body.Capacity;
-            Escaped = map.Escaped; Players = map.Total;
-            Dirt = s.Dirt; Dirty = cfg.Dirty;
-            Slot = map.Slot(cell.Player)+1;
-            Remaining = Mathf.Max(0,cfg.Duration-s.Elapsed);
-            Calling = s.Calling;
-            Countdown = s.Next + (Calling ? cfg.Grace : 0) - s.Elapsed;
-            Bowel = needs.Bowel; Composure = needs.Composure;
-            Spoon = cell.Spoon; Cart = map.Driving(cell.Player); Out = cell.Escaped;
-            Result = s.Result;
-        }
-    }
-
-    // Prison owns the top of the screen and the result card; the shared VersusHud keeps the gut,
-    // composure gauge and edge signals. Layout follows VersusHud's 1920x1080 reference.
+    /// <summary>
+    /// Built from the same pieces and at the same places as the Palace: clock, journal, live map and result card.
+    /// The journal holds the timetable instead of tasks.
+    /// </summary>
     public sealed class PrisonHud : MonoBehaviour
     {
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         static void Register() => Hud.Register<PrisonHud>("Prison HUD", r => r.Prison);
-        public PrisonModel Model { get; private set; }
 
-        static readonly Color Ink = new(.04f,.07f,.065f,.88f);
-        static readonly Color Paper = new(.95f,.96f,.90f);
-        static readonly Color Jumpsuit = new(.93f,.47f,.16f);
-        static readonly Color Calm = new(.42f,.70f,.45f);
-        static readonly Color Warn = new(.95f,.72f,.20f);
-        static readonly Color Danger = new(.88f,.16f,.12f);
-        static readonly Color Hazard = new(.98f,.82f,.12f);
-        static readonly Color Empty = new(1,1,1,.14f);
-        static readonly Color Stone = new(.66f,.62f,.55f);
-        static readonly Color Sludge = new(.42f,.33f,.16f);
+        const float Width = 316, RowHeight = 27, FirstRow = 58;
+        static readonly Color Line = new(.19f, .12f, .07f), Red = new(.52f, .16f, .09f), Faded = new(.40f, .26f, .13f, .9f);
 
-        Font font;
-        Image alertBack, alertFill, bannerBack, cardBack;
-        RectTransform alertFillRect, wallRect, mainRect;
-        Text alertLabel, callLabel, bannerLabel, clockLabel, escapedLabel, badgeLabel, wallLabel, mainLabel, pocketLabel, mopLabel, hintLabel, cardTitle, cardBody;
-        readonly Image[] pocketPips = new Image[5];
-        readonly Image[] mopPips = new Image[8];
-        GameObject banner, mopRow, card;
-        float shownAlert;
-        Text controls, leftHand, rightHand;
+        sealed class Row { internal RectTransform Root; internal Text Name, Time; internal Image Strike; }
 
-        void LateUpdate()
-        {
-            var world = Hud.World;
-            var player = world && world.Camera ? world.Camera.Target : null;
-            var input = player ? player.GetComponent<Input.PlayerInput>() : null;
-            bool active = input && !Model.Out && Model.Result == Escape.Playing && !Model.Cart;
-            controls.enabled = active;
-            leftHand.enabled = rightHand.enabled = false;
-            if (!active) return;
+        Prison map;
+        HudTheme theme;
+        RoundDial dial;
+        ResultCard result;
+        HudPin pin;
+        RectTransform journal, plan, tunnel, news;
+        Sprite paper, dot;
+        Text header, privilege, practice, say, segment, notice, controls, roster;
+        Row[] rows;
+        readonly Image[] people = new Image[PrisonDay.Places];
+        readonly List<Image> deposits = new();
+        readonly Queue<string> waiting = new();
+        float noticeUntil, nextPlan;
+        bool folded, pointing = true;
+        Rank? shown;
 
-            var prompt = input.ToiletPrompt;
-            if (!input.IsToileting && player.GetComponent<FurniturePose>() is { Toilet: not null } pose)
-            {
-                if (!pose.Settled) prompt = pose.ExitPrompt;
-                else if (input.Unwiped)
-                    prompt = "还没擦干净 · F";
-                else if (!pose.CanStand()) prompt = pose.ExitPrompt;
-                else if (!prompt.Contains("起身")) prompt += " · E 起身";
-            }
-            if (prompt.Length == 0)
-                prompt = "空格跳跃 · Ctrl 下蹲 · 靠近马桶按 C 入座";
-            controls.text = prompt;
-            ShowHand(leftHand, input, true);
-            ShowHand(rightHand, input, false);
-        }
+        /// <summary>What the journal tells the local player to do now (for tests).</summary>
+        internal string Said => say ? say.text : "";
+        internal string News => notice ? notice.text : "";
+        internal string Title => header ? header.text : "";
+        internal bool ResultVisible => result != null && result.Root.activeSelf;
 
-        void ShowHand(Text label, Input.PlayerInput input, bool left)
+        internal static string RankName(Rank rank) => rank switch
         {
-            if (!input.TryGetHand(left,out var point,out var ready,out var gripping)) return;
-            var screen = Hud.World.Camera.Output.WorldToScreenPoint(point);
-            if (screen.z <= 0) return;
-            var root = (RectTransform)transform;
-            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(root,screen,null,out var pos)) return;
-            string prompt = input.HandPrompt(left);
-            label.text = (left ? "左手" : "右手") + (prompt.Length > 0 ? " · " + prompt : gripping ? " · 抓握" : "");
-            label.color = ready ? Crosshair.Ready : Paper;
-            label.rectTransform.anchoredPosition = new Vector2(
-                Mathf.Clamp(pos.x,-root.rect.width*.5f+175,root.rect.width*.5f-175),
-                Mathf.Clamp(pos.y+40,150-root.rect.height*.5f,root.rect.height*.5f-70));
-            label.enabled = true;
-        }
+            Rank.Detained => "拘役", Rank.Lifer => "终身监禁", _ => "死刑犯"
+        };
+        static string Privilege(Rank rank) => rank switch
+        {
+            Rank.Detained => "随时进厕所 · 能夺拖把 · 走廊你负责",
+            Rank.Lifer => "憋得比坑上的人满，就能把他挤下去",
+            _ => "便桶 · 拉绳 · 地道 · 踩什么都不怕"
+        };
+        string SegmentName(int i) => map.Day.Timetable[i].Kind switch
+        {
+            Segment.RollCall => "起床点名",
+            Segment.Labor => "劳务",
+            _ => i == map.Day.Timetable.Length - 1 ? "最后放茅" : "放茅"
+        };
 
-        void Update()
+        void Start()
         {
-            var map = Prison.Current;
-            if (!map || !Hud.World || !Hud.World.Camera) return;
-            var cell = map.Find(Hud.World.Camera.Target);
-            if (cell == null) return;
-            Model = new PrisonModel(map,cell);
-            Render(Model);
-            returnButton.gameObject.SetActive(map.Ended);
-            if (!map.Ended) return;
-            Cursor.lockState = CursorLockMode.None;
-            Cursor.visible = true;
-            if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) ReturnToRoom();
-        }
-
-        Button returnButton;
-        void ReturnToRoom()
-        {
-            if (!Prison.Current || !Prison.Current.Ended || !returnButton.interactable) return;
-            returnButton.interactable = false;
-            if (LobbyRoom.Current) LobbyRoom.Current.ReturnFromPrisonRpc();
-            else Match.ReturnToDressingRoom();
-        }
-
-        void Stripes(RectTransform parent,float x,float y,int count,Color tint)
-        {
-            var top=new Vector2(0,1);
-            for(int i=0;i<count;i++)
-            {
-                var stripe=Rect("Hatch",parent,top,Vector2.one*.5f,new Vector2(x+i*12,y),new Vector2(6,19));
-                stripe.localRotation=Quaternion.Euler(0,0,-27);
-                Fill(stripe,tint);
-            }
-        }
-
-        // ---------- building ----------
-
-        RectTransform Rect(string label, Transform parent, Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
-        {
-            var r = new GameObject(label,typeof(RectTransform)).GetComponent<RectTransform>();
-            r.SetParent(parent,false);
-            r.anchorMin = r.anchorMax = anchor; r.pivot = pivot;
-            r.anchoredPosition = pos; r.sizeDelta = size;
-            return r;
-        }
-        Image Fill(RectTransform r, Color c)
-        {
-            var image = r.gameObject.AddComponent<Image>();
-            image.color = c; image.raycastTarget = false;
-            return image;
-        }
-        Text Label(RectTransform r, int size, Color c, TextAnchor anchor, FontStyle style = FontStyle.Bold)
-        {
-            var t = r.gameObject.AddComponent<Text>();
-            t.font = font; t.fontSize = size; t.color = c; t.alignment = anchor; t.fontStyle = style; t.raycastTarget = false;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
-            var o = r.gameObject.AddComponent<Outline>(); o.effectColor = new Color(0,0,0,.75f); o.effectDistance = new Vector2(2,-2);
-            return t;
-        }
-        // A left-anchored bar whose fill is scaled on x, so no sprite is needed.
-        Image Bar(RectTransform parent, Vector2 pos, Vector2 size, Color fill, out RectTransform fillRect)
-        {
-            var back = Rect("Track",parent,new Vector2(0,1),new Vector2(0,1),pos,size);
-            Fill(back,Empty);
-            fillRect = Rect("Fill",back,new Vector2(0,.5f),new Vector2(0,.5f),Vector2.zero,size);
-            fillRect.localScale = new Vector3(0,1,1);
-            return Fill(fillRect,fill);
-        }
-        void Pips(RectTransform parent, Image[] pips, Vector2 pos, float size, float gap)
-        {
-            for (var i = 0; i < pips.Length; i++)
-                pips[i] = Fill(Rect("Pip "+i,parent,new Vector2(0,1),new Vector2(0,1),pos+new Vector2(i*(size+gap),0),new Vector2(size,size)),Empty);
-        }
-
-        void Awake()
-        {
-            font = HandwritingFont.Shared;
+            map = Prison.Current;
+            theme = HudTheme.For("Prison");
             var canvas = gameObject.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 80;
             var scaler = gameObject.AddComponent<CanvasScaler>();
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1920,1080);
+            scaler.referenceResolution = new Vector2(1280, 720);
             scaler.matchWidthOrHeight = .5f;
-            var root = (RectTransform)transform;
-            var top = new Vector2(.5f,1);
-
-            var skin=HudTheme.For("Prison");
-            var left=new Vector2(0,1);
-            var alert=Rect("Alert",root,left,left,new Vector2(24,-260),new Vector2(442,132));
-            alertBack=Fill(alert,Ink);
-            skin.Frame(alertBack);
-            alertLabel=Label(Rect("Label",alert,left,left,new Vector2(23,-12),new Vector2(210,44)),30,Paper,TextAnchor.MiddleLeft);
-            Stripes(alert,320,-29,8,Jumpsuit);
-            var inner=Rect("Inner",alert,left,left,new Vector2(24,-61),new Vector2(394,17));
-            Fill(inner,Empty);
-            alertFillRect=Rect("Fill",inner,left,left,Vector2.zero,inner.sizeDelta);
-            alertFill=Fill(alertFillRect,Calm);
-            for(int i=1;i<20;i++)
-                Fill(Rect("Tick",inner,left,left,new Vector2(19.7f*i-1,0),new Vector2(3,17)),Ink);
-            callLabel=Label(Rect("Next roll call",alert,left,left,new Vector2(24,-85),new Vector2(395,32)),23,Paper,TextAnchor.MiddleLeft,FontStyle.Normal);
-
-            // Roll call banner: hazard yellow, impossible to miss mid-poop.
-            var b = Rect("Roll call",root,top,top,new Vector2(0,-180),new Vector2(980,96));
-            bannerBack = Fill(b,Hazard);
-            bannerLabel = Label(Rect("Text",b,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(960,90)),46,new Color(.08f,.07f,.05f),TextAnchor.MiddleCenter);
-            bannerLabel.GetComponent<Outline>().effectColor = new Color(1,1,1,.25f);
-            banner = b.gameObject;
-            banner.SetActive(false);
-
-            // Clock and prisoner badge.
-            var right = top;
-            skin.Frame(Fill(Rect("Time plate",root,right,right,new Vector2(0,-22),new Vector2(228,142)),Ink));
-            clockLabel = Label(Rect("Clock",root,right,right,new Vector2(0,-29),new Vector2(260,60)),48,Paper,TextAnchor.MiddleCenter);
-            escapedLabel = Label(Rect("Escaped",root,right,right,new Vector2(0,-88),new Vector2(260,30)),24,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
-            var badge = Rect("Badge",root,right,right,new Vector2(0,-122),new Vector2(186,30));
-            Fill(badge,Jumpsuit);
-            badgeLabel = Label(Rect("Text",badge,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(184,28)),21,new Color(.1f,.06f,.03f),TextAnchor.MiddleCenter);
-            badgeLabel.GetComponent<Outline>().effectColor = new Color(1,1,1,.2f);
-
-            // Escape progress, bottom right.
-            var corner = new Vector2(1,0);
-            var panel = Rect("Escape",root,corner,corner,new Vector2(-24,24),new Vector2(400,238));
-            skin.Frame(Fill(panel,Ink));
-            Stripes(panel,292,-27,8,Jumpsuit);
-            Label(Rect("Title",panel,new Vector2(0,1),new Vector2(0,1),new Vector2(18,-10),new Vector2(360,30)),22,Jumpsuit,TextAnchor.MiddleLeft).text = "越狱进度";
-            wallLabel = Label(Rect("Wall",panel,new Vector2(0,1),new Vector2(0,1),new Vector2(18,-46),new Vector2(364,28)),22,Paper,TextAnchor.MiddleLeft,FontStyle.Normal);
-            Bar(panel,new Vector2(18,-76),new Vector2(364,12),Stone,out wallRect);
-            mainLabel = Label(Rect("Main",panel,new Vector2(0,1),new Vector2(0,1),new Vector2(18,-96),new Vector2(364,28)),22,Paper,TextAnchor.MiddleLeft,FontStyle.Normal);
-            Bar(panel,new Vector2(18,-126),new Vector2(364,12),Sludge,out mainRect);
-            pocketLabel = Label(Rect("Pocket",panel,new Vector2(0,1),new Vector2(0,1),new Vector2(18,-148),new Vector2(120,30)),22,Paper,TextAnchor.MiddleLeft,FontStyle.Normal);
-            Pips(panel,pocketPips,new Vector2(140,-152),22,8);
-            var mop = Rect("Mop",panel,new Vector2(0,1),new Vector2(0,1),new Vector2(0,-190),new Vector2(400,40));
-            mopLabel = Label(Rect("Label",mop,new Vector2(0,1),new Vector2(0,1),new Vector2(18,0),new Vector2(120,30)),22,Paper,TextAnchor.MiddleLeft,FontStyle.Normal);
-            Pips(mop,mopPips,new Vector2(140,-4),22,6);
-            mopRow = mop.gameObject;
-
-            // Context controls, bottom centre above the hand bar (its 1280 x 720 units times 1.5).
-            var middle = new Vector2(.5f,.5f);
-            var bottom = new Vector2(.5f,0);
-            controls = Label(Rect("Controls",root,bottom,bottom,new Vector2(0,HandBar.Top*1.5f+66),new Vector2(820,40)),23,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
-            leftHand = Label(Rect("Left hand",root,middle,middle,Vector2.zero,new Vector2(330,42)),22,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
-            rightHand = Label(Rect("Right hand",root,middle,middle,Vector2.zero,new Vector2(330,42)),22,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
-            var hint = Rect("Hint",root,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,HandBar.Top*1.5f+6),new Vector2(680,56));
-            skin.Frame(Fill(hint,Ink));
-            hintLabel = Label(Rect("Text",hint,new Vector2(.5f,.5f),new Vector2(.5f,.5f),Vector2.zero,new Vector2(650,40)),22,Paper,TextAnchor.MiddleCenter,FontStyle.Normal);
-
-            // Result card.
-            var c = Rect("Result",root,new Vector2(.5f,.5f),new Vector2(.5f,.5f),new Vector2(0,40),new Vector2(860,410));
-            cardBack = Fill(c,Ink);
-            skin.Frame(cardBack);
-            Stripes(c,356,-128,13,Jumpsuit);
-            cardTitle = Label(Rect("Title",c,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-30),new Vector2(820,100)),76,Paper,TextAnchor.MiddleCenter);
-            cardBody = Label(Rect("Body",c,new Vector2(.5f,1),new Vector2(.5f,1),new Vector2(0,-150),new Vector2(780,230)),30,Paper,TextAnchor.UpperCenter,FontStyle.Normal);
             gameObject.AddComponent<GraphicRaycaster>();
-            var back = Rect("Return",c,new Vector2(.5f,0),new Vector2(.5f,0),new Vector2(0,12),new Vector2(310,48));
-            Fill(back,Jumpsuit).raycastTarget = true;
-            returnButton = back.gameObject.AddComponent<Button>();
-            returnButton.onClick.AddListener(ReturnToRoom);
-            Label(Rect("Caption",back,Vector2.one*.5f,Vector2.one*.5f,Vector2.zero,back.sizeDelta),24,Ink,TextAnchor.MiddleCenter).text = "Enter 返回准备房";
-            card = c.gameObject;
-            card.SetActive(false);
+            var root = transform;
+            float whole = map.Config.Duration;
+            dial = new RoundDial(root, theme, map.Day.Timetable.Where(p => p.Checked).Select(p => p.Check / whole).ToArray());
+            var top = new Vector2(.5f, 1);
+            segment = HudKit.Label(root, "Segment", top, top, new Vector2(0, -112), new Vector2(300, 26), 17, theme.Paper);
+            segment.alignment = TextAnchor.MiddleCenter;
+            segment.gameObject.AddComponent<Outline>().effectColor = theme.Ink;
+            news = HudKit.Rect(root, "Loudspeaker", top, top, new Vector2(0, -142), new Vector2(520, 42));
+            theme.Frame(HudKit.Image(news, Color.white));
+            notice = HudKit.Label(news, "Text", Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, new Vector2(500, 36), 20, theme.Paper);
+            notice.alignment = TextAnchor.MiddleCenter;
+            news.gameObject.SetActive(false);
+            var bottom = new Vector2(.5f, 0);
+            controls = HudKit.Label(root, "Controls", bottom, bottom, new Vector2(0, HandBar.Top + 2), new Vector2(680, 26), 16, theme.Paper);
+            controls.alignment = TextAnchor.MiddleCenter;
+            controls.gameObject.AddComponent<Outline>().effectColor = theme.Ink;
+            BuildPlan(root);
+            pin = new HudPin(root);
+            BuildJournal(root);
+            result = new ResultCard(root, theme, () =>
+            {
+                if (LobbyRoom.Current) LobbyRoom.Current.ReturnFromPrisonRpc();
+                else Match.ReturnToDressingRoom();
+            });
+            map.Announced += Hear;
         }
 
-        // ---------- rendering ----------
-
-        static string Clock(float seconds)
+        void OnDestroy()
         {
-            var s = Mathf.Max(0,Mathf.CeilToInt(seconds));
-            return $"{s/60}:{s%60:00}";
+            if (map) map.Announced -= Hear;
+            HudKit.Release(paper);
+            HudKit.Release(dot);
+            pin?.Release();
         }
 
-        void Render(PrisonModel m)
+        // ---------- journal ----------
+
+        void BuildJournal(Transform root)
         {
-            var t = Time.unscaledTime;
-            var a = Mathf.Clamp01((float)m.Alert/Mathf.Max(1,m.Limit));
-            shownAlert = Mathf.MoveTowards(shownAlert,a,Time.unscaledDeltaTime*.8f);
-            alertFillRect.localScale = new Vector3(shownAlert,1,1);
-            alertFill.color = a < .5f ? Color.Lerp(Calm,Warn,a*2) : Color.Lerp(Warn,Danger,(a-.5f)*2);
-            var throb = a >= .7f ? .5f+.5f*Mathf.Sin(t*(a >= .9f ? 12 : 6)) : 0;
-            alertBack.color = Color.Lerp(Color.white,new Color(1,.49f,.38f),throb);
-            alertLabel.text = a >= 1 ? "全面封锁" : $"警戒  {m.Alert} / {m.Limit}";
-
-            var soon = !m.Calling && m.Countdown <= 10;
-            callLabel.text = m.Out ? "已逃出" : m.Calling ? "正在点名" : $"下次点名  {Clock(m.Countdown)}";
-            callLabel.color = soon ? Color.Lerp(Paper,Hazard,.5f+.5f*Mathf.Sin(t*8)) : Paper;
-            banner.SetActive(m.Calling && !m.Out && m.Result == Escape.Playing);
-            if (banner.activeSelf)
+            var corner = Vector2.up;
+            journal = HudKit.Rect(root, "Journal", corner, corner, new Vector2(12, -66), new Vector2(Width, 240));
+            var background = HudKit.Image(journal, Color.white);
+            background.sprite = paper = HudKit.Paper();
+            background.type = Image.Type.Sliced;
+            journal.gameObject.AddComponent<Shadow>().effectDistance = new Vector2(2, -3);
+            Text Words(Transform parent, string name, float x, float y, float width, float height, int size, Color color)
             {
-                var flash = .5f+.5f*Mathf.Sin(t*10);
-                bannerBack.color = Color.Lerp(Hazard,new Color(1,.55f,.08f),flash);
-                bannerLabel.text = $"点名！回 {m.Slot} 号牢房黄线   {Mathf.Max(0,Mathf.CeilToInt(m.Countdown))}";
-                var pulse = 1+.03f*flash;
-                banner.transform.localScale = new Vector3(pulse,pulse,1);
+                var text = HudKit.Label(parent, name, corner, corner, new Vector2(x, y), new Vector2(width, height), size, color);
+                text.verticalOverflow = VerticalWrapMode.Overflow;
+                return text;
             }
-
-            clockLabel.text = RoundClock.Format(m.Remaining);
-            clockLabel.color = m.Remaining <= 60 ? Color.Lerp(Paper,Danger,.5f+.5f*Mathf.Sin(t*6)) : Paper;
-            escapedLabel.text = $"已逃出  {m.Escaped} / {m.Players}";
-            badgeLabel.text = $"囚号 {m.Slot}-1";
-
-            wallLabel.text = m.Wall >= m.WallGoal ? "牢房墙  已打通" : $"牢房墙  {m.Wall} / {m.WallGoal}";
-            wallRect.localScale = new Vector3(Mathf.Clamp01((float)m.Wall/Mathf.Max(1,m.WallGoal)),1,1);
-            mainLabel.text = m.Main >= m.MainGoal ? "排污主管  已砸开" : $"排污主管  {m.Main} / {m.MainGoal}";
-            mainRect.localScale = new Vector3(Mathf.Clamp01((float)m.Main/Mathf.Max(1,m.MainGoal)),1,1);
-            pocketLabel.text = "裤腿";
-            var full = m.Stones >= m.Capacity;
-            for (var i = 0; i < pocketPips.Length; i++)
+            header = Words(journal, "Header", 16, -8, Width - 32, 24, 18, Red);
+            header.alignment = TextAnchor.MiddleLeft;
+            PalaceTaskView.Click(header, () => folded = !folded);
+            privilege = Words(journal, "Privilege", 16, -33, Width - 32, 18, 13, Faded);
+            practice = Words(journal, "Practice", 16, 0, Width - 32, 18, 13, Red);
+            practice.text = "单人练习换身份：1 拘役  2 终身监禁  3 死刑犯";
+            say = Words(journal, "Step", 44, 0, Width - 60, 22, 16, Red);
+            rows = new Row[map.Day.Timetable.Length];
+            for (int i = 0; i < rows.Length; i++)
             {
-                pocketPips[i].gameObject.SetActive(i < m.Capacity);
-                pocketPips[i].color = i < m.Stones ? (full ? Color.Lerp(Stone,Warn,.5f+.5f*Mathf.Sin(t*6)) : Stone) : Empty;
+                var row = rows[i] = new Row { Root = HudKit.Rect(journal, "Segment " + (i + 1), corner, corner, Vector2.zero, new Vector2(Width, RowHeight)) };
+                row.Name = Words(row.Root, "Name", 20, -2, 180, 22, 18, Line);
+                row.Name.text = $"{i + 1}  {SegmentName(i)}";
+                row.Time = Words(row.Root, "Time", 208, -4, 92, 20, 14, Faded);
+                row.Time.alignment = TextAnchor.UpperRight;
+                row.Time.text = Clock(map.Day.Timetable[i].Start) + " – " + Clock(map.Day.Timetable[i].End);
+                row.Strike = HudKit.Image(HudKit.Rect(row.Root, "Strikethrough", corner, new Vector2(0, .5f), new Vector2(44, -13), new Vector2(row.Name.preferredWidth - 22, 2)), Line);
             }
-            mopRow.SetActive(m.Cart);
-            mopLabel.text = m.Dirt >= m.Dirty ? "脏水满！" : "拖把水";
-            for (var i = 0; i < mopPips.Length; i++)
+        }
+
+        static string Clock(float seconds) => $"{(int)seconds / 60}:{(int)seconds % 60:00}";
+
+        // ---------- plan ----------
+
+        const float West = -2.5f, East = 16.3f, South = -4.4f, Scale = 260 / (East - West);
+        /// <summary>The block is a long strip, so its length lies across the panel.</summary>
+        static Vector2 PlanPosition(Vector3 at) => new((at.z - West) * Scale, (at.x - South) * Scale);
+
+        void BuildPlan(Transform root)
+        {
+            float height = (5.3f - South) * Scale;
+            var panel = HudKit.Rect(root, "Live map", Vector2.one, Vector2.one, new Vector2(-18, -18), new Vector2(280, height + 78));
+            theme.Frame(HudKit.Image(panel, Color.white));
+            HudKit.Label(panel, "Map legend", Vector2.up, Vector2.up, new Vector2(14, -8), new Vector2(252, 24), 15, theme.Paper).text = "PRISON   ○ 犯人   ● 屎";
+            plan = HudKit.Rect(panel, "Map", Vector2.up, Vector2.up, new Vector2(10, -36), new Vector2(260, height));
+            var floor = new Color(.55f, .61f, .58f);
+            RectTransform Area(string name, Bounds b, Color color)
             {
-                mopPips[i].gameObject.SetActive(i < m.Dirty);
-                mopPips[i].color = i < m.Dirt ? Color.Lerp(new Color(.55f,.6f,.5f),Sludge,(float)i/Mathf.Max(1,m.Dirty-1)) : Empty;
+                var min = PlanPosition(b.min);
+                var area = HudKit.Rect(plan, name, Vector2.zero, Vector2.zero, min + Vector2.one * .5f, PlanPosition(b.max) - min - Vector2.one);
+                HudKit.Image(area, color);
+                return area;
             }
+            tunnel = HudKit.Rect(plan, "Tunnel", Vector2.zero, Vector2.zero, Vector2.zero, plan.sizeDelta);
+            foreach (var go in map.gameObject.scene.GetRootGameObjects())
+            {
+                var bounds = go.transform.Find("Bounds");
+                if (!bounds) continue;
+                foreach (var box in bounds.GetComponents<BoxCollider>())
+                {
+                    var area = Area(go.name, box.bounds, go.name switch
+                    {
+                        "Latrine" => new Color(.45f, .72f, .72f), "Cell_4" => new Color(.72f, .42f, .33f), "Chase" => new Color(.36f, .27f, .18f),
+                        "Corridor" or "Laundry" => new Color(.68f, .66f, .56f), _ => floor
+                    });
+                    if (go.name == "Chase") { area.SetParent(tunnel, false); continue; }
+                    string label = go.name switch { "Latrine" => "厕所", "Laundry" => "拖把", "Cell_4" => "死囚", _ when go.name.StartsWith("Cell_") => go.name[5..], _ => null };
+                    if (label == null) continue;
+                    var text = HudKit.Label(area, "Label", Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, new Vector2(60, 18), 12, theme.Ink);
+                    text.alignment = TextAnchor.MiddleCenter;
+                    text.text = label;
+                }
+            }
+            dot = HudKit.Dot();
+            roster = HudKit.Label(panel, "Roster", Vector2.zero, Vector2.zero, new Vector2(12, 9), new Vector2(258, 26), 13, theme.Paper);
+            roster.alignment = TextAnchor.MiddleCenter;
+        }
 
-            hintLabel.text = m.Cart ? "推车中   F 拖地   E 倒水 / 放下拖把车"
-                : m.Spoon ? "持勺   E 海报 · 捡碎石 · 冲水   F 凿墙 / 刷洗"
-                : "面向床垫按 E 取勺   F 用牙刷刷洗";
-            hintLabel.transform.parent.gameObject.SetActive(!m.Out && m.Result == Escape.Playing);
+        void ShowPlan()
+        {
+            tunnel.gameObject.SetActive(map.Day.TunnelOpen);
+            var who = "";
+            for (int i = 0; i < people.Length; i++)
+            {
+                var p = map.At(i);
+                if (!people[i])
+                {
+                    people[i] = HudKit.Image(HudKit.Rect(plan, "Inmate " + (i + 1), Vector2.zero, Vector2.one * .5f, Vector2.zero, Vector2.one * 11), Color.white);
+                    people[i].sprite = dot;
+                    people[i].gameObject.AddComponent<Outline>().effectColor = Color.black;
+                }
+                people[i].enabled = p.Player;
+                if (!p.Player) continue;
+                var tint = LobbyPalette.ForAuthor(StoolOutput.AuthorOf(p.Player));
+                people[i].color = p.Player.Controlled ? Color.cyan : Color.Lerp(tint, Color.white, .35f);
+                people[i].rectTransform.anchoredPosition = PlanPosition(p.Player.transform.position);
+                people[i].transform.SetAsLastSibling();
+                people[i].rectTransform.sizeDelta = Vector2.one * (p.Player.Controlled ? 14 : 11);
+                who += $"<color=#{ColorUtility.ToHtmlStringRGB(people[i].color)}>●</color>{(p.Player.Controlled ? "你·" : "")}{RankName(p.Rank)[..2]}  ";
+            }
+            roster.text = who.TrimEnd();
+            if (Time.unscaledTime < nextPlan) return;
+            nextPlan = Time.unscaledTime + .25f;
+            int count = 0;
+            foreach (var mess in Hud.World.Messes)
+            {
+                if (!mess || !mess.Portion.Present) continue;
+                if (count == deposits.Count)
+                {
+                    deposits.Add(HudKit.Image(HudKit.Rect(plan, "Deposit", Vector2.zero, Vector2.one * .5f, Vector2.zero, Vector2.zero), Color.white));
+                    deposits[count].sprite = dot;
+                }
+                var mark = deposits[count++];
+                mark.enabled = true;
+                var color = LobbyPalette.ForAuthor(mess.Portion.Author);
+                mark.color = new Color(color.r, color.g, color.b, mess.Dry ? .55f : 1);
+                mark.rectTransform.anchoredPosition = PlanPosition(mess.transform.position);
+                mark.rectTransform.sizeDelta = Vector2.one * Mathf.Clamp(4 + 11 * Mathf.Sqrt(mess.Portion.Area), 5, 24);
+            }
+            for (; count < deposits.Count; count++) deposits[count].enabled = false;
+        }
 
-            card.SetActive(m.Out || m.Result != Escape.Playing);
-            if (!card.activeSelf) return;
-            bool ended = m.Result != Escape.Playing;
-            cardTitle.text = ended ? "个人剩余面积排名" : "你爬出来了";
-            cardTitle.color = Jumpsuit;
-            cardBack.color = Color.white;
-            cardBody.text = ended ? Map.Standings.Summary(showColors: true) :
-                $"已逃出 {m.Escaped} / {m.Players}    警戒 {m.Alert}\n在出口等队友……";
+        // ---------- loudspeaker ----------
+
+        string Who(int slot)
+        {
+            if (slot < 0) return "";
+            var p = map.At(slot);
+            string name = p.Player && p.Player == Hud.World.Camera.Target ? "你" : $"玩家 {slot + 1}";
+            if (!p.Player) return name;
+            var tint = Color.Lerp(LobbyPalette.ForAuthor(StoolOutput.AuthorOf(p.Player)), Color.white, .35f);
+            return $"<color=#{ColorUtility.ToHtmlStringRGB(tint)}>{name}</color>";
+        }
+
+        void Hear(Prison.Announcement a)
+        {
+            string first = Who(a.First), second = Who(a.Second);
+            string text = a.Kind switch
+            {
+                Notice.Segment => map.Day.Now.Kind switch
+                {
+                    Segment.RollCall => "起床！各回黄线，准备点名",
+                    Segment.Labor => "劳务！厕所关门，每人刮一滩",
+                    _ => map.Day.Last ? "最后一次放茅，熄灯前解决干净" : "放茅！两个坑，先到先得"
+                },
+                Notice.Check => map.Day.Now.Kind == Segment.Labor ? "验收！" : "点名！",
+                Notice.Absent => $"{first}不在位，押回牢房",
+                Notice.Caught => $"{first}在探照灯下拉屎，押回牢房",
+                Notice.Served => $"{first}交差了",
+                Notice.SwapDirt => $"{second}拉得满地都是，罚去顶替{first}当拘役",
+                Notice.SwapMerit => $"{first}没干活，换{second}当拘役",
+                Notice.SwapRope => $"绳子一拉！{first}和{second}换了牢房",
+                Notice.SwapNamed => $"{first}供出{second}，换他进死囚室",
+                Notice.TunnelOpen => "死囚室通到厕所了",
+                Notice.TunnelFound => a.First < 0 ? "地道被发现，填上了" : $"地道被发现！{first}正在供人",
+                Notice.Rope => "二号坑堵了",
+                Notice.Whistle => $"{first}占坑太久，被哨子赶了下来",
+                Notice.Squeeze => $"{first}把{second}挤下了坑",
+                Notice.Seize => $"{first}夺下了{second}的拖把",
+                Notice.BucketBurst => "便桶炸了",
+                Notice.ToiletBurst => $"{(a.First == 0 ? "一" : "二")}号坑炸了",
+                Notice.LightsOut => "熄灯",
+                _ => ""
+            };
+            if (text.Length == 0) return;
+            // A new segment makes whatever is still queued old news.
+            if (a.Kind == Notice.Segment) { waiting.Clear(); noticeUntil = 0; }
+            waiting.Enqueue(text);
+        }
+
+        void ShowNews()
+        {
+            if (Time.unscaledTime >= noticeUntil && waiting.Count > 0)
+            {
+                notice.text = waiting.Dequeue();
+                news.sizeDelta = new Vector2(Mathf.Clamp(notice.preferredWidth + 56, 200, 640), 42);
+                noticeUntil = Time.unscaledTime + (waiting.Count > 0 ? 1.8f : 3.5f);
+            }
+            news.gameObject.SetActive(Time.unscaledTime < noticeUntil);
+        }
+
+        // ---------- what to do now ----------
+
+        (string text, Vector3? at) Advice(Prison.Prisoner me)
+        {
+            var day = map.Day;
+            int slot = me.Slot;
+            var inmate = me.Inmate;
+            string In(float seconds) => $"{Mathf.CeilToInt(seconds)} 秒";
+            if (day.Informer == slot)
+            {
+                var names = Lifers().Select((other, i) => $"{i + 1} {Who(other)}");
+                return ($"地道被发现，{In(day.NameBy - day.Elapsed)}内供出一个人：\n按 " + string.Join("   ", names), null);
+            }
+            Vector3 Pit()
+            {
+                var from = me.Player.transform.position;
+                return map.Pits.OrderBy(p => p.IsOccupied || p.Clogged).ThenBy(p => (p.transform.position - from).sqrMagnitude).First().transform.position + Vector3.up * .3f;
+            }
+            if (inmate.LockedUntil > day.Elapsed) return ($"关禁闭，还有 {In(inmate.LockedUntil - day.Elapsed)}", null);
+            if (day.Locked(slot)) return ("门锁着。挖地道、拉绳，或者用便桶", map.TunnelMouth.transform.position + Vector3.up * .7f);
+            if (day.Wanted(slot) && (day.Now.Kind == Segment.RollCall || day.CheckIn < 20))
+                return ((map.OnPost(slot) ? "站着别动，" : inmate.Rank == Rank.Detained ? "去岗亭前站好，" : "站到自家黄线上，") + $"{In(day.CheckIn)}后点名",
+                    inmate.Rank == Rank.Detained ? map.Post.position : map.Line(inmate.Cell).position);
+            switch (day.Now.Kind)
+            {
+                case Segment.RollCall:
+                    return ($"点完了，{In(day.Left)}后放茅", null);
+                case Segment.Relief:
+                    if (!day.LatrineOpen(slot)) return ($"排队，{In(inmate.GateAt - day.Elapsed)}后放你进厕所", Pit());
+                    return (day.Last ? $"{In(day.Left)}后熄灯，憋着的会拉在床上" : "厕所开着，两个坑先到先得", Pit());
+                default:
+                    if (inmate.Rank == Rank.Detained)
+                        return inmate.Mopped ? ("活干过了，厕所还是只有你能进", Pit())
+                            : ($"厕所只有你能进。{(day.CheckIn < 0 ? "" : $"{In(day.CheckIn)}后验收，")}别忘了拖地", map.Mop.PickedUpBy ? null : map.Mop.transform.position);
+                    if (inmate.Served > 0) return ($"第 {inmate.Served} 个交差，自由了", null);
+                    if (!day.MayScrape(slot)) return ($"验收完了，{In(day.Left)}后放茅", null);
+                    var dirt = Hud.World.Messes.Where(m => m && m.Portion.Present && m.Dry && !map.InLatrine(m.transform.position))
+                        .OrderBy(m => (m.transform.position - me.Player.transform.position).sqrMagnitude).FirstOrDefault();
+                    if (!dirt) return ("地上没有干屎，这次免工", null);
+                    return (inmate.Rank == Rank.Condemned ? "可以挖洞、拉绳，也可以刮一滩" : $"空手按住 F 刮一滩干屎，{In(day.CheckIn)}后验收", dirt.transform.position);
+            }
+        }
+
+        int[] Lifers() => Enumerable.Range(0, PrisonDay.Places).Where(i => map.Day.MayName(map.Day.Informer, i)).ToArray();
+
+        void LateUpdate()
+        {
+            var world = Hud.World;
+            if (!map || !world || !world.Camera || journal == null) return;
+            result.Show(map.Ended);
+            pin.Hide();
+            var player = world.Camera.Target;
+            var me = map.Find(player);
+            bool playing = me != null && !map.Ended;
+            journal.gameObject.SetActive(playing);
+            controls.enabled = playing;
+            segment.enabled = playing;
+            ShowNews();
+            if (map.Ended)
+            {
+                news.gameObject.SetActive(false);
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                return;
+            }
+            var day = map.Day;
+            dial.Show(Mathf.Max(0, map.Config.Duration - day.Elapsed), day.Elapsed / map.Config.Duration);
+            int bell = 0;
+            bool found = false;
+            foreach (var period in day.Timetable)
+            {
+                if (!period.Checked) continue;
+                bool rung = day.Elapsed >= period.Check, next = !rung && !found;
+                found |= next;
+                bool mine = playing && next && day.Now.Check == period.Check && (day.Wanted(me.Slot) || day.Owes(me.Slot));
+                dial.ShowBell(bell++, rung, next, mine, mine ? Mathf.InverseLerp(12, 2, day.CheckIn) : 0);
+            }
+            if (!playing) return;
+            ShowPlan();
+            segment.text = $"{SegmentName(day.Index)}   {Clock(Mathf.Ceil(day.Left))}";
+            segment.color = day.Left < 10 ? Color.Lerp(theme.Paper, theme.Accent, .5f + .5f * Mathf.Sin(Time.unscaledTime * 8)) : theme.Paper;
+            if (shown != me.Rank)
+            {
+                shown = me.Rank;
+                waiting.Enqueue($"你是<color=#{ColorUtility.ToHtmlStringRGB(theme.Accent)}>{RankName(me.Rank)}</color>：{Privilege(me.Rank)}");
+            }
+            ShowJournal(me, player);
+            var input = player.GetComponent<Input.PlayerInput>();
+            var gait = player.GetComponent<Gait>();
+            controls.text = gait && gait.Prompt.Length > 0 ? gait.Prompt : input.ToiletPrompt.Length > 0 ? input.ToiletPrompt :
+                input.HeldItem is ChamberPot pot ? pot.Count > 0 ? $"桶里有 {pot.Count} 份，只有你知道" : "桶是空的" :
+                input.Focus is PrisonFixture ? input.FocusPrompt : input.HoldingBowel ? "正在憋便" : "";
+        }
+
+        void ShowJournal(Prison.Prisoner me, Movement player)
+        {
+            var day = map.Day;
+            if (player.Controlled)
+            {
+                var lifers = day.Informer == me.Slot ? Lifers() : System.Array.Empty<int>();
+                ObjectiveHud.ReadKeys(map.Practising ? 3 : lifers.Length, () => folded = !folded, i =>
+                {
+                    if (i < 0) pointing = !pointing;
+                    else if (map.Practising) map.Practise((Rank)i);
+                    else PrisonSync.Name(map, me, lifers[i]);
+                });
+            }
+            header.text = $"你是{RankName(me.Rank)} · {(me.Rank == Rank.Condemned ? "死囚室" : $"{me.Inmate.Cell + 1} 号牢房")}    J {(folded ? "展开" : "收起")}";
+            privilege.text = Privilege(me.Rank);
+            var (text, at) = Advice(me);
+            say.text = text;
+            privilege.enabled = !folded;
+            float sayHeight = Mathf.Max(22, Mathf.Ceil(say.preferredHeight) + 4);
+            float y = FirstRow;
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var row = rows[i];
+                bool now = i == day.Index;
+                row.Root.gameObject.SetActive(!folded);
+                row.Root.anchoredPosition = new Vector2(0, -y);
+                row.Name.color = now ? Red : i < day.Index ? Faded : Line;
+                row.Name.fontStyle = now ? FontStyle.Bold : FontStyle.Normal;
+                row.Strike.enabled = i < day.Index;
+                y += RowHeight;
+                if (!now || folded) continue;
+                say.rectTransform.anchoredPosition = new Vector2(44, -y);
+                y += sayHeight;
+            }
+            practice.enabled = map.Practising && !folded;
+            if (practice.enabled)
+            {
+                practice.rectTransform.anchoredPosition = new Vector2(16, -y - 2);
+                y += 22;
+            }
+            if (folded) say.rectTransform.anchoredPosition = new Vector2(16, -34);
+            say.rectTransform.sizeDelta = new Vector2(Width - 60, sayHeight);
+            journal.sizeDelta = new Vector2(Width, folded ? 40 + sayHeight : y + 12);
+            if (at.HasValue && pointing) pin.Show(Hud.World.Camera.Output, at.Value, player.transform.position);
         }
     }
 }

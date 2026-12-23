@@ -274,7 +274,7 @@ namespace NatureCalls.UI
             tap.Root.localScale = Vector3.one * (wantsEmpty && other != null ? 1 + .18f * pulse : 1);
             Row(hold, keep, 1, longPress ? held : aiming ? 1 : input.ThrowHold, ref row, count);
             Row(use, work, wiping || UseReady(active, target, input) ? 1 : .4f,
-                wiping && paper != null ? input.WipeTotal : taskTool ? held : active != null && Mop.IsCleaner(active) ? input.CleaningProgress : -1, ref row, count);
+                wiping && paper != null ? input.WipeTotal : taskTool ? held : input.HoldsCleaner ? input.CleaningProgress : -1, ref row, count);
             Row(cancel, aiming ? "cancel" : null, 1, -1, ref row, count);
         }
 
@@ -327,12 +327,14 @@ namespace NatureCalls.UI
 
         private static string UseGlyph(Item item, IInteractable target, PlayerInput input)
         {
-            if (item == null) return null;
+            // The labor duty is done with an empty hand.
+            if (item == null) return input.HoldsCleaner ? "scrape" : null;
             if (Mop.IsMop(item)) return target is PalaceTaskObject cleaned && cleaned.ReadyFor(item) ? "use" : "sweep";
             if (PalaceItem.IsScraper(item)) return "scrape";
             if (target is PalaceTaskObject fixture && fixture.ReadyFor(item)) return "use";
             return item switch
             {
+                ChamberPot pot => pot.Count > 0 ? "pour" : null,
                 PalaceItem prop => prop.Spec.model switch { "Weight" => null, "Sprayer" => "pour", "Turtle" => "turn", "Stamp" => "stamp", _ => "use" },
                 PaperRoll or Bucket or Wrench or Plunger or StepStool or PalaceTaskTool or SpaceVacuum or SpaceBrush => "use",
                 SpaceRepairItem => target is SpaceWallRepair ? "use" : null,
@@ -343,7 +345,7 @@ namespace NatureCalls.UI
         // Dim means the tool has a use, but not on what the crosshair is pointing at.
         private static bool UseReady(Item item, IInteractable target, PlayerInput input) => item switch
         {
-            null => false,
+            null => input.HoldsCleaner,
             _ when Mop.IsMop(item) => true,
             _ when PalaceItem.IsScraper(item) => input.Phase == PlayerInput.Stage.Cleaning || input.CanCleanHere,
             _ when target is PalaceTaskObject fixture => fixture.ReadyFor(item),

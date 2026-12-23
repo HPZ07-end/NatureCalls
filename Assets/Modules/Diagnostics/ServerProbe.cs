@@ -325,7 +325,7 @@ namespace NatureCalls.Network
             {
                 bool palace = MapRules.Current.Palace;
                 yield return Await(() => palace ? PalaceRound.Current && PalaceRound.Current.Elapsed > 0 :
-                    Prison.Current && Prison.Current.State.Elapsed > 0, "authoritative clock", 30);
+                    Prison.Current && Prison.Current.Day.Elapsed > 0, "authoritative clock", 30);
                 if (finished) yield break;
                 report.facilities = Facilities.Current && Facilities.Current.IsSpawned;
                 float nextSample = 0;

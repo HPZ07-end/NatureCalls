@@ -201,6 +201,7 @@ namespace NatureCalls.Map
         public bool Clean(int index, Movement player)
         {
             if (Match.Frozen || index < 0 || index >= messes.Count || !messes[index] || !messes[index].CanClean(player)) return false;
+            if (MapRules.Current.Prison && messes[index].Portion.Present) return Prison.Current.Clean(messes[index], player);
             var at = messes[index].transform.position;
             var held = Item.FindInSlot(player, player.ActiveHand);
             var scraper = PalaceItem.IsScraper(held) ? (PalaceItem)held : null;
@@ -224,7 +225,6 @@ namespace NatureCalls.Map
             else messes[index].SetPortion(portion, droppedAt);
         }
 
-        // The prison brush and cart validate their own reach and work time before completion.
         internal bool FinishCleaning(Mess mess, Movement player, bool scraping = false)
         {
             if (Match.Frozen || !mess || mess.Dry && !scraping || !player) return false;

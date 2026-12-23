@@ -21,6 +21,8 @@ namespace NatureCalls.Editor
         static readonly Dictionary<string, GameObject> Models = new();
         static readonly List<Transform> Covers = new();
         static readonly List<Transform> Barriers = new();
+        // Centre of the death cell, the last one before the latrine.
+        const float DeathZ = 9.98f;
         static readonly Color Cold = new(.52f,1,.76f);
         static readonly Color Warm = new(1,.82f,.42f);
 
@@ -56,26 +58,31 @@ namespace NatureCalls.Editor
             }
             world.Spawns = new Transform[4];
             for (int i=0;i<4;i++)
-                world.Spawns[i] = Cell(i+1,i%2==0 ? 1 : -1,i<2 ? 5.1f : 7.54f);
+                world.Spawns[i] = Cell(i+1,i==1 ? -1 : 1,new[]{5.1f,5.1f,7.54f,DeathZ}[i]);
+            // The fourth ordinary cell stays shut: there are three beds outside the death cell.
+            Object.DestroyImmediate(Cell(0,-1,7.54f).gameObject);
             Rooms();
             Passage();
             Lighting();
             foreach (var root in scene.GetRootGameObjects())
             foreach (Transform child in root.transform)
             {
-                bool squat = child.name.StartsWith("Squat_");
-                if (!squat && child.name != "Toilet") continue;
+                if (!child.name.StartsWith("Squat_")) continue;
                 var toilet = child.gameObject.AddComponent<Facility.Toilet>();
-                // Only the aisle side is clear between the bunk and the rear wall.
                 var front = child.InverseTransformDirection(Vector3.back);
-                toilet.OpenUseArea = squat ? Box(child,.98f,2.4f,1.65f,0,1,.48f,true)
-                    : Box(child,1.65f,2.4f,1.25f,front.x*.48f,1,.25f,true);
+                toilet.OpenUseArea = Box(child,.98f,2.4f,1.65f,0,1,.48f,true);
                 var paper = (GameObject)PrefabUtility.InstantiatePrefab(
                     AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Gallery/Props/Paper roll.prefab"),child);
-                paper.transform.localPosition = new Vector3(.32f,squat?.16f:1.04f,.12f);
+                paper.transform.localPosition = new Vector3(.32f,.16f,.12f);
                 PropSupportReview.RollStand(paper.transform, 0);
                 toilet.Anchor = Node(child,"Anchor",front.x*.65f,0,front.z*.65f);
-                toilet.Interior = Node(child,"Interior",0,squat?.08f:.44f,0);
+                toilet.Interior = Node(child,"Interior",0,.08f,0);
+                child.gameObject.AddComponent<Map.PrisonSqueeze>();
+                // Chain and button on the wall behind, clear of the tunnel mouth.
+                var button = Block(child,0,-.52f,.13f,.05f,"Ochre",.72f,.13f,"Flush button");
+                button.gameObject.layer = 0;
+                button.gameObject.AddComponent<Facility.ToiletFlushButton>().SnapOnStart = false;
+                button.GetComponent<Facility.ToiletFlushButton>().SetToilet(toilet);
             }
             Check(world);
             AssetDatabase.SaveAssets();
@@ -102,22 +109,20 @@ namespace NatureCalls.Editor
             rules.Plumbing = Map.PlumbingMode.Network;
             rules.Round = Map.RoundMode.Prison;
             rules.PlayerPush = true;
-            rules.PrisonSettings ??= new Core.PrisonSettings();
-            rules.PrisonSettings.Duration = Core.RoundClock.MapSeconds;
+            rules.PrisonSettings = new Core.PrisonSettings();
             var catalog = AssetDatabase.LoadAssetAtPath<Map.MapCatalog>("Assets/Resources/MapCatalog.asset");
             var maps = Enumerable.Range(0,catalog.Count).Select(i => catalog[i]).ToList();
             var entry = maps.Find(m => m.ScenePath == ScenePath);
             if (entry == null) maps.Add(entry = new Map.MapCatalog.Entry { ScenePath = ScenePath });
             entry.Rules = rules;
-            entry.DisplayName = "prison";
+            entry.DisplayName = "监狱";
             entry.RoundSeconds = rules.PrisonSettings.Duration;
             catalog.SetMaps(maps.ToArray());
             EditorUtility.SetDirty(catalog);
-            var scenes = EditorBuildSettings.scenes.Where(s => s.path != ScenePath).ToList();
-            scenes.Add(new EditorBuildSettingsScene(ScenePath,true));
-            EditorBuildSettings.scenes = scenes.ToArray();
+            if (EditorBuildSettings.scenes.All(s => s.path != ScenePath))
+                EditorBuildSettings.scenes = EditorBuildSettings.scenes.Append(new EditorBuildSettingsScene(ScenePath,true)).ToArray();
             rules.Roles = rules.UrgeWaves = rules.RandomEvents = false;
-            rules.NeedsRateScale = 3;
+            rules.NeedsRateScale = 1;
             EditorUtility.SetDirty(rules);
             return rules;
         }
@@ -343,30 +348,51 @@ namespace NatureCalls.Editor
 
         static Transform Cell(int id,int s,float z)
         {
-            var cell=Node(null,"Cell_"+id);
+            bool death = z == DeathZ;
+            var cell=Node(null,id==0 ? "Disused cell" : "Cell_"+id);
             Deck(cell,s*2.60f,z,3.36f,2.2f);
-            Box(Node(cell,"Bounds",s*2.54f,1.2f,z),3,2.4f,2.2f,trigger:true);
             float rear=s*4.16f;
             Block(cell,rear,z+.565f,.24f,1.07f,"Graffiti");
-            Block(cell,rear,z-1.035f,.24f,.13f);
-            Block(cell,rear,z-.47f,.24f,1,"Paint",1.85f,1.1f);
-            var dig=Node(cell,"DigWall",rear,0,z-.47f,-90*s);
-            var plug=Put(dig,"Plug",0,.65f,0,0,"Intact",new Vector3(1,1.3f,.24f));
-            Box(plug,1,1.3f,.24f);
-            Put(dig,"Breach",0,0,0,0,"Broken").gameObject.SetActive(false);
-            Barriers.Add(dig);
-            Put(cell,"Poster",s*4.031f,1.03f,z-.47f,-90*s,scale:new Vector3(.91f,1.42f,.008f));
+            if (death)
+            {
+                // A nook behind the bunk, with a barred window and a rope into the latrine.
+                Deck(cell,2.60f,11.54f,3.36f,.92f);
+                Box(Node(cell,"Bounds",2.54f,1.2f,10.44f),3,2.4f,3.12f,trigger:true);
+                Block(cell,rear,z-1.035f,.24f,.13f);
+                Block(cell,rear,z-.47f,.24f,1,"Paint",1.85f,1.1f);
+                Block(cell,rear,11.6f,.24f,1.04f);
+                Barriers.Add(Breach(cell,"DigWall",rear,z-.47f,-90));
+                cell.Find("DigWall").gameObject.AddComponent<Map.PrisonDig>();
+                var window=Node(cell,"Window",1.475f,0,12);
+                Block(window,0,0,.95f,.24f,"Paint",.5f,1,"Sill");
+                Covers.Add(Block(window,0,0,.95f,.24f,"Paint",2.05f,.7f,"Head"));
+                for (int i=0;i<7;i++) Block(window,-.4f+i*.133f,0,.03f,.03f,"Rust",1.35f,.7f,"Bar",false);
+                Box(Node(window,"Bars",0,1.35f,0),.95f,.7f,.06f);
+                var rope=Node(cell,"Rope",2.2f,1.45f,11.82f);
+                Block(rope,0,0,.035f,.035f,"Ochre",.25f,1.4f,"Line",false);
+                Block(rope,0,0,.09f,.09f,"Rust",-.5f,.12f,"Grip",false);
+                Box(rope,.2f,1.3f,.12f,0,.1f,0,true);
+                rope.gameObject.AddComponent<Map.PrisonRope>();
+                var pot=Put(cell,"Bucket",1.3f,.01f,11.5f,0,"Chamber pot");
+                Box(pot,.37f,.35f,.37f,0,.175f);
+                var item=pot.gameObject.AddComponent<Map.ChamberPot>();
+                item.PromptLabel="端起便桶";
+                item.PickupHeightOffset=.3f;
+            }
+            else
+            {
+                if (id>0) Box(Node(cell,"Bounds",s*2.54f,1.2f,z),3,2.4f,2.2f,trigger:true);
+                Block(cell,rear,z-.535f,.24f,1.13f);
+                Put(cell,"Sink",s*3.83f,.87f,z+.69f,-90*s);
+            }
             var bunk=Put(cell,"Bunk",s*2.2f,0,z+.64f,90);
             Box(bunk,.82f,1.8f,2,0,.9f);
             Put(cell,"Mattress",s*2.2f,.38f,z+.64f,90);
             Put(cell,"Mattress",s*2.2f,1.38f,z+.64f,90,"Upper mattress");
-            Box(Put(cell,"Toilet",s*3.68f,0,z+.69f,-90*s),.54f,1.03f,.69f,0,.515f);
-            Put(cell,"Sink",s*3.83f,.87f,z+.69f,-90*s);
             Block(cell,s*1.22f,z-.44f,.095f,1.03f,"Ochre",.004f,.008f,"RollCallLine",false);
 
             float line=s*.92f;
-            var door=Put(cell,"Door",line,0,z+.1f,s>0?0:180);
-            Box(door,1.12f,2.25f,.12f,.54f,1.125f);
+            Gate(cell,"Door",line,z+.1f,s>0?0:180,90).ClosedYaw=90;
             Block(cell,line,z-1.06f,.24f,.08f,"Rust");
             Covers.Add(Block(cell,line,z-.46f,.24f,1.12f,"Paint",2.34f,.12f,"Lintel"));
             for (int i=0;i<9;i++)
@@ -374,7 +400,40 @@ namespace NatureCalls.Editor
             foreach (float y in new[]{.06f,1,2.22f})
                 Block(cell,line,z+.60f,.062f,1,"Rust",y,.064f,"Rail",false);
             Box(Node(cell,"Bars",line,1.2f,z+.60f),.08f,2.4f,1);
+            if (id==0) Object.DestroyImmediate(cell.Find("Door").GetComponent<Map.PrisonGate>());
             return Node(null,"Spawn_"+id,s*2.32f,.025f,z-.46f,-90*s);
+        }
+
+        // The leaf swings, the collider keeps the closed pose and is switched on and off.
+        static Map.PrisonGate Gate(Transform parent,string name,float x,float z,float open,float closed)
+        {
+            var hinge=Node(parent,name,x,0,z);
+            var gate=hinge.gameObject.AddComponent<Map.PrisonGate>();
+            gate.Leaf=Put(hinge,"Door",0,0,0,closed,"Leaf");
+            var way=Quaternion.Euler(0,closed,0)*Vector3.right;
+            gate.Solid=Box(hinge,Mathf.Abs(way.x)*1.12f+.12f*Mathf.Abs(way.z),2.25f,Mathf.Abs(way.z)*1.12f+.12f*Mathf.Abs(way.x),way.x*.55f,1.125f,way.z*.55f);
+            gate.OpenYaw=open;
+            gate.ClosedYaw=closed;
+            return gate;
+        }
+
+        // One metre of loose wall. Both ends of the tunnel open together.
+        static Transform Breach(Transform parent,string name,float x,float z,float yaw)
+        {
+            var dig=Node(parent,name,x,0,z,yaw);
+            Box(Put(dig,"Plug",0,.65f,0,0,"Intact",new Vector3(1,1.3f,.24f)),1,1.3f,.24f);
+            Put(dig,"Breach",0,0,0,0,"Broken").gameObject.SetActive(false);
+            dig.gameObject.AddComponent<Facility.ProgressPoint>();
+            return dig;
+        }
+
+        static T Supply<T>(Transform parent,string prefab,float x,float z,float yaw) where T:Facility.Item
+        {
+            var item=(GameObject)PrefabUtility.InstantiatePrefab(
+                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Art/Gallery/Props/"+prefab+".prefab"),parent);
+            item.transform.localPosition=new Vector3(x,.01f,z);
+            item.transform.localRotation=Quaternion.Euler(0,yaw,0);
+            return item.GetComponent<T>();
         }
 
         static void Rooms()
@@ -385,28 +444,44 @@ namespace NatureCalls.Editor
             for (int i=0;i<12;i++) Put(hall,"Pipes",-.69f,2.09f,i+.5f);
             var latrine=Node(null,"Latrine");
             Deck(latrine,0,13.5f,4,3);
-            Block(latrine,0,15.12f,4.48f,.24f);
-            for (int i=0;i<3;i++) Put(latrine,"Squat",i-1.5f,0,14.42f,180,"Squat_"+(i+1));
+            Block(latrine,-1.62f,15.12f,1.24f,.24f);
+            Block(latrine,1.12f,15.12f,2.24f,.24f);
+            Block(latrine,-.5f,15.12f,1,.24f,"Paint",1.85f,1.1f);
+            Deck(latrine,-.5f,15.12f,1,.24f,0);
+            Barriers.Add(Breach(latrine,"Hole",-.5f,15.12f,180));
+            Box(Node(latrine,"Bounds",0,1.2f,13.5f),4,2.4f,3,trigger:true);
+            for (int i=0;i<2;i++) Put(latrine,"Squat",-1.5f+2*i,0,14.42f,180,"Squat_"+(i+1));
+            Gate(latrine,"Gate",-.55f,12,-90,0);
+            Block(latrine,-1.395f,12,1.69f,.24f);
+            Block(latrine,.775f,12,.45f,.24f);
+            Block(latrine,3.115f,12,2.33f,.24f);
+            Covers.Add(Block(latrine,0,12,1.1f,.24f,"Paint",2.34f,.12f,"Lintel"));
             Put(latrine,"Shower",1.47f,0,14.9f,180);
             Put(latrine,"Drain",.91f,0,13.46f);
             foreach (int s in new[]{-1,1})
             {
                 Block(hall,s*.92f,.65f,.24f,1.3f);
                 Block(hall,s*.92f,3.18f,.24f,1.16f);
-                Block(hall,s*.92f,10.44f,.24f,3.12f);
                 Covers.Add(Block(hall,s*.92f,1.95f,.24f,1.3f,"Paint",2.34f,.12f,"Lintel"));
                 foreach (float z in new[]{3.88f,6.32f,8.76f})
                     Block(hall,s*2.54f,z,3.48f,.24f,z==6.32f?"Graffiti":"Marks");
                 Block(latrine,s*2.12f,13.5f,.24f,3);
-                Block(latrine,s*1.52f,12,1.44f,.24f);
             }
+            Box(Node(hall,"Bounds",0,1.2f,6),1.84f,2.4f,12,trigger:true);
+            Block(hall,-.92f,10.44f,.24f,3.12f);
+            Block(hall,.92f,11.54f,.24f,.92f);
+            Block(hall,.92f,1.95f,.24f,1.3f,"Marks");
             var laundry=Node(null,"Laundry");
+            Box(Node(laundry,"Bounds",-2.48f,1.2f,2),3.12f,2.4f,2.5f,trigger:true);
             Deck(laundry,-2.54f,2,3,2.5f);
             Deck(laundry,-.98f,1.95f,.12f,1.3f);
             Block(laundry,-4.16f,2,.24f,2.98f);
             foreach (float z in new[]{.63f,3.37f}) Block(laundry,-2.54f,z,3,.24f);
-            Box(Put(laundry,"MopCart",-3.37f,0,2.42f),.61f,1,.94f,0,.5f);
-            Box(Put(laundry,"Bucket",-2.99f,0,1.15f),.37f,.35f,.37f,0,.175f);
+            var mop=Supply<Facility.Mop>(laundry,"Tools-Mop",-3.8f,2.0f,90);
+            // The Detained takes it out of whoever's hands it is in, so the control follows the mop.
+            Node(laundry,"Seize").gameObject.AddComponent<Map.PrisonSeize>();
+            mop.PromptLabel="拿取拖把";
+            Supply<Facility.Plunger>(laundry,"Tools-DrainAuger",-3.75f,1.15f,90);
             Put(laundry,"ToothbrushRack",-1.99f,1.2f,3.16f,180);
 
             var guard=Node(null,"GuardBooth");
@@ -417,81 +492,34 @@ namespace NatureCalls.Editor
             Block(guard,0,-.12f,2.6f,.03f,"Glass",1.65f,1.5f,"Window");
             Box(Put(guard,"Desk",0,0,-.64f),1.43f,.8f,.64f,0,.4f);
             Put(guard,"Speaker",.53f,2.1f,.025f);
+            // The Detained reports here, in front of the window.
+            var post=Node(guard,"Post",0,.025f,.9f);
+            foreach (float x in new[]{-.62f,.62f}) Block(post,x,0,.08f,1,"Ochre",-.02f,.008f,"Mark",false);
+            foreach (float z in new[]{-.5f,.5f}) Block(post,0,z,1.24f,.08f,"Ochre",-.02f,.008f,"Mark",false);
             var search=Put(guard,"Searchlight",0,1.86f,.21f);
             var spot=LightAt(search,"Beam",0,0,.24f,Warm,6,11);
             spot.type=LightType.Spot;
             spot.spotAngle=31;
             spot.transform.localRotation=Quaternion.Euler(12,0,0);
 
-            var yard=Node(null,"Yard");
-            for (int i=0;i<3;i++)
-            for (int j=0;j<3;j++) Deck(yard,2.6f+2*i,-1.5f+2*j,2,2,0,"Gravel");
-            Deck(yard,1.26f,1.95f,.68f,1.3f);
-            foreach (float z in new[]{1.18f,2.72f}) Block(yard,1.32f,z,.56f,.24f);
-            Box(Node(yard,"Bounds",4.6f,1.5f,.5f),6,3,6,trigger:true);
-            for (int i=0;i<6;i++)
-            {
-                foreach (float z in new[]{-2.5f,3.5f})
-                    Box(Put(yard,"Fence",2.1f+i,0,z),1,3,.07f,0,1.5f);
-                Box(Put(yard,"Fence",7.6f,0,i-2,90),1,3,.07f,0,1.5f);
-            }
-            foreach (var span in new[]{(-.6f,3.8f),(3.05f,.9f)})
-            {
-                int n=Mathf.CeilToInt(span.Item2);
-                for (int i=0;i<n;i++)
-                {
-                    float length=span.Item2/n;
-                    float z=span.Item1-span.Item2/2+(i+.5f)*length;
-                    Box(Put(yard,"Fence",1.6f,0,z,90,scale:new Vector3(length,1,1)),length,3,.07f,0,1.5f);
-                }
-            }
         }
 
         static void Passage()
         {
+            // Behind the death cell and the latrine. One person wide on purpose: two who meet have to back out.
             var chase=Node(null,"Chase");
             var bounds=Node(chase,"Bounds");
-            foreach (int s in new[]{-1,1})
-            {
-                // The two legs meet behind the latrine, without crossing the standing route.
-                Deck(chase,s*4.68f,10.02f,.8f,12.04f,1.3f);
-                Box(bounds,.8f,1.3f,12.04f,s*4.68f,.65f,10.02f,true);
-                Block(chase,s*4.68f,3.88f,.8f,.24f,"Concrete",.65f,1.3f);
-                Block(chase,s*4.16f,12.06f,.24f,6.36f,"Concrete",.65f,1.3f);
-                Block(chase,s*3.14f,15.12f,1.8f,.24f,"Concrete",.65f,1.3f);
-                if (s==1) Block(chase,5.2f,10.02f,.24f,12.04f,"Concrete",.65f,1.3f);
-                for (int i=0;i<12;i++) Put(chase,"Pipes",s*4.99f,1.07f,4.5f+i);
-            }
-            Deck(chase,0,15.64f,8.56f,.8f,1.3f);
-            Box(bounds,8.56f,1.3f,.8f,0,.65f,15.64f,true);
-            Block(chase,0,16.16f,10.64f,.24f,"Concrete",.65f,1.3f);
-            Block(chase,-5.2f,7.025f,.24f,6.05f,"Concrete",.65f,1.3f);
-            Block(chase,-5.2f,13.495f,.24f,5.09f,"Concrete",.65f,1.3f);
-            Block(chase,-5.2f,10.5f,.24f,.9f,"Concrete",1.1f,.4f);
-
-            var sewer=Node(null,"Sewer");
-            for (int i=0;i<25;i++) Put(sewer,"Sewer",-5.58f-i,.45f,10.5f,90,"Sleeve "+i);
-            // Continuous tangent planes avoid seams and leave a 0.90 m inscribed bore.
-            for (int i=0;i<16;i++)
-            {
-                var t=Node(sewer,"Bore",-17.58f,.45f,10.5f);
-                t.localRotation=Quaternion.Euler(i*22.5f,0,0);
-                Box(t,25,.10f,.20f,0,-.5f);
-            }
-            Block(sewer,-17.58f,10.5f,25,.47f,"Waste",.069f,.005f,"Waste",false);
-            Box(Node(sewer,"Bounds",-17.58f,.45f,10.5f),25,.9f,.9f,trigger:true);
-            var wall=Node(sewer,"BreakWall",-17.58f,.45f,10.5f,90);
-            Box(Put(wall,"Seal",0,0,0,0,"Intact"),.9f,.9f,.13f);
-            Put(wall,"Rupture",0,0,0,0,"Broken").gameObject.SetActive(false);
-            Barriers.Add(wall);
-            Box(Put(sewer,"Grate",-30.08f,.45f,10.5f,90),.9f,.9f,.05f);
-            Box(Node(sewer,"Exit",-29.58f,.45f,10.5f),1,.9f,.9f,trigger:true);
-            Deck(sewer,-32.58f,10.5f,5,5,0,"Gravel");
-            for (int i=0;i<5;i++) Put(sewer,"Fence",-34.98f,0,8.5f+i,90);
-            var vent=Node(sewer,"Crawl",-5.08f,0,10.5f,180).gameObject.AddComponent<Map.VentPassage>();
-            vent.PassingBay=Node(vent.transform,"PassingBay",1);
-            vent.LowerSlope=Node(vent.transform,"LowerSlope",24);
-            vent.Exit=Node(vent.transform,"End",25);
+            Deck(chase,4.68f,12.46f,.8f,7.16f,1.3f);
+            Box(bounds,.92f,1.3f,7.16f,4.62f,.65f,12.46f,true);
+            Deck(chase,1.64f,15.64f,5.28f,.8f,1.3f);
+            Box(bounds,5.28f,1.3f,.92f,1.64f,.65f,15.58f,true);
+            Block(chase,4.68f,8.76f,.8f,.24f,"Concrete",.65f,1.3f);
+            Block(chase,5.2f,12.46f,.24f,7.64f,"Concrete",.65f,1.3f);
+            Block(chase,4.16f,13.68f,.24f,3.12f,"Concrete",.65f,1.3f);
+            Block(chase,3.14f,15.12f,1.8f,.24f,"Concrete",.65f,1.3f);
+            Block(chase,2.04f,16.16f,6.32f,.24f,"Concrete",.65f,1.3f);
+            Block(chase,-1.12f,15.64f,.24f,.8f,"Concrete",.65f,1.3f);
+            for (int i=0;i<7;i++) Put(chase,"Pipes",4.99f,1.07f,9.4f+i);
         }
 
         static Light LightAt(Transform parent,string name,float x,float y,float z,Color color,float power,float range)
@@ -522,21 +550,13 @@ namespace NatureCalls.Editor
                 bulb.shadows=LightShadows.Soft;
                 foreach (var r in tube.GetComponentsInChildren<Renderer>()) r.shadowCastingMode=ShadowCastingMode.Off;
             }
-            foreach (int s in new[]{-1,1})
-            {
-                foreach (float z in new[]{5.1f,7.54f})
-                    LightAt(lights,"Cell",s*2.51f,2.12f,z-.37f,Cold,1.5f,2.64f);
-                for (int i=0;i<4;i++)
-                    LightAt(lights,"Utility",s*4.68f,1.09f,5+i*3.35f,Cold,.31f,2.25f);
-            }
-            LightAt(lights,"Utility",0,1,15.64f,Warm,.4f,3.5f);
+            foreach (var cell in new[]{new Vector2(1,5.1f),new Vector2(-1,5.1f),new Vector2(1,7.54f),new Vector2(1,DeathZ)})
+                LightAt(lights,"Cell",cell.x*2.51f,2.12f,cell.y-.37f,cell.y==DeathZ?Warm:Cold,1.5f,2.64f);
+            for (int i=0;i<3;i++) LightAt(lights,"Utility",4.68f,1.09f,9.6f+i*2.6f,Warm,.31f,2.25f);
+            LightAt(lights,"Utility",1.4f,1,15.64f,Warm,.4f,3.5f);
             LightAt(lights,"Wash",0,2,13.46f,Cold,2.4f,3.4f);
             LightAt(lights,"Laundry",-2.54f,2,2,Warm,1.5f,2.8f);
             LightAt(lights,"Desk",0,1.55f,-1.44f,Warm,.55f,1.72f);
-            LightAt(lights,"Yard",4.6f,3.5f,.5f,Cold,8,6);
-            LightAt(lights,"Night",-32,1.6f,10.5f,Cold,3,4);
-            for (int i=0;i<9;i++)
-                LightAt(lights,"Sewer",-5.8f-2.94f*i,.68f,10.5f,i%3==0?Warm:Cold,.21f,1.83f);
         }
 
         static void Scan(string label,float x,float z,float endX,float endZ,float height,float radius)
@@ -559,9 +579,13 @@ namespace NatureCalls.Editor
             var player=world.PlayerPrefab.GetComponent<Player.Movement>();
             float r=player.GetComponent<CharacterController>().radius;
             float crouch=player.SquattingHeight;
+            // The doors stand open for most of the day.
+            foreach (var gate in Object.FindObjectsByType<Map.PrisonGate>(FindObjectsSortMode.None)) gate.Solid.enabled=false;
             Physics.SyncTransforms();
             Scan("Corridor",0,.5f,0,13.5f,player.StandingHeight,r);
-            Scan("Laundry to Yard",-2.3f,1.95f,4,1.95f,2.25f,r);
+            Scan("Laundry",-2.3f,1.95f,0,1.95f,2.25f,r);
+            Scan("Rope",3.62f,9.5f,3.62f,11.48f,player.StandingHeight,r);
+            Scan("Rope",3.62f,11.48f,1.95f,11.48f,player.StandingHeight,r);
             foreach (var spawn in world.Spawns)
                 Scan(spawn.name,spawn.position.x,spawn.position.z,0,spawn.position.z,2.25f,r);
             try
@@ -572,14 +596,10 @@ namespace NatureCalls.Editor
                     wall.Find("Broken").gameObject.SetActive(true);
                 }
                 Physics.SyncTransforms();
-                foreach (int s in new[]{-1,1})
-                {
-                    foreach (float z in new[]{4.63f,7.07f})
-                        Scan("DigWall",s*2.32f,z,s*4.68f,z,crouch,r);
-                    Scan("Chase",s*4.68f,4.4f,s*4.68f,15.64f,crouch,r);
-                }
-                Scan("Chase",-4.68f,15.64f,4.68f,15.64f,crouch,r);
-                Scan("Sewer",-4.68f,10.5f,-29.58f,10.5f,.85f,r);
+                Scan("DigWall",2.32f,DeathZ-.47f,4.68f,DeathZ-.47f,crouch,r);
+                Scan("Chase",4.68f,DeathZ-.47f,4.68f,15.64f,crouch,r);
+                Scan("Chase",4.68f,15.64f,-.5f,15.64f,crouch,r);
+                Scan("Hole",-.5f,15.64f,-.5f,13.5f,crouch,r);
             }
             finally
             {
@@ -588,6 +608,7 @@ namespace NatureCalls.Editor
                     wall.Find("Broken").gameObject.SetActive(false);
                     wall.Find("Intact").gameObject.SetActive(true);
                 }
+                foreach (var gate in Object.FindObjectsByType<Map.PrisonGate>(FindObjectsSortMode.None)) gate.Solid.enabled=true;
                 Physics.SyncTransforms();
             }
             Debug.Log("Prison clearance passed");
@@ -621,15 +642,17 @@ namespace NatureCalls.Editor
                 foreach (var cover in Covers) cover.gameObject.SetActive(false);
                 camera.orthographic=true;
                 camera.orthographicSize=10;
-                Shot("layout",new Vector3(1,26,6.8f),new Vector3(1,0,6.81f));
+                Shot("layout",new Vector3(.4f,26,6.8f),new Vector3(.4f,0,6.81f));
                 camera.orthographic=false;
                 foreach (var cover in Covers) cover.gameObject.SetActive(true);
                 Shot("corridor",new Vector3(.21f,1.52f,3.16f),new Vector3(-.14f,1.32f,8));
                 Shot("cell",new Vector3(1.69f,1.54f,4.37f),new Vector3(3.59f,1.04f,5.23f));
                 Shot("latrine",new Vector3(.25f,1.61f,11.8f),new Vector3(0,.64f,14.37f));
-                Shot("yard",new Vector3(1.85f,1.63f,2.97f),new Vector3(5,.96f,-.57f));
-                Shot("chase",new Vector3(-4.63f,.88f,4.23f),new Vector3(-4.78f,.66f,8));
-                Shot("sewer",new Vector3(-26.25f,.53f,10.5f),new Vector3(-30,.41f,10.5f));
+                Shot("death",new Vector3(3.8f,1.54f,9.1f),new Vector3(1.7f,.9f,10.2f));
+                Shot("rope",new Vector3(3.7f,1.54f,11.4f),new Vector3(1.6f,1.3f,11.9f));
+                Shot("laundry",new Vector3(-1.2f,1.54f,1.95f),new Vector3(-3.7f,.6f,1.8f));
+                Shot("post",new Vector3(0,1.6f,3.6f),new Vector3(0,.6f,.2f));
+                Shot("chase",new Vector3(4.68f,.88f,9.6f),new Vector3(4.68f,.6f,14));
             }
             finally
             {

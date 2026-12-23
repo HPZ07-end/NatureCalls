@@ -34,7 +34,8 @@
 ## 设计提案
 
 - [宫殿：敲钟喷射与清屎奖励](design/palace-bell.md)：定时敲钟，欠任务的人失控喷射，奖励全换成清理工具；2026-12-23 用户批准并已实现，待双人试玩。
-- [监狱：拉稀越狱](design/prison.md)：合作越狱、点名与警戒值、凿墙与碎石处理、监狱版清洁、囚犯体型属性；Claude 设计，Proposed Change，待试玩确认。
+- [监狱的一天](design/prison-day.md)：抢坑、时间表、三种身份、地道与便桶，以及试玩记录
+- [监狱：拉稀越狱（已被取代）](design/prison.md)：原合作越狱方案；Claude 设计，Proposed Change，待试玩确认。
 - [监狱越狱](PRISON.md) 说明地图生成、玩法、操作和数值配置。
 - [玩法模块化提案](design/module-architecture.md)：现状问题（按地图切换的两套玩法、并存实现）、25 个模块划分、步态通用、监狱地图、Palace 改名 Gallery 并合并旧 gallery、迁移顺序；Proposed Change，待批准。
 - [Gallery 地上原型](GALLERY.md)（Unity 场景、四间房、Blender 源文件、取物与选图）。

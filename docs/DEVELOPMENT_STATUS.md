@@ -1,5 +1,19 @@
 # 当前开发状态
 
+## 2026-12-23 监狱的一天
+
+分支 feat/prison-day，基于 origin/dev f6f590d，origin/main e43122a。未提交、未推送。应弈劼批准把监狱从越狱改为「抢坑」：六段时间表、三种身份、一条地道、一个黑盒便桶、一把拖把。规则见[设计](design/prison-day.md)，操作、布局和代码位置见 [PRISON](PRISON.md)。
+
+规则在 Core 的 PrisonDay，场景部分为 Prison、Prison.Waste、Prison.Shared。移除 PrisonState、PrisonModel、Drain、凿墙、碎石、警戒值、排污主管逃生和放风场。宫殿的手记纸、圆钟、结算卡和位置标记抽到 HudKit，两图共用；PalaceRoundView 和 PalaceTaskView 只改为调用它，外观不变。模型全部沿用已有资源，没有新增美术。
+
+macOS Unity 6000.3.26f1。监狱场景重建与净空检查通过，EditMode 全量 145/145（113059Z-635f44），PlayMode 筛选 138/138（112548Z-671b2c：监狱、GraphicHud、PalaceRound、PalaceBell、太空、俯视碰撞、准备房选图、服装）。合入最新 dev 之前另跑过大厅、声音、宫殿全部与手部等 185 项，184 过，1 项为生成器把地图名写成英文，已修并复测通过。validate 和 macOS 打包（113147Z-416ce1）通过。本机双进程监狱联机通过：分配身份、挖通地道、查出、供人换身份、熄灯结算、回准备房。
+
+用户首次试玩后：看不出自己是哪个犯人，且单人无法测死刑犯。手记标题改为「你是……」，开局和换身份时广播，地图上自己的点与名单同色并标「你」；单人离线按 1、2、3 换身份（Prison.Practise，多人时无效）。PlayMode 37/37（115818Z-c8ee0a），打包 115938Z-109daf，之后未重跑双进程联机。
+
+未验证：PlayMode 全量、真人试玩、三至四个客户端、Relay、Windows。规则只由 agent 在文字模拟里玩过，定稿前去掉的冲水等待和新增的掂桶没有再模拟。第一人称看不到手里拿的物品，便桶也一样。地道头碰头只靠普通碰撞，没有单独测试。合并前要告诉 hpz：减免旧账属于清理奖励，HudKit 动了他负责的界面。
+
+Semantic-Diff: changed，见 [GLOSSARY](../GLOSSARY.md)「2026-12-23 监狱的一天」。
+
 ## 2026-12-23 奖励递进与宫殿 2 倍速度
 
 基于 feat/palace-graphic-ui f6af24f，合入 origin/dev 1ce3003。奖励改为由弱到强：Scraper（1 次，干湿均可）、Sprayer（3 次）、Turtle、WideMop、Stamp，单人时第五件改发 Turtle。`Balance.json` 新增 `walk`，宫殿步行、下蹲和爬行为共用速度的 2 倍；喷射冲刺由 3.5 提到 5 m/s，转向相应加快，原地打转的面积不变（约 1.7 m²），不转向 8 秒约 12 m²。合并时太空定位图去掉 L 键，选中的任务直接显示距离与高度。步行变快后，动画中支撑脚的滑动也相应变大，未调整动画。

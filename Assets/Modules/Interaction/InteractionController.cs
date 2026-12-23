@@ -22,12 +22,6 @@ namespace NatureCalls.Input
 
             internal void Tick(Intent intent)
             {
-                if (MapRules.Current.Prison)
-                {
-                    if (owner.Online) owner.GetComponent<PrisonSync>().Send(intent.Interact,intent.HoldUse);
-                    else Prison.Current.Request(owner.movement,intent.Interact,intent.HoldUse);
-                    return;
-                }
                 if (intent.Interact)
                 {
                     owner.RefreshFocus();
@@ -67,7 +61,7 @@ namespace NatureCalls.Input
                     intent.HoldInteraction = false;
                 bool toolTask = owner.Focus is SpaceWallRepair ||
                     owner.Focus is NatureCalls.Tasks.PalaceTaskObject fixture && owner.HeldItem != null && fixture.ReadyFor(owner.HeldItem);
-                if (intent.HoldUse && !toolTask && Mop.IsCleaner(owner.HeldItem))
+                if (intent.HoldUse && !toolTask && owner.HoldsCleaner)
                 {
                     owner.TickHeldInteraction(null, false, 0);
                     if (owner.Phase != Stage.Cleaning) owner.TryMop();
@@ -148,7 +142,7 @@ namespace NatureCalls.Input
             if (pressed && hold != null)
             {
                 if (heldInteract != hold) { heldInteract = hold; heldInteractSeconds = 0; heldInteractDone = false; }
-                if (!heldInteractDone) { heldInteractSeconds += deltaTime; if (heldInteractSeconds >= hold.HoldSeconds) heldInteractDone = Focus.Perform(Context()); }
+                if (!heldInteractDone) { heldInteractSeconds += deltaTime; if (heldInteractSeconds >= hold.HoldSeconds) heldInteractDone = Focus.Perform(Context()); if (heldInteractDone && hold.Repeats) { heldInteractDone = false; heldInteractSeconds = 0; } }
             }
             else { heldInteract = null; heldInteractSeconds = 0; heldInteractDone = false; }
         }

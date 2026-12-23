@@ -26,7 +26,6 @@ namespace NatureCalls.Network
             public bool twoPlayers, ownership, singleCamera, independentCamera, remoteMoved,
                 remoteRotated, remoteSquatted, remoteStoodAgain, remoteVisible, distinctSpawns, cleanup;
             public bool hostFacilities, clientFacilities;
-            public int alert, wall, rubble;
             public string[] palaceTasks;
             public string[] wateredPlants;
             public bool clientStunSynced, hostStunSynced;
@@ -877,59 +876,40 @@ namespace NatureCalls.Network
                 yield return SpaceProbe(room, host);
                 yield break;
             }
-            yield return new WaitUntil(() => Map.Prison.Current && Map.Prison.Current.Total == 2 &&
-                Map.Prison.Current.State.Result == Core.Escape.Playing);
+            yield return new WaitUntil(() => Map.Prison.Current && Map.Prison.Current.Total == 2 && Map.Prison.Current.Day.Running);
             report.twoPlayers = true;
             var prison = Map.Prison.Current;
-            var cell = prison.At(1);
-            var player = cell.Player;
-            var sync = player.GetComponent<PrisonSync>();
-            if (sync.IsOwner == host) { Finish("Unexpected cell assignment"); yield break; }
-            report.ownership = true;
             var world = prison.GetComponent<Map.Playground>();
-            world.Camera.Target.GetComponent<Input.PlayerInput>().enabled = false;
-            if (!host)
+            var own = prison.Find(world.Camera.Target);
+            if (own == null) { Finish("The local inmate is not registered"); yield break; }
+            report.ownership = own.Player.Controlled;
+            own.Player.GetComponent<Input.PlayerInput>().enabled = false;
+            // Two people are one Lifer and one Condemned.
+            yield return FacilityStep("ranks", false, null, () => prison.Day.Find(Core.Rank.Lifer) >= 0 && prison.Day.Find(Core.Rank.Condemned) >= 0);
+            if (finished) yield break;
+            bool condemned = own.Rank == Core.Rank.Condemned;
+            yield return FacilityStep("locked", false, null, () => prison.Day.CellLocked(Core.PrisonDay.DeathCell) && prison.Doors[Core.PrisonDay.DeathCell].Solid.enabled);
+            if (finished) yield break;
+            // Whichever peer is Condemned digs through the ordinary request path.
+            var dig = FindFirstObjectByType<Map.PrisonDig>();
+            var requests = own.Player.GetComponent<IFacilityRequests>();
+            float deadline = Time.realtimeSinceStartup + 60;
+            if (condemned) own.Player.Place(new Vector3(3.5f, .025f, 9.51f), 90);
+            while (!prison.Day.TunnelOpen && Time.realtimeSinceStartup < deadline)
             {
-                player.transform.SetPositionAndRotation(new Vector3(-2.2f,.025f,4.65f),Quaternion.identity);
-                yield return new WaitForSeconds(.6f);
-                sync.Send(true,false);
+                if (condemned) dig.Perform(new InteractionContext(own.Player, 0, true, requests));
+                yield return new WaitForSeconds(.25f);
             }
-            yield return FacilityStep("spoon",false,null,() => cell.Spoon);
+            yield return FacilityStep("tunnel", false, null, () => prison.Day.TunnelOpen || prison.Day.Informer >= 0);
             if (finished) yield break;
-            if (!host)
-            {
-                player.transform.SetPositionAndRotation(new Vector3(-3,.025f,4.63f),Quaternion.LookRotation(Vector3.left));
-                yield return new WaitForSeconds(.6f);
-                sync.Send(true,false);
-            }
-            yield return FacilityStep("poster",false,null,() => cell.Exposed);
+            if (host) while (prison.Day.Informer < 0) { prison.Advance(1); yield return null; }
+            yield return FacilityStep("found", false, null, () => !prison.Day.TunnelOpen && prison.Day.Informer >= 0);
             if (finished) yield break;
-            float deadline = Time.realtimeSinceStartup + 15;
-            while (cell.Wall.Progress.Hits < 5 && Time.realtimeSinceStartup < deadline)
-            {
-                if (!host) sync.Send(false,true);
-                yield return null;
-            }
-            if (!host) sync.Send(false,false);
-            yield return FacilityStep("dig",false,null,() => cell.Wall.Progress.Hits == 5 &&
-                world.Messes.Count(m => m && m.Kind == Core.MessKind.Rubble) == 1);
+            if (condemned) PrisonSync.Name(prison, own, prison.Day.Find(Core.Rank.Lifer));
+            yield return FacilityStep("named", false, null, () => own.Rank == (condemned ? Core.Rank.Lifer : Core.Rank.Condemned));
             if (finished) yield break;
-            if (host)
-            {
-                yield return new WaitForSeconds(.4f);
-                prison.Advance(prison.State.Next + prison.Config.Grace - prison.State.Elapsed + .01f);
-            }
-            yield return FacilityStep("inspection",false,null,() => prison.State.Alert == 70);
-            if (finished) yield break;
-            report.alert = prison.State.Alert;
-            report.wall = cell.Wall.Progress.Hits;
-            report.rubble = world.Messes.Count(m => m && m.Kind == Core.MessKind.Rubble);
-            if (report.alert != 70 || report.wall != 5 || report.rubble != 1)
-            { Finish("Prison state diverged"); yield break; }
-            yield return FacilityStep("snapshot",false,null,() => report.alert == 70);
-            if (finished) yield break;
-            if (host) prison.Advance(prison.Config.Interval);
-            yield return FacilityStep("lockdown",false,null,() => prison.State.Alert == 100 && prison.State.Result == Core.Escape.Failed);
+            if (host) prison.Advance(prison.Config.Duration);
+            yield return FacilityStep("lights-out", false, null, () => prison.Ended && room.Results.Count == 2);
             if (finished) yield break;
             if (!host) room.ReturnFromPrisonRpc();
             yield return FacilityStep("return",false,null,() => room && room.Phase.Value == LobbyPhase.Waiting &&
