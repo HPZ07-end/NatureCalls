@@ -15,6 +15,30 @@
 ## 太空尿意倒计时与事件计时
 
 基于 35bacc4，dev a9f68c4。Semantic-Diff: none。沿用三图个人面积排名，太空任务失败仍显示个人排名与胜者。尿意满值后由服务器同步剩余整秒。预警判定使用双精度剩余时间，保留四个预警时点测试。macOS Unity 专项 PlayMode 68/68 通过（104914Z-954603）。本轮未做双端实测。
+## 2026-12-23 音频实现整理
+
+Semantic-Diff: none
+
+基于 fix/lobby-hud-audio 2cc0693，origin/dev 26da0dd。InteractionAudio 的逐类字典轮询改为通用 Watch，移除 Cue，音效名统一为 Sound。GameAudio 合并冷却与增益表，太空结束判断统一为 Hud.SpaceEnded。不改变触发条件、音量和网络协议。
+
+macOS Unity 6000.3.26f1 EditMode 141/141，筛选 PlayMode 30/30，脚本测试 51/51，仓库检查通过。未验证双客户端和真人听感。
+
+## 2026-12-23 建房返回与三图操作说明
+
+Semantic-Diff: none
+
+基于 feat/lobby-palace-ui 5748aaa，origin/dev 2f0cb49，origin/main e43122a。LobbyController 移除本地角色的一秒缓存，关闭面板时使用当前角色，断开后恢复准备房镜头。宫殿、监狱、太空共用 Hud.ControlsOpen，操作说明覆盖玩家界面，关闭后恢复。保留原有 Esc 取消优先级。
+
+Windows Unity 6000.3.26f1 筛选 PlayMode 8/8 通过，覆盖建房返回、离房两种关闭时序、打断开场过渡与三图操作说明。未验证双客户端及其他平台。
+
+## 2026-12-23 原创配乐与声音反馈
+
+Semantic-Diff: none
+
+任务起点 feat/lobby-palace-ui 5748aaa，已包含 origin/dev 2f0cb49，origin/main e43122a。同步确认 dev 的 Glossary 无新增差异。本次仅增加客户端表现与本地设置，未改术语树、判定或网络协议。沿用 InteractionAudio、SpaceAudio 和 PrisonView，新增 GameAudio，移除脚步及设施的临时合成和逐次创建声源。详见[音频清单与替换方式](AUDIO.md)。
+
+新增 8 条音乐轨与 33 个短音效。F4 调节配乐、音效与静音。Unity 6000.3.26f1 Windows 初轮 EditMode 141/141，最终筛选 PlayMode 16/16（含 F4 按键、本机建房、四场景与音效音量为零时的配乐输出采样），脚本测试 51/51，仓库检查通过。切场空档提示未找到监听器，四个场景就绪日志均有启用的监听器。尚未完成双客户端听感、其他平台或长时间性能验收。
+
 ## 2026-12-22 Palace 出生与任务反馈
 
 Semantic-Diff: changed

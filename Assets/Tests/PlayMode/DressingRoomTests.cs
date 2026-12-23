@@ -223,6 +223,39 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator CompartmentLeaveRestoresOfflineCamera([Values(false, true)] bool closeImmediately)
+        {
+            var player = world.OfflinePlayer;
+            var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
+            input.enabled = true;
+            input.CaptureMouse = false;
+            var origin = player.transform.position;
+            LobbyController.RequestCompartmentPanel();
+            yield return new WaitForSecondsRealtime(.9f);
+            ClickFloating(view.CreateButton, world.Camera.Output);
+            yield return new WaitForSecondsRealtime(.5f);
+            Assert.That(LobbyRoom.Current, Is.Not.Null);
+            Assert.That(world.Camera.Target, Is.Not.SameAs(player));
+            ClickFloating(view.LeaveButton, world.Camera.Output);
+            if (closeImmediately) lobby.CloseLobby();
+            float deadline = Time.unscaledTime + 5;
+            while (Session.Instance.Active && Time.unscaledTime < deadline) yield return null;
+            yield return null;
+            Assert.That(LobbyRoom.Current, Is.Null);
+            if (!closeImmediately)
+            {
+                Assert.That(view.EntryGroup.activeInHierarchy, Is.True);
+                lobby.CloseLobby();
+            }
+            yield return new WaitForSecondsRealtime(1);
+            Assert.That(world.Camera.Target, Is.SameAs(player));
+            Assert.That(world.Camera.Brain.enabled && world.Camera.FirstPerson.gameObject.activeInHierarchy, Is.True);
+            Assert.That(player.isActiveAndEnabled && player.Controlled && player.GetComponent<CharacterController>().enabled, Is.True);
+            Assert.That(Vector3.Distance(origin,player.transform.position), Is.LessThan(.35f));
+            Assert.That(Vector3.Distance(world.Camera.Output.transform.position,player.ViewOrigin), Is.LessThan(3f));
+        }
+
+        [UnityTest]
         public IEnumerator CompartmentCreateOpensRoom()
         {
             var input = world.OfflinePlayer.GetComponent<NatureCalls.Input.PlayerInput>();
@@ -269,6 +302,11 @@ namespace NatureCalls.Tests
             Assert.That(view.RoomGroup.activeInHierarchy, Is.True);
             Assert.That(view.RoomCode.text, Does.Contain("房间号："));
             Assert.That(view.Slots.Any(s => s.text.Contains("你")), Is.True);
+            lobby.CloseLobby();
+            yield return null;
+            Assert.That(world.Camera.Target, Is.Not.SameAs(player));
+            Assert.That(world.Camera.Target.Controlled && world.Camera.Brain.enabled, Is.True);
+            Assert.That(player.Controlled && player.isActiveAndEnabled, Is.False);
         }
 
         [UnityTest]
@@ -817,6 +855,9 @@ namespace NatureCalls.Tests
             Assert.That(Session.Instance.Active, Is.True, "Closing the view retains the room; LeaveRoom disconnects explicitly.");
             var walker = NetworkManager.Singleton.LocalClient.PlayerObject.GetComponent<Movement>();
             Assert.That(walker.Controlled, Is.True);
+            Assert.That(world.Camera.Target, Is.SameAs(walker));
+            Assert.That(world.Camera.Brain.enabled, Is.True);
+            Assert.That(Vector3.Distance(world.Camera.Output.transform.position,walker.ViewOrigin), Is.LessThan(3f));
             walker.SetPitch(0);
             var input = walker.GetComponent<NatureCalls.Input.PlayerInput>();
             input.RefreshFocus();

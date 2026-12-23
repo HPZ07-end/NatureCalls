@@ -150,6 +150,7 @@ namespace NatureCalls.Facility
         {
             if (FaultVisual != null) FaultVisual.SetActive(State != RepairState.Normal);
             if (NormalVisual != null) NormalVisual.SetActive(State == RepairState.Normal);
+            if (CompletionCount > shownCompletions) Audio.GameAudio.Play(Audio.Sound.Task, transform.position);
             if (CompletionVisual != null && CompletionCount > shownCompletions) CompletionVisual.SetActive(true);
             shownCompletions = CompletionCount;
             // A shared function stays unavailable until every point affecting it is normal.

@@ -222,6 +222,7 @@ namespace NatureCalls.Map
         internal void PresentRelief(bool urine, bool safe, bool accident, StoolKind kind, float amount)
         {
             var player = GetComponent<Movement>();
+            Audio.GameAudio.SpaceDrop(player, safe);
             Show(accident ? (safe ? "胶囊已自动处理" : "失禁了，舱内出现污染 · 生命值 -10")
                 : safe ? (urine ? "已安全小便" : "已安全大便") : (urine ? "舱内出现尿液" : "舱内出现排泄物"));
             if (safe)

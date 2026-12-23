@@ -218,7 +218,7 @@ namespace NatureCalls.Map
 
         private void OnGUI()
         {
-            if (Interference <= 0 || Event.current.type != EventType.Repaint) return;
+            if (Interference <= 0 || Event.current.type != EventType.Repaint || UI.Hud.ControlsOpen) return;
             if (!interference)
             {
                 interference = new Texture2D(192,108,TextureFormat.RGBA32,false);

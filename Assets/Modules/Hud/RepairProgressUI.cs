@@ -14,6 +14,7 @@ namespace NatureCalls.UI
         private void Start() { manager = GetComponent<RepairManager>(); world = Hud.World; points=FindObjectsByType<RepairPoint>(FindObjectsSortMode.None); }
         private void OnGUI()
         {
+            if (Hud.ControlsOpen) return;
             NatureCalls.UI.HandwritingFont.ApplyGui();
             var player = world != null && world.Camera != null ? world.Camera.Target : null;
             if (player == null) return;
