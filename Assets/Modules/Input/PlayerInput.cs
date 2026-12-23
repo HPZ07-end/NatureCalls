@@ -15,7 +15,6 @@ namespace NatureCalls.Input
     [RequireComponent(typeof(Movement), typeof(Posture))]
     public sealed partial class PlayerInput : MonoBehaviour
     {
-        private HandsController handsController;
         private ActiveHandController activeHandController;
         private InteractionController interactionController;
         private BodyController bodyController;
@@ -67,6 +66,8 @@ namespace NatureCalls.Input
         internal IInteractable AimTarget => SelectedItem is { } item ? item : Focus ?? EmptyHandTarget;
         /// <summary>A task fixture under the crosshair that would respond if the active hand were empty.</summary>
         internal Tasks.PalaceTaskObject EmptyHandTarget { get; private set; }
+
+        private bool OwnsTask(Item furniture) => EmptyHandTarget != null && furniture != null && EmptyHandTarget.Source == furniture.transform;
 
         private Tasks.PalaceTaskObject FindEmptyHandTarget(InteractionContext context, Ray ray)
         {
@@ -149,7 +150,6 @@ namespace NatureCalls.Input
             needs = GetComponent<PlayerNeeds>();
             ToiletingView.Attach(gameObject); // look-down, falling stool, comfort sparkles
 
-            handsController = new HandsController(this);
             activeHandController = new ActiveHandController(this);
             interactionController = new InteractionController(this);
             bodyController = new BodyController(this);
@@ -284,6 +284,7 @@ namespace NatureCalls.Input
                 bodyController.TickFlight(intent, accept, wasCaptured);
                 return;
             }
+            if (!Unwiped) wipesNeeded = 0;
             var keys = Vector2.zero;
             if (accept)
             {
@@ -300,7 +301,11 @@ namespace NatureCalls.Input
                     var facilityIntent = FacilityIntent(intent);
                     if (MapRules.Current.Full && !IsToileting)
                     {
-                        if (HeldItem is PaperRoll paper && HandlePaper(
+                        // F alone does the whole job: it takes the paper, then keeps wiping while held.
+                        if (Unwiped && intent.Use && HeldItem is not PaperRoll && (HeldItem == null || GetComponent<FurniturePose>()?.Toilet != null) &&
+                            WipePaper() != null && TryTakePaper(GetComponent<FurniturePose>()?.Toilet))
+                            facilityIntent.Use = facilityIntent.HoldUse = false;
+                        else if (HeldItem is PaperRoll paper && HandlePaper(
                             paper.HeldSide == HandSide.Left ? controls.Left : controls.Right, intent.HoldUse, paper))
                             facilityIntent.Use = facilityIntent.HoldUse = false;
                         else if (autoWipeLatched) CancelWipe();
@@ -329,8 +334,6 @@ namespace NatureCalls.Input
                             return;
                         }
                     }
-                    if (intent.Pointer && (wasCaptured || !CaptureMouse) && !movement.IsTraversing)
-                        handsController.Tick(intent, delta);
                     return;
                 }
                 // compat: Classic bindings for older configurations. All shipped maps use Gait.
@@ -374,7 +377,6 @@ namespace NatureCalls.Input
             TickHeldInteraction(null, false, 0f);
             waterController.Cancel();
             CancelWipe();
-            RestoreToiletCollision();
             if (Map.MapRules.Current.Full && IsToileting) CancelFullToileting();
             if (Map.MapRules.Current.Gait) CancelCleaning();
             HoldingBowel = false;
@@ -437,7 +439,6 @@ namespace NatureCalls.Input
             {
                 if(!Unwiped)return "已擦净 · 松开后恢复放下/投掷";
                 if(IsToileting)return "等待排便结束后按住擦拭";
-                if(GetComponent<PlayerAppearance>().PantsAmount<.95f)return "完全脱裤后按住擦拭";
                 return $"按住{(left?"左":"右")}键自动擦拭 · {WipeProgress:P0} · 尚需 {needs.PaperRequired} 次 · 厕纸 {heldPaper.RemainingUses} 份";
             }
             if (hand.WaterTarget is ToiletFlushButton charging)
@@ -551,7 +552,16 @@ namespace NatureCalls.Input
                 FocusPrompt = "双手已满 · 请先放下一件工具";
                 return;
             }
-            if (Focus == null && view.HasValue) EmptyHandTarget = FindEmptyHandTarget(context, view.Value);
+            if (view.HasValue && (Focus == null || Focus is PlaceableItem))
+            {
+                EmptyHandTarget = FindEmptyHandTarget(context, view.Value);
+                // The step on a table comes before carrying the table away.
+                if (Focus is PlaceableItem furniture)
+                {
+                    if (OwnsTask(furniture)) Focus = null;
+                    else EmptyHandTarget = null;
+                }
+            }
             FocusPrompt = Focus == null || (MapRules.Current.Palace && Focus is Item) ? "" : Focus.Prompt(context);
         }
 
@@ -562,10 +572,7 @@ namespace NatureCalls.Input
             bool swap = HeldItem != null;
             if (swap && !ToggleActiveHand()) return false;
             var context = Context();
-            var roll = seat.GetComponentInChildren<PaperRoll>();
-            if (!roll || !roll.CanInteract(context))
-                roll = InteractionRegistry.All.OfType<PaperRoll>().Where(r => r.CanInteract(context))
-                    .OrderBy(r => (r.transform.position - movement.transform.position).sqrMagnitude).FirstOrDefault();
+            var roll = WipePaper(seat);
             if (roll && roll.Perform(context)) return true;
             if (swap) ToggleActiveHand();
             return false;

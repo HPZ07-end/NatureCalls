@@ -19,63 +19,6 @@ namespace NatureCalls.Tests
     public sealed class SpaceMapV2CapsuleTests : SpaceSceneTests
     {
         [UnityTest]
-        public IEnumerator SpacePantsGestureKeepsAimAndBlocksDressedRelief()
-        {
-            Match.End();
-            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
-            yield return null;
-            var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
-            var input = player.GetComponent<PlayerInput>();
-            var appearance = player.GetComponent<PlayerAppearance>();
-            var needs = player.GetComponent<SpacePracticeNeeds>();
-            var mouse = InputSystem.AddDevice<Mouse>();
-            var settings = InputSystem.settings;
-            var mode = settings.updateMode;
-            var background = settings.backgroundBehavior;
-            var editor = settings.editorInputBehaviorInPlayMode;
-            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
-            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
-            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-            void Mouse(Vector2 delta, bool left, bool right)
-            {
-                InputSystem.Update();
-                var state = new MouseState { delta = delta };
-                if (left) state = state.WithButton(MouseButton.Left);
-                if (right) state = state.WithButton(MouseButton.Right);
-                InputState.Change(mouse, state);
-                mouse.MakeCurrent();
-            }
-            try
-            {
-                input.CaptureMouse = false;
-                Transit.Ready(player);
-                Assert.IsFalse(needs.Relieve());
-                var pitch = player.Pitch;
-                Mouse(Vector2.zero, true, true); yield return null;
-                Mouse(Vector2.down * 80, true, true); yield return null;
-                Mouse(Vector2.zero, false, false); yield return new WaitForSeconds(.75f);
-                Assert.IsTrue(appearance.PantsLowered);
-                Assert.That(appearance.PantsAmount, Is.GreaterThan(.95f));
-                Assert.IsTrue(appearance.Trousers != null);
-                Assert.AreEqual(pitch, player.Pitch);
-                Mouse(Vector2.zero, true, true); yield return null;
-                Mouse(Vector2.up * 80, true, true); yield return null;
-                Mouse(Vector2.zero, false, false); yield return new WaitForSeconds(.75f);
-                Assert.IsFalse(appearance.PantsLowered);
-                Assert.AreEqual(0, appearance.PantsAmount);
-                Assert.IsFalse(needs.Relieve());
-            }
-            finally
-            {
-                InputSystem.RemoveDevice(mouse);
-                settings.updateMode = mode;
-                settings.backgroundBehavior = background;
-                settings.editorInputBehaviorInPlayMode = editor;
-                Match.End();
-            }
-        }
-
-        [UnityTest]
         public IEnumerator WasteHitsRepairWallFloorAndCeilingWithoutDoubleCounting()
         {
             Match.End();
@@ -241,21 +184,11 @@ namespace NatureCalls.Tests
             controller.enabled = false; player.transform.position += shell.bounds.center - player.ViewOrigin; controller.enabled = true;
             Physics.SyncTransforms();
             space.Advance((30f - space.Bladder) * SpacePracticeNeeds.BladderFullSeconds / 100f);
-            Assert.That(space.Urinate(), Is.False, "Clothing blocks voluntary relief");
-            player.GetComponent<PlayerAppearance>().LowerPants();
-            yield return new WaitForSeconds(.75f);
             Assert.That(space.Urinate(), Is.True);
             Assert.That(round.CollectedUrine, Is.EqualTo(30).Within(.001f));
             Assert.That(space.Urinate(), Is.False, "empty bladder cannot add urine");
             Assert.That(space.Relieve(), Is.False, "Capsule entry cannot bypass the outlet threshold.");
-            var outfit = player.GetComponent<PlayerAppearance>();
-            outfit.SetPants(false);
-            yield return new WaitForSeconds(.75f);
             Transit.Ready(player);
-            Assert.That(space.Relieve(), Is.False, "Dressed");
-            outfit.SetPants(true);
-            Assert.That(space.Relieve(), Is.False, "Still lowering");
-            yield return new WaitForSeconds(.75f);
             Assert.That(space.Relieve(), Is.True);
             Assert.That(round.CollectedUrine, Is.EqualTo(30).Within(.001f), "stool does not add urine");
             controller.enabled = false; player.transform.position = new Vector3(0, 2, 0); controller.enabled = true;
@@ -284,9 +217,6 @@ namespace NatureCalls.Tests
             var space = player.GetComponent<SpacePracticeNeeds>();
             space.enabled = false;
             space.Advance((50f - space.Bladder) * SpacePracticeNeeds.BladderFullSeconds / 100f);
-            Assert.That(space.Urinate(), Is.False, "Clothing blocks voluntary relief");
-            player.GetComponent<PlayerAppearance>().LowerPants();
-            yield return new WaitForSeconds(.75f);
             Assert.That(space.Urinate(), Is.True, "Outside relief creates waste.");
             Assert.That(space.Health, Is.EqualTo(SpacePracticeNeeds.MaximumHealth), "Voluntary relief does not cause accident damage.");
             Assert.That(space.Bladder, Is.Zero);
@@ -314,14 +244,7 @@ namespace NatureCalls.Tests
             Assert.That(GameObject.Find("Space capsule suction effect"), Is.Not.Null, "Inside relief starts the suction animation.");
             Assert.That(Object.FindFirstObjectByType<SpaceWaste>(), Is.Null, "Inside relief must not leave outside waste.");
             Assert.That(space.Relieve(), Is.False, "Capsule entry cannot bypass the outlet threshold.");
-            var outfit = player.GetComponent<PlayerAppearance>();
-            outfit.SetPants(false);
-            yield return new WaitForSeconds(.75f);
             Transit.Ready(player);
-            Assert.That(space.Relieve(), Is.False, "Dressed");
-            outfit.SetPants(true);
-            Assert.That(space.Relieve(), Is.False, "Still lowering");
-            yield return new WaitForSeconds(.75f);
             Assert.That(space.Relieve(), Is.True);
             Assert.That(needs.Bowel, Is.Zero);
             space.Advance((100f - space.Bladder) * SpacePracticeNeeds.BladderFullSeconds / 100f);

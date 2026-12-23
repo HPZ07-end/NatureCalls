@@ -278,7 +278,10 @@ namespace NatureCalls.Tests
             manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, new[] { "BA-01", "KI-02", "KI-03", "DI-03", "BE-02" }, 123);
             yield return null;
             view.Refresh();
+            view.SelectRow(-1);
+            yield return null;
             Assert.That(view.SelectedId, Is.Null);
+            Assert.That(view.Located, Is.False);
             float foldedHeight = view.PanelRect.sizeDelta.y;
             view.SelectRow(0);
             yield return null;
@@ -295,7 +298,7 @@ namespace NatureCalls.Tests
             Assert.That(view.Folded, Is.False);
             view.SelectRow(0);
             yield return null;
-            Assert.That(view.SelectedId, Is.Null);
+            Assert.That(view.SelectedId, Is.EqualTo("BA-01"), "The same digit keeps the task open.");
             view.SelectRow(1);
             yield return null;
             Assert.That(view.SelectedHint, Does.Contain("锅具 · ").And.Not.Contain("下一步"));

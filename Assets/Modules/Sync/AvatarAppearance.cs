@@ -13,8 +13,6 @@ namespace NatureCalls.Network
         // Server-write; -1 (direct play without a Lobby room) shows the identity color instead.
         public NetworkVariable<int> OutfitIndex = new(-1);
         public NetworkVariable<PlayerBodyType> BodyType = new(PlayerBodyType.Balanced);
-        private readonly NetworkVariable<bool> pantsState = new(false,
-            NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
         private PlayerAppearance appearance;
 
         public override void OnNetworkSpawn()
@@ -30,8 +28,6 @@ namespace NatureCalls.Network
             ColorIndex.OnValueChanged += AppearanceChanged;
             OutfitIndex.OnValueChanged += AppearanceChanged;
             BodyType.OnValueChanged += BodyTypeChanged;
-            pantsState.OnValueChanged += PantsChanged;
-            appearance.SetPants(pantsState.Value);
             RefreshAppearance();
             if (IsOwner && OutfitIndex.Value < 0) SetDirectBodyTypeRpc(LocalProfile.BodyType);
             name = "Player " + (ColorIndex.Value + 1) + (IsOwner ? " (you)" : " (remote)");
@@ -39,12 +35,6 @@ namespace NatureCalls.Network
 
         private void AppearanceChanged(int previous, int current) => RefreshAppearance();
         private void BodyTypeChanged(PlayerBodyType previous, PlayerBodyType current) => RefreshAppearance();
-        private void PantsChanged(bool previous, bool lowered) => appearance.SetPants(lowered);
-
-        internal void PublishPants(bool lowered)
-        {
-            if (IsSpawned && IsOwner && Map.MapRules.Current.UsesClothing) pantsState.Value = lowered;
-        }
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         private void SetDirectBodyTypeRpc(PlayerBodyType bodyType)
@@ -66,7 +56,6 @@ namespace NatureCalls.Network
             ColorIndex.OnValueChanged -= AppearanceChanged;
             OutfitIndex.OnValueChanged -= AppearanceChanged;
             BodyType.OnValueChanged -= BodyTypeChanged;
-            pantsState.OnValueChanged -= PantsChanged;
         }
     }
 }

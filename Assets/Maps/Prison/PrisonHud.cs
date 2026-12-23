@@ -73,20 +73,17 @@ namespace NatureCalls.UI
             leftHand.enabled = rightHand.enabled = false;
             if (!active) return;
 
-            var outfit = player.GetComponent<PlayerAppearance>();
             var prompt = input.ToiletPrompt;
             if (!input.IsToileting && player.GetComponent<FurniturePose>() is { Toilet: not null } pose)
             {
                 if (!pose.Settled) prompt = pose.ExitPrompt;
                 else if (input.Unwiped)
-                    prompt = "E 取纸 · F 擦拭";
+                    prompt = "还没擦干净 · F";
                 else if (!pose.CanStand()) prompt = pose.ExitPrompt;
                 else if (!prompt.Contains("起身")) prompt += " · E 起身";
             }
-            if (prompt.Length == 0 && outfit.PantsLowered)
-                prompt = outfit.PantsAmount < .95f ? "脱裤中…" : "已脱裤 · 便意达标按 C 排便 · 双键上拉提裤";
             if (prompt.Length == 0)
-                prompt = "空格跳跃 · Ctrl 下蹲 · 双键下拉脱裤 · 靠近马桶按 C 入座";
+                prompt = "空格跳跃 · Ctrl 下蹲 · 靠近马桶按 C 入座";
             controls.text = prompt;
             ShowHand(leftHand, input, true);
             ShowHand(rightHand, input, false);

@@ -160,14 +160,7 @@ namespace NatureCalls.Map
                 c.sharedMesh.bounds.Contains(c.transform.InverseTransformPoint(point)));
         }
 
-        internal bool ReadyForRelief()
-        {
-            if (Incapacitated) return false;
-            var view = GetComponent<PlayerAppearance>();
-            if (view && view.PantsLowered && (RuntimeMode.Dedicated || view.PantsAmount >= .95f)) return true;
-            Show(view && view.PantsLowered ? "等脱裤动作完成后再按 C 或 V" : "按住鼠标左右键向下拖动，先脱裤");
-            return false;
-        }
+        internal bool ReadyForRelief() => !Incapacitated;
 
         public bool Urinate() => ReadyForRelief() && Urinate(false);
 

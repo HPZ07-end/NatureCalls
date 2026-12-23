@@ -11,40 +11,13 @@ namespace NatureCalls.Input
     {
         public const float BowelSeconds = 5f;
         public bool ButtSplash { get; private set; }
-        private readonly System.Collections.Generic.List<Collider> toiletCollisions = new();
-        private void UpdateToiletCollision()
-        {
-            var capsule = GetComponent<CharacterController>();
-            for (int i = toiletCollisions.Count - 1; i >= 0; i--)
-            {
-                var shape = toiletCollisions[i];
-                if (shape != null && shape.bounds.Intersects(capsule.bounds)) continue;
-                if (shape != null) Physics.IgnoreCollision(capsule, shape, false);
-                toiletCollisions.RemoveAt(i);
-            }
-            var target = Toilet.AtPlayer(movement);
-            if (target == null || !posture.IsSquatting || !GetComponent<PlayerAppearance>().PantsLowered) return;
-            // The imported model's solid box covers the bowl opening. Preserve walls/floors, not that coarse box.
-            foreach (var shape in target.GetComponentsInChildren<Collider>())
-                if (!shape.isTrigger && !toiletCollisions.Contains(shape))
-                {
-                    Physics.IgnoreCollision(capsule, shape, true);
-                    toiletCollisions.Add(shape);
-                }
-        }
-        private void RestoreToiletCollision()
-        {
-            var capsule = GetComponent<CharacterController>();
-            foreach (var shape in toiletCollisions) if (shape != null) Physics.IgnoreCollision(capsule, shape, false);
-            toiletCollisions.Clear();
-        }
         public string ToiletPrompt
         {
             get
             {
                 if (!Map.MapRules.Current.Full) return "";
                 if (IsToileting) return $"排便中  {Elapsed:F1}/{Duration:F0} 秒";
-                if (Unwiped) return $"E 取纸 · F 擦拭 · 还需 {needs.PaperRequired} 次 · 厕纸 {PaperRemainingUses} 份";
+                if (Unwiped) return WipePaper() != null ? "还没擦干净" : "附近没有厕纸，F 只能用手擦";
                 var pose=GetComponent<FurniturePose>();
                 var target=pose?.Toilet ?? Toilet.AtPlayer(movement);
                 if(target==null)return "";
@@ -52,8 +25,7 @@ namespace NatureCalls.Input
                 if(target.Occupant==movement && target.Seated)
                 {
                     if(!target.SeatReady)return "入座/起身中";
-                    if(Map.MapRules.Current.Clothing && GetComponent<PlayerAppearance>().PantsAmount<.95f)return "已坐好 · 双键下拉脱裤，再按 C 排便";
-                    return needs.CanRelease ? "C 排便 · 擦净后 E 起身" : "便意不足 · 等待便意增强";
+                    return needs.CanRelease ? "C 排便 · E 起身" : "E 起身";
                 }
                 if(target.IsBroken)return "马桶损坏 · 先维修";
                 if(target.IsBackflow)return "马桶倒灌 · 先清理";
@@ -68,7 +40,6 @@ namespace NatureCalls.Input
                 MapRules.Current.Prison && Prison.Current.Driving(player) ||
                 player.IsTraversing || player.Immobile || player.Airborne || target.IsBroken || target.IsBackflow ||
                 !target.Contains(player) || !target.CanSeat(player) || player.GetComponent<PlayerNeeds>()?.Vomiting == true ||
-                Map.MapRules.Current.Clothing && player.GetComponent<PlayerAppearance>() is not { PantsReady: true } ||
                 (player.GetComponent<Posture>().IsResting && !(target.Seated && target.Occupant==player))) return false;
             if(target.Seated && target.Occupant==player)return player.GetComponent<PlayerNeeds>().CanRelease && target.SeatReady && player.GetComponent<FurniturePose>()?.Settled==true;
             return false; // Full bowel relief requires an actual reserved seat.
@@ -96,7 +67,7 @@ namespace NatureCalls.Input
                 controls.CancelStep();
                 return Online ? facilities.GetComponent<ToiletingSync>().RequestSit(target,false) : target.Sit(movement);
             }
-            if (Map.MapRules.Current.Clothing && GetComponent<PlayerAppearance>().PantsAmount<.95f || !CanBeginToileting(movement,target))return false;
+            if (!CanBeginToileting(movement,target))return false;
             if (Online)
             {
                 requested = Time.time;
@@ -109,8 +80,7 @@ namespace NatureCalls.Input
 
         internal static bool CanReleaseOutside(Movement player) =>
             player && !Map.Match.Frozen && !player.IsTraversing && !player.Immobile && !player.Airborne &&
-            !player.GetComponent<Posture>().IsResting && player.GetComponent<PlayerNeeds>() is { CanRelease: true, Vomiting: false } &&
-            (!MapRules.Current.Clothing || player.GetComponent<PlayerAppearance>().PantsReady);
+            !player.GetComponent<Posture>().IsResting && player.GetComponent<PlayerNeeds>() is { CanRelease: true, Vomiting: false };
 
         internal bool BeginOutside(float grantedDuration = 0)
         {

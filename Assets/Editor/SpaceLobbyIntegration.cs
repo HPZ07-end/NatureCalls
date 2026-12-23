@@ -21,9 +21,9 @@ namespace NatureCalls.Editor
                 rules.Roles = rules.UrgeWaves = rules.RandomEvents = false;
                 AssetDatabase.CreateAsset(rules, path);
             }
-            if (rules.Round != RoundMode.Space || !rules.Clothing || !rules.OverviewCamera)
+            if (rules.Round != RoundMode.Space || !rules.OverviewCamera)
             {
-                rules.Clothing = rules.OverviewCamera = true;
+                rules.OverviewCamera = true;
                 rules.Round = RoundMode.Space;
                 EditorUtility.SetDirty(rules);
                 AssetDatabase.SaveAssetIfDirty(rules);

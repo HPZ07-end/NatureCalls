@@ -261,13 +261,10 @@ namespace NatureCalls.Player
         private float visionElapsed;
         private static int NeedsBand(float value) => value >= 90 ? 3 : value >= 70 ? 2 : value >= 40 ? 1 : 0;
         public float CleaningSpeedMultiplier => InEndurance ? 1.4f : 1f;
-        /// <summary>Walking speed with the trousers fully down. Provisional, for playtesting.</summary>
-        internal const float TrousersDownSpeed = .5f;
         public MovementModifier GetModifier(Movement player)
         {
             float scale = Transit.Pain ? .15f : Transit.Slowed ? .6f : 1f;
             if (Toileting && NextStoolKind != StoolKind.Loose) scale *= .4f;
-            if (player.TryGetComponent<PlayerAppearance>(out var appearance)) scale *= Mathf.Lerp(1, TrousersDownSpeed, appearance.PantsAmount);
             var author = StoolOutput.AuthorOf(player);
             foreach (var source in DirtField.Sources)
                 if (source is Mess mess && mess && mess.Slows(author, player.transform.position))

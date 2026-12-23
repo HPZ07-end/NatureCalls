@@ -40,7 +40,7 @@ namespace NatureCalls.Tests
             var original = Map.MapRules.Current;
             var rules = Object.Instantiate(original);
             rules.BodyControl = Map.BodyControl.Gait;
-            rules.Clothing = rules.OverviewCamera = true;
+            rules.OverviewCamera = true;
             rules.Toileting = Map.ToiletingMode.Full;
             Map.MapRules.Current = rules;
             var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -84,8 +84,6 @@ namespace NatureCalls.Tests
                 Keys();
                 yield return new WaitForSeconds(.9f);
                 Assert.That(toilet.SeatReady, Is.True, $"front={front}, bowl={toilet.TargetCenter}, player={player.transform.position}, in stall={toilet.Contains(player)}");
-                player.GetComponent<PlayerAppearance>().LowerPants();
-                yield return new WaitForSeconds(.8f);
                 Transit.Ready(player);
                 Keys(Key.C);
                 yield return null;

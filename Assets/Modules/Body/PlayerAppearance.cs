@@ -72,13 +72,7 @@ namespace NatureCalls.Player
         internal Color OutfitColor => hasTint ? tint : Color.white;
         private bool hasTint;
         private bool remoteAirborne;
-        public bool PantsLowered { get; private set; }
-        private readonly Clothing clothing = new();
-        private float pantsAmount, crouchAmount;
-        public bool PantsReady => PantsLowered && pantsAmount >= .95f;
-        public float PantsAmount => pantsAmount;
-        public Renderer Legs => clothing.Legs;
-        public Renderer Trousers => clothing.Trousers;
+        private float crouchAmount;
         public float CrouchAmount => crouchAmount;
 
         private void Awake()
@@ -109,11 +103,7 @@ namespace NatureCalls.Player
             if (hasTint) ApplyColor(tint);
         }
 
-        internal void ResetClothing()
-        {
-            armMeshes.Clear();
-            clothing.Clear();
-        }
+        internal void ResetArms() => armMeshes.Clear();
 
         public void SetBodyType(PlayerBodyType bodyType)
         {
@@ -171,8 +161,6 @@ namespace NatureCalls.Player
             return length > .12f;
         }
 
-        public void LowerPants() => SetPants(true);
-        public void SetPants(bool lowered) => PantsLowered = lowered;
 
         private HandSide reaching;
         private HandAnimation gesture;
@@ -207,7 +195,6 @@ namespace NatureCalls.Player
 
         private void LateUpdate()
         {
-            if (Map.MapRules.Current.UsesClothing) pantsAmount = Mathf.MoveTowards(pantsAmount, PantsLowered ? 1 : 0, Time.deltaTime / .65f);
             if (!HasRiggedBody) return;
             var position = transform.position;
             var delta = position - previousPosition;
@@ -235,16 +222,6 @@ namespace NatureCalls.Player
                 QueryTriggerInteraction.Ignore))
                 floorOffset = floor.point.y - position.y;
             body.localPosition = bodyOrigin + body.parent.InverseTransformVector(Vector3.up * floorOffset);
-            if (Map.MapRules.Current.UsesClothing)
-            {
-                var skin = OutfitRenderer as SkinnedMeshRenderer;
-                // Keep the original painted trousers on maps without removable clothing.
-                if (clothing.Legs == null || skin != clothing.Legs.transform.parent.GetComponent<SkinnedMeshRenderer>())
-                {
-                    armMeshes.Clear();
-                    clothing.Bind(skin, leftLeg.Upper, rightLeg.Upper, leftLeg.End, rightLeg.End);
-                }
-            }
             if (usesGait) AnimateCrouch(dt);
             if (localGait)
             {
@@ -254,7 +231,6 @@ namespace NatureCalls.Player
                 AnimateStep(dt);
             }
             else if (armMeshes.Arms != null) armMeshes.Clear();
-            if (Map.MapRules.Current.UsesClothing) AnimatePants();
             if (usesGait) AnimateGait();
             AnimateFeedback(dt, localGait);
         }
@@ -371,7 +347,7 @@ namespace NatureCalls.Player
         // Resolve hands again so a seated hand stays at the input interaction point.
         internal void RefreshSeatedHands()
         {
-            if(input==null || !movement.Controlled || !Map.MapRules.Current.Gait || pantsAmount>0 && pantsAmount<1)return;
+            if(input==null || !movement.Controlled || !Map.MapRules.Current.Gait)return;
             if(input.TryGetHandPose(true,out var left))PoseHand(leftArm,left,-1);
             if(input.TryGetHandPose(false,out var right))PoseHand(rightArm,right,1);
         }
@@ -512,20 +488,9 @@ namespace NatureCalls.Player
             rightLeg.End.rotation = rightRotation;
         }
 
-        private void AnimatePants()
-        {
-            clothing.Animate(Mathf.SmoothStep(0, 1, pantsAmount));
-            if (pantsAmount <= 0 || pantsAmount >= 1 || !leftLeg.Valid || !rightLeg.Valid) return;
-            var left = Vector3.Lerp(leftLeg.Upper.position, leftLeg.End.position, pantsAmount);
-            var right = Vector3.Lerp(rightLeg.Upper.position, rightLeg.End.position, pantsAmount);
-            PoseHand(leftArm, left - transform.right * .09f + transform.forward * .14f, -1);
-            PoseHand(rightArm, right + transform.right * .09f + transform.forward * .14f, 1);
-        }
-
         private void OnDestroy()
         {
             armMeshes.Clear();
-            clothing.Clear();
         }
 
         internal bool TouchForOutfit(bool left, bool head, float amount)

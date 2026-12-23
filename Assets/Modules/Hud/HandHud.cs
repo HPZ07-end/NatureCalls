@@ -119,10 +119,8 @@ namespace NatureCalls.UI
             Row(7,"退出对局","长按 Q");
             Row(0,"环顾四周","移动鼠标",true);
             Row(1,"缩放视角","滚轮",true);
-            Row(2,"脱裤 / 提裤","双键下拉 / 上拉",true);
             Line("任务",60,8,33,TextAnchor.MiddleLeft);
             Row(5,"任务手记","J",true);
-            Row(6,"任务定位","L",true);
             Line("按 Esc 继续",-205,235,32,TextAnchor.MiddleCenter);
         }
     }

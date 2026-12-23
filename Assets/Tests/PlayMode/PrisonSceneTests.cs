@@ -32,7 +32,7 @@ namespace NatureCalls.Tests
             Assert.AreEqual(4,world.Spawns.Length);
             var rules=MapRules.Current;
             Assert.AreSame(world.GetComponent<Prison>().Rules,rules);
-            Assert.IsTrue(rules.Gait && rules.OverviewCamera && rules.Clothing && rules.Full && rules.Network);
+            Assert.IsTrue(rules.Gait && rules.OverviewCamera && rules.Full && rules.Network);
             Assert.AreEqual(RoundMode.Prison,rules.Round);
             Assert.AreEqual(2f,rules.GaitDifficulty);
             Assert.AreEqual(3f,rules.NeedsRateScale);

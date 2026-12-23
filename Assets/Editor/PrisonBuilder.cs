@@ -97,7 +97,7 @@ namespace NatureCalls.Editor
             }
             rules.BodyControl = Map.BodyControl.Gait;
             rules.GaitDifficulty = 2;
-            rules.OverviewCamera = rules.Clothing = true;
+            rules.OverviewCamera = true;
             rules.Toileting = Map.ToiletingMode.Full;
             rules.Plumbing = Map.PlumbingMode.Network;
             rules.Round = Map.RoundMode.Prison;

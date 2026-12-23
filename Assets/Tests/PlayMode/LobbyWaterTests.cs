@@ -96,22 +96,6 @@ namespace NatureCalls.Tests
         public void OnlyHighResolutionWindowsDrawTheSceneSmaller(int width, int height, float expected) =>
             Assert.That(NatureCalls.Camera.RenderBudget.Scale(width, height), Is.EqualTo(expected).Within(.001f));
 
-        [UnityTest]
-        public IEnumerator LoweredTrousersSlowWalkingUntilRaised()
-        {
-            yield return Load(Palace);
-            var player = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
-            var needs = player.GetComponent<PlayerNeeds>();
-            var appearance = player.GetComponent<PlayerAppearance>();
-            float before = needs.GetModifier(player).SpeedMultiplier;
-            appearance.SetPants(true);
-            yield return new WaitForSeconds(.8f);
-            Assert.That(needs.GetModifier(player).SpeedMultiplier, Is.EqualTo(before * PlayerNeeds.TrousersDownSpeed).Within(.001f));
-            appearance.SetPants(false);
-            yield return new WaitForSeconds(.8f);
-            Assert.That(needs.GetModifier(player).SpeedMultiplier, Is.EqualTo(before).Within(.001f));
-        }
-
         private static void Capture(RoomLoading loading, string name)
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return;

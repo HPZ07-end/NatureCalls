@@ -17,7 +17,7 @@ namespace NatureCalls.Map
         public Core.PrisonSettings PrisonSettings;
         public bool Space => Round == RoundMode.Space;
         public bool Prison => Round == RoundMode.Prison;
-        public bool OverviewCamera, Clothing;
+        public bool OverviewCamera;
         public ToiletingMode Toileting;
         public PlumbingMode Plumbing;
         public RoundMode Round;
@@ -25,7 +25,6 @@ namespace NatureCalls.Map
         public bool InteractionChoices, InteractionAudio;
         [Min(0)] public float NeedsRateScale = 1;
 
-        internal bool UsesClothing => Clothing || Space;
         public bool Gait => BodyControl == BodyControl.Gait;
         public bool Full => Toileting == ToiletingMode.Full;
         public bool Network => Plumbing == PlumbingMode.Network;

@@ -1,5 +1,7 @@
 # Palace 按住自动擦拭
 
+> 2026-12-23 用户决定删除穿脱裤，擦拭改为按住 F 自动取纸。下文相关步骤为历史记录，以 [Glossary](../../GLOSSARY.md) 为准。
+
 语义仅以 [Glossary](../../GLOSSARY.md) 为准。2026-12-10 用户批准替换精确手部定位与来回拖动，要求实现后推送 GitHub。起点 `ccc2491bc8517b86e661f905ab0111dd7e2ec377`，分支 `codex/palace-toileting-flow`，公共 dev `eed85bf5dec793134f7d22bf3493bd02654838d4` 已同步。
 
 ## 操作与反馈

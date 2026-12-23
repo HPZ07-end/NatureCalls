@@ -28,7 +28,7 @@ namespace NatureCalls.Map
             if (!prison || !MapRules.Current.Prison) { Destroy(this); return; }
             if (!appearance || !appearance.OutfitRenderer || skin == appearance.OutfitRenderer) return;
             Restore();
-            appearance.ResetClothing();
+            appearance.ResetArms();
             skin = (SkinnedMeshRenderer)appearance.OutfitRenderer;
             mesh = skin.sharedMesh;
             materials = skin.sharedMaterials;
@@ -64,7 +64,7 @@ namespace NatureCalls.Map
         {
             if (skin && appearance)
             {
-                appearance.ResetClothing();
+                appearance.ResetArms();
                 skin.sharedMesh = mesh;
                 skin.sharedMaterials = materials;
                 skin.SetPropertyBlock(block,1);

@@ -69,14 +69,10 @@ namespace NatureCalls.Input
         internal float FootReach { get; private set; }
         internal float FootLift { get; private set; }
         internal bool FootPlanted { get; private set; }
-        private bool chord;
-        private Vector2 chordTravel;
-        private bool pantsMoved;
 
         internal void Cancel()
         {
             CancelStep();
-            chord = false;
             Left.Cancel();
             Right.Cancel();
             Left.Grip = Right.Grip = null;
@@ -106,36 +102,6 @@ namespace NatureCalls.Input
 
         /// <summary>True while the mouse has stayed close to where the press started (tolerates small jitter).</summary>
         internal static bool Steady(Hand hand) => (hand.Offset - hand.PressOffset).magnitude <= .035f;
-
-        internal bool PantsGesture(bool left, bool right, Vector2 delta, out int pantsDirection)
-        {
-            pantsDirection = 0;
-            if (!left || !right)
-            {
-                // Releasing either button ends the chord. It only consumes the release when it actually
-                // pulled the pants; a plain two-hand press never swallows the hands' own taps.
-                bool wasPants = chord && pantsMoved;
-                chord = false;
-                return wasPants;
-            }
-            if (!chord)
-            {
-                chord = true;
-                chordTravel = Vector2.zero;
-                pantsMoved = false;
-            }
-            if (!pantsMoved)
-            {
-                chordTravel += delta;
-                if (Mathf.Abs(chordTravel.y) > 55f && Mathf.Abs(chordTravel.y) > Mathf.Abs(chordTravel.x))
-                {
-                    pantsDirection = chordTravel.y < 0 ? 1 : -1;
-                    pantsMoved = true;
-                }
-            }
-            // Before the vertical pull is deliberate both hands keep working normally.
-            return pantsMoved;
-        }
 
         internal void CancelStep()
         {

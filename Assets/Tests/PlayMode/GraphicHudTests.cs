@@ -254,6 +254,8 @@ namespace NatureCalls.Tests
             // With a tool in the active hand the fixture used to vanish from the HUD without a reason.
             var detergent = manager.Supply("BA-01", "detergent");
             detergent.ApplySharedPickup(player, HandSide.Right);
+            // This close, the whole table is within reach as furniture to carry. The step on it comes first.
+            Place(new Vector3(aim.x + Mathf.Sign(stand.x - aim.x) * .4f, stand.y, stand.z), aim);
             yield return null;
             yield return null;
             Assert.That(input.Focus, Is.Not.SameAs(table));
@@ -387,9 +389,7 @@ namespace NatureCalls.Tests
             Assert.That(view.SaidStep, Is.EqualTo("打开衣柜").Or.Contain("万能钥匙"));
             Assert.That(view.WrittenHint, Does.Contain("第 1 步，共 8 步"));
             Capture("journal-wardrobe");
-            view.ToggleLocation();
-            yield return null;
-            Capture("journal-wardrobe-located");
+            Assert.That(view.Located, Is.True, "The next step is marked without asking.");
 
             // Napkins, cloths and bin bags share one model, so the picture needs its name.
             var napkin = Object.FindObjectsByType<PalaceTaskTool>(FindObjectsSortMode.None).First(t => t.ToolId == "napkin");

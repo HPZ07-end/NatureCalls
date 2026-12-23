@@ -34,7 +34,6 @@ namespace NatureCalls.Map
             {
                 practiceRules = Instantiate(MapRules.Current);
                 practiceRules.Round = RoundMode.None;
-                practiceRules.Clothing = true;
                 practiceRules.Roles = practiceRules.RandomEvents = practiceRules.UrgeWaves = false;
                 MapRules.Current = practiceRules;
             }

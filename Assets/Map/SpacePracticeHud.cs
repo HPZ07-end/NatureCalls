@@ -74,14 +74,8 @@ namespace NatureCalls.Map
                 GUI.matrix = previousMatrix;
                 return;
             }
-            var outfit = player.GetComponent<NatureCalls.Player.PlayerAppearance>();
-            if (health > 0 && outfit && needs && (outfit.PantsLowered || outfit.PantsAmount > 0 || needs.InsideCapsule()))
-            {
-                string hint = outfit.PantsLowered
-                    ? outfit.PantsAmount < .95f ? "正在脱裤…" : "C 排便 · V 排尿 · 双键上滑提裤"
-                    : outfit.PantsAmount > 0 ? "正在提裤…" : "按住鼠标左右键向下拖动脱裤";
-                Box(new Rect(width * .5f - 300, height - 310, 600, 54), hint);
-            }
+            if (health > 0 && needs && needs.InsideCapsule())
+                Box(new Rect(width * .5f - 300, height - 310, 600, 54), "C 排便 · V 排尿");
             float right = width - 415;
             Theme.Frame(new Rect(right, 24, 390, 216));
             GUI.Label(new Rect(right + 22, 35, 344, 36), $"空气  {air:0.0} / 100", label);

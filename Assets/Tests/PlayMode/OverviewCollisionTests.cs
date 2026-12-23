@@ -22,7 +22,7 @@ namespace NatureCalls.Tests
                 var entry = Enumerable.Range(0, catalog.Count).Select(i => catalog[i])
                     .Single(map => map.Rules && map.Rules.Round == mode);
                 Assert.AreEqual(600, entry.RoundSeconds, entry.ScenePath);
-                Assert.IsTrue(entry.Rules.OverviewCamera && entry.Rules.Clothing, entry.ScenePath);
+                Assert.IsTrue(entry.Rules.OverviewCamera, entry.ScenePath);
                 if (mode == RoundMode.Prison) Assert.AreEqual(600, entry.Rules.PrisonSettings.Duration);
             }
             Assert.AreEqual(600, PalaceRound.Duration);

@@ -232,7 +232,6 @@ namespace NatureCalls.Tests
             Assert.AreEqual(0,exit.HoldProgress);
             Assert.AreEqual(1.2f,map.Config.WalkSpeedScale);
             var input = player.GetComponent<Input.PlayerInput>();
-            var appearance = player.GetComponent<PlayerAppearance>();
             var mouse = InputSystem.AddDevice<Mouse>();
             var keyboard = InputSystem.AddDevice<Keyboard>();
             IEnumerator PressKey(Key key = Key.C)
@@ -288,12 +287,6 @@ namespace NatureCalls.Tests
                 var pose = player.GetComponent<FurniturePose>();
                 var paper = cell.Toilet.GetComponentInChildren<PaperRoll>();
                 yield return Shot("sitting");
-                Assert.IsFalse(input.TryToilet(),"clothing");
-                Mouse(Vector2.zero,true,true); yield return null;
-                Mouse(new Vector2(0,-90),true,true); yield return null;
-                Assert.IsTrue(appearance.PantsLowered,"pull");
-                Mouse(Vector2.zero,false,false); yield return new WaitForSeconds(.8f);
-                Assert.AreEqual(1,appearance.PantsAmount);
                 yield return PressKey();
                 Assert.IsTrue(input.IsToileting);
                 yield return Shot("release");
@@ -314,10 +307,6 @@ namespace NatureCalls.Tests
                 yield return null;
                 yield return PressKey(Key.E);
                 yield return new WaitForSeconds(.9f);
-                Mouse(Vector2.zero,true,true); yield return null;
-                Mouse(new Vector2(0,90),true,true); yield return null;
-                Mouse(Vector2.zero,false,false); yield return new WaitForSeconds(.8f);
-                Assert.IsFalse(appearance.PantsLowered,"raise");
                 yield return Shot("stood");
                 Assert.IsFalse(input.Unwiped);
                 Assert.AreEqual(uses-required,paper.RemainingUses);
@@ -342,7 +331,6 @@ namespace NatureCalls.Tests
             player.LookAt(toilet.TargetCenter);
             Assert.IsTrue(toilet.Contains(player));
             Assert.IsTrue(toilet.Sit(player));
-            player.GetComponent<PlayerAppearance>().LowerPants();
             yield return new WaitForSeconds(.9f);
             Transit.Reserve(player);
             Assert.IsTrue(Input.PlayerInput.CanBeginToileting(player,toilet));

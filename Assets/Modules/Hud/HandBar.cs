@@ -193,6 +193,9 @@ namespace NatureCalls.UI
             var other = input.ItemInHand(!leftActive);
             var target = input.AimingThrow || input.SpaceThrowCharging ? null : input.AimTarget;
             var pick = input.AimUsable ? target as Item : null;
+            // Not wiped yet: F takes this roll and wipes, with one ring for the whole job.
+            var paper = input.Unwiped && !input.IsToileting ? input.WipePaper() : null;
+            if (paper != null && active != paper && other != paper && (active == null || other == null)) pick = paper;
             // The free hand takes it, and E switches to that hand by itself.
             bool pickLeft = active == null ? leftActive : !leftActive;
             Show(left, input.ItemInHand(true), pick != null && pickLeft ? pick : null, leftActive, input);
@@ -212,21 +215,23 @@ namespace NatureCalls.UI
             swap.transform.localScale = Vector3.one * (wantsEmpty && other == null ? 1 + .18f * pulse : 1);
             // Task fixtures and other long-press targets need E kept down. A tap does nothing there.
             bool longPress = !aiming && active == null && pick == null && target is IHoldInteractable && input.AimUsable;
-            string press = aiming || longPress ? null : pick != null ? "grab" :
+            string press = aiming || longPress ? null : pick != null && pick != paper ? "grab" :
                 fixture != null ? active != null ? "drop" : null :
                 target != null && target is not Item ? "use" : active != null ? "drop" : null;
             bool throws = active != null && active is not SpaceAED;
             string work = aiming ? null : UseGlyph(active, target, input);
             bool taskTool = work != null && fixture != null && fixture.ReadyFor(active);
             if (taskTool) work = gesture;
+            bool wiping = input.Unwiped && !input.IsToileting && !aiming && !taskTool && (paper != null || active == null);
+            if (wiping) work = "wipe";
             float held = input.HoldCompleted ? 0 : input.HoldProgress;
             string keep = longPress ? gesture : throws ? "throw" : null;
             int count = (press != null ? 1 : 0) + (keep != null ? 1 : 0) + (work != null ? 1 : 0) + (aiming ? 1 : 0);
             Row(tap, press, 1, -1, ref row, count);
             tap.Root.localScale = Vector3.one * (wantsEmpty && other != null ? 1 + .18f * pulse : 1);
             Row(hold, keep, 1, longPress ? held : aiming ? 1 : input.ThrowHold, ref row, count);
-            Row(use, work, UseReady(active, target, input) ? 1 : .4f,
-                taskTool ? held : active != null && Mop.IsMop(active) ? input.CleaningProgress : -1, ref row, count);
+            Row(use, work, wiping || UseReady(active, target, input) ? 1 : .4f,
+                wiping && paper != null ? input.WipeTotal : taskTool ? held : active != null && Mop.IsMop(active) ? input.CleaningProgress : -1, ref row, count);
             Row(cancel, aiming ? "cancel" : null, 1, -1, ref row, count);
         }
 

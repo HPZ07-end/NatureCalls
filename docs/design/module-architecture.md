@@ -22,7 +22,7 @@ A1 已由 MapCatalog 加载 MapRules。A3 按物品、设施、如厕、用水�
 | WaterAction、WaterView | PalaceWaterAction、PalaceWaterView | 用水与表现 |
 | ISharedState、ISharedStateAuthority | ISharedFacilityState、ISharedFacilityAuthority | 所有设施共用 |
 | ItemSync、DoorSync、ToiletingSync、WaterSync、GaitSync、CleaningSync | FacilitySync | 已移除，原脚本 GUID 给 DoorSync |
-| InputReader、BodyController、HandsController、InteractionController、WaterController、ToiletingController | PlayerInput.Palace* | PlayerInput 保留 Prefab 入口，状态结算和擦拭位于 Toileting |
+| InputReader、BodyController、InteractionController、WaterController、ToiletingController | PlayerInput.Palace* | PlayerInput 保留 Prefab 入口，状态结算和擦拭位于 Toileting |
 | Stage.Squatting（compat） | Full 过程沿用的排便阶段标签 | 实际坐姿由 FurniturePose 表示。待表现与同步改用独立流程状态后删除复用标签 |
 | PipeNode.Water（legacy 镜像） | 旧设备直接写入的水量与堵塞 | PlumbingSystem 吸收设备差量。全部设备通过网络入口写入后移除差量适配 |
 | PlumbingNetwork | Pipe（legacy） | 旧地图依赖整数堵塞快照和设施引用。完成旧地图管段配置及快照迁移后删除适配器 |
@@ -98,7 +98,7 @@ A1 已由 MapCatalog 加载 MapRules。A3 按物品、设施、如厕、用水�
 | B1 | 步态与平衡 | `GaitControls`、`Gait`、`GaitState` | 所有地图通用。迈步节奏、重心与支撑、外力导致的失衡、摔倒与爬起；GLOSSARY 已批准未实现的滑倒在此实现。地图可调难度 |
 | B2 | 姿态与双手 | `Posture`、`Movement`、`ArmMeshes`、手部输入 | 站、蹲、坐、躺、爬；左右手持物与抓握；瞄准 |
 | B3 | 身体状态 | `PlayerNeeds`、`NeedsRules` | 急迫值、忍耐与失控、镇定值与呕吐、舒爽度、角色参数。增长速度可由地图覆盖 |
-| B4 | 衣物 | `Clothing` | 脱裤、穿回等玩法状态（与外观换装分开） |
+| B4 | 衣物 | 已删除 | 2026-12-23 用户决定取消穿脱裤 |
 | B5 | 如厕 | `ToiletingView`、`ToiletingController`、`PlayerInput.Seat`、`Toilet.Seat`、`Toilet.Water`、`StoolOutput` | 入座或蹲下、对准、排出（粪便种类）、擦拭（卷纸）、冲水。两套合一 |
 | B6 | 污物与清洁 | `Mess`、`MessLook`、拖把、`PuddleTrails` | 粪便、积水、呕吐物；清洁工具；对干净值或崩坏值的影响 |
 | B7 | 管路与水 | `Pipe`、`PipeNode`、`PlumbingSystem`、`PlumbingNetwork` | 三套合一：供排水、水量账本、堵塞、倒灌、阀门、水桶 |

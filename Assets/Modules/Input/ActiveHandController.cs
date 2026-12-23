@@ -225,6 +225,7 @@ namespace NatureCalls.Input
                     if (pickable is Tasks.IPalaceTaskObject && owner.Focus is Tasks.PalaceTaskObject fixture &&
                         !fixture.ReadyFor(ActiveItem)) facility = false;
                 }
+                if (owner.OwnsTask(pickable)) pickable = null;
                 bool both = pickable != null && surfaceHit.HasValue;
                 TargetType = both ? CrosshairTargetType.Both :
                     pickable != null ? CrosshairTargetType.Pickable :

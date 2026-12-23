@@ -94,7 +94,6 @@ namespace NatureCalls.Tests
                         Assert.That(skin.sharedMesh.bindposes.Length,Is.EqualTo(skin.bones.Length));
                         Assert.That(skin.gameObject.activeInHierarchy,Is.True,scene);
                     }
-                    if (theme == "Daily") Assert.That(appearance.Trousers, Is.Null);
                     PlayerMapShot.CaptureOutfit(appearance,$"Artifacts/OutfitPreview/{scene}-{type}-{i}.png");
                 }
             }

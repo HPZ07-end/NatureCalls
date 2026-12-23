@@ -322,14 +322,6 @@ namespace NatureCalls.Network
                 room.SpaceAir < 100 && room.SpaceAir > 97 && guestVitals.SharedUrgency.Value > 0 &&
                 localVitals.SpaceHealth == (host ? 100 : 90) && remoteVitals.SpaceHealth == (host ? 90 : 100));
             if (finished) yield break;
-            if (!host)
-            {
-                own.GetComponent<NatureCalls.Player.PlayerAppearance>().SetPants(true);
-                own.GetComponent<NatureCalls.Network.AvatarAppearance>().PublishPants(true);
-            }
-            yield return FacilityStep("space-lower-pants", false, null, () =>
-                guest.GetComponent<PlayerAppearance>().PantsAmount >= .95f);
-            if (finished) yield break;
             yield return FacilityStep("space-bowel", !host, () => localVitals.RequestSpaceRelief(false),
                 () => guestVitals.SharedUrgency.Value < 5 &&
                     FindObjectsByType<Map.SpaceWaste>(FindObjectsSortMode.None).Any(w => !w.IsUrine &&
@@ -361,7 +353,6 @@ namespace NatureCalls.Network
                 () => guestVitals.SpaceBladder.Value < 5 &&
                     guestVitals.SpaceHealth == 90 && GameObject.Find("Space capsule suction effect") != null);
             if (finished) yield break;
-            if (!host) own.GetComponent<AvatarAppearance>().PublishPants(false);
             if (!host) PlaceGuest(door.AimPoint + direction * .6f);
             yield return FacilityStep("space-close-range", false, null, () => Vector3.Distance(door.AimPoint, guestPilot.ViewOrigin) < 1);
             if (finished) yield break;

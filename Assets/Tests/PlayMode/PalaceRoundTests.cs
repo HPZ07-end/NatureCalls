@@ -115,7 +115,7 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator PalaceLooksDownAtFullBodyAndRaisesTrousersForEveryRig()
+        public IEnumerator PalaceLooksDownAtFullBodyForEveryRig()
         {
             var input = player.GetComponent<PlayerInput>();
             var appearance = player.GetComponent<PlayerAppearance>();
@@ -127,14 +127,6 @@ namespace NatureCalls.Tests
                 player.SetPitch(75);
                 yield return new WaitForSeconds(.4f);
                 Assert.That(world.Camera.Output.cullingMask & (1 << NatureCalls.Camera.CameraController.LocalBodyLayer), Is.Not.Zero);
-                appearance.SetPants(true);
-                yield return new WaitForSeconds(.75f);
-                Assert.That(appearance.PantsAmount, Is.EqualTo(1));
-                var legs = appearance.Legs as SkinnedMeshRenderer;
-                var pants = appearance.Trousers as SkinnedMeshRenderer;
-                Assert.That(legs, Is.Not.Null);
-                Assert.That(legs.sharedMesh.GetIndexCount(0), Is.GreaterThan(0), "Bare legs are part of the actual character mesh.");
-                Assert.That(legs.sharedMesh.GetIndexCount(1), Is.GreaterThan(0), "Underwear fully covers the upper leg region.");
                 var bounds = appearance.OutfitRenderer.bounds;
                 foreach (var corner in new[] { bounds.min, bounds.max, bounds.center })
                 {
@@ -143,15 +135,11 @@ namespace NatureCalls.Tests
                     Assert.That(screen.x, Is.InRange(0, 1));
                     Assert.That(screen.y, Is.InRange(0, 1));
                 }
-                Capture("body-trousers-off-" + type);
+                Capture("body-standing-" + type);
                 player.GetComponent<Posture>().Set(PostureState.Squatting);
                 yield return new WaitForSeconds(.4f);
                 Assert.That(appearance.CrouchAmount, Is.EqualTo(1));
                 Capture("body-crouch-" + type);
-                appearance.SetPants(false);
-                yield return new WaitForSeconds(.75f);
-                Assert.That(appearance.PantsAmount, Is.Zero);
-                Capture("body-trousers-on-" + type);
                 player.GetComponent<Posture>().Set(PostureState.Standing);
                 yield return new WaitForSeconds(.4f);
                 Assert.That(appearance.CrouchAmount, Is.Zero);
@@ -453,13 +441,10 @@ namespace NatureCalls.Tests
                 SendMouse(new MouseState { delta = new Vector2(22f, 72f) }.WithButton(MouseButton.Right));
                 yield return null;
                 Assert.That(player.Pitch, Is.Not.EqualTo(pitch), "A single mouse button still allows looking.");
-                pitch = player.Pitch;
                 SendMouse(new MouseState().WithButton(MouseButton.Left).WithButton(MouseButton.Right));
                 yield return null;
                 SendMouse(new MouseState { delta = new Vector2(0,-100) }.WithButton(MouseButton.Left).WithButton(MouseButton.Right));
                 yield return null;
-                Assert.That(player.Pitch, Is.EqualTo(pitch));
-                Assert.That(appearance.PantsLowered, Is.True);
             }
             finally
             {
@@ -600,11 +585,10 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator PalaceReliefRequiresPantsAndBodyAlignmentAndFinishesOnItsTimer()
+        public IEnumerator PalaceReliefRequiresSeatAndFinishesOnItsTimer()
         {
             var input = player.GetComponent<PlayerInput>();
             var needs = player.GetComponent<PlayerNeeds>();
-            var appearance = player.GetComponent<PlayerAppearance>();
             var toilet = Object.FindFirstObjectByType<Toilet>();
             var keyboard = InputSystem.AddDevice<Keyboard>();
             var mouse = InputSystem.AddDevice<Mouse>();
@@ -643,17 +627,8 @@ namespace NatureCalls.Tests
                 Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Seated));
                 Assert.That(input.TryToilet(),Is.False,"A second C during the entrance animation does not start relief.");
                 yield return new WaitForSeconds(.85f);
-                Assert.That(input.TryToilet(),Is.False,"Seated bowel relief still requires pants lowered.");
                 input.enabled=true;
-                void Both(Vector2 delta)
-                {
-                    InputSystem.Update();InputState.Change(mouse,new MouseState{delta=delta}.WithButton(MouseButton.Left).WithButton(MouseButton.Right));mouse.MakeCurrent();
-                }
-                Both(Vector2.zero);yield return null;Both(new Vector2(0,-85));yield return null;Mouse(false);
                 yield return new WaitForSeconds(.75f);
-                Assert.That(appearance.PantsLowered,Is.True,"The seated player can lower pants with the actual dual-button gesture.");
-                Both(Vector2.zero);yield return null;Both(new Vector2(0,85));yield return null;Mouse(false);
-                Assert.That(appearance.PantsLowered,Is.True,"Pants cannot be raised until standing.");
                 Transit.Ready(player);
                 input.enabled=true;
                 Keys(Key.LeftCtrl, Key.C);
@@ -708,16 +683,11 @@ namespace NatureCalls.Tests
                 yield return new WaitForSeconds(.8f);
                 Assert.That(player.GetComponent<Posture>().State,Is.EqualTo(PostureState.Standing));
                 Assert.That(toilet.IsOccupied,Is.False);
-                appearance.SetPants(false);
-                yield return new WaitForSeconds(.7f);
-                Assert.That(appearance.PantsAmount, Is.Zero);
                 toilet.Flush();
                 Assert.That(toilet.BowlStools, Is.Zero);
                 Assert.That(toilet.BowlPaper, Is.Zero);
                 paper.ApplySharedRest(aligned + Vector3.right * 2, Quaternion.identity);
                 input.enabled = false;
-                appearance.SetPants(true);
-                yield return new WaitForSeconds(.7f);
 
                 // The same authority result distinguishes rim, floor and splash cleanup requirements.
                 Transit.Reserve(player);
@@ -743,6 +713,63 @@ namespace NatureCalls.Tests
             }
         }
 
+        /// <summary>One held key from sitting unwiped to clean. Away from a toilet C releases at once.</summary>
+        [UnityTest]
+        public IEnumerator HoldingFTakesPaperAndWipes()
+        {
+            var input = player.GetComponent<PlayerInput>();
+            var needs = player.GetComponent<PlayerNeeds>();
+            var toilet = Object.FindFirstObjectByType<Toilet>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            var settings = InputSystem.settings;
+            var mode = settings.updateMode;
+            var background = settings.backgroundBehavior;
+            var editor = settings.editorInputBehaviorInPlayMode;
+            settings.backgroundBehavior = InputSettings.BackgroundBehavior.IgnoreFocus;
+            settings.editorInputBehaviorInPlayMode = InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
+            void Keys(params Key[] keys) { InputSystem.Update(); InputState.Change(keyboard, new KeyboardState(keys)); keyboard.MakeCurrent(); }
+            try
+            {
+                input.CaptureMouse = false;
+                input.enabled = true;
+                Keys();
+                var front = toilet.TargetCenter + toilet.SittingRotation * Vector3.forward * .8f;
+                front.y = 1.84f;
+                Place(front, toilet.TargetCenter);
+                Assert.That(toilet.Sit(player), Is.True);
+                yield return new WaitForSeconds(1);
+                needs.MarkUnwiped(null);
+                needs.SetPaperRequired(2);
+                yield return null;
+                Assert.That(input.WipePaper(), Is.Not.Null, "The stall's own paper is within reach of the seat.");
+                Assert.That(input.HeldItem, Is.Null);
+                Keys(Key.F);
+                yield return new WaitForSeconds(2.2f);
+                Keys();
+                yield return null;
+                Assert.That(needs.Unwiped, Is.False);
+                Assert.That(needs.HandsDirty, Is.False, "Paper was used, not the bare hand.");
+                Assert.That(input.HeldItem, Is.InstanceOf<PaperRoll>());
+                Keys(Key.E); yield return null; Keys();
+                yield return new WaitForSeconds(1.6f);
+                Assert.That(player.GetComponent<Posture>().State, Is.EqualTo(PostureState.Standing));
+
+                ((PaperRoll)input.HeldItem).ApplySharedRest(toilet.TargetCenter, Quaternion.identity);
+                Place(new Vector3(0, 1.84f, 12), new Vector3(0, 2.5f, 15));
+                Transit.Ready(player);
+                yield return null;
+                Assert.That(input.TryToilet(), Is.True);
+                Assert.That(input.IsToileting, Is.True);
+            }
+            finally
+            {
+                input.enabled = false;
+                InputSystem.RemoveDevice(keyboard);
+                settings.updateMode = mode; settings.backgroundBehavior = background; settings.editorInputBehaviorInPlayMode = editor;
+            }
+        }
+
         [UnityTest]
         public IEnumerator PalaceHeldPaperSurvivesEscapeAndBothHandsRemainControllable()
         {
@@ -759,7 +786,6 @@ namespace NatureCalls.Tests
             {
                 var front=toilet.TargetCenter+toilet.SittingRotation*Vector3.forward*.8f;front.y=1.84f;Place(front,toilet.TargetCenter);
                 Assert.That(toilet.Sit(player),Is.True);yield return new WaitForSeconds(.85f);
-                appearance.SetPants(true);yield return new WaitForSeconds(.75f);
                 foreach(bool left in new[]{false,true})
                 {
                     input.enabled=false;input.CaptureMouse=false;input.enabled=true;Keys();Mouse(false,left);yield return null;
