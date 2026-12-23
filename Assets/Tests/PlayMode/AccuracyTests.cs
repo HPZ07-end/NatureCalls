@@ -95,9 +95,9 @@ namespace NatureCalls.Tests
                 paper.Take(player);
                 int uses = paper.RemainingUses;
                 int required = needs.PaperRequired;
-                InputState.Change(mouse, new MouseState().WithButton(MouseButton.Right));
-                mouse.MakeCurrent();
+                Keys(Key.F);
                 yield return new WaitForSeconds(required * .8f + .3f);
+                Keys();
                 Assert.That(needs.Unwiped, Is.False);
                 Assert.That(paper.RemainingUses, Is.EqualTo(uses - required));
                 Assert.That(toilet.BowlPaper, Is.EqualTo(required));
