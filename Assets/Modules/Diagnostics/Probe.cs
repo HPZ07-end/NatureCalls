@@ -708,7 +708,13 @@ namespace NatureCalls.Network
             if (host) round.Advance(2 * Map.PalaceRound.BellInterval - round.Elapsed + .1f);
             yield return FacilityStep("palace-bell", false, null, () =>
                 sprays.All(s => s.Phase != SprayPhase.None && Mathf.Approximately(s.Seconds, Spray.BaseSeconds)));
-            if (finished) yield break;
+            if (finished)
+            {
+                Debug.Log($"Bell probe: elapsed {round.Elapsed:0}, bells {round.BellsRung}, " + string.Join(", ", sprays.Select(s =>
+                    $"{s.name} {s.Seconds} s, paid {s.GetComponent<ItemSync>().RewardsGranted}")) + ", own tasks done " +
+                    string.Join(" ", Tasks.PalaceTaskManager.Current.LocalAssignment.Tasks.Where(t => t.Completed).Select(t => t.Definition.TaskId)));
+                yield break;
+            }
             yield return FacilityStep("palace-spray", false, null, () =>
                 sprays.All(s => s.Phase == SprayPhase.Spraying) && Trail(hostAvatar).Length > 5 && Trail(clientAvatar).Length > 5);
             if (finished) yield break;

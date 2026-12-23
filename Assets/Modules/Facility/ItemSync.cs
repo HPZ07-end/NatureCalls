@@ -45,6 +45,7 @@ namespace NatureCalls.Network
             if (!Facilities.Current || Map.Match.Frozen || !Map.MapRules.Current.Palace ||
                 index != rewardsGranted || index >= Tasks.PalaceTaskManager.TasksPerPlayer) return;
             rewardsGranted++;
+            if (Map.PalaceRound.Current is { } round && TryGetComponent<Spray>(out var spray)) spray.Settle(round.BellsRung - rewardsGranted);
             if (PalaceItem.Grant(movement, index) is not PalaceItem reward) return;
             RewardReceivedRpc(Array.IndexOf(items, reward));
         }

@@ -32,7 +32,7 @@ namespace NatureCalls.Player
         /// <summary>One patch per step; a patch of this amount is a disc about half a metre wide.</summary>
         internal const float Step = .5f, Overlap = .3f;
         internal const int PatchAmount = Portion.TrailAmount;
-        private const float StaggerSeconds = .5f, TouchDistance = .75f;
+        private const float LateSeconds = 1, StaggerSeconds = .5f, TouchDistance = .75f;
 
         public static float Duration(int owed) => owed <= 0 ? 0 : BaseSeconds + ExtraSeconds * (owed - 1);
 
@@ -78,6 +78,15 @@ namespace NatureCalls.Player
         internal void Begin(SprayState next)
         {
             if (!IsAuthority || next.Seconds <= 0) return;
+            Apply(next);
+            if (avatar.IsSpawned) avatar.SharedSpray.Value = next;
+        }
+
+        /// <summary>Authority: a task finished on the stroke of the bell is still on its way here when the bell is judged.</summary>
+        internal void Settle(int owed)
+        {
+            if (!IsAuthority || Phase != SprayPhase.Warning || Age > LateSeconds) return;
+            var next = owed > 0 ? new SprayState { Start = state.Start, Seconds = Duration(owed) } : default;
             Apply(next);
             if (avatar.IsSpawned) avatar.SharedSpray.Value = next;
         }

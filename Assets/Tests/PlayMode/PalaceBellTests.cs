@@ -184,6 +184,20 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator ATaskFinishedOnTheStrokeOfTheBellStillCounts()
+        {
+            spray.Begin(2);
+            spray.Settle(1);
+            Assert.That(spray.Seconds, Is.EqualTo(Spray.BaseSeconds));
+            spray.Settle(0);
+            Assert.That(spray.Phase, Is.EqualTo(SprayPhase.None));
+            spray.Begin(1);
+            yield return new WaitForSeconds(1.2f);
+            spray.Settle(0);
+            Assert.That(spray.Phase, Is.EqualTo(SprayPhase.Warning), "After that it is simply late.");
+        }
+
+        [UnityTest]
         public IEnumerator CirclingKeepsTheDisasterSmall()
         {
             input.enabled = false;
