@@ -45,7 +45,11 @@ namespace NatureCalls.Tests
         public IEnumerator Cleanup()
         {
             Match.End();
-            yield return null;
+            // The next fixture looks its objects up by type and must not find this scene's.
+            var scene = SceneManager.GetSceneByPath("Assets/Scenes/Palace.unity");
+            if (!scene.isLoaded) yield break;
+            if (SceneManager.sceneCount == 1) SceneManager.CreateScene("Runtime test cleanup");
+            yield return SceneManager.UnloadSceneAsync(scene);
         }
 
         private static bool Graphics => SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null;

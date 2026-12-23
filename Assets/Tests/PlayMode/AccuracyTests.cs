@@ -360,9 +360,11 @@ namespace NatureCalls.Tests
         {
             world.AddMess(MessKind.Puddle, player.transform.position);
             player.transform.rotation = Quaternion.LookRotation(Vector3.back);
-            float before = needs.Composure;
-            yield return new WaitForSeconds(1);
-            Assert.That(before - needs.Composure, Is.EqualTo(NeedsRules.PuddleDisgustPerSecond).Within(.02f));
+            yield return null;
+            // Counted over the frames that passed: a loaded machine overshoots the second.
+            float before = needs.Composure, elapsed = 0, longest = 0;
+            while (elapsed < 1) { yield return null; elapsed += Time.deltaTime; longest = Mathf.Max(longest, Time.deltaTime); }
+            Assert.That(before - needs.Composure, Is.EqualTo(NeedsRules.PuddleDisgustPerSecond * elapsed).Within(.02f + NeedsRules.PuddleDisgustPerSecond * longest));
             Place(player.transform.position + Vector3.right * 3, Vector3.forward); before = needs.Composure;
             yield return new WaitForSeconds(.3f); Assert.That(needs.Composure, Is.GreaterThanOrEqualTo(before), "Outside the puddle there is no puddle deduction.");
         }

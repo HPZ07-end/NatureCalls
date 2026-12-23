@@ -96,6 +96,7 @@ namespace NatureCalls.Player
             {
                 if (phase == SprayPhase.Warning) GameAudio.Play(Sound.Rumble, transform.position);
                 if (phase == SprayPhase.Spraying && IsAuthority) Eject();
+                if (phase == SprayPhase.None) PassDoors(false);
                 shown = phase;
             }
             if (phase != SprayPhase.Spraying) return;
@@ -142,6 +143,22 @@ namespace NatureCalls.Player
                     stall.DoorColliderPivot && Pushes(stall.DoorColliderPivot.GetComponent<Collider>())) stall.ApplySharedState(StallDoorState.Open);
         }
 
+        // A leaf that swings towards the runner would throw them back into the room. Locked doors stay walls.
+        private readonly List<Collider> passed = new();
+        private void PassDoors(bool pass)
+        {
+            var body = GetComponent<CharacterController>();
+            foreach (var panel in passed) if (panel) Physics.IgnoreCollision(body, panel, false);
+            passed.Clear();
+            if (!pass) return;
+            foreach (var door in FindObjectsByType<Door>(FindObjectsSortMode.None))
+                if (door.Panel && !door.Locked)
+                {
+                    Physics.IgnoreCollision(body, door.Panel, true);
+                    passed.Add(door.Panel);
+                }
+        }
+
         private bool Pushes(Collider panel)
         {
             if (!panel) return false;
@@ -180,6 +197,7 @@ namespace NatureCalls.Player
                 if (movement.IsCrouching) movement.SetCrouching(false);
                 else if (posture.IsSquatting) posture.Set(PostureState.Standing);
                 heading = transform.eulerAngles.y;
+                PassDoors(true);
                 if (Phase == SprayPhase.Spraying) movement.Hop(3);
             }
             float most = TurnRate * seconds;
@@ -190,9 +208,7 @@ namespace NatureCalls.Player
             movement.SetPitch(movement.Pitch - look.y * movement.Sensitivity);
             float slowing = Phase == SprayPhase.Recovery ? Mathf.Clamp01(1 - (Age - WarningSeconds - state.Seconds) / RecoverySeconds) : 1;
             var way = Quaternion.Euler(0, heading, 0) * Vector3.forward;
-            var wall = movement.Drive(way * (Speed * slowing), seconds, out var hit);
-            // The authority swings an unlocked door open a moment after contact.
-            if (hit && hit.GetComponentInParent<Door>() is { IsOpen: false, Locked: false }) wall = default;
+            var wall = movement.Drive(way * (Speed * slowing), seconds, out _);
             if (Phase == SprayPhase.Spraying && Touching() is { } other) wall = transform.position - other.transform.position;
             wall.y = 0;
             wall.Normalize();

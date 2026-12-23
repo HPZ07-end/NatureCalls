@@ -232,7 +232,7 @@ namespace NatureCalls.Facility
             if (mesh == null)
             {
                 var temp = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                mesh = temp.GetComponent<MeshFilter>().sharedMesh; Destroy(temp);
+                mesh = temp.GetComponent<MeshFilter>().sharedMesh; temp.SetActive(false); Destroy(temp);
                 stool.transform.localScale = new Vector3(.06f, .1f, .06f);
             }
             filter.sharedMesh = mesh;

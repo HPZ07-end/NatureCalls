@@ -259,6 +259,8 @@ namespace NatureCalls.Map
             createFunc: () =>
             {
                 var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                // Destroy waits for the end of the frame. Until then this would be a solid ball at the map's origin.
+                ball.GetComponent<Collider>().enabled = false;
                 Destroy(ball.GetComponent<Collider>());
                 ball.AddComponent<Mess>();
                 ball.transform.SetParent(transform, true);

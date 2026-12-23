@@ -47,7 +47,11 @@ namespace NatureCalls.Tests
         {
             Time.timeScale = 1;
             Match.End();
-            yield return null;
+            // The next fixture looks its objects up by type and must not find this scene's.
+            var scene = SceneManager.GetSceneByPath("Assets/Scenes/Palace.unity");
+            if (!scene.isLoaded) yield break;
+            if (SceneManager.sceneCount == 1) SceneManager.CreateScene("Runtime test cleanup");
+            yield return SceneManager.UnloadSceneAsync(scene);
         }
 
         private void Place(Vector3 position, Vector3 aim)
@@ -216,32 +220,42 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator ClosedDoorBurstsOpenAndALockedOneIsAWall()
+        public IEnumerator EveryClosedDoorBurstsOpenAndALockedOneIsAWall()
         {
-            var door = Object.FindObjectsByType<Door>(FindObjectsSortMode.None).First(d => d.Panel.size.y > 1.5f);
-            door.SetOpen(false);
-            yield return new WaitForSeconds(.4f);
-            var bounds = door.Panel.bounds;
-            var through = bounds.size.x < bounds.size.z ? Vector3.right : Vector3.forward;
-            var before = bounds.center - through * 1.1f;
-            before.y = bounds.min.y + .04f;
-            door.Locked = true;
-            Place(before, before + through);
-            Burst(1);
-            yield return new WaitForSeconds(.9f);
-            Assert.That(door.IsOpen, Is.False);
-            Assert.That(Vector3.Dot(player.transform.position - bounds.center, through), Is.LessThan(0));
-            door.Locked = false;
-            Place(before, before + through);
-            Burst(1);
-            float furthest = float.NegativeInfinity;
-            for (float t = 0; t < .9f; t += Time.deltaTime)
-            {
-                furthest = Mathf.Max(furthest, Vector3.Dot(player.transform.position - bounds.center, through));
-                yield return null;
-            }
-            Assert.That(door.IsOpen, Is.True);
-            Assert.That(furthest, Is.GreaterThan(.3f), "Went through.");
+            var failures = new List<string>();
+            foreach (var door in Object.FindObjectsByType<Door>(FindObjectsSortMode.None).Where(d => d.Panel.size.y > 1.5f).OrderBy(d => d.name))
+                foreach (int side in new[] { 1, -1 })
+                {
+                    // Locked on one side only: a wall is a wall from both.
+                    foreach (bool locked in side > 0 ? new[] { true, false } : new[] { false })
+                    {
+                        // The last run must be over, or it opens the next door while that one is closing.
+                        spray.Apply(default);
+                        Open();
+                        yield return null;
+                        door.Locked = false;
+                        door.SetOpen(false);
+                        yield return new WaitForSeconds(.4f);
+                        var bounds = door.Panel.bounds;
+                        var through = (bounds.size.x < bounds.size.z ? Vector3.right : Vector3.forward) * side;
+                        var before = bounds.center - through * 1.1f;
+                        before.y = bounds.min.y + .04f;
+                        door.Locked = locked;
+                        Place(before, before + through);
+                        Burst(1);
+                        float furthest = float.NegativeInfinity;
+                        for (float t = 0; t < .9f; t += Time.deltaTime)
+                        {
+                            furthest = Mathf.Max(furthest, Vector3.Dot(player.transform.position - bounds.center, through));
+                            yield return null;
+                        }
+                        if (locked ? door.IsOpen || furthest > 0 : !door.IsOpen || furthest < .3f)
+                            failures.Add($"{door.transform.parent.name}/{door.name} side {side} locked {locked}: open {door.IsOpen}, reached {furthest:0.00}, from {before}, " +
+                                string.Join(" ", Physics.CapsuleCastAll(before + Vector3.up * .5f, before + Vector3.up * 1.4f, .3f, through, 1.6f, ~0, QueryTriggerInteraction.Ignore).Select(h => h.collider.name + "@" + h.distance.ToString("0.00"))));
+                        door.Locked = false;
+                    }
+                }
+            Assert.That(failures, Is.Empty, string.Join("\n", failures));
         }
 
         [UnityTest]
