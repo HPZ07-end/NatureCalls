@@ -40,7 +40,7 @@ namespace NatureCalls.Facility
 
         internal const float ScrapeSeconds = 2.5f;
 
-        /// <summary>Held F cleans with it: a mop on fresh deposits, the scraper on dried ones.</summary>
+        /// <summary>Held F cleans with it: a mop on fresh deposits, the scraper on any.</summary>
         internal static bool IsCleaner(Item item) => IsMop(item) || PalaceItem.IsScraper(item);
 
         public static bool IsMop(Item item) => item is Mop || PalaceItem.IsWideMop(item) ||

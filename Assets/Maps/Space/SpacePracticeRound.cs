@@ -138,7 +138,7 @@ namespace NatureCalls.Map
         public bool StartRadiation()
         {
             if (Radiation != RadiationStage.Idle || Meteor != MeteorStage.Idle || Remaining <= 0f || shelter == null || shelterDoor == null) return false;
-            schedule.RecordStart(Duration - Remaining);
+            schedule.RecordStart(Duration - remaining);
             Radiation = RadiationStage.Warning;
             RadiationRemaining = RadiationWarningSeconds;
             RadiationClearedUntil = 0f;
@@ -149,7 +149,7 @@ namespace NatureCalls.Map
         public bool StartMeteor()
         {
             if (Meteor != MeteorStage.Idle || Radiation != RadiationStage.Idle || Remaining <= 0f || shelter == null || shelterDoor == null || !SpaceWallDamagePreview.CanTriggerRandom()) return false;
-            schedule.RecordStart(Duration - Remaining);
+            schedule.RecordStart(Duration - remaining);
             Meteor = MeteorStage.Warning;
             MeteorRemaining = MeteorWarningSeconds;
             MeteorResult = null; MeteorResultUntil = 0f;
@@ -191,29 +191,34 @@ namespace NatureCalls.Map
             }
         }
 
-        public void Advance(float seconds)
+        public void Advance(float seconds) => AdvanceClock(seconds);
+
+        // Jump to a scheduled instant without subtracting a rounded HUD value.
+        internal void AdvanceTo(double elapsed) => AdvanceClock(remaining - (Duration - elapsed));
+
+        private void AdvanceClock(double seconds)
         {
-            if (Result.Ended || !(seconds > 0) || float.IsInfinity(seconds)) return;
+            if (Result.Ended || !(seconds > 0) || double.IsInfinity(seconds)) return;
             // Event slices use floats. Keep the clock independent of their rounding.
             double endRemaining = System.Math.Max(0, remaining - seconds);
-            float unprocessed = Mathf.Min(seconds, Remaining);
+            float unprocessed = (float)System.Math.Min(seconds, remaining);
             while (unprocessed > 0f)
             {
                 float step = Meteor == MeteorStage.Idle ? unprocessed : Mathf.Min(unprocessed, MeteorRemaining);
-                step = Mathf.Min(step, (float)schedule.UntilNext(Duration - Remaining));
+                step = Mathf.Min(step, (float)schedule.UntilNext(Duration - remaining));
                 if (OxygenProcessing) step = Mathf.Min(step, OxygenProcessRemaining);
                 AdvanceRadiation(step);
                 if (Meteor == MeteorStage.Impact && world != null && world.OfflinePlayer != null && !IsSheltered(world.OfflinePlayer))
                     world.OfflinePlayer.GetComponent<SpacePracticeNeeds>()?.ApplyDamage(step * MeteorDamagePerSecond);
                 supply.Advance(step, Pollution, LeakCount, ThrustCount);
-                remaining = System.Math.Max(endRemaining, remaining - step);
+                remaining = step >= unprocessed ? endRemaining : System.Math.Max(endRemaining, remaining - step);
                 unprocessed -= step;
                 if (Meteor != MeteorStage.Idle)
                 {
                     MeteorRemaining -= step;
                     if (MeteorRemaining <= 0f) FinishMeteorPhase();
                 }
-                switch (schedule.TakeDue(Duration - Remaining, Remaining))
+                switch (schedule.TakeDue(Duration - remaining, remaining))
                 {
                     case Hazard.Radiation: StartRadiation(); break;
                     case Hazard.Meteor: StartMeteor(); break;

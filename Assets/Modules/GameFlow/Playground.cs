@@ -201,17 +201,17 @@ namespace NatureCalls.Map
         public bool Clean(int index, Movement player)
         {
             if (Match.Frozen || index < 0 || index >= messes.Count || !messes[index] || !messes[index].CanClean(player)) return false;
-            bool dry = messes[index].Dry;
             var at = messes[index].transform.position;
-            var tool = Item.FindInSlot(player, player.ActiveHand) as PalaceItem;
-            if (!FinishCleaning(messes[index], player, dry)) return false;
-            if (dry && tool)
+            var held = Item.FindInSlot(player, player.ActiveHand);
+            var scraper = PalaceItem.IsScraper(held) ? (PalaceItem)held : null;
+            if (!FinishCleaning(messes[index], player, scraper)) return false;
+            if (scraper)
             {
-                // The blade lifts the whole crust, not one patch of a long spill.
+                // The blade lifts everything around it, wet or dry, not one patch of a long spill.
                 for (int i = messes.Count - 1; i >= 0; i--)
-                    if (messes[i] is { Dry: true } near && near && (near.transform.position - at).sqrMagnitude <= PalaceItem.ScrapeRadius * PalaceItem.ScrapeRadius)
+                    if (messes[i] is { } near && near && near.Portion.Present && Mathf.Abs(near.transform.position.y - at.y) < .6f && (near.transform.position - at).sqrMagnitude <= PalaceItem.ScrapeRadius * PalaceItem.ScrapeRadius)
                         FinishCleaning(near, player, true);
-                tool.Wear(player);
+                scraper.Wear(player);
             }
             return true;
         }

@@ -76,36 +76,39 @@ namespace NatureCalls.Map
             }
             if (health > 0 && needs && needs.InsideCapsule())
                 Box(new Rect(width * .5f - 300, height - 310, 600, 54), "C 排便 · V 排尿");
-            float right = width - 415;
-            Theme.Frame(new Rect(right, 24, 390, 216));
-            GUI.Label(new Rect(right + 22, 35, 344, 36), $"空气  {air:0.0} / 100", label);
+            // Keep the shared objective map clear. The task list ends at y=224.
+            const float left = 24, statusOffset = 216;
+            Theme.Frame(new Rect(left, statusOffset + 24, 390, 216));
+            GUI.Label(new Rect(left + 22, statusOffset + 35, 344, 36), $"空气  {air:0.0} / 100", label);
             string airStatus = leaking && polluted ? "漏气 / 污染" : leaking ? "漏气中" : polluted ? "受污染" : "正常";
             var airColor = leaking || polluted ? new Color(1f, .67f, .32f) : Theme.Accent;
             detail.normal.textColor = airColor;
-            GUI.Label(new Rect(right + 230, 35, 142, 36), airStatus, detail);
+            GUI.Label(new Rect(left + 230, statusOffset + 35, 142, 36), airStatus, detail);
             detail.normal.textColor = Theme.Accent;
-            Bar(new Rect(right + 22, 77, 346, 13), air / SpacePracticeRound.MaximumAir, airColor);
-            GUI.Label(new Rect(right + 22, 100, 346, 36), online || needs != null ? $"生命值  {health:0} / {SpacePracticeNeeds.MaximumHealth:0}" : "生命值  --", label);
-            Bar(new Rect(right + 22, 145, 346, 13), health / SpacePracticeNeeds.MaximumHealth, new Color(1f, .48f, .42f));
+            Bar(new Rect(left + 22, statusOffset + 77, 346, 13), air / SpacePracticeRound.MaximumAir, airColor);
+            GUI.Label(new Rect(left + 22, statusOffset + 100, 346, 36), online || needs != null ? $"生命值  {health:0} / {SpacePracticeNeeds.MaximumHealth:0}" : "生命值  --", label);
+            Bar(new Rect(left + 22, statusOffset + 145, 346, 13), health / SpacePracticeNeeds.MaximumHealth, new Color(1f, .48f, .42f));
             float bladder = Mathf.Clamp01((needs ? needs.Bladder : 0f) / Core.NeedsRules.UrgencyMax);
             var bladderColor = Color.Lerp(new Color(1f, .84f, .34f), new Color(1f, .46f, .16f),
                 Mathf.InverseLerp(.8f, 1f, bladder));
-            GUI.Label(new Rect(right + 22, 166, 208, 36),
+            GUI.Label(new Rect(left + 22, statusOffset + 166, 208, 36),
                 needs ? $"尿意  {Mathf.FloorToInt(bladder * 100)}%" : "尿意  --", label);
             detail.normal.textColor = bladderColor;
-            GUI.Label(new Rect(right + 230, 166, 142, 36), bladder >= 1f ? "已满" : "V 排尿", detail);
+            int remaining = needs ? needs.UrineCountdown : 0;
+            GUI.Label(new Rect(left + 216, statusOffset + 166, 160, 36),
+                remaining > 0 ? $"失禁倒计时 {remaining}s" : "V 排尿", detail);
             detail.normal.textColor = Theme.Accent;
-            Bar(new Rect(right + 22, 210, 346, 13), bladder, bladderColor);
+            Bar(new Rect(left + 22, statusOffset + 210, 346, 13), bladder, bladderColor);
 
-            Theme.Frame(new Rect(right, 248, 390, 104));
+            Theme.Frame(new Rect(left, statusOffset + 248, 390, 104));
             int jets = online ? shared.ThrustCount : round.ThrustCount;
             float rate = SpacePracticeRound.AirRate(online ? shared.PollutionWeight : round.Pollution,
                 online ? (leaking ? 1 : 0) : round.LeakCount, jets);
             int count = online ? shared.SpacePollution : round.WastePieceCount;
-            GUI.Label(new Rect(right + 18, 300, 362, 36), $"污染物 {count}  ·  耗气 {rate:0.00} / 秒", label);
-            if (jets > 0) GUI.Label(new Rect(right + 251, 261, 122, 36), $"喷气 ×{jets}", detail);
+            GUI.Label(new Rect(left + 18, statusOffset + 300, 362, 36), $"污染物 {count}  ·  耗气 {rate:0.00} / 秒", label);
+            if (jets > 0) GUI.Label(new Rect(left + 251, statusOffset + 261, 122, 36), $"喷气 ×{jets}", detail);
             float stored = online ? shared.SpaceUrine : round.CollectedUrine;
-            GUI.Label(new Rect(right + 22, 261, 346, 36), $"公共储尿量  {stored:0.0}", label);
+            GUI.Label(new Rect(left + 22, statusOffset + 261, 226, 36), $"公共储尿量  {stored:0.0}", label);
             if (online)
             {
                 if (needs != null && needs.Incapacitated)
@@ -121,7 +124,7 @@ namespace NatureCalls.Map
                 if (shared.LeakingWall is SpaceWallRepair breach)
                 {
                     var task = breach.PlateAligned ? $"钢板已安装　维修 {breach.Progress:P0}" : "需要钢板";
-                    Box(new Rect(right, 360, 390, 56), $"{breach.name[0]} 舱漏气 · {task}");
+                    Box(new Rect(left, statusOffset + 360, 390, 56), $"{breach.name[0]} 舱漏气 · {task}");
                 }
                 if (input.RescueTarget && !needs.Incapacitated)
                     Box(new Rect(width * .5f - 340, height * .5f + 54, 680, 56), input.RescueHint);

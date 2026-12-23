@@ -28,7 +28,7 @@ namespace NatureCalls.Player
     public sealed class Spray : MonoBehaviour
     {
         public const float WarningSeconds = 3, BaseSeconds = 8, ExtraSeconds = 4, RecoverySeconds = 1;
-        public const float Speed = 3.5f, TurnRate = 250;
+        public const float Speed = 5, TurnRate = 360;
         /// <summary>One patch per step; a patch of this amount is a disc about half a metre wide.</summary>
         internal const float Step = .5f, Overlap = .3f;
         internal const int PatchAmount = Portion.TrailAmount;

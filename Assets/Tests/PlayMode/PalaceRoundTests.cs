@@ -245,7 +245,7 @@ namespace NatureCalls.Tests
                 yield return Frames(3);
                 Assert.That(player.transform.position.z, Is.GreaterThan(origin + .02f), $"Held W advances the body. Airborne={player.Airborne}");
                 Assert.That(legs[0].position.y, Is.GreaterThan(ankle + .022f), "The left foot lifts first.");
-                Assert.That(Vector3.Distance(legs[1].position, support), Is.LessThan(.045f), "The other foot supports the step.");
+                Assert.That(Vector3.Distance(legs[1].position, support), Is.LessThan(.045f * PalaceItemConfig.Current.walk), "The other foot supports the step.");
                 var firstRelease = player.transform.position;
                 Keys();
                 yield return null;
@@ -273,7 +273,7 @@ namespace NatureCalls.Tests
                 Assert.That(rightLift, Is.GreaterThan(.022f), "The right foot takes its turn while holding W.");
                 Assert.That(minStep, Is.GreaterThan(.004f), "Held W advances every frame without pausing at foot changes.");
                 float oneSecond = player.transform.position.z - origin;
-                float multiplier = player.TravelMultiplier;
+                float walk = PalaceItemConfig.Current.walk, multiplier = player.TravelMultiplier * walk;
                 Assert.That(oneSecond, Is.InRange(1.6f * multiplier, 2.3f * multiplier), "Held W settles into a steady walking pace.");
                 Assert.That(player.GetComponent<Gait>().Balance, Is.LessThan(1f), "Steady steps keep balance.");
 
@@ -284,15 +284,15 @@ namespace NatureCalls.Tests
                 origin = player.transform.position.z;
                 yield return Hold(Key.W, 26, 20);
                 float full = player.transform.position.z - origin;
-                Assert.That(tap, Is.EqualTo(.070f * multiplier).Within(.03f), "A 60 ms tap takes a short stride.");
-                Assert.That(full, Is.EqualTo(.444f * multiplier).Within(.07f), "A held key keeps walking smoothly.");
+                Assert.That(tap, Is.EqualTo(.070f * multiplier).Within(.03f * walk), "A 60 ms tap takes a short stride.");
+                Assert.That(full, Is.EqualTo(.444f * multiplier).Within(.07f * walk), "A held key keeps walking smoothly.");
                 Assert.That(full, Is.GreaterThan(tap + .1f));
 
                 // S walks backward at the reduced backward speed.
                 origin = player.transform.position.z;
                 yield return Hold(Key.S, 26, 20);
                 float backward = origin - player.transform.position.z;
-                Assert.That(backward, Is.EqualTo(.354f * multiplier).Within(.06f), "Backward walking is about 75% of forward speed.");
+                Assert.That(backward, Is.EqualTo(.354f * multiplier).Within(.06f * walk), "Backward walking is about 75% of forward speed.");
 
                 // Direction changes apply immediately, mid-step.
                 origin = player.transform.position.z;
@@ -307,10 +307,10 @@ namespace NatureCalls.Tests
                 // D strafes sideways; W keeps walking forward after a strafe.
                 origin = player.transform.position.x;
                 yield return Hold(Key.D, 26, 20);
-                Assert.That(player.transform.position.x - origin, Is.EqualTo(.444f * multiplier).Within(.07f), "D strafes right smoothly.");
+                Assert.That(player.transform.position.x - origin, Is.EqualTo(.444f * multiplier).Within(.07f * walk), "D strafes right smoothly.");
                 origin = player.transform.position.z;
                 yield return Hold(Key.W, 26, 20);
-                Assert.That(player.transform.position.z - origin, Is.EqualTo(.444f * multiplier).Within(.07f), "W keeps walking forward after a strafe.");
+                Assert.That(player.transform.position.z - origin, Is.EqualTo(.444f * multiplier).Within(.07f * walk), "W keeps walking forward after a strafe.");
 
                 // Planned strides cannot bypass a wall collider.
                 var feet = player.transform.position;

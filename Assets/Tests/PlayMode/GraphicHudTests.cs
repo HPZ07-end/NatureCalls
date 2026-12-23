@@ -326,9 +326,9 @@ namespace NatureCalls.Tests
             manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player, new[] { "DI-06", "BA-01", "KI-02", "HA-07", "BE-02" }, 123);
             var flower = AimAtFlowers();
             yield return null;
-            var prize = PalaceItem.Grant(player, 2);
+            var prize = PalaceItem.Grant(player, 0);
             Assert.That(prize.Spec.model, Is.EqualTo("Scraper"));
-            Assert.That(prize.RemainingUses, Is.EqualTo(3));
+            Assert.That(prize.RemainingUses, Is.EqualTo(1));
             input.ShowReward(prize);
             yield return new WaitForSeconds(.6f);
             var beam = prize.GetComponent<RewardBeam>();
@@ -355,41 +355,36 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
-        public IEnumerator ScraperTakesOffDriedDepositsOnlyAndWearsOut()
+        public IEnumerator ScraperClearsOneSpotWetOrDryAndIsSpent()
         {
-            var scraper = PalaceItem.Grant(player, 2);
-            AimAtFlowers();
             var author = StoolOutput.AuthorOf(player);
-            int Drop(float age)
-            {
-                var spot = player.transform.position + player.transform.forward * .8f;
-                int index = world.AddMess(NatureCalls.Core.MessKind.Dropping, spot);
-                world.Messes[index].SetPortion(new NatureCalls.Core.Portion(author, NatureCalls.Core.StoolKind.Soft, 5), Mess.Now - age);
-                player.LookAt(world.Messes[index].transform.position);
-                return index;
-            }
-            scraper.Take(player);
+            AimAtFlowers();
             var open = player.transform.position - Vector3.forward * 1.2f;
             Place(open, open - Vector3.forward);
-            yield return null;
-            int fresh = Drop(1);
-            Assert.That(world.Messes[fresh].CanClean(player), Is.False, "Fresh deposits still need the mop.");
-            world.RemoveMess(fresh);
-            for (int left = 2; left >= 0; left--)
+            int Drop(float ahead, float age)
             {
-                int index = Drop(NatureCalls.Core.Portion.DrySeconds + 1);
-                var mess = world.Messes[index];
-                Assert.That(mess.Dry, Is.True);
+                int index = world.AddMess(NatureCalls.Core.MessKind.Dropping, player.transform.position + player.transform.forward * ahead);
+                world.Messes[index].SetPortion(new NatureCalls.Core.Portion(author, NatureCalls.Core.StoolKind.Soft, 5), Mess.Now - age);
+                return index;
+            }
+            foreach (float age in new[] { 1f, NatureCalls.Core.Portion.DrySeconds + 1 })
+            {
+                var scraper = PalaceItem.Grant(player, 0);
+                scraper.Take(player);
+                int aimed = Drop(.8f, age), beside = Drop(1.4f, 1), beyond = Drop(2.4f, 1);
+                player.LookAt(world.Messes[aimed].transform.position);
                 yield return null;
                 yield return null;
                 Assert.That(bar.Actions, Does.Contain("F scrape"));
-                if (left == 2) Capture("scraper");
-                Assert.That(input.BeginCleaning(mess), Is.True);
+                if (age > 1) Capture("scraper");
+                Assert.That(input.BeginCleaning(world.Messes[aimed]), Is.True);
                 input.ContinueCleaning(true, 10);
-                Assert.That(world.Messes[index], Is.Null);
-                Assert.That(scraper.RemainingUses, Is.EqualTo(left));
+                Assert.That(world.Messes[aimed], Is.Null);
+                Assert.That(world.Messes[beside], Is.Null);
+                Assert.That(world.Messes[beyond], Is.Not.Null);
+                Assert.That(scraper.Stored, Is.True, "One spot, then it is spent.");
+                world.RemoveMess(beyond);
             }
-            Assert.That(scraper.Stored, Is.True, "Worn out after three.");
         }
 
         [UnityTest]

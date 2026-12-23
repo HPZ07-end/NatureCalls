@@ -198,6 +198,31 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator PalaceWalksAtTwiceThePaceWithoutBeingHurtByWhatLiesAround()
+        {
+            input.enabled = false;
+            var avatar = player.GetComponent<Network.Avatar>();
+            player.transform.rotation = Quaternion.identity;
+            var prize = PalaceItem.Grant(player, 3);
+            prize.Take(player);
+            yield return null;
+            prize.ReleaseAt(player.transform.position + Vector3.forward * 1.2f + Vector3.up * .6f, Quaternion.identity);
+            yield return new WaitForSeconds(1.5f);
+            Assert.That(prize.Harmless, Is.False, "Test setup: an ordinary item by now.");
+            float walked = 0;
+            for (int way = 0; way < 4; way++)
+                for (float t = 0; t < .5f; t += Time.deltaTime)
+                {
+                    var from = player.transform.position;
+                    player.MoveStep(player.transform.forward * (1.9f * Time.deltaTime * (way % 2 == 0 ? 1 : -1)), Time.deltaTime);
+                    walked = Mathf.Max(walked, Vector3.ProjectOnPlane(player.transform.position - from, Vector3.up).magnitude / Time.deltaTime);
+                    Assert.That(avatar.IsStunned, Is.False, "Walking into a resting item is not being hit by it.");
+                    yield return null;
+                }
+            Assert.That(walked, Is.InRange(1.9f * 2 * .85f, 1.9f * 2 * 1.4f));
+        }
+
+        [UnityTest]
         public IEnumerator CirclingKeepsTheDisasterSmall()
         {
             input.enabled = false;
@@ -208,7 +233,7 @@ namespace NatureCalls.Tests
                 yield return null;
             }
             Debug.Log($"SPRAY_CIRCLE|patches={Trail.Length}|area={Area:0.00}");
-            Assert.That(Trail.Length, Is.InRange(5, 16), "Six seconds cover 21 m, but the circle is only about 5 m round.");
+            Assert.That(Trail.Length, Is.InRange(5, 16), "Six seconds cover 30 m, but the circle is only about 5 m round.");
         }
 
         [UnityTest]
@@ -320,7 +345,7 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator WideMopTakesTheFloorAroundItAndCountsAsOneStrokeOfDisgust()
         {
-            var mop = PalaceItem.Grant(player, 0);
+            var mop = PalaceItem.Grant(player, 3);
             Assert.That(mop.Spec.model, Is.EqualTo("WideMop"));
             mop.Take(player);
             yield return null;
@@ -351,13 +376,13 @@ namespace NatureCalls.Tests
             Capture("rose-water");
             Assert.That(bottle.Use(player, null, false), Is.True);
             Assert.That(world.Messes[index].Dryness, Is.LessThan(.01f));
-            Assert.That(bottle.RemainingUses, Is.EqualTo(3));
+            Assert.That(bottle.RemainingUses, Is.EqualTo(2));
         }
 
         [UnityTest]
         public IEnumerator TurtleCrawlsFromPatchToPatchThenIsSpent()
         {
-            var item = PalaceItem.Grant(player, 3);
+            var item = PalaceItem.Grant(player, 2);
             Assert.That(item.Spec.model, Is.EqualTo("Turtle"));
             var turtle = item.GetComponent<Turtle>();
             item.Take(player);
@@ -382,7 +407,7 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator SealPassesASpillOnAndNobodyAloneGetsOne()
         {
-            Assert.That(PalaceItem.RewardModel(4), Is.EqualTo("Scraper"), "Nobody to pass it on to.");
+            Assert.That(PalaceItem.RewardModel(4), Is.EqualTo("Turtle"), "Nobody to pass it on to.");
             var body = Object.Instantiate(world.PlayerPrefab, player.transform.position + player.transform.right * 2.5f, Quaternion.identity);
             yield return null;
             var seal = PalaceItem.Grant(player, 4);

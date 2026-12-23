@@ -181,7 +181,8 @@ namespace NatureCalls.Player
             var startPosition = transform.position;
             var effect = MovementEffectRegistry.Combine(this);
             var movement = (posture.IsSquatting && !IsCrouching || Immobile || GaitFalling) ? Vector3.zero : transform.TransformDirection(new Vector3(direction.x, 0, direction.y));
-            var speed = (posture.IsCrawling ? CrawlingSpeed * (Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.Body(GetComponent<PlayerAppearance>().BodyType).Crawl : 1) : speedOverride * TravelMultiplier) * Profile.MoveSpeedScale * effect.SpeedMultiplier * PalaceEffects.Move(Time.time);
+            var speed = (posture.IsCrawling ? CrawlingSpeed * (Map.MapRules.Current.Prison ? Map.MapRules.Current.PrisonSettings.Body(GetComponent<PlayerAppearance>().BodyType).Crawl : 1) : speedOverride * TravelMultiplier) * Profile.MoveSpeedScale * effect.SpeedMultiplier * PalaceEffects.Move(Time.time) *
+                (Map.MapRules.Current.Palace ? Facility.PalaceItemConfig.Current.walk : 1);
             movement = Vector3.ClampMagnitude(movement, 1) * speed;
             planarVelocity = effect.Acceleration > 0 && (!posture.IsSquatting || IsCrouching) && !Immobile && !GaitFalling
                 ? Vector3.MoveTowards(planarVelocity, movement, effect.Acceleration * deltaTime) : movement;

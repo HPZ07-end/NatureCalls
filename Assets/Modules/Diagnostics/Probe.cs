@@ -734,7 +734,7 @@ namespace NatureCalls.Network
             PalaceItem Prize(string model) => FindObjectsByType<PalaceItem>(FindObjectsSortMode.None)
                 .FirstOrDefault(i => i.Reward && !i.Stored && i.Spec.model == model);
             yield return FacilityStep("palace-rewards", false, null, () =>
-                new[] { "Sprayer", "Scraper", "Turtle", "Stamp" }.All(model => Prize(model)));
+                new[] { "Sprayer", "Turtle", "WideMop", "Stamp" }.All(model => Prize(model)));
             if (finished) yield break;
             var seal = Prize("Stamp");
             var turtle = Prize("Turtle");

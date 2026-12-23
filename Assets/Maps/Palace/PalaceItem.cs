@@ -26,6 +26,8 @@ namespace NatureCalls.Facility
         public float minScale, maxScale, throwSpeed, lift;
         public int strokes;
         public float strokeInterval;
+        /// <summary>Everything a Palace player does on foot, against the shared walking speed.</summary>
+        public float walk = 1;
         public float impactSpeed, maxImpactSpeed, minStun, maxStun, grace;
         private static PalaceItemConfig current;
         public static PalaceItemConfig Current => current ??= JsonUtility.FromJson<PalaceItemConfig>(
@@ -83,7 +85,7 @@ namespace NatureCalls.Facility
                 "Sprayer" => " F喷湿干粪便",
                 "Turtle" => " F放下自动清理",
                 "Stamp" => " F盖成别人的",
-                "Scraper" => " F清理干粪便",
+                "Scraper" => " F清理一处粪便",
                 _ => " F服用"
             });
         }
@@ -160,8 +162,8 @@ namespace NatureCalls.Facility
                 .FirstOrDefault(i => i.Reward && i.Spec.model == model);
         }
 
-        // The seal needs somebody else to pass a deposit on to. Alone, the last task pays another scraper.
-        private const string Consolation = "Scraper";
+        // The seal needs somebody else to pass a deposit on to. Alone, the last task pays another turtle.
+        private const string Consolation = "Turtle";
         internal static string RewardModel(int index)
         {
             var rewards = PalaceItemConfig.Current.rewards;
@@ -169,7 +171,7 @@ namespace NatureCalls.Facility
             return rewards[index] == "Stamp" && FindObjectsByType<Network.Avatar>(FindObjectsSortMode.None).Length < 2 ? Consolation : rewards[index];
         }
 
-        /// <summary>Authority only: one dried deposit has been scraped off.</summary>
+        /// <summary>Authority only: one spot has been scraped clean.</summary>
         internal void Wear(Movement player)
         {
             RestoreCharges(charges - 1);

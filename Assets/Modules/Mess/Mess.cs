@@ -87,7 +87,7 @@ namespace NatureCalls.Facility
             if (!Portion.Present && Map.MapRules.Current.Network && Kind == MessKind.Backflow && !Rinsed) return false;
             if (player == null || player.GaitFalling) return false;
             var tool = Item.FindInSlot(player, player.ActiveHand);
-            if (Dry ? !PalaceItem.IsScraper(tool) : !Mop.IsMop(tool)) return false;
+            if (!PalaceItem.IsScraper(tool) && (Dry || !Mop.IsMop(tool))) return false;
             var delta = Vector3.ProjectOnPlane(transform.position - player.transform.position, Vector3.up);
             return Mathf.Abs(transform.position.y - player.transform.position.y) < 1.6f && delta.magnitude <= NeedsRules.InteractionDistance && (delta.magnitude < .15f || Vector3.Dot(player.transform.forward, delta.normalized) >= NeedsRules.CleaningFacingCosine);
         }
