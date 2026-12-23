@@ -252,6 +252,7 @@ namespace NatureCalls.Tests
             outfit.SetPants(false);
             yield return new WaitForSeconds(.75f);
             Transit.Ready(player);
+            Assert.That(outfit.PantsAmount, Is.Zero);
             Assert.That(space.Relieve(), Is.False, "Dressed");
             outfit.SetPants(true);
             Assert.That(space.Relieve(), Is.False, "Still lowering");
@@ -318,6 +319,7 @@ namespace NatureCalls.Tests
             outfit.SetPants(false);
             yield return new WaitForSeconds(.75f);
             Transit.Ready(player);
+            Assert.That(outfit.PantsAmount, Is.Zero);
             Assert.That(space.Relieve(), Is.False, "Dressed");
             outfit.SetPants(true);
             Assert.That(space.Relieve(), Is.False, "Still lowering");
@@ -325,10 +327,13 @@ namespace NatureCalls.Tests
             Assert.That(space.Relieve(), Is.True);
             Assert.That(needs.Bowel, Is.Zero);
             space.Advance((100f - space.Bladder) * SpacePracticeNeeds.BladderFullSeconds / 100f);
+            Assert.That(space.UrineCountdown, Is.EqualTo(10));
             space.Advance(9.9f);
+            Assert.That(space.UrineCountdown, Is.EqualTo(1));
             Assert.That(space.Accidents, Is.Zero);
             space.Advance(.2f);
             Assert.That(space.Accidents, Is.EqualTo(1));
+            Assert.That(space.UrineCountdown, Is.Zero);
             Assert.That(space.Health, Is.EqualTo(SpacePracticeNeeds.MaximumHealth), "Inside the capsule an accident is safely handled.");
             Assert.That(space.Bladder, Is.Zero);
             yield return new WaitForSeconds(1.5f);
@@ -433,6 +438,15 @@ namespace NatureCalls.Tests
             yield return new WaitForSeconds(.8f);
             Assert.That(waste.GetComponentsInChildren<Rigidbody>(), Has.Length.EqualTo(2));
             Assert.AreEqual(1, Object.FindFirstObjectByType<SpaceAudio>().SlurpCount);
+            var round = Object.FindFirstObjectByType<SpacePracticeRound>();
+            float stored = round.CollectedUrine;
+            var stool = SpaceWaste.Spawn(player, false, StoolKind.Soft, 1);
+            Assert.That(stool.RemainingStoolArea, Is.GreaterThan(0));
+            stool.GetComponentInChildren<Rigidbody>().position = player.ViewRay.GetPoint(1.5f);
+            Physics.SyncTransforms();
+            Assert.That(vacuum.TrySuction(player), Is.True);
+            Assert.That(stool.RemainingStoolArea, Is.Zero);
+            Assert.That(round.CollectedUrine, Is.EqualTo(stored));
             Object.Destroy(waste.gameObject);
             Match.End();
         }

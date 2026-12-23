@@ -425,7 +425,7 @@ namespace NatureCalls.Map
                 if (hit.collider.transform.IsChildOf(transform)) continue;
                 var waste = hit.collider.GetComponentInParent<SpaceWaste>();
                 if (waste == null) return false;
-                if (!waste.IsUrine || hit.collider.GetComponent<SpaceWasteBounce>() is { Attached: true }) continue;
+                if (hit.collider.GetComponent<SpaceWasteBounce>() is not { Attached: false }) continue;
                 if (network != null)
                 {
                     if (!network.CleanSpacePiece(hit.collider.transform, player)) continue;
