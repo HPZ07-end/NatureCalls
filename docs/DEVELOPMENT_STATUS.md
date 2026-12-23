@@ -1,5 +1,29 @@
 # 当前开发状态
 
+## 2026-12-23 大厅只用房间号联机
+
+基于 origin/dev f6f590d。独立隔间的水面菜单固定走局域网模式，「创建房间」只在本机建房，看不到服务器房间。现在所有入口都连课程服务器：建房返回三位房间号，加入页列出现存房间，也可输入房间号或房间端口（8000–8099，8000 为常驻房间）。移除局域网发现、列表、IP 与 Relay 输入以及 `room_e2e.py --lan`。`PreferLan` 只供测试和探针在本机建房。
+
+按用户要求未跑测试：新增的 CompartmentLobbyUsesCourseServerRoomCodesOnly 和修改过的大厅用例都没有执行结果，Windows 与双端联机未测。旧客户端没有这项修正，需要更新。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/UI/Lobby
+- NatureCalls/Gameplay/Network
+
+Removed:
+- none
+
+Reason:
+- 大厅取消局域网、IP 与 Relay 入口，只用课程服务器房间号。
+
+Human Approval:
+- 2026-12-23 用户在本会话要求「不要局域网只要房间号，房间号是课程服务器的那几个端口」，见 GLOSSARY 同日条目。
+
 ## 2026-12-23 奖励递进与宫殿 2 倍速度
 
 基于 feat/palace-graphic-ui f6af24f，合入 origin/dev 1ce3003。奖励改为由弱到强：Scraper（1 次，干湿均可）、Sprayer（3 次）、Turtle、WideMop、Stamp，单人时第五件改发 Turtle。`Balance.json` 新增 `walk`，宫殿步行、下蹲和爬行为共用速度的 2 倍；喷射冲刺由 3.5 提到 5 m/s，转向相应加快，原地打转的面积不变（约 1.7 m²），不转向 8 秒约 12 m²。合并时太空定位图去掉 L 键，选中的任务直接显示距离与高度。步行变快后，动画中支撑脚的滑动也相应变大，未调整动画。

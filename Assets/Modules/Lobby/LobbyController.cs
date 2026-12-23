@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
 using NatureCalls.Core;
 using NatureCalls.Facility;
 using NatureCalls.Map;
@@ -38,9 +37,7 @@ namespace NatureCalls.UI
         private bool wasInRoom;
         private bool restoreWalker;
         private LobbyPhase lastPhase;
-        private LanBeaconListener lanListener;
-        private readonly Dictionary<string, Button> lanButtons = new();
-        // Course-server rooms listed on the remote stall's water surface while choosing to join.
+        // Course-server rooms listed on the water surface while choosing to join.
         private RectTransform serverRooms;
         private readonly Dictionary<int, Button> serverButtons = new();
         private Button serverRoomsNotice;
@@ -61,7 +58,7 @@ namespace NatureCalls.UI
         // The map door opened the chooser locally; everyone also sees it while the phase allows choosing.
         private bool mapPanelRequested;
 
-        /// <summary>Create LAN rooms even when Unity Cloud is linked (tests, or a network without Relay access).</summary>
+        /// <summary>Tests and probes: host on this machine instead of the course server. No lobby control sets it.</summary>
         public bool PreferLan;
 
         /// <summary>Opened by the compartment wall panel; no water-stall camera move.</summary>
@@ -83,7 +80,7 @@ namespace NatureCalls.UI
         /// <summary>Runtime container for the course-server room list (toilet lobby only); placed by <see cref="ToiletLobby"/>.</summary>
         public RectTransform ServerRooms => serverRooms;
         public IReadOnlyList<int> ServerRoomCodes => serverCodes;
-        private bool ShowingServerRooms => toiletLobby != null && toiletLobby.Focused && toiletLobby.Mode == 1 && toiletLobby.JoinPage;
+        private bool ShowingServerRooms => toiletLobby != null && toiletLobby.Focused && toiletLobby.JoinPage;
 
         private void Awake()
         {
@@ -132,9 +129,9 @@ namespace NatureCalls.UI
             view.OutfitTall.onClick.AddListener(() => PreviewBodyType(PlayerBodyType.Tall));
             view.OutfitSwift.onClick.AddListener(() => PreviewBodyType(PlayerBodyType.Swift));
             view.OfflineButton.onClick.AddListener(StartOffline);
-            view.CreateButton.onClick.AddListener(() => { if (FocusedWaterLobby) toiletLobby.SelectCreate(); else CreateRoom(); });
+            view.CreateButton.onClick.AddListener(() => { if (FocusedWaterLobby) toiletLobby.SelectCreate(); else SubmitConnection(true); });
             if (view.CreateServerButton != null) view.CreateServerButton.onClick.AddListener(CreateServerRoom);
-            view.JoinButton.onClick.AddListener(() => { if (FocusedWaterLobby) toiletLobby.SelectJoin(); else JoinRoom(); });
+            view.JoinButton.onClick.AddListener(() => { if (FocusedWaterLobby) toiletLobby.SelectJoin(); else SubmitConnection(false); });
             view.CloseButton.onClick.AddListener(() => { if (FocusedWaterLobby && toiletLobby.JoinPage) toiletLobby.ShowHome(); else CloseLobby(); });
             view.StartButton = CloneOption(view.PrimaryButton, (RectTransform)view.PrimaryButton.transform.parent, "开始游戏");
             view.StartButton.onClick.AddListener(PressStart);
@@ -143,7 +140,7 @@ namespace NatureCalls.UI
             view.MapBack.onClick.AddListener(BackFromMap);
             if (view.LanRoomTemplate != null) view.LanRoomTemplate.gameObject.SetActive(false);
             BuildServerRoomList();
-            try { lanListener = new LanBeaconListener(); } catch (System.Net.Sockets.SocketException) { message = "局域网发现不可用。"; }
+            if (view.LanRooms != null) view.LanRooms.gameObject.SetActive(false);
             BuildMapButtons();
             BuildHoldBar();
             HideAll();
@@ -167,7 +164,6 @@ namespace NatureCalls.UI
             MapPanelRequested -= OpenMapPanel;
             LobbyRoom.Feedback -= OnFeedback;
             if (outfitText != null && outfitText.transform.parent == null) Destroy(outfitText.gameObject);
-            lanListener?.Dispose();
         }
 
         // ---- Prompts and mirror (wired from DressingMirror / LobbyDoor UnityEvents) ----
@@ -402,24 +398,30 @@ namespace NatureCalls.UI
             else Begin();
         }
 
-        public void SubmitConnection(bool creating, bool lan)
+        /// <summary>Every lobby button ends here: players only meet in course-server rooms, by room code.</summary>
+        public void SubmitConnection(bool creating)
         {
             if (InRoom || Busy) return;
-            PreferLan = lan;
-            if (!creating)
+            if (creating)
             {
-                var code = view.CodeInput.text.Trim();
-                if (code.Length == 0) { message = lan ? "请输入房主 IP 或 IP:端口。" : "点选上方的房间，或输入房间号。"; return; }
-                if (code.Length == 3 && int.TryParse(code, out _)) { JoinRoom(); return; }
-                if (!lan && !Session.CloudLinked) { message = "Relay 需要关联 Unity Cloud，当前不能连接。"; return; }
-                if (Session.TryAddress(code, 7777, out _, out _) != lan) { message = lan ? "局域网入口需要有效 IP 地址。" : "此入口需要房间号或 Relay Join Code，请到 LAN 隔间输入 IP。"; return; }
+                if (PreferLan) CreateRoom(); else CreateServerRoom();
+                return;
             }
-            // The remote stall creates rooms on the course server; the LAN stall hosts on this machine.
-            if (creating && !lan) CreateServerRoom();
-            else if (creating) CreateRoom();
-            else JoinRoom();
+            var code = view.CodeInput.text.Trim();
+            if (code.Length == 0) { message = "点选上方的房间，或输入房间号。"; return; }
+            if (Session.TryServerPort(code, out var port)) { JoinServerPort(port); return; }
+            if (code.Length != 3 || !int.TryParse(code, out _)) { message = "房间号是三位数字，常驻房间是 8000。"; return; }
+            JoinRoom();
         }
 
+        private void JoinServerPort(ushort port)
+        {
+            var session = EnsureSession(); session.LobbyMode = true; awaitingConnection = true;
+            message = "正在加入服务器房间…";
+            if (!session.StartDirect(false, session.BrokerHost + ":" + port)) message = session.Status;
+        }
+
+        /// <summary>Host on this machine (or Relay). Tests and probes only; the lobby creates server rooms.</summary>
         public void CreateRoom()
         {
             if (InRoom || Busy) return;
@@ -431,6 +433,7 @@ namespace NatureCalls.UI
             else if (!session.StartDirect(true)) message = session.Status;
         }
 
+        /// <summary>Join by room code, address or Relay code. Addresses are for tests and probes.</summary>
         public void JoinRoom()
         {
             if (InRoom || Busy) return;
@@ -666,7 +669,6 @@ namespace NatureCalls.UI
             view.EntryGroup.SetActive(!inRoom && !offlineMapSelection);
             view.RoomGroup.SetActive(inRoom && !selectingMap);
             view.MapPanel.SetActive(selectingMap || (mapPanelRequested && inRoom));
-            if (view.LanRooms != null) view.LanRooms.gameObject.SetActive(!inRoom && !offlineMapSelection && (toiletLobby == null || (FocusedWaterLobby && toiletLobby.Mode == 0 && toiletLobby.JoinPage)));
             view.LobbyPanel.transform.Find("Title").gameObject.SetActive(!selectingMap);
             view.Status.gameObject.SetActive(!selectingMap || offlineMapSelection);
             for (int index = 0; index < mapButtons.Count; index++)
@@ -711,7 +713,6 @@ namespace NatureCalls.UI
             if (inRoom && room.Phase.Value != LobbyPhase.Waiting) roundResult = "";
             var status = busy && session != null ? session.Status : message;
             view.Status.text = string.IsNullOrEmpty(roundResult) || status == roundResult ? status : roundResult + "\n" + status;
-            RefreshLanRooms();
             RefreshServerRooms(inRoom);
         }
 
@@ -939,38 +940,10 @@ namespace NatureCalls.UI
             JoinRoom();
         }
 
-        private void RefreshLanRooms()
-        {
-            if (lanListener == null || view.LanRooms == null || view.LanRoomTemplate == null) return;
-            var seen = new HashSet<string>();
-            foreach (var entry in lanListener.Snapshot(Time.unscaledTime))
-            {
-                seen.Add(entry.Address);
-                if (!lanButtons.TryGetValue(entry.Address, out var button))
-                {
-                    button = Instantiate(view.LanRoomTemplate, view.LanRooms); button.gameObject.SetActive(true); lanButtons[entry.Address] = button;
-                }
-                button.interactable = entry.Beacon.Joinable && !InRoom && !Busy;
-                var label = button.GetComponentInChildren<Text>(true);
-                if (label != null) label.text = $"{entry.Beacon.HostName}  {entry.Address}:{entry.Beacon.GamePort}  {entry.Beacon.Players}/{entry.Beacon.MaxPlayers}" + (entry.Beacon.Joinable ? "" : "（不可加入）");
-                var address = entry.Address + ":" + entry.Beacon.GamePort;
-                button.onClick.RemoveAllListeners(); button.onClick.AddListener(() => JoinLan(address));
-            }
-            foreach (var pair in new Dictionary<string, Button>(lanButtons))
-                if (!seen.Contains(pair.Key)) { Destroy(pair.Value.gameObject); lanButtons.Remove(pair.Key); }
-        }
-
-        private void JoinLan(string address)
-        {
-            if (InRoom || Busy) return;
-            var session = EnsureSession(); session.LobbyMode = true; awaitingConnection = true; message = "正在加入局域网房间…";
-            if (!session.StartDirect(false, address)) message = session.Status;
-        }
-
         private void RefreshRoom(LobbyRoom room, Session session)
         {
             view.RoomCode.text = session.Busy && session.ServerRoomCode == 0 ? "正在获取房间号…" :
-                "房间号：" + (session.ServerRoomCode > 0 ? session.ServerRoomCode.ToString() : session.IsRelay ? session.JoinCode : session.Manager.IsHost ? LanRoomCode() : session.Transport.ConnectionData.Address + ":" + session.Port);
+                "房间号：" + (session.ServerRoomCode > 0 ? session.ServerRoomCode.ToString() : session.IsRelay ? session.JoinCode : session.Transport.ConnectionData.Address == session.BrokerHost ? session.Port.ToString() : session.Transport.ConnectionData.Address + ":" + session.Port);
             var catalog = LocalCatalog;
             for (int slot = 0; slot < view.Slots.Length; slot++)
             {
@@ -1017,14 +990,6 @@ namespace NatureCalls.UI
         }
 
         // ---- Helpers ----
-
-        // The best guess first; other candidates (second adapter, Tailscale) follow in case it is the wrong one.
-        private static string LanRoomCode()
-        {
-            var addresses = Session.LocalAddresses();
-            if (addresses.Length == 0) return "未找到局域网地址（检查网络连接）";
-            return addresses[0] + "（局域网）" + (addresses.Length > 1 ? "  其他：" + string.Join("、", addresses.Skip(1)) : "");
-        }
 
         private static LobbyRoom Room => LobbyRoom.Current;
         private bool InRoom => Room != null || OfflineFlow != null;

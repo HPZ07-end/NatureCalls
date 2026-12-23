@@ -20,7 +20,7 @@ namespace NatureCalls.Network
         private sealed class Report
         {
             public string role, status = "running", error = "";
-            public bool connected, mapLoaded, appearance, facilities, leaderSuccession, returned, empty, peerVisible, lanList;
+            public bool connected, mapLoaded, appearance, facilities, leaderSuccession, returned, empty, peerVisible;
             public int members;
             public int roomCode;
         }
@@ -29,7 +29,6 @@ namespace NatureCalls.Network
         private bool finished;
         private bool RemoteMode => HasArgument("-probe-remote");
         private bool FullRound => RemoteMode && HasArgument("-probe-full-round");
-        private bool LanMode => HasArgument("-probe-lan") || HasArgument("-probe-lan-host");
         private int MapIndex => int.TryParse(Argument("-probe-map"), out var index) ? index : 0;
         private string Marker(string name) => Path.Combine(directory, name + ".marker");
         private void Mark(string name) => File.WriteAllText(Marker(name), "observed");
@@ -55,7 +54,6 @@ namespace NatureCalls.Network
             if (string.IsNullOrEmpty(directory)) { Debug.LogError("Missing probe directory"); Application.Quit(1); yield break; }
             if (report.role == "server") yield return Server();
             else if (RemoteMode) yield return RemoteClient();
-            else if (LanMode) yield return LanClient();
             else yield return Client();
         }
         private IEnumerator Await(Func<bool> condition, string label, float seconds = 15)
@@ -360,52 +358,6 @@ namespace NatureCalls.Network
             }
             var leaving = Session.Instance.LeaveAsync();
             yield return Await(() => leaving.IsCompleted, "client leave", 20);
-            if (!finished) Finish("");
-        }
-
-        private IEnumerator LanClient()
-        {
-            bool host = HasArgument("-probe-lan-host");
-            var lobby = FindFirstObjectByType<LobbyController>();
-            lobby.OpenLobby();
-            if (host)
-            {
-                lobby.PreferLan = true;
-                lobby.CreateRoom();
-                yield return Await(() => LobbyRoom.Current != null && LobbyRoom.Current.TryGetMember(Session.Instance.Manager.LocalClientId, out _), "LAN host", 30);
-                if (finished) yield break;
-                Mark("lan-host-connected");
-            }
-            else
-            {
-                yield return Await(() => Marked("lan-host-connected"), "LAN host marker", 30);
-                if (finished) yield break;
-                var view = lobby.GetComponent<LobbyView>();
-                Button found = null;
-                float deadline = Time.realtimeSinceStartup + 15;
-                while (found == null && Time.realtimeSinceStartup < deadline)
-                {
-                    if (view.LanRooms != null)
-                        found = view.LanRooms.GetComponentsInChildren<Button>(false).FirstOrDefault(button => button.gameObject.activeInHierarchy && button.interactable);
-                    if (found == null) yield return null;
-                }
-                if (found == null) { Finish("LAN room list did not produce an actionable button."); yield break; }
-                report.lanList = true;
-                found.onClick.Invoke();
-            }
-            yield return Await(() => LobbyRoom.Current != null && LobbyRoom.Current.TryGetMember(Session.Instance.Manager.LocalClientId, out _), "LAN membership", 30);
-            if (finished) yield break;
-            var room = LobbyRoom.Current;
-            yield return Await(() => room.Members.Count == 2, "LAN two members", 30);
-            if (finished) yield break;
-            report.members = room.Members.Count;
-            report.connected = room.IsLeader == host;
-            if (!report.connected) { Finish("LAN initial leader assertion failed."); yield break; }
-            Mark("lan-" + (host ? "host" : "follower") + "-verified");
-            yield return Await(() => Marked("lan-host-verified") && Marked("lan-follower-verified"), "LAN peer verification", 20);
-            if (finished) yield break;
-            var leaving = Session.Instance.LeaveAsync();
-            yield return Await(() => leaving.IsCompleted, "LAN client leave", 20);
             if (!finished) Finish("");
         }
 
