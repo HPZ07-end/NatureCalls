@@ -2,7 +2,7 @@
 
 ## 2026-12-23 监狱的一天
 
-分支 feat/prison-day，基于 origin/dev f6f590d，origin/main e43122a。未提交、未推送。应弈劼批准把监狱从越狱改为「抢坑」：六段时间表、三种身份、一条地道、一个黑盒便桶、一把拖把。规则见[设计](design/prison-day.md)，操作、布局和代码位置见 [PRISON](PRISON.md)。
+分支 feat/prison-day，本地将 origin/dev b8c7a1b 合入 94fada0，origin/main e43122a。合并后尚未在 Unity 验证。应弈劼批准把监狱从越狱改为「抢坑」：六段时间表、三种身份、一条地道、一个黑盒便桶、一把拖把。规则见[设计](design/prison-day.md)，操作、布局和代码位置见 [PRISON](PRISON.md)。
 
 规则在 Core 的 PrisonDay，场景部分为 Prison、Prison.Waste、Prison.Shared。移除 PrisonState、PrisonModel、Drain、凿墙、碎石、警戒值、排污主管逃生和放风场。宫殿的手记纸、圆钟、结算卡和位置标记抽到 HudKit，两图共用；PalaceRoundView 和 PalaceTaskView 只改为调用它，外观不变。模型全部沿用已有资源，没有新增美术。
 
@@ -14,11 +14,46 @@ macOS Unity 6000.3.26f1。监狱场景重建与净空检查通过，EditMode 全
 
 Semantic-Diff: changed，见 [GLOSSARY](../GLOSSARY.md)「2026-12-23 监狱的一天」。
 
+## 太空交互与音频
+
+基于 f6f590d。Semantic-Diff: none。复用公共描边、手栏与准星进度环，扶手及舱门匹配相邻模型。移除 StationHum 叠播，保留公共配乐和事件音效。专项 PlayMode 121750Z-664e25 通过 63/63，画面与双端听感待验。
+
+## 太空界面与主动排尿门槛
+
+基于 dev f6f590d。Semantic-Diff: changed。按用户要求主动排尿至少 30，主客端均校验，失禁不变。沿用公共免脱裤交互和手栏，太空退出移至左上，任务与状态依次下移。macOS PlayMode 114752Z-b8dd1a 通过 64/64，含 29 拒绝、30 允许及回房。双端和画面目视待验。
+## 2026-12-23 大厅只用房间号联机
+
+基于 origin/dev f6f590d。独立隔间的水面菜单固定走局域网模式，「创建房间」只在本机建房，看不到服务器房间。现在所有入口都连课程服务器：建房返回三位房间号，加入页列出现存房间，也可输入房间号或房间端口（8000–8099，8000 为常驻房间）。移除局域网发现、列表、IP 与 Relay 输入以及 `room_e2e.py --lan`。`PreferLan` 只供测试和探针在本机建房。
+
+按用户要求未跑测试：新增的 CompartmentLobbyUsesCourseServerRoomCodesOnly 和修改过的大厅用例都没有执行结果，Windows 与双端联机未测。旧客户端没有这项修正，需要更新。
+
+Semantic-Diff: changed
+
+Added:
+- none
+
+Changed:
+- NatureCalls/Gameplay/UI/Lobby
+- NatureCalls/Gameplay/Network
+
+Removed:
+- none
+
+Reason:
+- 大厅取消局域网、IP 与 Relay 入口，只用课程服务器房间号。
+
+Human Approval:
+- 2026-12-23 用户在本会话要求「不要局域网只要房间号，房间号是课程服务器的那几个端口」，见 GLOSSARY 同日条目。
+
 ## 2026-12-23 奖励递进与宫殿 2 倍速度
 
 基于 feat/palace-graphic-ui f6af24f，合入 origin/dev 1ce3003。奖励改为由弱到强：Scraper（1 次，干湿均可）、Sprayer（3 次）、Turtle、WideMop、Stamp，单人时第五件改发 Turtle。`Balance.json` 新增 `walk`，宫殿步行、下蹲和爬行为共用速度的 2 倍；喷射冲刺由 3.5 提到 5 m/s，转向相应加快，原地打转的面积不变（约 1.7 m²），不转向 8 秒约 12 m²。合并时太空定位图去掉 L 键，选中的任务直接显示距离与高度。步行变快后，动画中支撑脚的滑动也相应变大，未调整动画。
 
 macOS Unity 6000.3.26f1，只跑受影响的测试（用户要求少跑）：两批共 112 项，110 项直接通过，步态测试在两批中各失败一次，原因是仍按旧速度判断，改为按 `walk` 计算后复测通过。本机双客户端宫殿检查通过（20261223T110603Z-900d95）。没有重跑全量 PlayMode，Windows 未测。
+
+经 PR 86 合入 dev（f6f590d），课程服务器已更新到同一提交（发布目录 f6f590d-20261223T110927Z-932d8f）。ServerProbe 仍按「房主无需准备」的旧规则走，改为双方都准备后由房主开始；修正后两个 macOS 客户端经公网建房、加入、进入宫殿并互相可见（20261223T112709Z-3b3c56）。敲钟、奖励与整局结算未在公网验证。
+
+Semantic-Diff: none（本段的探针修正）
 
 ## 2026-12-23 图形化交互提示
 
@@ -187,6 +222,9 @@ Reason:
 
 Human Approval:
 - 2026-12-22 本次用户「按以下需求统一实现」第 2、5–7、9–11 条，以及后续「删除原来所有排水系统及相关任务」第 1–5 条，见 GLOSSARY 同日修订。
+## 太空退出与回房
+
+基于 1ce3003，远程 dev f6f590d。Semantic-Diff: none。离线太空结算与监狱一致，返回可走动的准备房；联机回房使用共用排名摘要并保留房间。PlayMode 112842Z-ae584d 通过 4/4，覆盖离线长按退出、自动返回、联机主机回房与大厅退出。双端和手动按钮待验。
 
 ## 2026-12-23 Palace 朝向与灶台接触复查
 

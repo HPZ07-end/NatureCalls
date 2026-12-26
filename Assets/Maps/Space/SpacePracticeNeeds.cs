@@ -166,11 +166,20 @@ namespace NatureCalls.Map
 
         internal bool ReadyForRelief() => !Incapacitated;
 
-        public bool Urinate() => ReadyForRelief() && Urinate(false);
+        internal const int MinimumUrine = 30;
+
+        internal bool ReadyToUrinate()
+        {
+            if (!ReadyForRelief()) return false;
+            if (Bladder >= MinimumUrine) return true;
+            Show("尿意不足");
+            return false;
+        }
+
+        public bool Urinate() => ReadyToUrinate() && Urinate(false);
 
         private bool Urinate(bool accident)
         {
-            if (Bladder <= .001f) { Show("尿量不足"); return false; }
             bool safe = InsideCapsule();
             EmitWaste(true, safe, default, Bladder, accident);
             bladder = bladderFullSeconds = 0;

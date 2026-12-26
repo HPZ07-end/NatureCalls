@@ -40,8 +40,6 @@ namespace NatureCalls.Map
             float air = online ? LobbyRoom.Current.SpaceAir : round.Air;
             var shared = online ? Facilities.Current : null;
             if (online && !shared) return;
-            string brushPrompt = input.HeldItem is SpaceBrush brush && health > 0 ? brush.CleaningPrompt(player) : "";
-            float brushed = input.HeldItem is SpaceBrush cleaning && health > 0 ? cleaning.CleaningAmount(player) : 0;
             bool leaking = online ? shared.LeakingWall != null : round.LeakCount > 0;
             bool polluted = online ? shared.PollutionWeight > 0 : round.Pollution > 0;
             if (label == null)
@@ -74,10 +72,11 @@ namespace NatureCalls.Map
                 GUI.matrix = previousMatrix;
                 return;
             }
-            if (health > 0 && needs && needs.InsideCapsule())
-                Box(new Rect(width * .5f - 300, height - 310, 600, 54), "C 排便 · V 排尿");
-            // Keep the shared objective map clear. The task list ends at y=224.
-            const float left = 24, statusOffset = 216;
+            var clockRect = new Rect(width * .5f - 140, 22, 280, 80);
+            Theme.Frame(clockRect);
+            GUI.Label(clockRect, Core.RoundClock.Format(online ? LobbyRoom.Current.RoundRemaining : round.Remaining), clock);
+            // Leave room for the exit button and expanded objective list.
+            const float left = 24, statusOffset = 286;
             Theme.Frame(new Rect(left, statusOffset + 24, 390, 216));
             GUI.Label(new Rect(left + 22, statusOffset + 35, 344, 36), $"空气  {air:0.0} / 100", label);
             string airStatus = leaking && polluted ? "漏气 / 污染" : leaking ? "漏气中" : polluted ? "受污染" : "正常";
@@ -96,7 +95,7 @@ namespace NatureCalls.Map
             detail.normal.textColor = bladderColor;
             int remaining = needs ? needs.UrineCountdown : 0;
             GUI.Label(new Rect(left + 216, statusOffset + 166, 160, 36),
-                remaining > 0 ? $"失禁倒计时 {remaining}s" : "V 排尿", detail);
+                remaining > 0 ? $"失禁倒计时 {remaining}s" : needs && needs.Bladder < SpacePracticeNeeds.MinimumUrine ? "满 30 可排尿" : "V 排尿", detail);
             detail.normal.textColor = Theme.Accent;
             Bar(new Rect(left + 22, statusOffset + 210, 346, 13), bladder, bladderColor);
 
@@ -126,19 +125,11 @@ namespace NatureCalls.Map
                     var task = breach.PlateAligned ? $"钢板已安装　维修 {breach.Progress:P0}" : "需要钢板";
                     Box(new Rect(left, statusOffset + 360, 390, 56), $"{breach.name[0]} 舱漏气 · {task}");
                 }
-                if (input.RescueTarget && !needs.Incapacitated)
-                    Box(new Rect(width * .5f - 340, height * .5f + 54, 680, 56), input.RescueHint);
-                else if (brushed > 0) Bar(new Rect(width * .5f - 200, height * .5f + 72, 400, 20), brushed);
-                else if (!string.IsNullOrEmpty(brushPrompt))
-                    Box(new Rect(width * .5f - 340, height * .5f + 54, 680, 56), brushPrompt);
-                if (health > 0 && !input.RescueTarget) DrawTools(input, width, height);
+                if (health > 0) DrawTools(input, width, height);
                 GUI.matrix = previousMatrix;
                 return;
             }
-            int seconds = Mathf.CeilToInt(round.Remaining);
-            var clockRect = new Rect(width * .5f - 220, 22, 440, 72);
-            Theme.Frame(clockRect);
-            GUI.Label(clockRect, round.Remaining > 0 ? $"{seconds / 60:00}:{seconds % 60:00}" : "时间到", clock);
+
 
             if (needs != null && needs.Incapacitated)
             {
@@ -160,31 +151,12 @@ namespace NatureCalls.Map
             else if (round.RadiationClearedUntil > Time.unscaledTime)
                 Box(new Rect(width * .5f - 260, 230, 520, 64), "辐射风暴已结束");
 
-            var rail = player.GetComponent<SpaceHandrailFlight>();
-            bool holding = rail != null && rail.Holding;
             if (needs != null && needs.Incapacitated) { GUI.matrix = previousMatrix; return; }
             if (input.Focus is SpaceOxygenStation station && station.Confirming)
                 Box(new Rect(width * .5f - 350, height * .5f + 130, 700, 65), $"尿量 {round.CollectedUrine:0.0}  ·  可制取空气 {round.AvailableOxygen:0.0}");
             if (round.OxygenProcessing)
                 Box(new Rect(width * .5f - 260, height - 240, 520, 55), $"过滤并制氧中… {Mathf.CeilToInt(round.OxygenProcessRemaining)} 秒");
-            if (!holding && brushed > 0) Bar(new Rect(width * .5f - 200, height * .5f + 83, 400, 20), brushed);
-            else if (!holding && !string.IsNullOrEmpty(brushPrompt))
-                Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), brushPrompt);
-            else if (!holding && !string.IsNullOrEmpty(input.FocusPrompt))
-            {
-                string prompt = input.FocusPrompt;
-                if (input.Focus is SpaceWallRepair && input.SpaceRepairProgress > 0)
-                    Bar(new Rect(width * .5f - 200, height * .5f + 83, 400, 20), input.SpaceRepairProgress);
-                else Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), prompt);
-            }
-            else if (!holding && !string.IsNullOrEmpty(input.FPrompt))
-                Box(new Rect(width * .5f - 330, height * .5f + 65, 660, 56), input.FPrompt);
-            if (holding)
-            {
-                Box(new Rect(width * .5f - 310, height - HandBarTop - 98, 620, 56), "E 松手   ·   按住空格蓄力，松开发射");
-                Bar(new Rect(width * .5f - 200, height - HandBarTop - 34, 400, 20), rail.Charge);
-            }
-            else if (health > 0) DrawTools(input, width, height);
+            if (health > 0) DrawTools(input, width, height);
             GUI.matrix = previousMatrix;
         }
 
@@ -192,8 +164,27 @@ namespace NatureCalls.Map
 
         private void DrawTools(PlayerInput input, float width, float height)
         {
-            // HandBar shows the hands and their keys. Only the throw strength is specific to weightlessness.
-            if (input.SpaceThrowCharging) Bar(new Rect(width * .5f - 200, height - HandBarTop - 34, 400, 20), input.SpaceThrowCharge);
+            // One contextual status above the shared hand icons, never a second item prompt.
+            var rail = input.GetComponent<SpaceHandrailFlight>();
+            string status = null;
+            if (input.SpaceThrowCharging)
+                Bar(new Rect(width * .5f - 200, height - HandBarTop - 34, 400, 20), input.SpaceThrowCharge);
+            else if (rail && rail.Holding)
+            {
+                status = "Space 蓄力   ·   E 松手";
+                Bar(new Rect(width * .5f - 200, height - HandBarTop - 34, 400, 20), rail.Charge);
+            }
+            else if (input.RescueTarget) status = input.RescueHint;
+            else if (input.Focus is CabinDoorTransit) status = input.FocusPrompt.Replace("E  ", "");
+            else if (input.Focus is SpaceOxygenStation device && device.Confirming) status = "再次按 E 确认制氧";
+            else if (input.Focus is SpaceWallRepair wall && !input.AimUsable)
+                status = wall.PlateAligned ? "需要锤子" : "需要钢板";
+            else if (input.HeldItem is SpaceBrush brush)
+                status = brush.CleaningPrompt(input.GetComponent<NatureCalls.Player.Movement>()).Replace(" · F 清理", "");
+            else if (input.GetComponent<SpacePracticeNeeds>() is { } needs && needs.InsideCapsule())
+                status = "C 排便   ·   V 排尿";
+            if (!string.IsNullOrEmpty(status))
+                GUI.Label(new Rect(width * .5f - 330, height - HandBarTop - 90, 660, 42), status, centered);
         }
 
         private bool returning;
@@ -242,7 +233,7 @@ namespace NatureCalls.Map
             {
                 returning = true;
                 if (Match.Mode == MatchMode.Networked) LobbyRoom.Current.ReturnFromSpaceRpc();
-                else Match.ReturnToDressingRoom(result.Message);
+                else Match.ReturnToDressingRoom();
             }
         }
 

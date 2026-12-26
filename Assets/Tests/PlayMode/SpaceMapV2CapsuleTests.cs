@@ -183,6 +183,12 @@ namespace NatureCalls.Tests
             var shell = GameObject.Find("Toilet capsules").GetComponentsInChildren<MeshCollider>().First(item => item.name.StartsWith("Capsule_HollowShell"));
             controller.enabled = false; player.transform.position += shell.bounds.center - player.ViewOrigin; controller.enabled = true;
             Physics.SyncTransforms();
+            space.Advance((29f - space.Bladder) * SpacePracticeNeeds.BladderFullSeconds / 100f);
+            float before = space.Bladder;
+            Assert.IsFalse(space.Urinate());
+            Assert.AreEqual("尿意不足", space.Notice);
+            Assert.AreEqual(before, space.Bladder);
+            Assert.AreEqual(0, round.CollectedUrine);
             space.Advance((30f - space.Bladder) * SpacePracticeNeeds.BladderFullSeconds / 100f);
             Assert.That(space.Urinate(), Is.True);
             Assert.That(round.CollectedUrine, Is.EqualTo(30).Within(.001f));

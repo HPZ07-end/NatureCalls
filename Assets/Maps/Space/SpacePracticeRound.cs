@@ -23,7 +23,6 @@ namespace NatureCalls.Map
             SpaceOutcome.CrewDown => "全员倒地，无法继续救援",
             _ => ""
         };
-        internal string Message => (Outcome == SpaceOutcome.Survived ? "" : "任务失败 · ") + Reason;
 
         internal static SpaceOutcome Evaluate(float air, int active, int total, double remaining)
         {
@@ -112,7 +111,7 @@ namespace NatureCalls.Map
         {
             if (Result.Ended)
             {
-                if (Time.unscaledTimeAsDouble >= Result.ReturnAt) Match.ReturnToDressingRoom(Result.Message);
+                if (Time.unscaledTimeAsDouble >= Result.ReturnAt) Match.ReturnToDressingRoom();
                 return;
             }
             if (Keyboard.current?.f6Key.wasPressedThisFrame == true) world?.OfflinePlayer?.GetComponent<SpacePracticeNeeds>()?.ApplyDamage(SpacePracticeNeeds.MaximumHealth);

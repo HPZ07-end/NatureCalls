@@ -25,7 +25,7 @@ namespace NatureCalls.UI
 
         private void Update()
         {
-            if (!Hud.Visible<MatchClock>()) { label.enabled = false; return; }
+            if (MapRules.Current.Space || Hud.World?.SpacePractice == true || !Hud.Visible<MatchClock>()) { label.enabled = false; return; }
             if (!TryGetComponent<CanvasGroup>(out var group)) group = gameObject.AddComponent<CanvasGroup>();
             group.alpha = Hud.ShowBars ? 1 : 0;
             var remaining = Remaining;

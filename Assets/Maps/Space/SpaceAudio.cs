@@ -16,7 +16,7 @@ namespace NatureCalls.Map
         private Playground world;
         private SpaceWallRepair[] walls;
         private SpaceWallRepair breach;
-        private AudioSource ambient, eventLoop, leak, effects, thruster;
+        private AudioSource eventLoop, leak, effects, thruster;
         private AudioSource brushMotor, vacuum, charge, hammer, feedback;
         private AudioClip grip, slurp, strike;
         private AudioSource recovery;
@@ -161,9 +161,6 @@ namespace NatureCalls.Map
             thruster = Source("thruster", true);
             thruster.clip = Load("Generated/Thruster");
             thruster.volume = 0;
-            ambient = Source("ambient", true);
-            ambient.clip = Load("Ambient/StationHum");
-            ambient.volume = 0;
             eventLoop = Source("event", true);
             leak = Source("leak", true, true);
             leak.clip = Load("Generated/AirLeak");
@@ -290,7 +287,6 @@ namespace NatureCalls.Map
             var pilot = practice ? world.OfflinePlayer : world.Camera?.Target;
             UpdateThrust(pilot);
             if (!pilot) return;
-            if (!initialized && ambient.clip) ambient.Play();
             Phase next = Phase.Quiet;
             if (practice)
             {
@@ -303,7 +299,6 @@ namespace NatureCalls.Map
                 next = shared.Warning ? Phase.Warning : shared.CurrentHazard == Facilities.Hazard.Meteor ? Phase.Impact : Phase.Radiation;
 
             bool sheltered = practice ? practice.IsSheltered(pilot) : SpacePracticeRound.IsSheltered(pilot, shared.ShelterDoor);
-            ambient.volume = Mathf.MoveTowards(ambient.volume, next == Phase.Quiet ? .23f : .09f, Time.unscaledDeltaTime * .25f);
             effects.volume = sheltered ? .48f : 1f;
             if (next != Current)
             {
@@ -352,7 +347,6 @@ namespace NatureCalls.Map
             if (recovery) recovery.Stop();
             if (hammer) hammer.Stop();
             if (thruster) thruster.Stop();
-            if (ambient) ambient.Stop();
             if (eventLoop) eventLoop.Stop();
             if (effects) effects.Stop();
             if (leak) leak.Stop();

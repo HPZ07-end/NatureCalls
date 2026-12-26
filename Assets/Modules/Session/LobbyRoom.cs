@@ -604,7 +604,7 @@ namespace NatureCalls.Network
                 if (!space) return;
                 if (space.Result.Ended)
                 {
-                    if (space.ReturnIn <= 0) EndRound(space.Result.Message);
+                    if (space.ReturnIn <= 0) EndRound(Standings.Summary());
                     return;
                 }
                 double serverNow = NetworkManager.ServerTime.Time;
@@ -811,7 +811,7 @@ namespace NatureCalls.Network
         {
             var space = Facilities.Current;
             if (spawnedPlayers && MapRules.Current.Space && space && space.Result.Ended &&
-                TryGetMember(rpc.Receive.SenderClientId, out _)) EndRound(space.Result.Message);
+                TryGetMember(rpc.Receive.SenderClientId, out _)) EndRound(Standings.Summary());
         }
 
         public void ReturnFromPalace() => ReturnFromPalaceRpc();

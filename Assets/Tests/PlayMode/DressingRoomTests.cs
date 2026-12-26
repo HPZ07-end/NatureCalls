@@ -772,7 +772,7 @@ namespace NatureCalls.Tests
                 var sign = target.DoorLeaf.Find(index == 0 ? "本地局域网连接" : "远程房间号连接");
                 Assert.That(sign, Is.Not.Null);
                 Assert.That(sign.GetComponentsInChildren<Renderer>().Any(renderer => renderer.sharedMaterials.Any(mat =>
-                    mat.HasProperty("_BaseMap") && mat.GetTexture("_BaseMap") != null && mat.GetTexture("_BaseMap").name.Contains(index == 0 ? "LAN" : "Relay"))), Is.True);
+                    mat.HasProperty("_BaseMap") && mat.GetTexture("_BaseMap") != null && mat.GetTexture("_BaseMap").name.Contains("Relay"))), Is.True);
                 yield return Teleport(player, new Vector3(room.Approach[index].position.x, .03f, -.95f));
                 LookAt(player, sign.position);
                 yield return null; yield return null;
@@ -820,7 +820,7 @@ namespace NatureCalls.Tests
                 view.CodeInput.DeactivateInputField(); EventSystem.current.SetSelectedGameObject(null);
                 Assert.That(room.TryFlush(FlushRay(room)), Is.True); yield return null;
                 Assert.That(LobbyRoom.Current, Is.Null, "Empty input must not submit a connection.");
-                Assert.That(view.Status.text, Does.Contain(mode == 0 ? "IP" : "房间号"));
+                Assert.That(view.Status.text, Does.Contain("房间号"));
                 CaptureRoom(world.Camera.Output, mode == 0 ? "toilet-lobby-lan.png" : "toilet-lobby-relay.png");
                 lobby.CloseLobby(); yield return new WaitForSecondsRealtime(1);
                 Assert.That(player.Controlled, Is.True); Assert.That(room.Focused, Is.False);
@@ -833,6 +833,7 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator ToiletLobbyCreateOpensRoomPageWithCodeAndPlayers()
         {
+            lobby.PreferLan = true;
             var room = Object.FindFirstObjectByType<ToiletLobby>();
             room.Enter(); room.Focus(0);
             yield return new WaitForSecondsRealtime(1);
@@ -847,7 +848,6 @@ namespace NatureCalls.Tests
             Assert.That(view.Slots[0].text, Does.Contain("（你）"), "The room page lists the players.");
             Assert.That(room.TryFlush(FlushRay(room)), Is.False, "The flush button does not submit anything on the room page.");
             Assert.That(Session.Instance.Active, Is.True);
-            Assert.That(lobby.PreferLan, Is.True);
             Assert.That(LobbyRoom.Current.Members.Count, Is.EqualTo(1));
             Assert.That(LobbyRoom.Current.CanStart, Is.False);
             yield return new WaitForSecondsRealtime(1.2f);
@@ -928,6 +928,50 @@ namespace NatureCalls.Tests
             Assert.That(view.Status.text, Does.Contain("加入服务器房间失败"), "The click goes through the room-code lookup.");
             room.SelectCreate(); yield return null;
             Assert.That(list.gameObject.activeInHierarchy, Is.False, "Creating hides the list.");
+            lobby.CloseLobby(); yield return new WaitForSecondsRealtime(1);
+        }
+
+        // Regression: the compartment toilet is the normal entry and once only offered LAN rooms.
+        [UnityTest]
+        public IEnumerator CompartmentLobbyUsesCourseServerRoomCodesOnly()
+        {
+            lobby.ServerRoomSource = () => System.Threading.Tasks.Task.FromResult<(int[], string)>((new[] { 205, 328, 571, 904, 777 }, null));
+            var session = LocalBrokerSession();
+            LobbyController.RequestCompartmentPanel();
+            yield return new WaitForSecondsRealtime(1);
+            ClickFloating(view.CreateButton, world.Camera.Output);
+            float deadline = Time.unscaledTime + 12;
+            yield return null;
+            while (session.Busy && Time.unscaledTime < deadline) yield return null;
+            yield return null;
+            Assert.That(session.Active, Is.False, "Creating never hosts on this machine.");
+            Assert.That(view.Status.text, Does.Contain("创建服务器房间失败"));
+
+            ClickFloating(view.JoinButton, world.Camera.Output);
+            for (int frame = 0; frame < 4; frame++) yield return null;
+            Assert.That(view.LanRooms.gameObject.activeInHierarchy, Is.False);
+            Assert.That(view.CodeInput.placeholder.GetComponent<Text>().text, Does.Not.Contain("IP"));
+            Assert.That(lobby.ServerRooms.GetComponentsInChildren<Button>().Count(button => button.interactable), Is.EqualTo(5));
+            CaptureRoom(world.Camera.Output, "compartment-server-rooms.png");
+            foreach (var text in new[] { "127.0.0.1:7777", "ABC123", "8100" })
+            {
+                view.CodeInput.text = text;
+                lobby.SubmitConnection(false);
+                yield return null;
+                Assert.That(session.Active || session.Busy, Is.False, text);
+                Assert.That(view.Status.text, Does.Contain("房间号是三位数字"));
+            }
+            view.CodeInput.text = "328";
+            lobby.SubmitConnection(false);
+            while (session.Busy && Time.unscaledTime < deadline + 12) yield return null;
+            yield return null;
+            Assert.That(view.Status.text, Does.Contain("加入服务器房间失败"));
+            view.CodeInput.text = "8000";
+            lobby.SubmitConnection(false);
+            Assert.That(session.Port, Is.EqualTo(8000), "The always-on room is reached by its port.");
+            Assert.That(session.Transport.ConnectionData.Address, Is.EqualTo("127.0.0.1"));
+            var leaving = session.LeaveAsync();
+            yield return new WaitUntil(() => leaving.IsCompleted && !session.Manager.ShutdownInProgress);
             lobby.CloseLobby(); yield return new WaitForSecondsRealtime(1);
         }
 
@@ -1045,6 +1089,7 @@ namespace NatureCalls.Tests
             lobby.BackFromMap(); yield return null;
             lobby.CloseLobby(); yield return new WaitForSecondsRealtime(1);
             room.Focus(0); yield return new WaitForSecondsRealtime(1);
+            lobby.PreferLan = true;
             room.SelectCreate(); for (int frame = 0; frame < 4; frame++) yield return null;
             Assert.That(view.RoomGroup.activeInHierarchy, Is.True);
             AssertTextInsideWater(room, "room");
@@ -1082,10 +1127,11 @@ namespace NatureCalls.Tests
             // Regression: in the water view the player is parked (not controlled), so E must reach the flush button
             // through the mouse pointer rather than the crosshair. Batch runs are never Application.isFocused, so this
             // drives the method the parked-player E branch calls, with a virtual mouse that ignores focus.
+            LocalBrokerSession();
             var room = Object.FindFirstObjectByType<ToiletLobby>();
             room.Enter(); room.Focus(0);
             yield return new WaitForSecondsRealtime(1);
-            room.SelectJoin(); yield return null; view.CodeInput.text = "127.0.0.1:7777";
+            room.SelectJoin(); yield return null; view.CodeInput.text = "328";
             view.CodeInput.DeactivateInputField(); EventSystem.current.SetSelectedGameObject(null);
             yield return null;
             var player = world.OfflinePlayer;
@@ -1107,7 +1153,7 @@ namespace NatureCalls.Tests
                 yield return null;
                 Assert.That(input.TryFlushLobbyFromPointer(), Is.True, "E with the pointer on the flush button flushes.");
                 yield return null; yield return null;
-                Assert.That(Session.Instance, Is.Not.Null, "The flush submits the typed address.");
+                Assert.That(Session.Instance.Busy || view.Status.text.Contains("服务器房间"), Is.True, "The flush submits the typed room code.");
             }
             finally
             {

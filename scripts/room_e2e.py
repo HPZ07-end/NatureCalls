@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Repeatable local/public broker room and LAN client probes.
+"""Repeatable local/public broker room client probes.
 
 With --local this starts a localhost broker and fake-systemctl launcher. Without it,
 --broker is treated as an already deployed broker.
@@ -10,7 +10,6 @@ import json
 from pathlib import Path
 import os
 import signal
-import socket
 import subprocess
 import sys
 import time
@@ -143,27 +142,6 @@ def run_remote(player, broker, directory, close_timeout=60, scene="Palace", full
         for log in (leader_log, follower_log): log.close()
 
 
-def run_lan(player, directory):
-    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as reservation:
-        reservation.bind(("127.0.0.1", 0)); port = reservation.getsockname()[1]
-    host, host_log = start_client(player, directory, "lan-host", ("127.0.0.1", 0),
-                                  ["-probe-lan-host", "-port", str(port)], remote=False)
-    time.sleep(3)
-    client, client_log = start_client(player, directory, "lan-follower", ("127.0.0.1", 0),
-                                      ["-probe-lan", "-port", str(port)], remote=False)
-    try:
-        host_report = wait_report(directory / "lan-host.json", host, 90)
-        client_report = wait_report(directory / "lan-follower.json", client, 90)
-        summary = {"status": "passed", "mode": "lan", "port": port,
-                   "host": host_report, "client": client_report}
-        (directory / "lan-summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-        print(json.dumps(summary, indent=2))
-    finally:
-        for process in (host, client):
-            if process.poll() is None: process.terminate()
-        for log in (host_log, client_log): log.close()
-
-
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("player", type=executable, help="macOS .app or Player executable")
@@ -171,10 +149,9 @@ def main(argv=None):
     parser.add_argument("--scene", choices=["Palace", "Prison", "SpaceMapV2Prototype"], default="Palace")
     parser.add_argument("--full-round", action="store_true", help="Wait for Palace or Prison standings and return")
     parser.add_argument("--local", action="store_true", help="start local broker and fake systemctl server launcher")
-    parser.add_argument("--lan", action="store_true", help="run the direct Host + LAN-list click probe")
     parser.add_argument("--close-timeout", type=float, help="seconds to wait for the room code to expire (default 60 local, 360 remote: rooms idle-exit after 300 s)")
     args = parser.parse_args(argv)
-    if args.full_round and (args.lan or args.scene == "SpaceMapV2Prototype"):
+    if args.full_round and args.scene == "SpaceMapV2Prototype":
         parser.error("--full-round requires a Palace or Prison broker room")
     directory = ROOT / "Artifacts" / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:6] + "-room-e2e")
     directory.mkdir(parents=True); (directory / "logs").mkdir()
@@ -193,8 +170,7 @@ def main(argv=None):
                     request(f"http://127.0.0.1:{args.broker[1]}/health"); break
                 except OSError: time.sleep(.1)
             else: raise RuntimeError("local broker did not start")
-        if args.lan: run_lan(args.player, directory)
-        else: run_remote(args.player, args.broker, directory, args.close_timeout or (60 if args.local else 360), args.scene, args.full_round)
+        run_remote(args.player, args.broker, directory, args.close_timeout or (60 if args.local else 360), args.scene, args.full_round)
         print(f"Artifacts: {directory}")
         return 0
     except Exception as error:

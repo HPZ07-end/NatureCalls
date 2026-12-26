@@ -27,7 +27,7 @@ namespace NatureCalls.UI
         public bool Transitioning { get; private set; }
         public bool Departing { get; internal set; }
         public int Mode { get; private set; }
-        /// <summary>The 隔间大厅 page: existing rooms listed on the water, with a code/address field below.</summary>
+        /// <summary>The 隔间大厅 page: existing rooms listed on the water, with a code field below.</summary>
         public bool JoinPage { get; private set; }
         private float dwell, suppressUntil;
         private Vector3 originalPosition;
@@ -39,7 +39,17 @@ namespace NatureCalls.UI
         private Transform compartmentWater;
         private Transform Surface => !Inside && compartmentWater != null ? compartmentWater : Water[Mode];
 
-        private void Awake() => SetLettering(false);
+        private void Awake()
+        {
+            SetLettering(false);
+            // Both stalls lead to the course server; the scene's left door still carries the old LAN sign.
+            var old = Doors[0] != null ? Doors[0].DoorLeaf.Find("本地局域网连接") : null;
+            var sign = Doors[1] != null ? Doors[1].DoorLeaf.Find("远程房间号连接") : null;
+            if (old == null || sign == null) return;
+            var from = sign.GetComponentsInChildren<Renderer>(true);
+            var to = old.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < Mathf.Min(from.Length, to.Length); i++) to[i].sharedMaterials = from[i].sharedMaterials;
+        }
 
         private void Start()
         {
@@ -149,7 +159,6 @@ namespace NatureCalls.UI
             Transitioning = false;
             if (opening)
             {
-                Lobby.PreferLan = Mode == 0;
                 View.CodeInput.text = "";
                 Lobby.OpenLobby();
             }
@@ -257,7 +266,7 @@ namespace NatureCalls.UI
         {
             if (!Focused || Transitioning) return;
             JoinPage = false;
-            Lobby.SubmitConnection(true, Mode == 0);
+            Lobby.SubmitConnection(true);
         }
         /// <summary>加入房间 opens the 隔间大厅 page.</summary>
         public void SelectJoin()
@@ -267,12 +276,11 @@ namespace NatureCalls.UI
             View.CodeInput.gameObject.SetActive(true); View.CodeInput.ActivateInputField();
         }
         public void ShowHome() => JoinPage = false;
-        /// <summary>Joins with the typed room code or address (Enter or the physical flush button).</summary>
+        /// <summary>Joins with the typed room code (Enter or the physical flush button).</summary>
         public void Submit()
         {
             if (!Focused || Transitioning || !View.EntryGroup.activeSelf || !JoinPage) return;
-            if (!Inside) Lobby.JoinRoom();
-            else Lobby.SubmitConnection(false, Mode == 0);
+            Lobby.SubmitConnection(false);
         }
         private bool CanSubmitByFlush => (View.EntryGroup.activeSelf && JoinPage) || Lobby.CanConfirmMap;
         public bool TryFlushFromPointer() => Mouse.current != null && TryFlush(Camera.ScreenPointToRay(Mouse.current.position.ReadValue()));
@@ -325,14 +333,13 @@ namespace NatureCalls.UI
             UnderwaterText.ClipCenter = Surface.position; UnderwaterText.ClipRadius = WaterRadius;
             if (Time.unscaledTime >= nextSubmerge) { Submerge(View.LobbyPanel); Submerge(View.MapPanel); nextSubmerge = Time.unscaledTime + .25f; }
             bool joining = JoinPage && View.EntryGroup.activeSelf;
-            View.LobbyPanel.transform.Find("Title").GetComponent<Text>().text = joining ? "隔间大厅" : Mode == 0 ? "局域网联机" : "远程房间号联机";
-            View.CodeInput.placeholder.GetComponent<Text>().text = Mode == 0 ? "输入房主 IP:端口，回车加入" : "输入房间号，回车加入";
+            View.LobbyPanel.transform.Find("Title").GetComponent<Text>().text = joining ? "隔间大厅" : "联机大厅";
+            View.CodeInput.placeholder.GetComponent<Text>().text = "输入房间号，回车加入";
             View.CodeInput.gameObject.SetActive(joining);
             ArrangePage(joining);
             if (!Inside)
             {
                 View.LobbyPanel.transform.Find("Title").GetComponent<Text>().text = joining ? "加入房间" : "联机大厅";
-                View.CodeInput.placeholder.GetComponent<Text>().text = "房间号 / IP:端口 · 回车加入";
             }
             if (Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame && !Transitioning)
                 RippleAt(Camera.ScreenPointToRay(Mouse.current.position.ReadValue()));
@@ -344,7 +351,7 @@ namespace NatureCalls.UI
         // Everything on the water is laid out from the water's centre so it stays inside the bowl opening
         // (radius ~WaterRadius panel units). Two entry pages share EntryGroup. Home: 单人离线测试 / 创建房间 /
         // 加入房间 / 返回准备房. 隔间大厅: the room list on top, the code field below, 返回 back to Home. The legacy
-        // "创建服务器房间" button has no slot: the remote stall's 创建房间 already creates a course-server room.
+        // "创建服务器房间" button has no slot: 创建房间 already creates a course-server room.
         private void ArrangePage(bool joining)
         {
             if (View.CreateServerButton != null) View.CreateServerButton.gameObject.SetActive(false);
@@ -359,7 +366,6 @@ namespace NatureCalls.UI
             Item(View.OfflineButton, 0, Inside ? -44 : -78, 310, 58, 29);
             Item(View.CreateButton, 0, Inside ? 100 : 78, 310, 58, 30);
             Item(View.JoinButton, 0, Inside ? 28 : 0, 310, 58, 30);
-            At(View.LanRooms, 0, 50, 430, 190);
             At(Lobby.ServerRooms, 0, 50, 430, 190);
             At((RectTransform)View.CodeInput.transform, 0, -78, 380, 60);
             View.CodeInput.textComponent.fontSize = 30; View.CodeInput.placeholder.GetComponent<Text>().fontSize = 26;
