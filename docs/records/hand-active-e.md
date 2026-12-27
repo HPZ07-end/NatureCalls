@@ -79,4 +79,4 @@ Human Approval:
 
 ## 回滚
 
-本轮以工作区原始内容为基线，包含当时尚未跟踪的文件。使用本机 work/hand-followup-1218/rollback.patch，先运行 git apply --check，再对同一补丁执行 git apply。若检查失败，按冲突片段人工核对，保留后续修改。不要对整个工作区执行还原。
+本轮以工作区原始内容为基线，包含当时尚未跟踪的文件。历史补丁可用 git restore --source=b8c7a1b --worktree -- work/hand-followup-1218/rollback.patch 恢复到本地（先确认该路径没有本地副本），先运行 git apply --check，再对同一补丁执行 git apply。若检查失败，按冲突片段人工核对，保留后续修改。不要对整个工作区执行还原。

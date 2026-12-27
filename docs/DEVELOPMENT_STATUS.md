@@ -1,5 +1,11 @@
 # 当前开发状态
 
+## 2026-12-27 清理旧资源和临时文件
+
+基于 dev b8c7a1b，main e43122a。移除第三方示例场景和配套配置、旧换装间及 Nolant 材质、NolantPlayerSetup、PlaygroundDemoRepair、WCLayoutNolantResize 和 SpaceMapPrototypeBuilder 的 V1 构建入口。SpaceMapV2Builder 仍用原有世界、相机、灯光、出生点设置。保留构建场景、复用模型、按路径加载的资源与当前角色配置。删除 work 下 130 个快照和检查产物，历史补丁恢复方式见 [手部记录](records/hand-active-e.md)。
+
+Windows Unity 6000.3.26f1。删除前检查 GUID 和 AssetDatabase 依赖。EditMode 141/141。PlayMode 筛选 DressingRoomTests、NatureCalls.Tests.SceneTests、PrisonSceneTests、SpaceMapV2CapsuleTests，62/65。CompartmentLeaveRestoresOfflineCamera 的两个参数与 CompartmentLobbyUsesCourseServerRoomCodesOnly 单独复测仍失败。未清理的 dev b8c7a1b 独立副本复现相同的房间对象为空和 NetworkManager 被销毁错误。脚本单测 51/51。未做完整打包、macOS 或双客户端验收。Semantic-Diff: none
+
 ## 太空交互与音频
 
 基于 f6f590d。Semantic-Diff: none。复用公共描边、手栏与准星进度环，扶手及舱门匹配相邻模型。移除 StationHum 叠播，保留公共配乐和事件音效。专项 PlayMode 121750Z-664e25 通过 63/63，画面与双端听感待验。
