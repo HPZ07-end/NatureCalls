@@ -19,7 +19,6 @@ namespace NatureCalls.Editor
             "Assets/UnityTechnologies/Basic Asset Pack Interior/Prefabs/Furniture/ShelfWallSmall.prefab",
             "Assets/UnityTechnologies/Basic Asset Pack Interior/Prefabs/Furniture/ShelvesMediumA.prefab",
             "Assets/UnityTechnologies/Basic Asset Pack Interior/Prefabs/Walls/Wall2m.prefab",
-            "Assets/Stylized NPC - Peasant Nolant/Prefabs/Peasant Nolant Blue(Free Version).prefab"
         };
 
         [MenuItem("NatureCalls/Log WC Layout Prefab Bounds %#l")]
