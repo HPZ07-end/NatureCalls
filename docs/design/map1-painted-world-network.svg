@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1164" height="744" viewBox="0 0 1164 744" role="img" aria-labelledby="title description">
+<title id="title">Map1 地上与地下连接图</title>
+<desc id="description">地上四间公厕接公共走廊，A 和 B 低矮风道在走廊两端通往同一地下维修区。四条支路接入地下共用的供水和排水主干。</desc>
+<defs>
+  <marker id="arrow" markerWidth="9" markerHeight="8" viewBox="0 0 9 8" refX="8" refY="4" orient="auto-start-reverse"><path d="M0 0 L9 4 L0 8 Z" fill="#5b5245"/></marker>
+  <marker id="supply" markerWidth="9" markerHeight="8" viewBox="0 0 9 8" refX="8" refY="4" orient="auto"><path d="M0 0 L9 4 L0 8 Z" fill="#285d78"/></marker>
+  <marker id="drain" markerWidth="9" markerHeight="8" viewBox="0 0 9 8" refX="8" refY="4" orient="auto"><path d="M0 0 L9 4 L0 8 Z" fill="#6a5942"/></marker>
+</defs>
+<style>
+text{font-family:'Microsoft YaHei','Noto Sans CJK SC','PingFang SC',sans-serif;fill:#2c2923}
+.heading{font-weight:700;font-size:34px}.sub{font-size:18px;fill:#575044}.room{font-weight:700;font-size:25px}
+.label{font-size:17px;font-weight:600}.small{font-size:15px}.caption{font-size:15px;fill:#575044}
+</style>
+<rect x="0" y="0" width="1164" height="744" rx="0" fill="#f7f3eb" stroke="none" stroke-width="1"/>
+<text x="28" y="49" class="heading" text-anchor="start">Map1 地上与地下连接</text>
+<text x="28" y="79" class="sub" text-anchor="start">四间固定房间共享地下维修区。房间图案同时标记地上设施和地下检修位。</text>
+<rect x="28" y="99" width="1108" height="280" rx="12" fill="#fffcf6" stroke="#d6cdbf" stroke-width="1"/>
+<text x="48" y="131" class="label" text-anchor="start">地上</text>
+<rect x="175" y="111" width="329" height="65" rx="8" fill="#f3e3df" stroke="#8a454a" stroke-width="1"/><rect x="188" y="124" width="38" height="38" rx="5" fill="#fffdf8" stroke="#8a454a" stroke-width="1"/><text x="207" y="150" class="label" text-anchor="middle">冠</text><text x="241" y="150" class="room" text-anchor="start">宫廷房</text><rect x="660" y="111" width="329" height="65" rx="8" fill="#f1e7d6" stroke="#805f34" stroke-width="1"/><rect x="673" y="124" width="38" height="38" rx="5" fill="#fffdf8" stroke="#805f34" stroke-width="1"/><text x="692" y="150" class="label" text-anchor="middle">砖</text><text x="726" y="150" class="room" text-anchor="start">市井房</text>
+<rect x="175" y="300" width="329" height="65" rx="8" fill="#e7efe8" stroke="#3f6c63" stroke-width="1"/><rect x="188" y="313" width="38" height="38" rx="5" fill="#fffdf8" stroke="#3f6c63" stroke-width="1"/><text x="207" y="339" class="label" text-anchor="middle">窗</text><text x="241" y="339" class="room" text-anchor="start">柔光房</text><rect x="660" y="300" width="329" height="65" rx="8" fill="#ebe4ef" stroke="#634f70" stroke-width="1"/><rect x="673" y="313" width="38" height="38" rx="5" fill="#fffdf8" stroke="#634f70" stroke-width="1"/><text x="692" y="339" class="label" text-anchor="middle">弯</text><text x="726" y="339" class="room" text-anchor="start">扭曲房</text>
+<path d="M339 177 V215 M824 177 V215 M339 266 V298 M824 266 V298" fill="none" stroke="#5b5245" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" />
+<rect x="99" y="215" width="966" height="51" rx="6" fill="#eee8da" stroke="#857e71" stroke-width="1"/>
+<text x="582" y="247" class="label" text-anchor="middle">公共走廊 · 四个出生点 · 交接与绕行</text>
+<rect x="28" y="402" width="1108" height="286" rx="12" fill="#fffcf6" stroke="#d6cdbf" stroke-width="1"/>
+<text x="96" y="434" class="label" text-anchor="start">地下</text>
+<text x="236" y="435" class="sub" text-anchor="start">四个支路分别服务地上同标记的公厕</text>
+<path d="M97 239 H75 V654 H218" fill="none" stroke="#5b5245" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" marker-start="url(#arrow)" marker-end="url(#arrow)" stroke-dasharray="7 7"/>
+<path d="M1067 239 H1089 V654 H1033" fill="none" stroke="#5b5245" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" marker-start="url(#arrow)" marker-end="url(#arrow)" stroke-dasharray="7 7"/>
+<text x="60" y="290" class="label" text-anchor="middle">A</text><text x="1105" y="290" class="label" text-anchor="middle">B</text>
+<text x="60" y="551" class="label" text-anchor="middle">A</text><text x="1105" y="551" class="label" text-anchor="middle">B</text>
+<rect x="235" y="633" width="791" height="41" rx="7" fill="#eee8da" stroke="#857e71" stroke-width="1"/>
+<text x="630" y="660" class="label" text-anchor="middle">地下检修通道与维修台 · 进出两条风道</text>
+<text x="218" y="484" class="small" text-anchor="end">进水主干</text>
+<text x="218" y="614" class="small" text-anchor="end">排水主干</text>
+<path d="M235 478 H1007" fill="none" stroke="#285d78" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#supply)"/>
+<path d="M1007 608 H235" fill="none" stroke="#6a5942" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#drain)"/>
+<path d="M296 478 V508" fill="none" stroke="#285d78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#supply)"/>
+  <path d="M338 574 V607" fill="none" stroke="#6a5942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#drain)"/>
+  <rect x="235" y="510" width="164" height="64" rx="7" fill="#f3e3df" stroke="#8a454a" stroke-width="1"/>
+  <text x="317" y="535" class="label" text-anchor="middle">冠 · 宫廷房</text>
+  <text x="317" y="559" class="small" text-anchor="middle">关闸 · 清堵 · 复查</text>
+<path d="M505 478 V508" fill="none" stroke="#285d78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#supply)"/>
+  <path d="M547 574 V607" fill="none" stroke="#6a5942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#drain)"/>
+  <rect x="444" y="510" width="164" height="64" rx="7" fill="#f1e7d6" stroke="#805f34" stroke-width="1"/>
+  <text x="526" y="535" class="label" text-anchor="middle">砖 · 市井房</text>
+  <text x="526" y="559" class="small" text-anchor="middle">关闸 · 清堵 · 复查</text>
+<path d="M714 478 V508" fill="none" stroke="#285d78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#supply)"/>
+  <path d="M756 574 V607" fill="none" stroke="#6a5942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#drain)"/>
+  <rect x="653" y="510" width="164" height="64" rx="7" fill="#e7efe8" stroke="#3f6c63" stroke-width="1"/>
+  <text x="735" y="535" class="label" text-anchor="middle">窗 · 柔光房</text>
+  <text x="735" y="559" class="small" text-anchor="middle">关闸 · 清堵 · 复查</text>
+<path d="M923 478 V508" fill="none" stroke="#285d78" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#supply)"/>
+  <path d="M965 574 V607" fill="none" stroke="#6a5942" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" marker-end="url(#drain)"/>
+  <rect x="862" y="510" width="164" height="64" rx="7" fill="#ebe4ef" stroke="#634f70" stroke-width="1"/>
+  <text x="944" y="535" class="label" text-anchor="middle">弯 · 扭曲房</text>
+  <text x="944" y="559" class="small" text-anchor="middle">关闸 · 清堵 · 复查</text>
+<path d="M35 715 H79" fill="none" stroke="#5b5245" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 5"/><text x="89" y="721" class="caption" text-anchor="start">双向低矮风道</text>
+<path d="M269 715 H303" fill="none" stroke="#285d78" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /><text x="313" y="721" class="caption" text-anchor="start">进水</text>
+<path d="M399 715 H433" fill="none" stroke="#6a5942" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" /><text x="443" y="721" class="caption" text-anchor="start">排水</text>
+<text x="1130" y="721" class="caption" text-anchor="end">连接关系示意，尺寸以灰盒为准</text>
+</svg>

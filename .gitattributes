@@ -8,13 +8,24 @@
 *.sh text eol=lf
 *.yml text eol=lf
 *.yaml text eol=lf
-*.unity text eol=lf
-*.prefab text eol=lf
+*.unity text eol=lf whitespace=-blank-at-eol
+*.prefab text eol=lf whitespace=-blank-at-eol
 *.asset text eol=lf whitespace=-blank-at-eol
 *.meta text eol=lf whitespace=-blank-at-eol
-*.mat text eol=lf
+*.mat text eol=lf whitespace=-blank-at-eol
+*.anim text eol=lf whitespace=-blank-at-eol
+*.controller text eol=lf whitespace=-blank-at-eol
+*.renderTexture text eol=lf whitespace=-blank-at-eol
 *.shader text eol=lf
 *.txt text eol=lf
 *.pdf binary
-# No binary art exists yet. Add targeted LFS patterns when assets are added.
+# Original loop masters. Keep short SFX in Git.
+Assets/Resources/Audio/Orchestra/Menu.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Room.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Palace.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Prison.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Space.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Gold.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Silver.wav filter=lfs diff=lfs merge=lfs -text
+Assets/Resources/Audio/Orchestra/Sprint.wav filter=lfs diff=lfs merge=lfs -text
 # Do not put .unity, .prefab, .asset or .meta in LFS indiscriminately.

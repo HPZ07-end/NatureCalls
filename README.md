@@ -1,112 +1,163 @@
 # NatureCalls
 
-软件工程课程的厕所主题合作游戏。当前阶段只建立开发、测试、构建基础设施；尚未实现玩家、设备交互或合作玩法。
+软件工程课程的厕所主题合作游戏。人类定义系统逻辑，Coding Agent 负责遵守语义的技术实现。共同依据是 [GLOSSARY.md](GLOSSARY.md)，人类可见的信息也是 Agent 必须读取的信息。
 
-仓库：<https://github.com/HPZ07-end/NatureCalls>。日常开发分支：`dev1019`。
+当前整合分支还包含已批准的正式角色与地图美术、重建换装准备房、房间号联机入口、地图门把手确认和离场转场；这些内容仍需完成本分支的 Unity 回归后才算验收。
 
-文档入口：[C3 初步设计案](docs/C3.md) · [原始 PDF](docs/C3.pdf) · [Windows/macOS 协作与入门](docs/development.md) · [实际验收记录](docs/setup-2026-10-19.md)。
+游戏从换装准备房（DressingRoom）启动：镜子前换装，左侧门进入联机大厅，可单人离线测试、创建或加入房间（2–4 人），开始后由房主选择地图。地图提供第一人称移动与 MC 式准星、分段排便（C）、对准马桶冲水按钮冲水、隔间门与卷纸交互、个人剩余污物面积排名（太空保留团队生存胜负和 V 键小便制氧），以及 NGO Host/Client 与专用服务器联机。仓库已关联 Unity Cloud 项目，大厅「创建房间」使用 Relay Join Code，加入时输入 IP 仍可局域网直连；Relay 真实联机尚待验收。各地图按个人剩余粪便面积从少到多排名。实际验收范围见 [DEVELOPMENT_STATUS](docs/DEVELOPMENT_STATUS.md)。
 
-## 统一环境
+## 打开工程
 
-- Unity **6000.3.26f1 / Unity 6.3 LTS**，revision `de8167e7440c`。唯一版本依据为 `ProjectSettings/ProjectVersion.txt`，Mac 和 Windows 必须使用相同补丁版本。
-- Apple Silicon 安装 ARM64 Editor；Windows 安装适合该机器架构的同版本 Editor。
-- Git、Git LFS、Python 3.10+、VS Code。macOS 可用 Homebrew；Windows 可从各工具官网安装。
-- VS Code 扩展：C# (`ms-dotnettools.csharp`)、C# Dev Kit (`ms-dotnettools.csdevkit`)、Unity (`visualstudiotoolsforunity.vstuc`)。扩展可能在首次打开 C# 工程时继续下载 .NET 组件。
-- Unity Hub 登录和许可激活由本人完成。不要提交账号、令牌、许可证或机器本地路径。
+1. 安装 Unity Hub 和 **6000.3.26f1**，本人完成登录与许可。Mac/Windows 使用同一补丁版本。
+2. 克隆仓库，切换团队的 `dev` 分支；在根目录运行 `git lfs install --local`、`git lfs pull`。
+3. Hub → Add project from disk，选择包含 `Assets`、`Packages`、`ProjectSettings` 的根目录。
+4. 打开 `Assets/Scenes/DressingRoom.unity`，点击 Play。镜子前 E 换装；左侧门 E 打开联机大厅，选「单人离线测试」再选地图即可进入。WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。详见[角色操作](docs/design/character-controls.md)。
+   Palace、Map3 与 Prison 使用完整如厕。靠近并看向马桶，第一次 C 入座，坐稳且右侧出现「可排便」后第二次 C 排便，按住 F 自动取纸并擦净，E 起身。简易流程在便意达标后按 C 蹲下、再按 C 排便。对抗地图保留 E 交互、F 使用和 R 投掷。
+   左右鼠标键分别控制两只手，可同时点按不同目标。太空地图用 WASD 水平移动、Space 上升、Shift 下降，仅该地图保留 V 小便和回收制氧。
+   右侧肠道从上到下显示内容。抵达底部后开始计便意，一次排一段，相接的段可以一起排出。冲一次清空碗内各份，2 份起倒灌，3 份起同时堵塞。用拖把清路，污物干透后无法拖掉，宫殿里可用任务奖励的喷壶重新弄湿，或用刮铲铲除。宫殿每两分钟敲一次钟，任务做得不够的人会失控喷射，见[敲钟喷射](docs/design/palace-bell.md)。清理他人的污物也会减少对方的剩余面积。详见[排便玩法与执行计划](docs/records/toileting-2026-12-16.md)。
+5. 双客户端：一端在大厅「创建房间」，另一端点「加入房间」，在「隔间大厅」点选该房间或输入房间号；准备后房主开始并选择地图。联机说明见 [Playground 指南](docs/PLAYGROUND.md)。
 
-macOS 安装缺少的工具（先检查已有安装，不重复安装）：
+平台安装、VS Code 和命令行入口见 [development](docs/DEVELOPMENT.md)。
 
-```sh
-brew install git git-lfs gh python
-brew install --cask unity-hub visual-studio-code
-code --install-extension visualstudiotoolsforunity.vstuc
-```
+在准备房镜子前按 E 换装；可分别选择矮快、均衡、高伸三款角色模型和服装颜色。预览立即更新，确认后保存两项选择并用于离线地图和联机对局，取消会恢复上一次确认的外观。三款模型共享玩家操作与玩法能力。
 
-Unity Hub → Installs 中安装锁定版本；macOS 首次验证采用内置桌面 Mono 构建链。IL2CPP 留到确有需求时安装 Mac Build Support (IL2CPP)，不要为基础验证安装 Android/iOS 等无关模块。本次安装使用的兼容命令如下；Hub 3.18 起官方已将 Hub CLI 标为 deprecated，后续安装优先用 Hub GUI 或新版 Unity CLI。项目自动化直接调用 Editor，不依赖 Hub CLI。
+对抗地图中 E 只对准星指向的设施执行交互；视线未命中时按约 15° 窄锥选择，非第一人称镜头按距离和优先级选择。F 只作用于手持物品或自身，用于卷纸/徒手擦拭和拖把清洁。步态与如厕键位见[操作说明](docs/design/character-controls.md)。
 
-```sh
-"/Applications/Unity Hub.app/Contents/MacOS/Unity Hub" -- --headless install \
-  --version 6000.3.26f1 --changeset de8167e7440c --architecture arm64
-```
+## 工程概览
 
-## 首次启动
+`Player` 管理角色及姿态，`Input` 接收本地操作，`Camera` 响应姿态，`Network` 管理 Session/角色同步，`Facility` 与 `Map` 提供测试环境与门、卷纸、镜子等交互对象，`UI` 提供地图内菜单与 DressingRoom 中的换装/大厅/选图界面。`Core` 是换装选择、房间开始条件与地图选择的纯 C# 规则，`Editor` 生成资产与构建，`Tests` 验证实际组件。目录不是玩法定义，逻辑概念树与 C# 类型不要求一一对应。详见 [ARCHITECTURE](docs/ARCHITECTURE.md)。
 
-1. 克隆已有仓库，进入根目录，运行 `git lfs install --local` 和 `git lfs pull`。
-2. 确认 Hub 中安装、许可均完成。根目录包含 `Assets/`、`Packages/`、`ProjectSettings/`，无需在 Hub 中另建同名项目。
-3. **关闭此项目的 Unity GUI**，执行下方 `detect` 和 `validate`。首次导入需要网络获取包；仓库已包含 `.meta`、`packages-lock.json`、项目设置及 Smoke 场景，应保留它们。`setup` 用于首次初始化或显式修复配置，不需要每人重新生成资产 GUID。
-4. Hub → Projects → Add project from disk，选择本仓库根目录。
-5. Unity → Settings/Preferences → External Tools → External Script Editor 选择 VS Code，点击 Regenerate project files。Windows 对应 Edit → Preferences。
-6. 打开 `Assets/Scenes/Smoke.unity` 并 Play。这是只有默认摄像机和灯光的基础设施验证场景，不是游戏 Demo。
+## 文档导航
 
-`setup` 用 Unity API 设置 **Force Text** 和 **Visible Meta Files**。它只在 Smoke 场景不存在时创建，不覆盖已有场景，不清空构建场景列表；已有但被禁用的 Smoke 场景需手动启用。也可在 Unity 菜单执行 `NatureCalls/Setup`，随后 `NatureCalls/Validate`。
+- 共同语义：[GLOSSARY](GLOSSARY.md)；Agent 入口：[AGENTS](AGENTS.md)。
+- 全部技术文档及放置规则：[docs 索引](docs/README.md)。
+- 常用：[PLAYGROUND](docs/PLAYGROUND.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [CONTRIBUTING](docs/CONTRIBUTING.md) · [TESTING](docs/TESTING.md) · [DEVELOPMENT_STATUS](docs/DEVELOPMENT_STATUS.md)。
+- 历史资料：[C3 转录](docs/history/C3.md) 与 `docs/records/` 下的验收记录。历史设计不覆盖 Glossary。
 
-使用 `com.unity.ide.visualstudio` **2.0.28** 集成 VS Code；不要添加已弃用的 `com.unity.ide.vscode`。Test Framework **1.6.0** 是此 Editor 系列的核心包，随 Editor 提供，不能按公共注册表显示的旧版降级。
+## Blender 资产清单
 
-## 可重复执行的命令
+清单涵盖原有三批、Foundation 风道、Map1 细化、Map2 下水道及油画风角色的 **76 件 Unity 模型**（含旧角色）。Blender 源文件位于项目旁的 `NatureCalls-Models` 目录。文件名中连字符前的部分是资产分类。模型采用米制，Foundation 风道以地图图纸标注的通行净空为准。
 
-macOS 在根目录使用 `python3`；Windows PowerShell 用 `py -3` 替换 `python3`。命令实现仅依赖 Python 标准库，不依赖 Bash。
+Unity 中的 FBX 位于 `Assets/Art/Models/<分类>/`，例如 `Assets/Art/Models/Tools/Tools-Mop.fbx`。导入器将模型材质槽映射到 `Assets/Art/Materials/` 的共享 URP 材质，两面镜子保留独立的镜面槽。模型保持米制和定位点，角色朝 Unity 的 `+Z`。业务 Prefab 的碰撞、交互组件和场景引用在接入时配置。
 
-```sh
-python3 scripts/unity.py detect
-python3 scripts/unity.py setup
-python3 scripts/unity.py validate
-python3 scripts/unity.py test-editmode
-python3 scripts/unity.py test-playmode
-python3 scripts/unity.py build-macos
-python3 scripts/check.py --require-generated
-python3 -m unittest discover -s scripts/tests -v
-```
+### 动画预览
 
-默认扫描 Hub 标准路径。自定义安装位置通过 `UNITY_EDITOR` 指向 **Editor 可执行文件**，不是 `.app` 目录，也不是 Unity Hub：
+- 三款油画风角色各有一个独立 Prefab，位于 `Assets/Art/Prefabs/Characters/`。每款使用自己的 15 骨 Generic 骨架和 `Idle`、`Walk`、`Run`、`Reach` 四段原地动画。预览时可在子物体 `Character Model` 的 Animator 将 `Speed` 改为 0、0.5 或 1，也可触发 `Reach`。这两个参数仅用于动画切换预览。
 
-```sh
-export UNITY_EDITOR="/Applications/Unity/Hub/Editor/6000.3.26f1/Unity.app/Contents/MacOS/Unity"
-```
+- 两款角色共享六个 Humanoid 片段：`Idle`、`Walk`、`Jump`、`SquatDown`、`SquatHold`、`StandUp`。动画在原地播放，绑定和动作源文件另存在 `NatureCalls-Models/Rigged/`。
+- [动画预览场景](Assets/Art/AnimationPreviews/AnimationPreview.unity) 包含两款角色、隔间门、准备房门和水闸。在 Unity 打开场景并进入 Play Mode，选中对应实例，在 Animator 的 Parameters 中试用角色的 `Speed`、`Grounded`、`Squatting`，门的 `Open`、`ReverseSwing`（隔间门另有 `Locked`），或水闸的 `Turned`。调方向前先关门，试门闩时保持门关闭。
+- 动画片段和控制器位于 `Assets/Art/Animations/`。预览场景未加入构建列表，预览参数尚未绑定游戏输入、碰撞或联机状态。卷纸和拖把沿用现有交互和刚体，不增加物件轨迹动画。
 
-```powershell
-$env:UNITY_EDITOR = 'C:\Program Files\Unity\Hub\Editor\6000.3.26f1\Editor\Unity.exe'
-py -3 scripts/unity.py detect
-```
+### 卫浴设施 · Facilities
 
-`detect` 运行 Editor `-version` 核对实际版本；不允许静默用别的版本打开工程。`validate` 导入/编译并调用 Editor 验证方法；`setup` 完成配置后也做验证。默认超时 1800 秒，可用 `--timeout 3600` 调整。
+- **马桶（Toilet）** · `Facilities-Toilet.blend`：放在隔间内。独立座圈、抬起的盖板和便盆内壁让俯视镜头能看清开口；可与马桶内壁污渍叠放。
+- **小便池（Urinal）** · `Facilities-Urinal.blend`：沿公共厕所墙面安装。带内槽、排水口和冲水件，保留模型，不提供排泄操作。
+- **隔间门（Stall Door）** · `Facilities-StallDoor.blend`：安装在隔间门框内。门扇原点位于左侧铰链轴，可供 Unity 设置开关旋转；带把手和门闩。
+- **洗手池（Sink）** · `Facilities-Sink.blend`：用于厕所及准备房的洗手区。带盆体、水龙头和排水口，盆沿离地约 0.865 m。
+- **洗手池镜（Sink Mirror）** · `Facilities-SinkMirror.blend`：安装在洗手池上方。镜框与镜面可分别设置材质，镜面可接 Unity 反射。
+- **准备房全身镜（Dressing Mirror）** · `Facilities-DressingMirror.blend`：用于换装准备房，供玩家观察全身外观；镜面独立，便于配置反射。
+- **皂液器（Soap Dispenser）** · `Facilities-SoapDispenser.blend`：挂在洗手池附近作为布景，通过液位窗、按压板和喷嘴区分轮廓。
+- **烘手机（Hand Dryer）** · `Facilities-HandDryer.blend`：挂在洗手区附近作为布景，带出风口、感应区和指示灯外观。
+- **垃圾桶（Waste Bin）** · `Facilities-WasteBin.blend`：放在洗手区或入口墙边，带开放桶口和独立桶沿。
+- **应急区占位设施（Emergency Fixture）** · `Facilities-EmergencyFixture.blend`：摆放在模块地图的应急区遮挡板之间，用低矮陶瓷盆体和排水口标示原型位置。
+- **Map1 细化隔间门（Civic Stall Door）** · `Facilities-CivicStallDoor.blend`：用嵌板、踢脚、木饰封边和暖色五金增加门扇细节，以左侧铰链点与门框对接。
+- **售纸机（Paper Vending Machine）** · `Facilities-PaperVendingMachine.blend`：补给角的售纸机模型。投币、存货显示和出纸位置各有独立分件或定位点。
 
-每次 Editor 运行使用新的 `Artifacts/<UTC时间-标识-命令>/`，保存 `editor.log`、`process.log`、`summary.json`；测试额外保存 NUnit `results.xml`。测试必须实际发现至少一个用例、全部通过且 Unity 退出码成功，才报告成功。缺失 XML、零测试、跳过测试或编译/许可错误均不会被判定通过。测试命令没有 `-quit`，由 Test Framework 完成后退出。
+### 场景结构 · Structure
 
-`build-macos` 生成 `Builds/macOS/<时间-标识>/NatureCalls.app`，显式使用 **ARM64 Development Build**，检查 BuildReport 和新的 app 目录。当前只承诺在 Mac 上验证此构建命令；Windows 团队成员可运行导入、EditMode、PlayMode，并通过 Unity Build Profiles 构建 Windows。PlayMode 和构建保留图形设备；需要正常桌面会话。签名、公证和发布分发不属于本轮范围。
+- **地板模块（Floor Tile）** · `Structure-FloorTile.blend`：用 1 m × 1 m 单元铺设厕所、走廊和准备房。原点在模块角点，行走表面与地面基准对齐。
+- **直墙模块（Wall）** · `Structure-Wall.blend`：用带踢脚线的直墙围合房间和走廊，按 1 m 宽度拼接。
+- **瓷砖墙段（Tiled Wall）** · `Structure-TiledWall.blend`：用于洗手区、小便池区和维护区，可与直墙在同一网格上拼接。
+- **隔间侧板（Stall Partition）** · `Structure-StallPartition.blend`：同一块模型可旋转后用作隔间左右侧板，底部留空并由支脚支撑。
+- **隔间前窄板（Stall Front Panel）** · `Structure-StallFrontPanel.blend`：填补门框立柱与侧板之间的窄缝，连成完整的隔间正面。
+- **隔间后墙（Stall Back Wall）** · `Structure-StallBackWall.blend`：作为马桶背后的独立墙段，与侧板围成隔间。
+- **隔间支脚（Stall Foot）** · `Structure-StallFoot.blend`：安装在侧板或前窄板下方。底座贴地，上方卡座托住隔板。
+- **隔间门框（Stall Door Frame）** · `Structure-StallDoorFrame.blend`：用两根立柱和横梁承接隔间门，按第一批门扇尺寸留出边缘间隙。
+- **小便池挡板（Urinal Divider）** · `Structure-UrinalDivider.blend`：固定在相邻小便池之间的墙面，遮挡侧面视线。
+- **准备房入口门（Dressing Room Door）** · `Structure-DressingDoor.blend`：用作准备房通往联机大厅入口的门扇外观；带铰链、双侧把手和踢板。
+- **准备房门框（Dressing Room Door Frame）** · `Structure-DressingDoorFrame.blend`：与准备房入口门配套。立柱和门头围成约 0.96 m 宽、2.18 m 高的净开口。
+- **应急区遮挡板（Privacy Screen）** · `Structure-PrivacyScreen.blend`：在应急区两侧或后方重复摆放，形成约 2.09 m 高的布景遮挡。
+- **Map1 分色墙（Civic Wall）** · `Structure-CivicWall.blend`：米制直墙模块，两面都有釉面砖墙裙、砖缝、踢脚和木压条。
+- **Map1 瓷砖墙（Civic Tiled Wall）** · `Structure-CivicTiledWall.blend`：用于厕所外墙内侧和公共墙段，顶部加木竖纹，墙裙加深绿色釉面砖和暖色嵌条。
+- **Map1 隔间板（Civic Stall Partition）** · `Structure-CivicStallPartition.blend`：用于隔间侧板和正面填板，包含嵌板、撑脚、上下压条和两侧嵌线。
+- **Map1 隔间门框（Civic Stall Door Frame）** · `Structure-CivicStallDoorFrame.blend`：用双柱、护脚、门楣和嵌条收口，与细化门扇共用左侧铰链基准。
+- **Map1 入口挡板（Civic Privacy Screen）** · `Structure-CivicPrivacyScreen.blend`：在厕所拐角遮挡视线，下半部为实体和砖裙，顶部用竖向木格栅。
+- **井盖（Manhole）** · `Structure-Manhole.blend`：A/B 井口共用的齐平井框，净开口 1.22 m，盖板使用独立铰链。
+- **下水道竖井（Sewer Shaft）** · `Structure-SewerShaft.blend`：按 1 m 纵向拼接的井壁段，内侧有下滑导轨和上下定位点。
+- **下水道短梯（Sewer Ladder）** · `Structure-SewerLadder.blend`：B 井返程用 2.70 m 短梯，梯身、顶部扶手及翻出定位点独立。
+- **主排水渠（Sewer Channel）** · `Structure-SewerChannel.blend`：长 2.50 m 的直渠段，可按定位点拼接，独立水面用于水流表现。
+- **检修栈道（Sewer Walkway）** · `Structure-SewerWalkway.blend`：包含宽 2 m 的 2.40 m 平段和 3.40 m 坡段，坡段升高 1.10 m，两个子节点按需选用。
+- **检修短阶（Sewer Step）** · `Structure-SewerStep.blend`：连接分流平台和下沉槽。四级台阶，每级高 0.15 m，总高差 0.60 m。
+- **渠边护栏（Sewer Guardrail）** · `Structure-SewerGuardrail.blend`：含 1.50 m 直段和短端头，可沿栈道与平台边拼接。
+- **破损地砖（Broken Floor Tile）** · `Structure-BrokenFloorTile.blend`：含 1 m 裂纹砖、翘砖两个可单独选用的变体。
+- **维修围挡（Repair Barrier）** · `Structure-RepairBarrier.blend`：用条纹横板和独立撑脚标记破损或施工地段。
 
-**同一项目不能同时由 GUI 和 batchmode 打开。** 脚本发现 `Temp/UnityLockfile` 或另一脚本的 `Artifacts/unity.lock` 时拒绝启动，不自动关 GUI、不自动删锁。崩溃后先用进程列表确认 Editor/脚本完全退出，再人工处理残留锁。不要从 Hub 同时打开正在测试的工程。
+### 用品 · Supplies
 
-## 目录与边界
+- **卷纸（Paper Roll）** · `Supplies-PaperRoll.blend`：用于可拾取卷纸，也可摆在纸架、卷纸柜上作陈列；纸芯为贯通孔。
+- **壁挂卷纸架（Paper Roll Holder）** · `Supplies-PaperRollHolder.blend`：固定在隔间内墙，转轴上可放置同一卷纸模型；带轴心定位点。
+- **清洁剂瓶（Cleaner Bottle）** · `Supplies-CleanerBottle.blend`：摆在工具架或清洁区台面上，作为清洁用品布景。
+- **金币（Coin）** · `Supplies-Coin.blend`：售纸资源的视觉模型，带压印标志及滚花边缘。
 
-| 目录 | 职责 |
-| --- | --- |
-| `Assets/Core` | 普通 C# 状态、规则；`noEngineReferences` 禁止依赖 UnityEngine，目前尚无玩法类型 |
-| `Assets/Player` | 玩家控制及输入与场景的连接 |
-| `Assets/Environment` | 厕所、设备和场景交互 |
-| `Assets/UI` | 游戏界面及表现 |
-| `Assets/Editor` | 项目配置、验证、场景生成、构建；不会进入 Player |
-| `Assets/Tests/EditMode` | 规则测试位置；当前测试协作所需的项目设置 |
-| `Assets/Tests/PlayMode` | Unity 生命周期/场景加载测试 |
-| `scripts` | Mac/Windows 通用命令和仓库检查 |
+### 工具 · Tools
 
-未来 Core 新增实际规则后，再让需要它的程序集引用 `NatureCalls.Core` 并加入规则测试；当前没有为了测试而编造游戏规则。MonoBehaviour 负责输入、场景对象和表现，不包办全部业务状态。不引入 DI 框架、复杂事件总线或网络框架。
+- **拖把（Mop）** · `Tools-Mop.blend`：用于取放、携带和清洁的视觉模型。高 1.36 m，杆、握把和拖把头分开，并留有握把定位点。
+- **工具箱（Toolbox）** · `Tools-Toolbox.blend`：作为拖把取放点的外观。箱体带提手和锁扣，背后卡槽可作为摆放拖把的视觉参考。
+- **水桶（Bucket）** · `Tools-Bucket.blend`：摆在清洁区或工具架底层，与拖把配套陈列；带敞口桶身和提手。
+- **扳手（Wrench）** · `Tools-Wrench.blend`：挂在工具架上或放在维护台面，作为维修区布景；有可见的开口钳头。
+- **手摇疏通器（Drain Auger）** · `Tools-DrainAuger.blend`：在检修口使用的工具外观，卷筒、摇柄和伸缩软轴分件。
 
-## Git 协作
+### 收纳 · Storage
 
-- 提交 `Assets`（包含 `.meta`）、`Packages/manifest.json`、Unity 生成的 `Packages/packages-lock.json` 和 `ProjectSettings`。移动资源时同时移动 `.meta`，优先在 Unity 内操作；不要重新生成已有 GUID。
-- `.gitignore` 来自 [GitHub 官方 Unity 模板](https://github.com/github/gitignore/blob/main/Unity.gitignore)，末尾补充本项目报告和本地编辑器文件。忽略 `Library`、`Temp`、`Logs`、`Build`、`Builds`、`UserSettings`、`Artifacts`。
-- `.gitattributes` 统一文本 LF。路径大小写必须完全一致；避免仅大小写不同的文件名。不要批量重新序列化无关资源。
-- 当前没有二进制美术素材，因此没有空泛的 LFS 通配规则。引入大体积 PSD/FBX/音频等时，先按实际路径或类型执行 `git lfs track 'Assets/Art/*.psd'`，把 `.gitattributes` 与素材一起提交，并用 `git lfs ls-files` 验证。不要给全部 `.unity`、`.prefab`、`.asset`、`.meta` 开 LFS。
-- 小任务建分支、PR 审核后合并。场景/Prefab 修改前约定负责人，避免两人同时编辑同一场景；冲突用 UnityYAMLMerge 或在 Unity 中解决引用，不能随意拼 YAML。
-- 不提交生成的 `.csproj`/`.sln`、个人 VS Code 配置、许可证或构建成品。`gh auth status` 检查授权；失效时本人执行 `gh auth login`。
-- 未经明确授权不推送、不创建远程仓库、不强制改写历史。
+- **置物架（Shelf）** · `Storage-Shelf.blend`：在厕所公共区域陈列卷纸或其他道具，亦可作为普通开放货架复用。
+- **卷纸柜（Paper Cabinet）** · `Storage-PaperCabinet.blend`：用于模块地图的纸品补给区。开放层板带陈列定位点，可重复摆放卷纸。
+- **放置台（Drop Counter）** · `Storage-DropCounter.blend`：用在模块地图的放置点或转角。约 0.92 m 高的台面带物件摆放定位点。
+- **工具架（Tool Rack）** · `Storage-ToolRack.blend`：用于工具及清洁区，提供层板和挂点，可分别摆放清洁剂瓶、水桶和扳手。
 
-GitHub Actions 的 `Repository checks` 在 Linux/macOS/Windows 检查大小写、GUID、忽略规则、JSON、首次导入产物和脚本故障检测。**它不是 Unity 编译或游戏测试**，不需要 Unity 许可。Unity CI 待团队确定合法的 runner/许可方案后再接入；本轮未配置账号密钥。
+### 维护布景 · Systems
 
-## 验收与后续
+- **直水管（Straight Pipe）** · `Systems-StraightPipe.blend`：沿维护区墙面铺设管路。管段长 0.60 m，外径 60 mm，两端有对位点。
+- **水管弯头（Pipe Elbow）** · `Systems-PipeElbow.blend`：让同规格管道转向 90°，以两端定位点对接横管和竖管。
+- **水管接头（Pipe Coupler）** · `Systems-PipeCoupler.blend`：套在两段 60 mm 管道的接缝处，表现管路连接结构。
+- **水闸（Water Valve）** · `Systems-WaterValve.blend`：安装于同规格管路中，表现维护区的阀门位置；手轮带独立旋转轴。
+- **通风格栅（Vent Unit）** · `Systems-VentUnit.blend`：安装在墙面，使用外框和斜百叶表现通风口。
+- **可通行风口框（Vent Access Frame）** · `Systems-VentAccessFrame.blend`：用于地上 A、B 两处风道入口。净开口 1.20 m × 1.05 m，原点在门槛底面中心，格栅有独立铰链且默认打开。
+- **斜风道（Vent Slope）** · `Systems-VentSlope.blend`：连接两个不同标高的风道口。单段水平投影 2.85 m，下降 1.30 m；净宽 1.20 m、垂直净高 1.05 m。底板、侧壁和顶板独立。
+- **风道会车段（Vent Passing Bay）** · `Systems-VentPassingBay.blend`：设于两段斜风道之间，提供 1.80 m × 1.80 m 的水平空间，两端收至居中的 1.20 m 开口。
+- **地下出口收口（Vent Exit Transition）** · `Systems-VentExitTransition.blend`：连接风道与地下维修层，底面与地下地坪齐平。出口外预留 2 m × 2 m 的站立空间，可用现有地板模块铺设。
+- **维修设备外壳（Maintenance Housing）** · `Systems-MaintenanceHousing.blend`：放在地下环路中央，遮挡跨区视线。检修面朝向阀门工位，两处管件定位点用于对接现有管路。
+- **管道检修口（Pipe Inspection Port）** · `Systems-PipeInspectionPort.blend`：含可打开的检修盖、铰链、连通的管腔和软轴入口定位点。
+- **管道观察窗（Pipe Sight Glass）** · `Systems-PipeSightGlass.blend`：用于上游和下游状态观察，透明窗、内水面和水位定位点独立。与检修口使用同一 0.45 m 管身外径。
 
-本次实测状态见 [初始化记录](docs/setup-2026-10-19.md)。只有真实运行过且有结果的检查才记为通过。首次导入完成后执行上述完整命令序列，并保留测试 XML、构建摘要；不要将 Python 脚本测试结果当作 Unity EditMode 结果。
+Foundation 每条风道按风口框、斜段、会车段、斜段、地下出口的顺序拼装。两段斜坡加会车段的水平投影共 7.50 m，累计落差 2.60 m。A、B 可共用同一套模型，B 的整体朝向旋转 180°。导入 Unity 后，斜段和会车段沿局部 `+X` 拼接，上下对应局部 `Y`，以 `Inlet`、`Outlet` 定位点对齐。
 
-后续范围以 [C3 设计案](docs/C3.md) 为准：首版建议按 4 人考虑、单局 10 分钟，围绕个人急迫与公共清洁形成合作循环；本地同屏或联网等载体仍待团队确定。先验证一张灰盒地图上的基础循环，将规则状态放入 Core 并测试，再接 Player/Environment/UI。此前“两人本地 Demo”只是临时建议，不作为已定需求。
+### 灯具与导视 · Fixtures
 
-参考：[Unity 6000.3.26f1](https://unity.com/releases/editor/whats-new/6000.3.26f1)、[Hub CLI](https://docs.unity.com/en-us/hub/use-hub-cli)、[VS Code Unity 集成](https://code.visualstudio.com/docs/other/unity)、[Test Framework 1.6](https://docs.unity3d.com/Packages/com.unity.test-framework@1.6/manual/index.html)。
+- **壁灯（Wall Light）** · `Fixtures-WallLight.blend`：安装在镜子上方或墙面，带独立灯罩材质；场景照明可在 Unity 中配置。
+- **厕所标识牌（Restroom Sign）** · `Fixtures-RestroomSign.blend`：用于入口或公共区域导视，用几何图案表示厕所。
+
+### 警示标记 · Signs
+
+- **隔间故障牌（Out of Service Sign）** · `Signs-OutOfService.blend`：挂在故障隔间门上或墙边，用三角感叹号标示布景状态。
+- **警示条纹（Warning Stripe）** · `Signs-WarningStripe.blend`：贴在故障隔间门、隔板或维护区墙面，可重复摆放。
+
+### 污物与地面脏污 · Mess
+
+- **黑色小球（Dropping）** · `Mess-Dropping.blend`：用于现有黑色小球占位表现，放在地面以便玩家识别清洁目标。
+- **积水（Puddle）** · `Mess-Puddle.blend`：贴地放置的不规则薄片，用于现有积水表现。
+- **马桶内壁污渍（Dirty Toilet Stain）** · `Mess-DirtyToilet.blend`：与马桶共用原点，叠放后贴合便盆内壁，用于显示脏马桶状态。
+- **地面脏污（Floor Grime）** · `Mess-FloorGrime.blend`：贴在地砖表面，为脏污隔间和维护区增加静态磨痕；此处的 `Mess` 是文件分类。
+
+### 角色 · Characters
+
+旧男性和女性源模型及绑定版本位于 `NatureCalls-Models/Archive/PreviousCharacters/`，Unity 清单继续记录现有对局所引用的对应模型。
+
+- **矮快型（Swift）** · `Characters-Swift.blend`：设计身高 1.45 m，芥末黄短夹克和短促的步频。
+- **均衡型（Balanced）** · `Characters-Balanced.blend`：设计身高 1.65 m，茄紫工装和中等步频。
+- **高伸型（Tall）** · `Characters-Tall.blend`：设计身高 1.88 m，橄榄绿长外套和较长的步态周期。
+
+- **男性角色（Male Character）** · `Characters-Male.blend`：高 1.80 m 的 A 字站姿模型，可作为对局及准备房的男性玩家外观；上衣保留独立换色材质。
+- **女性角色（Female Character）** · `Characters-Female.blend`：高 1.74 m 的 A 字站姿模型，可作为对局及准备房的女性玩家外观；上衣保留独立换色材质。
+## 联机入口
+
+大厅只用房间号联机。「创建房间」向课程服务器 broker 申请房间，由 broker 分配随机三位房间号（100–999）。「加入房间」列出服务器上现存的房间（每 3 秒刷新），点选即可加入，也可输入三位房间号，或直接输入房间端口（8000–8099）。端口用途固定为：UDP 8000 常驻房间、UDP 8001–8099 按需房间、TCP 8100 房间 broker。动态房间空闲 300 秒后退出。

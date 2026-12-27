@@ -110,6 +110,7 @@ InitTestScene*.unity*
 
 # NatureCalls: local reports, editor state and OS files
 /Artifacts/
+/work/
 .DS_Store
 Thumbs.db
 __pycache__/
@@ -117,3 +118,7 @@ __pycache__/
 .vscode/*
 !.vscode/extensions.json
 !.vscode/tasks.json
+
+# Local screen recordings and demo videos at the project root
+/*.mov
+/*.mp4

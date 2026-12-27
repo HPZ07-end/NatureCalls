@@ -1,0 +1,189 @@
+# M1 Multiplayer Playground
+
+## 对抗模式 C：离线验收
+
+捣蛋者由测试直接调用 `RoleRegistry.Set(player, PlayerRole.Saboteur)`。手持卷纸对准马桶长按 E 约 2 秒后塞纸，管路增加 40；手持扳手对准损坏设施长按 F 3 秒修复，手持疏通器对准堵塞马桶长按 F 4 秒清空管路。捣蛋者对准洗手台按 E 接水，再按 E 洒出，积水出现在前方 1.5 米；对准关着且有人使用的隔间门按 E 触发 `BodyEvents.Knock`。各动作的冷却在服务器 `Perform` 重新检查。运行 `python3 scripts/unity.py plumbing` 会通过 Editor API 在 Playground 和 Map2 接上 Breakable，并在工具箱生成 Wrench、Plunger；接线完成后应在两张地图各检查一次。
+
+本次语义授权：2026-10-19 用户「Multiplayer Playground Initialization」，见根 [GLOSSARY](../GLOSSARY.md)。本文件描述技术实现与验证方式，不重新定义游戏规则。工程仍用 Unity **6000.3.26f1**，游戏版本不提升（`0.1.0-alpha.1`）。
+
+## 环境与依赖
+
+| Package | 固定版本 |
+| --- | --- |
+| Universal RP | 17.3.0（随当前 Editor 提供） |
+| Input System | 1.20.1 |
+| Netcode for GameObjects | 2.13.3 |
+| Multiplayer Services | 2.4.1 |
+| Cinemachine | 3.1.7 |
+| Multiplayer Play Mode | 2.0.2 |
+
+完整传递依赖以 `Packages/packages-lock.json` 为准。选择依据为 Unity Registry 的稳定版本、最低 Editor 版本和本机实际包解析；NGO 3.x 要求更新的 Editor，因此没有升级。全部使用官方包，不实现替代传输或摄像机框架。
+
+## 打开和重建
+
+在 Unity Hub 打开当前工程，从 `Assets/Scenes/DressingRoom.unity` 开始完整流程，或直接 Play `Playground` 离线练习。点击 Game 视图取得焦点；WASD 前后左右移动，左 Ctrl 下蹲，鼠标转向，低头拉远俯视。Esc 释放鼠标。
+
+Palace、Map3 与 Prison 使用完整如厕。靠近并看向马桶，第一次 C 入座，坐稳且右侧出现「可排便」后第二次 C 排便，按住 F 自动取纸并擦净，E 起身。简易流程在便意达标后按 C 蹲下、再按 C 排便。占用马桶后自动入桶，无需低头瞄准。监狱和太空也支持长按 Q 一秒退出。对抗地图保留 E 交互、F 使用和 R 投掷。
+
+E 只作用于准星指向的设施：拾取卷纸或地上拖把、工具箱取放、开关锁门、准备房的镜子与大厅门、Map2 的井口、售纸机、维修点与金币。视线未直接命中时取约 15° 窄锥内离视线最近的对象，仍并列再按优先级；坐下、蹲下、爬行或瞄准时（非第一人称）改为按距离与优先级选择，因此坐在马桶上也能关门、上锁和开门。F 只作用于手持物品或自身：未擦拭时持卷纸按 F 用卷纸擦（每卷 3 次，用完消失），没有卷纸按 F 用手擦（记为手脏，后果待定）；持拖把对准污物长按 F 三秒清洁，松开 F、失去焦点、走开或不再朝向污物会中断。未擦拭时 E 拾取卷纸或操作门都不扣恶心值，未擦拭就走出隔间扣一次。卷纸与拖把共用一件携带容量，R 丢掷。全场一个工具箱、一把拖把。门原有开/关/锁顺序保留。
+
+`python3 scripts/unity.py toileting`（菜单 `NatureCalls/Configure Toileting`）通过 Editor API 给现有 `Urinal -2/-1/0` 安装组件、生成 `Assets/Prefabs/Toolbox.prefab` 并在公共区域放置一次。重跑保留已有工具箱和地图资源，不重建地图。
+
+`python3 scripts/unity.py playground`（Windows：`py -3 scripts/unity.py playground`）通过 Editor API **重建原型 Playground、Player/Toilet Prefab 和原型材质**，只在明确需要恢复生成场景时运行；不要用它覆盖人工修改的原型。普通队友使用已提交场景即可，不需要补接组件。脚本保存原 GUID、不改旧场景；Playground 不在构建列表时追加，不改变 DressingRoom 作为启动场景。
+
+`python3 scripts/unity.py lobby-flow`（或菜单 `NatureCalls/Build Lobby Flow`）生成 Lobby 流程资源：外观/地图目录与 `LobbyCanvas` Prefab（已存在则保留）、`Network`/`LobbyRoom` Prefab、DressingRoom 中的界面与镜子/门接线，以及构建列表 DressingRoom → Playground → Smoke。
+
+## 组件边界
+
+- `Player/Posture`：可供交互系统调用的姿态切换与通知；不依赖摄像机。
+- `Player/Movement`：CharacterController、角色朝向、俯仰、姿态下的身体与碰撞体调整。
+- `InputReader` 产生 Intent，`PlayerInput` 向各模块控制器分发移动、双手、观察、姿态与交互请求。
+- `Camera/CameraController`：唯一实际 Camera + CinemachineBrain，两个 CinemachineCamera 的优先级和 Blend；仅绑定本地角色。
+- [PlayerNeeds](../Assets/Modules/Needs/PlayerNeeds.cs) 驱动 Core 的 Bowel。粪便抵达出口后计数，达到阈值可排出一个连续段。NeedsSync 只向本人复制肠道分布、种类与蠕动状态。右侧肠道的填充量与便意强度独立。
+- StoolKind 决定推进与落地行为。每次排出保留原作者、种类和占用格数。马桶一次冲走全部份数，最新一份先排走，其余按从早到晚回到隔间。三份起同时堵塞。
+- 正式污物模型：`scripts/blender/mess_models.py` 用 Blender 后台生成（每个 < 2000 三角面，原点在底部中心），导入 `Assets/Art/Mess/`；`python3 scripts/unity.py mess-art` 配置导入设置、URP 材质与 `Assets/Art/Mess/Resources/MessArt.asset`。运行时 `Mess.Configure` 调用 `MessLook.Apply`，按种类显示软便堆、拉稀、失禁（大摊稀便加压扁堆）、呕吐物、尿迹、倒灌和马桶内壁抹痕；模型挂在单独的 `… look` 对象上，Mess 本身的位置、缩放和清洁判定不变。
+- 排出视觉由 ToiletingView 读取，HUD 由 IntestineGauge 绘制。蠕动中新增的部分只随填充移动。未擦时下一次抵达出口触发蠕动，擦拭后短暂抑制。
+- `Facility/Toilet`：姿态 Anchor、内部可见目标与占用（同一时间一人，站起释放；联机时由房主判定并经服务器拥有的 `Facilities` 的 `SharedFacilityState` 同步）。占用马桶后以 `TargetCenter` 为落点，冲水、倒灌和堵塞由设施状态同步。`Toilet.AtPlayer` 识别所在隔间或开放坑位，完整如厕还检查入座距离与朝向。`WCStall.prefab` 的马桶由 `python3 scripts/unity.py toilet-anchors`（菜单 `NatureCalls/Configure WC Stall Toilet`）配置。
+- `Map/Playground` 出生点：`Spawns[i]` 对应房间槽位 i（房主为 Spawn 1）。由 `python3 scripts/unity.py spawn-points`（菜单 `NatureCalls/Place Playground Spawn Points`）以 Spawn 1 为起点在场景中实测放置：脚下有地板、站立胶囊不碰撞、不在隔间内、与 Spawn 1 之间无遮挡，间距至少 1.2m。修改房间布局后重新运行。
+- `Facility/StallDoor`：驱动 WCStall Prefab 的 WC 门扇与独立碰撞体，依据玩家位于隔间内外处理打开、关闭、上锁和解锁。
+- `Facility/PlanarMirror`：为每个 WC 镜面实例创建独立运行时 RenderTexture；第一人称主摄像机隐藏本地身体时，镜面摄像机仍可渲染本地 Brown 角色。
+- `Facility/Item`：卷纸与拖把共用拾取、容量与丢掷机制；`PaperRoll` 额外维护剩余次数。检测附近玩家并记录拾取者；拾取后随玩家保留并关闭场景渲染与碰撞，R 丢掷后恢复渲染、碰撞及 Rigidbody 运动。联机时由丢掷者本机模拟飞行，其他端经房主转发收到位姿后用 `FollowShared` 平滑跟随，落地后用 `ApplySharedRest` 放到最终位置（见 ARCHITECTURE「网络模型」）。
+- `Network/Session`：官方 MPS Session + Relay 的创建/加入/离开、匿名认证与错误状态；无需云端的 NGO 直连；Lobby 模式下只分配槽位并生成 LobbyRoom。跨场景保留，场景自带的重复对象自毁。
+- `Network/LobbyRoom`：房间成员、准备、外观与阶段（等待/选图/对局），地图加载完成后统一生成玩家。
+- `Avatar` 启用拥有者控制与镜头。`NeedsSync` 同步生理状态，六个 `PlayerSync` 子类处理物品、设施、如厕、用水、步态与清洁。见[架构](ARCHITECTURE.md)。
+- `Map/Playground`：原型资源引用、4 个出生位置与离线练习（联机对局时不生成离线玩家）。
+- `Map/MapCatalog`、`Map/Match`：可选地图与本局模式、场景切换。
+- `UI/MatchExit`：地图左上角「退出」按钮（`Assets/UI/MatchHud.prefab`），也可在局内按住 `Q` 约 1 秒退出（松开取消，按钮上显示倒计时），联机时先离开房间再回到准备房。
+- `UI/Lobby`：`LobbyView`（界面引用）、`LobbyController`（换装面板、Lobby、选图行为）、`BackgroundBlur`（背景虚化）。
+- `Editor/Playground`：用 Unity API 创建场景、材质、URP 设置和 Prefab。
+
+保留原逻辑目录，不建立同义的 Networking/Environment 体系。新增一个 `NatureCalls.Runtime` 总程序集是为了让 Editor 和测试能引用实际组件；没有逐模块拆程序集；Core 已包含本次准度与需求规则。
+
+## 对抗模式施工版
+
+从大厅开始一局后，服务器先发布 4 秒 Reveal，再进入 Playing；默认局长 480 秒，最后一波后保留 45 秒收尾。离线直接播放 Playground 时可在命令行加入 `-saboteur`，或设置 `MatchDirector.ForceSaboteur = true` 做捣蛋者路径测试。每局身份通过 `LobbyRoom.Roles` 同步，客户端角色由 `RoleRegistry` 读取；`MatchContext.Phase`、`Elapsed`、`Tidiness` 和 `Schedule` 是 UI/身体逻辑的只读入口。
+
+污物统一经过 `Playground.AddMess`/`Facilities.SharedMesses`，`Mess.SaboteurSource` 表示来源，`DirtField.Total()` 经 `MatchRules.Tidiness` 计算共享干净值。干净值归零或最后收尾结束时停止对局，按每位玩家的剩余面积结算，排名由服务器的 LobbyRoom.Results 同步；急迫值和镇定值不再直接结束对局。 `MatchContext.Winner`、`EndReason`、`Settlement` 提供结算快照；Ended 阶段默认停留 8 秒。随机事件通过 `MatchDirector.LastEventText`、`EventSerial`、`BlackoutRemaining` 暴露给 UI，服务器同步事件造成的 Pipe、售纸机和高峰变化。
+
+验证顺序：先关闭同工程 Unity GUI，再运行 `python3 scripts/unity.py test-editmode`、`python3 scripts/unity.py test-playmode`、`python3 scripts/unity.py build-server`，最后运行 `python3 -m unittest discover -s scripts/tests` 与 `python3 scripts/check.py`。
+
+## Lobby 流程
+
+地图选择提供原 Playground 与「模块厕所（MapLayoutPrototype）」。后者是已存在模块布局的可玩接入，使用同一个 `Map.Playground` 组件和 Player Prefab；没有新增运行时地图框架或依赖。通过大厅进入时由 `Match` 加载，联机由 `LobbyRoom` 等待服务器及所有成员完成加载再生成玩家；只给拥有者绑定地图的本地镜头。
+
+`py -3 scripts/unity.py map-integration`（菜单 `NatureCalls/Connect Layout Map To Lobby`）通过 Unity API 为现有布局补齐镜头、出生点、门/马桶/卷纸/工具箱接线、HUD、地图目录和构建列表；不重新生成布局、覆盖原 Playground 或改变模块 Prefab。普通使用不需要重跑。漏水、阀门、应急设施及损坏/污渍装饰保持视觉展示，本次不赋予新的规则。
+
+`python3 scripts/unity.py map2-integration`（菜单 `NatureCalls/Connect Map2 To Lobby`）通过 Unity API 为 Map2 接线：出生点、隔间、工具箱、井口、`PaperVendingMachine`（售纸机与金币）、`WetZone`（每块湿地一个）和 `Map2Repair`（A 支路维修原型），并删除失效的脚本引用。修改这些组件的字段后重跑。
+`python3 scripts/unity.py plumbing`（菜单无独立入口）通过 Unity API 为 Playground 和 Map2 添加 Sink、Pipe，并把用水装置接到对应管路；Map2Repair 同时获得该 Pipe 的疏通引用。
+
+1. 打开 `DressingRoom` 并 Play。走到镜子前、准星对准镜子按 E 打开换装面板，点选外观预览，「确认」保存（写入本机 PlayerPrefs），「取消」恢复。
+2. 走到镜子左侧的门、对准门按 E，进入双隔间联机房：两个隔间都用课程服务器房间号联机。走近马桶、看向水面约 0.3 秒，镜头低头看水面，水面上出现联机菜单；这时角色停住、鼠标放开，**鼠标指针就是准星**。
+   - 首页有「单人离线测试」「创建房间」「加入房间」「返回准备房」。点「创建房间」立即建房，水面切到房间页，显示房间号和玩家列表。点「加入房间」进入「隔间大厅」页：上方按房间号列出现存房间，点一下直接加入；也可在下方输入框填房间号，按回车加入，或结束输入后把鼠标指到冲水按钮上按 E 冲水加入；「返回」回到首页。输入框在输入状态时按 E 只会打字，不会冲水。水面文字像沉在水里，会随水流缓慢波动，所有内容都在马桶水面以内；每次点击水面都会荡开水波。8000 为常驻房间，直接输入 8000 加入。
+   - **单人离线测试**：水面菜单里的同名按钮，点击后进入地图选择；选地图或「随机地图」，再指着冲水按钮按 E 确认，加载该地图，本地玩家穿着所选外观。
+   - Esc 退出水面菜单，镜头回到第一人称。
+3. 房间内非领队点「准备」，领队在 2–4 人且其他人都已准备时点「开始游戏」，随后领队选择地图，再用鼠标指着冲水按钮按 E 确认出发（旋涡吸入转场），其他人等待；房主模式下领队为房主，专用服务器按进入顺序确定领队并在其离开后接任。所有人加载地图后生成角色，外观同步给其他玩家。
+4. 对局中按住 `Q` 约 1 秒（或按 Esc 释放鼠标后点左上角「退出」）离开房间并回到 DressingRoom。房主离开时客户端回到准备房并显示原因。
+
+本机双开：用 Multiplayer Play Mode 启用 Player 2，或一个 Editor + 一个 Development 构建；一端创建房间，另一端加入 `127.0.0.1`。
+
+简易如厕在「可排便」后按 C 进入蹲姿，低头看向身下，再按 C 排出。Esc 可取消。仅在太空地图按 V 小便，尿量在胶囊内直接回收，舱内液滴可由吸尘器收集后制氧。
+
+### 替换界面与美术
+
+界面是 `Assets/UI/Lobby/LobbyCanvas.prefab`（uGUI），行为与外观分离：
+
+- 改样式：在 Prefab 中替换 Image 的 Sprite、Text 的字体/字号/颜色、调整位置与布局即可；`LobbyView` 上的引用保持指向对应对象。外观与地图选项按钮在运行时从 `OutfitOption` / `MapOption` 模板复制，只需美化模板。
+- 换背景虚化：编辑 `Assets/UI/Lobby/LobbyBlur.asset`（URP Depth of Field）或 Prefab 中 `Dim` 的颜色。
+- 换外观或地图列表：编辑 `Assets/Player/OutfitCatalog.asset`、`Assets/Resources/MapCatalog.asset`；新地图场景需包含 `Playground` 组件和出生点，并加入构建列表。
+- 不需要改 C#。只有新增按钮或信息时才在 `LobbyView` 加引用、在 `LobbyController` 加行为。重新运行 `lobby-flow` 不会覆盖已存在的 `LobbyCanvas.prefab`、外观/地图目录和 Blur 配置，只刷新引用；确实要按代码重新生成界面时，先删除该 Prefab。
+
+## 镜头
+
+第一人称使用眼部目标、Hard Lock To Target 和 Rotate With Follow Target。第三人称使用居中的跟随目标与 Cinemachine Third Person Follow，内置障碍物处理只检测世界层。原型玩家在 Ignore Raycast 层，墙壁/设备仍有物理碰撞。
+
+两台 Cinemachine Camera 只是虚拟镜头，每个进程只有一个实际 Camera/AudioListener。切换使用 EaseInOut Blend；离开的目标保持原姿势，避免 E 对齐或站起时瞬间反转。第一人称本地 Body Renderer 隐藏，第三人称移出身体后恢复；不修改共享资产、物理墙体或其他玩家渲染状态。
+
+2026-10-30 按用户反馈改为正后方居中近景：Third Person Distance **1.6**、Third Person Height **0.8**、Third Person Pitch **50°**、Shoulder Offset **0**。距离是 Cinemachine 沿观察方向的距离，高度是跟随目标高度；保留俯角以看见马桶内部。Shoulder Offset 是横向偏移参数，不表示把摄像机绑在人物肩膀上；当前默认没有左右偏移。
+
+Inspector 参数位于场景 `Local camera`：Eye Height、Third Person Distance/Height/Pitch、Shoulder Offset、Transition Duration、Camera Collision Layers/Radius。当前没有墙体全局隐藏。2026-11-26 起如厕全程为第一人称（第三人称机位仅作低优先级备用），蹲姿和瞄准时本地身体对屏幕相机可见，低头能看到自己的腿和下方的马桶。
+
+（旧版的坐下俯视第三人称和 5 秒自动站起已由第一人称如厕取代；Seated Distance/Pitch 参数仅供备用机位。）
+
+旧场景需要应用上述参数时，可以运行菜单 `NatureCalls/Center Playground Camera`；关闭 Editor 后也可用 `python3 scripts/unity.py camera`（Windows 用 `py -3`）。这只保存 Playground 的四个镜头参数，不重新生成地形、Prefab 或材质。已更新的仓库场景无需再次运行。
+
+## 多人联机实测（无需 Unity Cloud）
+
+两台电脑各开自己的 Unity Editor 即可，不需要打包：
+
+1. 两人切到同一分支的同一 Commit，打开 `DressingRoom` 并 Play。
+2. 房主靠近马桶看向水面，点「创建房间」，课程服务器返回三位房间号。
+3. 加入方点「加入房间」，点选该房间或输入房间号，再点「准备」。
+4. 房主在人数满足（2–4 人）且其他人都已准备时点「开始游戏」，再选择地图或「随机地图」。
+5. 对局中按住 `Q` 约 1 秒（或按 Esc 释放鼠标后点左上角「退出」）回到准备房；房主退出时，其他人也会回到准备房并看到原因。
+
+同一台电脑双开：Window → Multiplayer → Multiplayer Play Mode 启用 Player 2，或一个 Editor + 一个 Development 构建，加入方填同一房间号。
+
+两端都要能访问课程服务器 `49.233.132.244` 的 TCP 8100 和 UDP 8000–8099。水面显示「无法连接课程服务器」时先检查网络。客户端与服务器须为同一版本。
+
+直接打开 Playground 场景时没有连接菜单，只有离线练习和左上角「退出」；不经过大厅的双进程直连诊断使用 `scripts/multiplayer.py`（见 [TESTING](TESTING.md)）。
+
+直接连接使用官方 NGO/UnityTransport，是无云端诊断路径，不提供 Join Code、互联网穿透或 Session 服务。仅本机双进程已自动验证；MPPM GUI、真实 LAN 和 Windows 组合仍需人工验收。MPPM 的 Library/虚拟玩家数据不进入 Git。
+
+## Relay / Join Code 的最少人工配置
+
+2026-11-03 已关联 Cloud 项目 NatureCalls（`ProjectSettings.asset` 的 `cloudProjectId`，组织 `herryying30`）。拉取后无需再关联即可使用 Relay；队友只有在需要查看 Dashboard 时才要加入该组织。以下步骤保留给更换项目时参考。大厅现在只用课程服务器房间号，Relay 仅保留在代码中供开发测试；大厅建房的 PlayMode 测试也会走真实 Relay，需要联网。
+
+1. 团队在 Unity Cloud 中创建/选择共同项目及组织；登录、组织权限、服务条款和可能的计费启用由人类负责人处理。
+2. Editor → Edit → Project Settings → Services 关联该 Cloud Project；按 Dashboard 提示启用 Multiplayer 所需的 Relay/Lobby，确保 Authentication 可匿名登录。双方使用同一个项目和环境；场景 `Session.EnvironmentName` 默认 `production`。
+3. 关联后通过 Editor 保存必要项目设置，检查 diff 只包含共享标识与预期设置；不提交 Token、账号缓存或密钥。所有构建需重新生成以包含项目标识。
+4. 大厅没有 Relay 入口。需要测试 Relay 时由测试代码调用 `LobbyController.CreateRoom`（`PreferLan` 为 false）和 `JoinRoom`。
+5. 分别测试 Mac Host → Windows Client 和 Windows Host → Mac Client，记录同一 Git SHA、操作、错误及退出结果。
+
+代码通过 MPS `CreateSessionAsync(...WithRelayNetwork())` / `JoinSessionByCodeAsync` 使用官方连接生命周期；不同时手动 StartHost 干预 SDK。每进程使用独立匿名认证 profile，便于同机测试；不是正式账号系统。未关联 Cloud 会显示原因并保留离线角色；空 Code 会提示输入。真实服务权限、配额、过期 Code、服务端异常仍需关联后验收。
+
+**Relay over WebSocket**：Relay 默认走 UDP/DTLS。有些校园网或公司网络屏蔽 UDP，但放行 443 端口的 HTTPS 流量，这时可以改走安全 WebSocket（WSS）。WSS 仍然使用 Unity Cloud 的 Relay 服务，并不是脱离 Unity Cloud 的联机方式，它只是换一种连接协议。实现方式：
+- 建房和加入都通过 `WithNetworkOptions(new NetworkOptions { RelayProtocol = WSS })` 选择协议，并把 `UnityTransport.UseWebSockets` 设为 true。
+- 默认协议连接失败时自动改用 WSS 重试一次；重试成功后记住这个选择（PlayerPrefs `NatureCalls.RelayWebSockets`），以后直接用 WSS。
+- 启动参数 `-relay-wss` 强制使用 WSS，例如 `open -n NatureCalls.app --args -relay-wss`。
+- 连接成功时状态行末尾显示「(WebSocket)」。局域网直连始终是 UDP。
+
+房主和加入者可以分别用不同的协议；Relay 是否支持这种混用，以 Unity 文档为准，本项目尚未用两台机器验证。
+
+## 验证状态与限制
+
+## 对抗身体规则（feat/versus-body）
+
+PlayerNeeds.Transit 提供分段肠道、便意计数、蠕动、腹痛与排便门槛。Urgency 是旧表现使用的 0–100 读数。NeedsSync 只向本人复制肠道占用与稀便状态。移动通过 IMovementEffectSource 及 IForcedInputSource 接入。
+
+对抗身体回归使用 `python3 scripts/unity.py test-playmode --test-filter NatureCalls.Tests.VersusBodyTests`；该组覆盖分段限制、极限忍耐、溅射/敲门、呕吐暂停与溅射、捣蛋者便意速率。完整回归仍使用不带筛选器的 `test-playmode`。
+
+实际日志及测试结果见 [M1 验收记录](records/m1-2026-10-20.md)，2026-10-30 居中镜头回归见 [开发记录](records/status-log.md)。本机通过与待验收项分别列出；直连不能证明 Relay 可用。
+
+移动沿用 Owner 权威，设施与需求结算由服务器负责。单进程 Host、双客户端、三进程专服和 Relay 各自独立验收。
+
+## 官方依据
+
+- [Sessions + NGO](https://docs.unity.com/en-us/mps-sdk/tutorials/build-your-first-session)
+- [Casual co-op quickstart](https://docs.unity.com/en-us/multiplayer/quickstarts/casual-co-op-quickstart)
+- [Relay + NGO](https://docs.unity.com/en-us/mps-sdk/tutorials/relay-and-ngo)
+- [Create session](https://docs.unity.com/en-us/mps-sdk/create-session)
+- [Cinemachine Third Person Follow](https://docs.unity.cn/Packages/com.unity.cinemachine%403.1/manual/CinemachineThirdPersonFollow.html)
+
+实现 API 还直接核对了本次安装包的源代码，避免使用旧版 Cinemachine 2 或 NGO 旧继承式权限示例。
+
+## 表现层读取接口
+
+本地 PlayerInput 的 Phase、CurrentLanding、Unwiped、PaperRemainingUses、CleaningProgress 和 FocusPrompt 提供操作状态。肠道界面只读 PlayerNeeds.Transit，包含 Cells、Urge、WaveTicks、Pain 与 CanRelease。
+
+结束经 `ToiletingSync` 上报结果。服务器按实际占用的设施确定是否入桶，保留 RPC 中的准度字段以兼容现有客户端。服务器验证请求者、开始记录、最低时长、设施占用、所在位置以及数值范围后应用需求和污物。此模式不验证客户端每一帧轨迹，不是反作弊方案。清洁服务器记录开始时间，并要求持续心跳、距离、朝向及持有拖把；松开时主动取消，缺失心跳也取消。
+## 联机大厅补充
+
+Map3（后室）接入：运行 `python3 scripts/unity.py map3-integration`。集成可重复运行：整张后室等比放大 `Map3Integration.MapScale` = 1.2（FBX 是真实尺寸，隔间门洞净高 1.86 m 挡住了 2.05 m 高的玩家胶囊体，天花板 2.6 m 偏低；放大后门洞约 2.23 m、天花板约 3.1 m）；隔间里的地面装饰 `StallProps_*` 不带碰撞（曾堵在门口）；天花板换成双面材质 `Assets/Art/Map3/CeilingTileTwoSided.mat`（原面片单面朝上，从下方看不见）；出生点标记改为直立、朝 +X（循环前进方向），贴地 0.1 m（玩家原点在脚底）；场景里的玩家相机保存为开启；每段的地板支撑碰撞体只保留一份；镜子在玻璃面上加一块朝向房间的反射面片（`Map3 Reflection Surface`，原玻璃的轴是 Blender 的、原点在房间中心，反射从未生效）；马桶 `Anchor` 放在马桶前沿朝门一侧（碗口估计和水箱顶冲水按钮都以它为“前”）；卷纸的碰撞体按模型大小设置（原为 1 m 见方的隐形方块）。`map3-screenshots` 借用玩家相机截图后会还原机位并不再保存场景（之前会把相机存成关闭）。两段可走区通过 `Map/Portal` 循环连接，缓冲段只保留静态外观；本版本不做缓冲段真实状态同步、不加入恐怖元素，也不做小便池。
+
+「创建房间」向 broker 请求随机三位房间号；「加入房间」列出 broker 上的现存房间（`GET /rooms`，每 3 秒刷新，服务器不可达时显示原因），点选、输入三位数字或输入房间端口（8000–8099）即可加入。大厅不接受 IP、Relay Join Code，也不发现局域网房间。
+
+简易流程的冲水：准星对准无人马桶按 E；堵塞时会倒灌。洗手：用手擦拭后，准星对准洗手台按 E 清除脏手。卷纸每卷 6 单位；完美、弄脏马桶、落地分别需要 1、2、3 单位，纸量不足时保留未擦拭状态。
+
+### 地图规则
+
+在 `Assets/Resources/MapCatalog.asset` 中用 ScenePath 和 Rules 关联场景与 `Assets/Map/Rules/` 下的配置。DressingRoom 单独引用，不参与随机选图。未收录的场景使用 Default。运行 `python3 scripts/unity.py rules` 补齐同名资源和引用，已有规则值不覆盖。测试可克隆规则并赋给 `MapRules.Current`，结束时恢复原值并销毁克隆。

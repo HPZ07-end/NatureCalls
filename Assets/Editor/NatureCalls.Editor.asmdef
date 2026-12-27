@@ -1,5 +1,17 @@
 {
   "name": "NatureCalls.Editor",
   "rootNamespace": "NatureCalls.Editor",
-  "includePlatforms": ["Editor"]
+  "includePlatforms": [
+    "Editor"
+  ],
+  "references": [
+    "NatureCalls.Core",
+    "NatureCalls.Runtime",
+    "Unity.Cinemachine",
+    "Unity.Netcode.Runtime",
+    "Unity.InputSystem",
+    "Unity.RenderPipelines.Universal.Runtime",
+    "Unity.RenderPipelines.Core.Editor",
+    "Unity.RenderPipelines.Core.Runtime"
+  ]
 }

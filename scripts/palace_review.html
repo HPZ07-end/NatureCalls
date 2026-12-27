@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Buckingham Palace · 房间对照</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#233d38;--brass:#916735;--line:#dfd7c6;--paper:#f7f3ea;--green:#173b34;--serif:Georgia,"Songti SC","SimSun",serif}
+body{margin:0;background:var(--paper);font:14px/1.65 "Microsoft YaHei","PingFang SC",sans-serif;color:var(--ink)}
+button,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer;background:none;border:0}
+a{color:var(--brass);text-underline-offset:4px;text-decoration-thickness:1px}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #c39051;outline-offset:3px}
+aside{position:fixed;inset:0 auto 0 0;width:222px;background:var(--green);color:#f8efd9;display:flex;flex-direction:column}
+header{padding:22px 23px 21px;border-bottom:1px solid #ffffff26}
+header svg{width:39px;color:#dfbd7b;display:block;margin-bottom:13px}
+header strong{font:23px/1.1 var(--serif);display:block}
+header small,.meta{display:block;letter-spacing:.19em;font-size:11px;color:#e0c394;margin-top:12px}
+nav{overflow:auto;padding:14px 10px 28px;scrollbar-width:thin;scrollbar-color:#7d8d78 transparent}
+nav button{display:flex;align-items:center;gap:14px;padding:8px 15px;text-align:left;width:100%;border-radius:4px;font-size:13px}
+nav span{font:italic 14px Georgia;color:#d3bc8f}
+nav button:hover{background:#ffffff10}
+nav button[aria-current=true]{background:#f6e8cb;color:var(--green)}
+nav button[aria-current=true] span{color:var(--brass)}
+nav h2{font-size:10px;letter-spacing:.24em;color:#b5c1ae;font-weight:500;margin:15px 15px 6px}
+main{margin-left:222px;padding:23px clamp(25px,4vw,72px) 42px}
+article{max-width:1280px;margin:auto}
+.heading,.bar,.credit{display:flex;gap:16px;justify-content:space-between;align-items:center}
+.meta{color:var(--brass);font-weight:600;margin:0}
+h1{font:600 31px/1.24 var(--serif);margin:6px 0 0}
+h1 em{font:italic 25px Georgia;margin-left:15px;color:#927344}
+.arrows{display:flex;gap:5px}
+.arrows button{border-radius:50%;width:40px;height:40px;border:1px solid #cabca4;font-size:20px}
+.arrows button:hover,.modes button:hover{background:#e5dccb}
+.bar{padding:18px 0 12px;font-size:12px}
+.modes{background:#e9e1d2;border-radius:5px;padding:3px;display:flex}
+.modes button{padding:4px 15px;border-radius:3px}
+.modes button[aria-pressed=true]{background:var(--green);color:white}
+#hint{color:#736b59}
+figure{display:block;margin:0;position:relative;aspect-ratio:8/5;overflow:hidden;background:#d8cfbd;border-radius:5px;box-shadow:0 8px 28px #3f280c12}
+figure img{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+#old{clip-path:inset(0 calc(100% - var(--pos)) 0 0)}
+#handle{position:absolute;left:var(--pos);top:0;height:100%;width:2px;background:white;pointer-events:none;box-shadow:0 0 7px #0005}
+#handle i{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:42px;height:42px;border-radius:50%;background:#fdf6e9;border:2px solid white;box-shadow:0 2px 12px #0003;text-align:center;font:normal 23px/36px Georgia}
+figcaption{position:absolute;background:#192d29de;top:16px;color:white;padding:4px 12px;font-size:12px;border-radius:3px}
+.left{left:16px}.right{right:16px}
+#slider{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+figure:focus-within{outline:3px solid #c39051;outline-offset:3px}
+[hidden]{display:none!important}
+.credit{font-size:12px;padding:12px 0 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;gap:4px 16px}
+.notes{display:grid;grid-template-columns:1fr 1.26fr 1fr;gap:32px;font-size:14px}
+.notes h2{font-size:13px;color:var(--brass);letter-spacing:.14em;font-weight:600;margin:18px 0 5px}
+p{margin:0}
+details{border-top:1px solid var(--line);margin-top:20px;padding-top:15px;color:#736b59;font-size:12px}
+summary{cursor:pointer}
+details p{margin-top:9px}
+select{display:none}
+@media(max-width:900px){
+aside{position:static;width:auto;display:block}header{display:flex;align-items:center;gap:13px;padding:15px 20px}
+header br,header small,nav{display:none}header svg{margin:0;width:27px}header strong{font-size:19px}
+select{display:block;margin-left:auto;width:119px;background:var(--green)}
+main{margin:0;padding:20px}h1 em{font-size:19px}h1{font-size:25px}.notes{gap:18px}
+}
+@media(max-width:620px){.notes{display:block}.bar{display:block}.modes{width:fit-content;margin-bottom:8px}h1 em{display:block;margin:4px 0;font-size:17px}.credit{display:grid}.arrows button{width:34px;height:34px}main{padding:15px}.meta{font-size:10px}figcaption{font-size:10px;top:8px}.left{left:8px}.right{right:8px}}
+</style>
+<aside>
+<header>
+<svg viewBox="0 0 52 35" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" aria-hidden="true"><path d="M5 12l5 14h32l5-14-12 8-9-14-9 14zM11 31h30M26 1v9m-4-6h8"/><circle cx="4" cy="10" r="2"/><circle cx="48" cy="10" r="2"/><circle cx="26" cy="19" r="2"/></svg>
+<strong>Buckingham<br> Palace</strong>
+<small>黏土宫殿　/　空间对照</small>
+<select id="mobile" aria-label="选择房间"></select>
+</header>
+<nav aria-label="33 个区域"></nav>
+</aside>
+<main><article>
+<div class="heading">
+<div><span class="meta" id="count"></span><h1><span id="title"></span><em id="en"></em></h1></div>
+<div class="arrows"><button id="prev" aria-label="上一区域" title="上一区域 ←">←</button><button id="next" aria-label="下一区域" title="下一区域 →">→</button></div>
+</div>
+<div class="bar">
+<div class="modes" role="group" aria-label="对照模式"><button data-mode="100">修改前</button><button data-mode="50">滑动对照</button><button data-mode="0">修改后</button></div>
+<span id="hint">拖动分界线对比细节　·　方向键切换房间</span>
+</div>
+<figure style="--pos:50%">
+<img id="current" alt=""><img id="old" alt="">
+<div id="handle"><i>↔</i></div>
+<figcaption class="left">修改前</figcaption><figcaption class="right">修改后</figcaption>
+<input type="range" aria-label="左侧修改前画面的比例" min="0" max="100" value="50" id="slider">
+</figure>
+<div class="credit"><span id="pair"></span><a id="source" target="_blank" rel="noopener noreferrer"></a></div>
+<div class="notes">
+<section><h2>原画面</h2><p id="weak"></p></section>
+<section><h2>本轮调整</h2><p id="change"></p></section>
+<section><h2>保留与差异</h2><p id="limit"></p></section>
+</div>
+<details><summary>查看拍摄条件和旋转检查</summary>
+<p>Unity 6000.3.26f1 · 1280 × 800 · 垂直视角 67° · 距本层地面 1.65 米。左右两张图来自相同机位的 Unity 编辑器相机。每次水平旋转 1°，至 3° 后原路返回。画面采用固定场景，未加入玩家角色。</p>
+<p id="metrics"></p>
+<p>复查仅覆盖当前机位的小角度旋转。偏差还会受到反走样、遮挡和屏幕空间采样影响，不能据此断定所有位置都没有闪烁。</p>
+<p>直接对照采用英国王室全景和用户照片。历史图、同类空间与设计类比仅用于对照陈设和层次。客房、后勤与卫浴沿用游戏平面，不代表王室私人空间的现状。</p>
+</details>
+</article></main>
+<script>
+const rooms=/*ROOMS*/, sources=/*SOURCES*/;
+const by=id=>document.getElementById(id), nav=document.querySelector('nav'), range=by('slider');
+const tags={0:'入口与画廊',4:'日常起居',10:'配膳与交通',13:'国事厅与花园',19:'后勤用房',25:'东西翼客房',31:'后勤走廊'};
+const pad=n=>String(n).padStart(2,'0');
+let index=0;
+rooms.forEach((r,i)=>{
+ if(tags[i]){const h=document.createElement('h2');h.textContent=tags[i];nav.append(h)}
+ const b=document.createElement('button');const n=document.createElement('span');n.textContent=pad(i+1);
+ b.append(n,document.createTextNode(r[0]));b.onclick=()=>show(i);nav.append(b);
+ by('mobile').add(new Option(pad(i+1)+' '+r[0],i));
+});
+function show(i){
+ index=(i+rooms.length)%rooms.length;const r=rooms[index],id=pad(index);
+ const rows=nav.querySelectorAll('button');
+ rows.forEach((b,j)=>b.setAttribute('aria-current',String(index===j)));
+ const row=rows[index], area=nav.getBoundingClientRect(), pos=row.getBoundingClientRect();
+ if(pos.bottom>area.bottom||pos.top<area.top)nav.scrollTop+=pos.top-area.top-area.height*.45;
+ by('mobile').value=index;by('count').textContent='空间 '+pad(index+1)+' / '+rooms.length+'　·　UNITY 实拍';
+ for(const [key,k] of Object.entries({title:0,pair:2,weak:3,change:4,limit:5,en:6}))by(key).textContent=r[k];
+ by('old').src='before/'+id+'.jpg';by('current').src='after/'+id+'.jpg';
+ by('old').alt=r[0]+'修改前';by('current').alt=r[0]+'修改后';
+ by('source').href=sources[r[1]][1];by('source').textContent=sources[r[1]][0]+' ↗';
+ by('metrics').textContent='回到原角度后，亮度差超过 8 级的像素有 '+r[7]+' 个。旋转途中，将平缓区域的像素重投影后，亮度差超过 20 级的比例为 '+(Number(r[8])/10000).toFixed(3)+'%。亮度按 0 到 255 统计。';
+ history.replaceState(null,'','#'+pad(index+1));
+}
+function compare(v){
+ const p=Number(v);range.value=p;
+ document.querySelector('figure').style.setProperty('--pos',p+'%');
+ by('handle').hidden=p===0||p===100;
+ document.querySelector('.left').hidden=p<12;
+ document.querySelector('.right').hidden=p>88;
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.mode===(p===0||p===100?p:50))));
+}
+document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>compare(b.dataset.mode));
+range.oninput=()=>compare(range.value);by('mobile').onchange=e=>show(+e.target.value);
+by('prev').onclick=()=>show(index-1);by('next').onclick=()=>show(index+1);
+document.onkeydown=e=>{if(e.target===range||e.target.tagName==='SELECT')return;
+ if(e.key==='ArrowRight')show(index+1);if(e.key==='ArrowLeft')show(index-1)};
+show((Number(location.hash.slice(1))||16)-1);compare(50);
+</script>
+</html>
