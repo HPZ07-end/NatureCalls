@@ -277,7 +277,7 @@ namespace NatureCalls.UI
             if (spacePrototype)
             {
                 var player = LocalPlayer();
-                canvas.enabled = player != null;
+                canvas.enabled = player != null && player.GetComponent<NatureCalls.Input.PlayerInput>()?.Rescue == null;
                 if (canvas.enabled) UpdateBody(player);
                 return;
             }

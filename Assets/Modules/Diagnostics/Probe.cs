@@ -431,6 +431,12 @@ namespace NatureCalls.Network
             }
             if (Mathf.Abs(shared.SpaceUrine - stock - 100) > .1f) { Finish("Incorrect recycled amount"); yield break; }
             var stationEffects = FindFirstObjectByType<Map.SpaceEventEffects>();
+            var console = Map.SpacePowerConsole.Current;
+            Position(console.transform.position - Vector3.forward, Vector3.forward);
+            yield return new WaitForSeconds(.4f);
+            yield return FacilityStep("oxygen-power", !host, () => { items.RoutePowerRpc(Map.SpaceDevice.D, Map.SpaceDevice.Oxygen); return true; },
+                () => shared.Power.On(Map.SpaceDevice.Oxygen));
+            if (finished) yield break;
             var panel = shared.Station.AimPoint;
             Position(panel, Vector3.forward);
             yield return FacilityStep("oxygen-range", false, null, () => Vector3.Distance(pilot.ViewOrigin, panel) < 1);

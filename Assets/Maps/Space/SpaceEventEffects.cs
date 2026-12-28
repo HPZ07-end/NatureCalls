@@ -156,9 +156,11 @@ namespace NatureCalls.Map
             return light;
         }
 
-        private void SetLights(bool alarm, bool safe)
+        internal bool CriticalAir, CriticalHealth;
+        private Texture2D vignette;
+        private void SetLights(bool alarm, bool safe, bool slow = false)
         {
-            float pulse = .5f - .5f * Mathf.Cos(Time.time * 5.4f);
+            float pulse = .5f - .5f * Mathf.Cos(Time.time * (slow ? 2f : 5.4f));
             red.color = alarm ? new Color(.6f + 1.9f * pulse, .05f, .018f) : new Color(.25f,.04f,.03f);
             foreach (var beacon in beacons)
             {
@@ -172,7 +174,7 @@ namespace NatureCalls.Map
         internal void Present(Phase phase, bool safe, SpaceWallRepair leak, Transform eye)
         {
             HammerBurst(eye);
-            SetLights(phase != Phase.Quiet, safe);
+            SetLights(phase != Phase.Quiet || CriticalAir, safe, phase == Phase.Quiet);
             Interference = phase == Phase.Radiation ? (safe ? .12f : 1f) : 0;
             if (phase == Phase.Impact && previous != phase) impactTime = Time.time;
             previous = phase;
@@ -218,7 +220,23 @@ namespace NatureCalls.Map
 
         private void OnGUI()
         {
-            if (Interference <= 0 || Event.current.type != EventType.Repaint || UI.Hud.ControlsOpen) return;
+            if (Event.current.type != EventType.Repaint || UI.Hud.ControlsOpen) return;
+            if (CriticalHealth)
+            {
+                if (!vignette)
+                {
+                    vignette = new Texture2D(64,64,TextureFormat.RGBA32,false);
+                    for (int y = 0; y < 64; y++)
+                    for (int x = 0; x < 64; x++)
+                    {
+                        float r = new Vector2(x - 31.5f, y - 31.5f).magnitude;
+                        vignette.SetPixel(x,y,new Color(0,0,0,.5f * Mathf.InverseLerp(21,44,r)));
+                    }
+                    vignette.Apply(false,true);
+                }
+                GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height), vignette);
+            }
+            if (Interference <= 0) return;
             if (!interference)
             {
                 interference = new Texture2D(192,108,TextureFormat.RGBA32,false);
@@ -259,7 +277,7 @@ namespace NatureCalls.Map
             filings?.Dispose();
             airflow?.Dispose();
             sparks?.Dispose();
-            Destroy(housing); Destroy(red); Destroy(green); Destroy(ice); Destroy(amber); Destroy(interference);
+            Destroy(housing); Destroy(red); Destroy(green); Destroy(ice); Destroy(amber); Destroy(interference); Destroy(vignette);
         }
 
         // One dynamic mesh per effect, no per-particle GameObjects or physics.

@@ -29,6 +29,11 @@ namespace NatureCalls.Map
         private AudioClip padConnect, padReady, padMiss;
         internal AudioClip LastPadCue { get; private set; }
 
+        internal void StartMonitor()
+        {
+            if (padConnect) feedback.PlayOneShot(padConnect, .19f);
+        }
+
         internal void PadFeedback(bool connected, bool ready)
         {
             LastPadCue = !connected ? padMiss : ready ? padReady : padConnect;
@@ -82,6 +87,31 @@ namespace NatureCalls.Map
         internal int SlurpCount { get; private set; }
         private float thrust;
         private float thrustTime;
+        private AudioClip maneuverVoice, radiationVoice, meteorVoice, burn, splat;
+        private AudioSource pulse, breathing;
+        private AudioClip lowAir;
+        private bool warned;
+        internal const float AirWarning = 30f, CriticalAir = 15f;
+        internal static bool WarnAir(float air, bool busy, ref bool warned)
+        {
+            if (air >= 35f) warned = false;
+            if (busy || warned || air >= AirWarning) return false;
+            warned = true;
+            return true;
+        }
+
+        private AudioSource announcement, splashes;
+        private bool maneuverPending, voiceDue, burning;
+        private float nextSplat;
+        internal static void Splat(Vector3 point)
+        {
+            var audio = FindFirstObjectByType<SpaceAudio>();
+            if (!audio || !audio.isActiveAndEnabled || !audio.splat || Time.time < audio.nextSplat) return;
+            audio.splashes.transform.position = point;
+            audio.splashes.PlayOneShot(audio.splat, .68f);
+            audio.nextSplat = Time.time + .1f;
+        }
+
         private AudioClip alarm, storm, impact, rumble, tear, clear;
         private bool initialized;
         private SpaceEventEffects visuals;
@@ -166,6 +196,19 @@ namespace NatureCalls.Map
             leak.clip = Load("Generated/AirLeak");
             leak.volume = .32f;
             effects = Source("effects", false);
+            pulse = Source("heartbeat", true);
+            breathing = Source("breathing", true);
+            pulse.volume = breathing.volume = 0;
+            pulse.clip = Load("Generated/Heartbeat");
+            breathing.clip = Load("Generated/Breath");
+            lowAir = Load("Generated/LowAir");
+            announcement = Source("announcement", false);
+            splashes = Source("splashes", false, true);
+            maneuverVoice = Load("Generated/Maneuver");
+            radiationVoice = Load("Generated/Radiation");
+            meteorVoice = Load("Generated/Meteor");
+            splat = Load("Generated/Splat");
+            burn = Load("Generated/Burn");
             alarm = Load("Generated/WarningAlarm");
             storm = Load("Generated/RadiationStorm");
             impact = Load("Generated/MeteorImpact");
@@ -180,7 +223,7 @@ namespace NatureCalls.Map
             bool warning = Current == Phase.Warning;
             if (!warning && Current != Phase.Radiation) return;
             eventLoop.clip = warning ? alarm : storm;
-            eventLoop.volume = warning ? .34f : .22f;
+            eventLoop.volume = warning ? .075f : .22f;
             if (eventLoop.clip) eventLoop.Play();
         }
 
@@ -298,6 +341,31 @@ namespace NatureCalls.Map
             else if (shared.CurrentHazard != Facilities.Hazard.None)
                 next = shared.Warning ? Phase.Warning : shared.CurrentHazard == Facilities.Hazard.Meteor ? Phase.Impact : Phase.Radiation;
 
+            var maneuver = !practice && !shared.HasSpacePower ? default : SpaceManeuver.At(practice ? practice.Remaining : LobbyRoom.Current.RoundRemaining);
+            if (maneuver.Pending && !maneuverPending && !maneuver.VoiceDue && next == Phase.Quiet)
+                Audio.GameAudio.Play(Audio.Sound.Tick);
+            if (maneuver.VoiceDue && !voiceDue && next == Phase.Quiet)
+            {
+                announcement.Stop();
+                announcement.PlayOneShot(maneuverVoice);
+            }
+            voiceDue = maneuver.VoiceDue;
+            maneuverPending = maneuver.Pending;
+            if (maneuver.Active && !burning) effects.PlayOneShot(burn, .75f);
+            burning = maneuver.Active;
+            if (burning && world.Camera && world.Camera.Eye)
+            {
+                float shake = Mathf.Min(1f, maneuver.Elapsed * 6f, (3f - maneuver.Elapsed) * 4f);
+                world.Camera.Eye.rotation *= Quaternion.Euler(.16f * Mathf.Sin(Time.time * 47f) * shake,
+                    0, .45f * Mathf.Sin(Time.time * 31f) * shake);
+            }
+            if (next == Phase.Warning && Current != next)
+            {
+                bool meteor = practice ? practice.Meteor == SpacePracticeRound.MeteorStage.Warning :
+                    shared.CurrentHazard == Facilities.Hazard.Meteor;
+                announcement.Stop();
+                announcement.PlayOneShot(meteor ? meteorVoice : radiationVoice);
+            }
             bool sheltered = practice ? practice.IsSheltered(pilot) : SpacePracticeRound.IsSheltered(pilot, shared.ShelterDoor);
             effects.volume = sheltered ? .48f : 1f;
             if (next != Current)
@@ -332,6 +400,17 @@ namespace NatureCalls.Map
             }
             UpdateDoors();
             Tools(pilot, breach, practice ? practice.OxygenProcessRemaining : shared.SpaceProcessing);
+            float health = practice ? pilot.GetComponent<SpacePracticeNeeds>()?.Health ?? 0f
+                                    : pilot.GetComponent<NeedsSync>()?.SpaceHealth ?? 0f;
+            float air = practice ? practice.Air : LobbyRoom.Current.SpaceAir;
+            bool critical = health > 0 && health < 20;
+            pulse.pitch = critical ? 1.5f : 1.1f;
+            Fade(pulse, health > 0 && health < 40 ? (critical ? .46f : .3f) : 0);
+            Fade(breathing, critical ? .33f : 0);
+            bool busy = next != Phase.Quiet || maneuver.Pending || maneuver.Active || announcement.isPlaying;
+            if (WarnAir(air, busy, ref warned)) announcement.PlayOneShot(lowAir);
+            visuals.CriticalHealth = critical;
+            visuals.CriticalAir = air < CriticalAir;
             visuals.Present(next, sheltered, breach, world.Camera.Eye);
             initialized = true;
         }
@@ -340,6 +419,10 @@ namespace NatureCalls.Map
         {
             foreach (var door in doors) if (door.Source) door.Source.Stop();
             if (visuals) visuals.enabled = false;
+            if (pulse) pulse.Stop();
+            if (breathing) breathing.Stop();
+            if (announcement) announcement.Stop();
+            if (splashes) splashes.Stop();
             if (brushMotor) brushMotor.Stop();
             if (vacuum) vacuum.Stop();
             if (charge) charge.Stop();
