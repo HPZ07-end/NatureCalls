@@ -174,7 +174,10 @@ namespace NatureCalls.UI
                         .FirstOrDefault(p => p.Incapacitated && p.transform != player.transform);
                     var pieces = FindObjectsByType<SpaceWasteBounce>(FindObjectsSortMode.None);
                     var waste = pieces.FirstOrDefault(piece => !piece.Dry) ?? pieces.FirstOrDefault();
-                    rows[0] = ("回收尿液制氧", FindFirstObjectByType<SpaceOxygenStation>()?.transform);
+                    var grid = round ? round.Power : shared.Power;
+                    rows[0] = grid.On(SpaceDevice.Oxygen) || !SpacePowerConsole.Current
+                        ? ("回收尿液制氧", FindFirstObjectByType<SpaceOxygenStation>()?.transform)
+                        : ("B 舱 · 接通制氧机", SpacePowerConsole.Current.transform);
                     rows[1] = (wall ? $"修补漏气  {wall.Progress:P0}" : "无漏气", wall?.transform);
                     string cleanup = !waste ? "舱内洁净" : waste.Dry ? "污渍已干，无法清理" :
                         waste.Attached ? "用清洁刷刷洗污渍" :

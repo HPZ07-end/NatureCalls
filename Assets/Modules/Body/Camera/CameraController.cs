@@ -188,6 +188,7 @@ namespace NatureCalls.Camera
                 var eye = posture.IsResting ? Target.ViewOrigin : Target.transform.position + Vector3.up * (Target.IsCrawling ? Target.ViewOrigin.y-Target.transform.position.y : EyeHeight);
                 Eye.SetPositionAndRotation(eye, Target.ViewRotation);
             }
+            if (localInput) localInput.Rescue?.Focus(Eye);
             bool seated = Target.Aiming || (posture.IsSquatting && Target.Seat != null);
             if (posture.IsSquatting || Target.Aiming)
                 Shoulder.SetPositionAndRotation(Target.transform.position + Vector3.up * ThirdPersonHeight,

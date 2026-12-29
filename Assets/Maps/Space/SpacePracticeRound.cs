@@ -74,6 +74,19 @@ namespace NatureCalls.Map
         public RadiationStage Radiation { get; private set; }
         public float RadiationRemaining { get; private set; }
         public float RadiationClearedUntil { get; private set; }
+        internal readonly SpacePower Power = new();
+        internal string RoutePower(SpaceDevice from, SpaceDevice to)
+        {
+            var error = Power.Transfer(from, to, Duration - Remaining, SpacePower.Occupied(), OxygenProcessing);
+            if (error != null || to >= SpaceDevice.Oxygen) return error;
+            foreach (var waste in FindObjectsByType<SpaceWaste>(FindObjectsSortMode.None))
+            {
+                if (waste.gameObject.scene != gameObject.scene) continue;
+                foreach (var piece in waste.GetComponentsInChildren<Rigidbody>())
+                    if (waste.CanFlush(piece, to, out var drain)) waste.Flush(piece.transform, drain);
+            }
+            return null;
+        }
         private readonly SpaceAirSupply supply = new();
         public const float AirPerUrine = .2f;
         public const float OxygenProcessSeconds = 3f;
@@ -82,7 +95,7 @@ namespace NatureCalls.Map
         public float OxygenProcessRemaining => supply.OxygenProcessRemaining;
         public bool OxygenProcessing => supply.OxygenProcessing;
         public float AvailableOxygen => supply.AvailableOxygen;
-        public bool StartOxygenProduction() => Remaining > 0 && supply.StartOxygenProduction();
+        public bool StartOxygenProduction() => Remaining > 0 && Power.On(SpaceDevice.Oxygen) && supply.StartOxygenProduction();
         public void AddCollectedUrine(float amount) => supply.AddCollectedUrine(amount);
         private double remaining = Duration;
         public float Remaining => (float)remaining;
@@ -107,6 +120,27 @@ namespace NatureCalls.Map
             shelter = shelterObject != null ? shelterObject.transform : null;
             shelterDoor = shelterObject != null ? shelterObject.GetComponent<Door>() : null;
         }
+        private readonly System.Collections.Generic.HashSet<Item> looseTools = new();
+        internal void Released(Item tool) => looseTools.Add(tool);
+        private void FixedUpdate()
+        {
+            var maneuver = SpaceManeuver.At(Remaining);
+            if (Result.Ended) return;
+            var pull = new SpaceLeakPull(System.Array.Find(repairs, wall => wall && wall.Leaking));
+            if (!maneuver.Active && !pull.Active) return;
+            foreach (var tool in looseTools)
+            {
+                if (maneuver.Active) maneuver.PushTool(tool, Time.fixedDeltaTime);
+                else pull.Pull(tool);
+            }
+            foreach (var piece in FindObjectsByType<SpaceWasteBounce>(FindObjectsSortMode.None))
+            {
+                if (piece.gameObject.scene != gameObject.scene) continue;
+                if (maneuver.Active) piece.Push(maneuver.Direction);
+                else pull.Pull(piece);
+            }
+        }
+
         private void LateUpdate()
         {
             if (Result.Ended)
@@ -209,7 +243,7 @@ namespace NatureCalls.Map
                 AdvanceRadiation(step);
                 if (Meteor == MeteorStage.Impact && world != null && world.OfflinePlayer != null && !IsSheltered(world.OfflinePlayer))
                     world.OfflinePlayer.GetComponent<SpacePracticeNeeds>()?.ApplyDamage(step * MeteorDamagePerSecond);
-                supply.Advance(step, Pollution, LeakCount, ThrustCount);
+                supply.Advance(step, Power.Filter(Pollution), LeakCount, ThrustCount);
                 remaining = step >= unprocessed ? endRemaining : System.Math.Max(endRemaining, remaining - step);
                 unprocessed -= step;
                 if (Meteor != MeteorStage.Idle)

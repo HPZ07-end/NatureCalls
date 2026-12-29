@@ -64,6 +64,21 @@ namespace NatureCalls.Network
             thrustUntil = active && SpaceHealth > 0 ? now + .6 : 0;
         }
 
+        private Vector3 lastManeuverImpact;
+
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        internal void ManeuverImpactRpc(Vector3 direction)
+        {
+            if (!space || SpaceHealth <= 0 || !LobbyRoom.Current || !Facilities.Current || Facilities.Current.Result.Ended) return;
+            double remaining = LobbyRoom.Current.RoundRemaining;
+            var maneuver = Map.SpaceManeuver.At(remaining);
+            // Allow reports crossing the end of the burn in transit.
+            if (!maneuver.Active) maneuver = Map.SpaceManeuver.At(remaining + .5);
+            if (!maneuver.Active || direction != maneuver.Direction || lastManeuverImpact == maneuver.Direction) return;
+            lastManeuverImpact = maneuver.Direction;
+            ApplySpaceDamage(Map.SpaceManeuver.Damage);
+        }
+
         internal void ApplySpaceDamage(float damage)
         {
             if (!IsSpawned || !IsServer || !Map.MapRules.Current.Space || !(damage > 0)) return;
@@ -176,7 +191,7 @@ namespace NatureCalls.Network
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
         internal void TestSpaceIncapacitationRpc()
         {
-            if (!IsHost || !space || SpaceHealth <= 0 || !LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0) return;
+            if (!IsServer || !space || SpaceHealth <= 0 || !LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0) return;
             ApplySpaceDamage(Map.SpacePracticeNeeds.MaximumHealth);
         }
 #endif

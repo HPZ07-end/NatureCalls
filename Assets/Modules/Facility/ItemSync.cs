@@ -235,6 +235,17 @@ namespace NatureCalls.Network
             host.SpaceWallChanged();
         }
 
+        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
+        internal void RoutePowerRpc(Map.SpaceDevice from, Map.SpaceDevice to)
+        {
+            if (!Map.MapRules.Current.Space || !LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0) return;
+            var error = ServerFacilities()?.RoutePower(movement, from, to);
+            if (error != null) PowerDeniedRpc(error);
+        }
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        private void PowerDeniedRpc(string reason) => GetComponent<Map.SpacePracticeNeeds>()?.Notify(reason);
+
         internal void RequestSpaceOxygen()
         {
             if (IsOwner && IsSpawned && Map.MapRules.Current.Space) OxygenRpc();

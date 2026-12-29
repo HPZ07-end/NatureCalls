@@ -33,6 +33,7 @@ namespace NatureCalls.Audio
             dressing = scene.name == "DressingRoom";
             arena = scene.name switch {
                 "SpaceMapV2Prototype" => "Space", "Palace" => "Palace", "Prison" => "Prison", _ => null };
+            if (arena == "Space") Change(arena);
             lobby = dressing ? FindFirstObjectByType<ToiletLobby>() : null;
             view = dressing ? FindFirstObjectByType<LobbyView>() : null;
             running = finished = panel = false;

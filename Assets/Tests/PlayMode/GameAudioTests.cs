@@ -176,6 +176,8 @@ namespace NatureCalls.Tests
                 Assert.AreEqual("Prison",audio.Track);
                 yield return Load("SpaceMapV2Prototype");
                 Assert.AreEqual("Space",audio.Track);
+                Assert.IsTrue(sources.Any(s => s.clip && s.clip.name == "StationHum"));
+                Assert.IsFalse(sources.Any(s => s.isPlaying && s.clip && s.clip.name is "Menu" or "Room" or "Sprint"));
                 Assert.AreEqual(1,Object.FindObjectsByType<GameAudio>(FindObjectsSortMode.None).Length);
             }
             finally

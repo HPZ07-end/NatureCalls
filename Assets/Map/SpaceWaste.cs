@@ -25,13 +25,33 @@ namespace NatureCalls.Map
             return area;
         }
         private SpacePracticeRound round;
+        private MeshCollider sourceShell;
+        internal bool CanFlush(Rigidbody piece, SpaceDevice device, out Vector3 drain)
+        {
+            drain = default;
+            if (device >= SpaceDevice.Oxygen || !sourceShell || !piece || piece.isKinematic ||
+                piece.transform.parent != transform || SpacePower.Capsule(sourceShell.transform) != device ||
+                !SpacePower.Contains(sourceShell, piece.position)) return false;
+            var bounds = sourceShell.bounds;
+            drain = bounds.center - Vector3.up * (bounds.extents.y * .45f);
+            return true;
+        }
+
+        internal bool Flush(Transform piece, Vector3 drain, bool replica = false)
+        {
+            if (!piece || piece.parent != transform || piece.GetComponent<SpaceWasteBounce>().Attached) return false;
+            return RemovePiece(piece, null, replica, drain);
+        }
 
         internal float Share(Transform piece) => piece.GetComponent<SpaceWasteBounce>() is { Attached: true } ? 0 :
             urineShares.TryGetValue(piece, out float amount) ? amount : 0;
 
         public bool SuctionPiece(Transform piece, Movement player, bool replica = false)
+            => player && RemovePiece(piece, player, replica, null);
+
+        private bool RemovePiece(Transform piece, Movement player, bool replica, Vector3? drain)
         {
-            if (piece == null || piece.parent != transform || player == null) return false;
+            if (!piece || piece.parent != transform || !System.Array.Exists(piece.GetComponents<Collider>(), c => c.enabled)) return false;
             var body = piece.GetComponent<Rigidbody>();
             var attachment = piece.GetComponent<SpaceWasteBounce>();
             if (body == null || body.isKinematic && !replica && !(attachment && attachment.Attached)) return false;
@@ -54,21 +74,21 @@ namespace NatureCalls.Map
             }
             if (attachment) attachment.AirWeight = 0;
             foreach (var collider in piece.GetComponentsInChildren<Collider>()) collider.enabled = false;
-            if (player.Controlled && player.TryGetComponent<SpacePracticeNeeds>(out var needs)) needs.SuctionCount++;
-            StartCoroutine(SuctionPieceAnimation(piece, player));
+            if (player && player.Controlled && player.TryGetComponent<SpacePracticeNeeds>(out var needs)) needs.SuctionCount++;
+            StartCoroutine(SuctionPieceAnimation(piece, player, drain));
             return true;
         }
 
-        private IEnumerator SuctionPieceAnimation(Transform piece, Movement player)
+        private IEnumerator SuctionPieceAnimation(Transform piece, Movement player, Vector3? drain)
         {
             var start = piece.position;
             var originalScale = piece.localScale;
             float elapsed = 0f;
-            while (elapsed < .65f && piece != null && player != null)
+            while (elapsed < .65f && piece != null && (drain.HasValue || player != null))
             {
                 elapsed += Time.deltaTime;
                 float phase = Mathf.Clamp01(elapsed / .65f);
-                var target = player.ViewOrigin + player.ViewRotation * new Vector3(.22f, -.22f, .38f);
+                var target = drain ?? (player.ViewOrigin + player.ViewRotation * new Vector3(.22f, -.22f, .38f));
                 piece.position = Vector3.Lerp(start, target, phase * phase);
                 piece.localScale = originalScale * (1f - phase);
                 yield return null;
@@ -81,6 +101,7 @@ namespace NatureCalls.Map
         {
             var group = new GameObject(urine ? "Space urine waste" : "Space stool waste");
             var result = group.AddComponent<SpaceWaste>();
+            if (player.TryGetComponent<SpacePracticeNeeds>(out var needs)) result.sourceShell = needs.CurrentShell;
             result.IsUrine = urine; result.StoolKind = kind;
             if (!urine && urineAmount >= 1)
                 result.Portion = new Portion(StoolOutput.AuthorOf(player), kind, Mathf.Clamp(Mathf.RoundToInt(urineAmount), 1, Bowel.Capacity));
@@ -88,6 +109,8 @@ namespace NatureCalls.Map
             foreach (var candidate in FindObjectsByType<SpacePracticeRound>(FindObjectsSortMode.None))
                 if (candidate.gameObject.scene == player.gameObject.scene) { result.round = candidate; break; }
             var origin = player.ViewOrigin + player.ViewRotation * Vector3.forward * .8f - Vector3.up * .35f;
+            // Keep the initial cluster inside the capsule even when the pilot faces the wall.
+            if (result.sourceShell) origin = Vector3.Lerp(result.sourceShell.bounds.center, player.ViewOrigin, .3f);
             var colliders = new List<Collider>();
             int count = urine || kind == StoolKind.Loose ? 3 : 1;
             for (int i = 0; i < count; i++)
@@ -564,6 +587,7 @@ namespace NatureCalls.Map
                 if (waste.Portion.Present && !RuntimeMode.Dedicated) MessLook.Paint(renderer, LobbyPalette.ForAuthor(waste.Portion.Author));
             }
             Attached = true;
+            SpaceAudio.Splat(position);
             attachedAt = started;
         }
 
@@ -594,6 +618,12 @@ namespace NatureCalls.Map
             else cleaning += Mathf.Min(.2f, Time.time - lastCleaning);
             ShowCleaning(player, cleaning / duration);
             return cleaning >= duration;
+        }
+
+        internal void Push(Vector3 direction)
+        {
+            if (body && !body.isKinematic && !Attached)
+                body.linearVelocity = Vector3.MoveTowards(body.linearVelocity, direction * 9f, 21f * Time.fixedDeltaTime);
         }
 
         public void StartDrifting(Vector3 velocity)
