@@ -159,7 +159,7 @@ namespace NatureCalls.Player
 
         public void StopRound() => Ticking = false;
 
-        private void Update() => Advance(Time.deltaTime);
+        private void Update() { if (!Archive.TutorialJourney.Playing) Advance(Time.deltaTime); }
 
         internal void Advance(float dt)
         {

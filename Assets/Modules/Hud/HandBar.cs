@@ -262,7 +262,8 @@ namespace NatureCalls.UI
                 fixture != null ? active != null ? "drop" : null :
                 target != null && target is not Item ? "use" : active != null ? "drop" : null;
             bool throws = active != null && active is not SpaceAED;
-            string work = aiming ? null : UseGlyph(active, target, input);
+            var useTarget = aiming ? null : input.ToolTarget(active) ?? target;
+            string work = aiming ? null : UseGlyph(active, useTarget, input);
             if (target is SpaceWallRepair)
             {
                 press = null;
@@ -279,7 +280,7 @@ namespace NatureCalls.UI
             Row(tap, press, 1, -1, ref row, count);
             tap.Root.localScale = Vector3.one * (wantsEmpty && other != null ? 1 + .18f * pulse : 1);
             Row(hold, keep, 1, longPress ? held : aiming ? 1 : input.ThrowHold, ref row, count);
-            Row(use, work, wiping || UseReady(active, target, input) ? 1 : .4f,
+            Row(use, work, wiping || UseReady(active, useTarget, input) ? 1 : .4f,
                 wiping && paper != null ? input.WipeTotal : taskTool ? held : input.HoldsCleaner ? input.CleaningProgress : -1, ref row, count);
             Row(cancel, aiming ? "cancel" : null, 1, -1, ref row, count);
         }
@@ -342,7 +343,7 @@ namespace NatureCalls.UI
             {
                 ChamberPot pot => pot.Count > 0 ? "pour" : null,
                 PalaceItem prop => prop.Spec.model switch { "Weight" => null, "Sprayer" => "pour", "Turtle" => "turn", "Stamp" => "stamp", _ => "use" },
-                PaperRoll or Bucket or Wrench or Plunger or StepStool or PalaceTaskTool or SpaceVacuum or SpaceBrush => "use",
+                PaperRoll or Bucket or Wrench or Screwdriver or Plunger or IPlaceableItem or PalaceTaskTool or SpaceVacuum or SpaceBrush => "use",
                 SpaceRepairItem => target is SpaceWallRepair ? "use" : null,
                 _ => null
             };
@@ -358,7 +359,11 @@ namespace NatureCalls.UI
             PalaceItem { Spec: { model: "Sprayer" or "Stamp" } } prop => prop.Works(input.GetComponent<Movement>()),
             PalaceItem { CanLock: true } or PalaceItem { CanUnlock: true } => target is Door or HingedContainer or StallDoor,
             PaperRoll => input.Unwiped,
-            Wrench or Plunger => target is RepairPoint or Toilet,
+            Wrench or Plunger or Screwdriver when target is RepairPoint point => point.Config && point.Config.Accepts(item),
+            Wrench => target is Breakable || target is PipeControl port &&
+                port.Action is not (PipeAction.Valve or PipeAction.Inspect) && port.CanWork(input.GetComponent<Movement>()),
+            Plunger => target is Toilet { Blocked: true },
+            Screwdriver => false,
             PalaceTaskTool => false,
             _ => true
         };

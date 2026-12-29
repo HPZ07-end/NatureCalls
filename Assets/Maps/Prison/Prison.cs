@@ -133,6 +133,7 @@ namespace NatureCalls.Map
             if (DealForTests != null) order = DealForTests.Where(order.Contains).ToArray();
             if (order.Length == 0) return;
             Day.Begin(order);
+            foreach (int slot in order) Archive.ArchiveTracker.Report(prisoners[slot].Player, "rank:" + prisoners[slot].Rank);
             foreach (int slot in order) SendHome(prisoners[slot]);
             Say(Notice.Segment);
             MatchContext.Phase = MatchPhase.Playing;
@@ -148,6 +149,7 @@ namespace NatureCalls.Map
             if (Pot.PickedUpBy) PutDown(Pot);
             var inmate = me.Inmate;
             inmate.Rank = rank;
+            Archive.ArchiveTracker.Report(me.Player, "rank:" + rank);
             inmate.Cell = rank == Rank.Condemned ? PrisonDay.DeathCell : 0;
             inmate.LockedUntil = inmate.GateAt = 0;
             SendHome(me);
@@ -210,6 +212,7 @@ namespace NatureCalls.Map
 
         void Escort(int slot, bool caught)
         {
+            Archive.ArchiveTracker.Report(prisoners[slot].Player, "lock");
             Say(caught ? Notice.Caught : Notice.Absent, slot);
             SendHome(prisoners[slot]);
         }
@@ -267,6 +270,8 @@ namespace NatureCalls.Map
                     !m.Portion.Author.Equals(StoolOutput.AuthorOf(p.Player)));
             }
             var verdict = Day.Inspect(seen);
+            foreach (var p in prisoners)
+                if (p.Player) Archive.ArchiveTracker.Report(p.Player, verdict.Escorted.Contains(p.Slot) ? "!查人 · 押回" : "!查人 · 未押回");
             Say(Notice.Check);
             if (verdict.Swap.HasValue) Swapped(verdict.Swap.Value);
             foreach (int slot in verdict.Escorted) Escort(slot, false);
@@ -292,6 +297,8 @@ namespace NatureCalls.Map
             foreach (int slot in new[] { swap.First, swap.Second })
             {
                 var p = prisoners[slot];
+                Archive.ArchiveTracker.Report(p.Player, "rank:" + p.Rank);
+                Archive.ArchiveTracker.Report(p.Player, "!换级 · " + swap.Reason);
                 if (p.Rank == Rank.Condemned && p.Player && !InCell(PrisonDay.DeathCell, p.Player.transform.position)) SendHome(p);
             }
             // Whoever lost the death cell must not stay behind its locked door.

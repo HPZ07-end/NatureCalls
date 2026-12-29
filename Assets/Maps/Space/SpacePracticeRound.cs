@@ -82,7 +82,12 @@ namespace NatureCalls.Map
         public float OxygenProcessRemaining => supply.OxygenProcessRemaining;
         public bool OxygenProcessing => supply.OxygenProcessing;
         public float AvailableOxygen => supply.AvailableOxygen;
-        public bool StartOxygenProduction() => Remaining > 0 && supply.StartOxygenProduction();
+        public bool StartOxygenProduction()
+        {
+            if (Remaining <= 0 || !supply.StartOxygenProduction()) return false;
+            if (world) supply.Operator = world.OfflinePlayer;
+            return true;
+        }
         public void AddCollectedUrine(float amount) => supply.AddCollectedUrine(amount);
         private double remaining = Duration;
         public float Remaining => (float)remaining;
@@ -107,8 +112,16 @@ namespace NatureCalls.Map
             shelter = shelterObject != null ? shelterObject.transform : null;
             shelterDoor = shelterObject != null ? shelterObject.GetComponent<Door>() : null;
         }
+        internal void TrainingAir(float air){if(Archive.TutorialJourney.Playing)supply.SetInitialAir(air);}
         private void LateUpdate()
         {
+            if(Archive.TutorialJourney.Playing)
+            {
+                if (OxygenProcessing) supply.Advance(Time.deltaTime, Pollution, LeakCount, 0);
+                if (Radiation!=RadiationStage.Idle && (RadiationRemaining>1 || IsSheltered(world.OfflinePlayer)))
+                    AdvanceRadiation(IsSheltered(world.OfflinePlayer)?Time.deltaTime*8:Time.deltaTime);
+                return;
+            }
             if (Result.Ended)
             {
                 if (Time.unscaledTimeAsDouble >= Result.ReturnAt) Match.ReturnToDressingRoom();
@@ -263,6 +276,8 @@ namespace NatureCalls.Map
         private const float AirPerUrine = SpacePracticeRound.AirPerUrine;
         private const float OxygenProcessSeconds = SpacePracticeRound.OxygenProcessSeconds;
         public float OxygenProcessRemaining { get; private set; }
+        internal Movement Operator;
+        internal void SetInitialAir(float value) => Air = Mathf.Clamp(value, 0, MaximumAir);
         private float urineReserved;
         public bool OxygenProcessing => OxygenProcessRemaining > 0f;
         public float AvailableOxygen => CollectedUrine * AirPerUrine;
@@ -288,6 +303,8 @@ namespace NatureCalls.Map
             if (OxygenProcessing) return;
             float used = Mathf.Min(urineReserved, CollectedUrine, (MaximumAir - Air) / AirPerUrine);
             CollectedUrine -= used;
+            if (Operator && used > 0) Archive.ArchiveTracker.Report(Operator, "oxygen", used * AirPerUrine);
+            Operator = null;
             Air = Mathf.Clamp(Air + used * AirPerUrine - rate * (seconds - step), 0, MaximumAir);
             urineReserved = 0;
         }

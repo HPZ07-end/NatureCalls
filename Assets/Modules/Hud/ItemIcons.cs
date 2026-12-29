@@ -38,6 +38,13 @@ namespace NatureCalls.UI
             return glyphs[name] = sprite;
         }
 
+        internal static RenderTexture Print(Transform model)
+        {
+            if (model == null || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return null;
+            var parts = Parts(model);
+            return parts.Count == 0 ? null : Draw(model, parts);
+        }
+
         internal static Texture For(Component subject)
         {
             if (subject == null || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return null;

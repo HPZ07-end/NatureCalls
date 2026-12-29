@@ -41,6 +41,7 @@ namespace NatureCalls.Map
         internal bool Name(int from, int to)
         {
             if (!authority || Day.Name(from, to) is not { } swap) return false;
+            Archive.ArchiveTracker.Report(prisoners[from].Player, "!供人 · " + (to + 1));
             Swapped(swap);
             return true;
         }
@@ -54,6 +55,7 @@ namespace NatureCalls.Map
         internal bool Dig(int slot)
         {
             if (!authority || !Day.MayDig(slot)) return false;
+            Archive.ArchiveTracker.Report(prisoners[slot].Player, "dig");
             if (Day.Strike(slot)) Say(Notice.TunnelOpen, slot);
             return true;
         }

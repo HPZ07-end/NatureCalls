@@ -149,7 +149,7 @@ namespace NatureCalls.UI
     internal sealed class ResultCard
     {
         internal readonly GameObject Root;
-        readonly Text reason;
+        readonly Text reason, discoveries;
         readonly Button button;
 
         internal ResultCard(Transform parent, HudTheme theme, Action back)
@@ -167,6 +167,11 @@ namespace NatureCalls.UI
             title.text = "个人剩余面积排名";
             reason = HudKit.Label(card, "Reason", middle, middle, new Vector2(0, 4), new Vector2(460, 142), 22, theme.Paper);
             reason.alignment = TextAnchor.MiddleCenter;
+            discoveries = HudKit.Label(stretch, "New discoveries", middle, middle, new Vector2(0,-205), new Vector2(720,82), 19, theme.Paper);
+            discoveries.alignment = TextAnchor.MiddleCenter;
+            discoveries.resizeTextForBestFit = true;
+            discoveries.resizeTextMinSize = 13;
+            discoveries.resizeTextMaxSize = 19;
             var rect = HudKit.Rect(card, "Return", middle, middle, new Vector2(0, -112), new Vector2(220, 42));
             var face = HudKit.Image(rect, Color.white);
             theme.Frame(face);
@@ -189,6 +194,8 @@ namespace NatureCalls.UI
             Root.SetActive(ended);
             if (!ended) return;
             reason.text = Map.Standings.Summary(showColors: true);
+            var list = Archive.ArchiveTracker.Current?.Discoveries;
+            discoveries.text = string.IsNullOrEmpty(list) ? "" : "本局新发现   /   " + list;
             if (UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true) button.onClick.Invoke();
         }
     }

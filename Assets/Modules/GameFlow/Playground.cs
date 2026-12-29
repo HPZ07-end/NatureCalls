@@ -27,6 +27,9 @@ namespace NatureCalls.Map
         private void Awake()
         {
             MapRules.Bind(gameObject.scene);
+            if (Archive.TutorialJourney.For(gameObject.scene)) gameObject.AddComponent<Archive.TutorialDirector>();
+            else if (gameObject.scene.name is "Palace" or "Prison" or "SpaceMapV2Prototype")
+                gameObject.AddComponent<Archive.ArchiveTracker>();
             if (MapRules.Current.Palace) ScatterSpawns();
             // Keep offline practice separate from the network preview.
             if (StartOffline && Match.Mode != MatchMode.Networked && !RuntimeMode.Dedicated &&
@@ -102,7 +105,7 @@ namespace NatureCalls.Map
         }
         private void Update()
         {
-            if (SpacePractice) return;
+            if (SpacePractice || Archive.TutorialJourney.Playing) return;
             var needs = Match.Mode == MatchMode.Offline && OfflinePlayer != null ? OfflinePlayer.GetComponent<PlayerNeeds>() : null;
             if (Map.MapRules.Current.Versus && Match.Mode == MatchMode.Offline) Match.SetTidiness(MatchRules.Tidiness(DirtField.Total()));
             Match.Tick(Time.deltaTime);
@@ -206,6 +209,7 @@ namespace NatureCalls.Map
             var held = Item.FindInSlot(player, player.ActiveHand);
             var scraper = PalaceItem.IsScraper(held) ? (PalaceItem)held : null;
             if (!FinishCleaning(messes[index], player, scraper)) return false;
+            if (held) Archive.ArchiveTracker.Report(player, Archive.ArchiveTracker.Key(held));
             if (scraper)
             {
                 // The blade lifts everything around it, wet or dry, not one patch of a long spill.
@@ -239,7 +243,11 @@ namespace NatureCalls.Map
                 else RemoveMess(id);
             }
             if (messes[index] != null) return false;
-            if (removed.Portion.Present) Cleaned?.Invoke(removed);
+            if (removed.Portion.Present)
+            {
+                Archive.ArchiveTracker.Report(player, "area", removed.Portion.Area);
+                Cleaned?.Invoke(removed);
+            }
             return true;
         }
 

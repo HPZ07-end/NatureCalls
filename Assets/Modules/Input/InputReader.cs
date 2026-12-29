@@ -34,7 +34,7 @@ namespace NatureCalls.Input
     {
         private readonly InputAction move, look, jump, toggle, interact, action, throwRoll, release, switchHand;
         private readonly InputAction[] bindings;
-        private bool eHeldLast, escapeHeldLast;
+        private bool eHeldLast, fHeldLast, escapeHeldLast;
         internal InputReader()
         {
             move = new InputAction("Move", InputActionType.Value);
@@ -63,6 +63,9 @@ namespace NatureCalls.Input
             bool ePressedEdge = eHeldNow && !eHeldLast;
             bool eReleasedEdge = !eHeldNow && eHeldLast;
             eHeldLast = eHeldNow;
+            bool fHeldNow = keys?.fKey.isPressed == true;
+            bool fPressedEdge = fHeldNow && !fHeldLast;
+            fHeldLast = fHeldNow;
             bool escapeHeldNow = keys?.escapeKey.isPressed == true;
             bool escapePressedEdge = escapeHeldNow && !escapeHeldLast;
             escapeHeldLast = escapeHeldNow;
@@ -77,7 +80,7 @@ namespace NatureCalls.Input
                 HoldInteraction = interact.IsPressed() || eHeldNow,
                 InteractionReleased = interact.WasReleasedThisFrame() || eReleasedEdge,
                 SwitchHand = switchHand.WasPressedThisFrame(),
-                Use = action.WasPressedThisFrame(), HoldUse = action.IsPressed(), Throw = throwRoll.WasPressedThisFrame(),
+                Use = action.WasPressedThisFrame() || fPressedEdge, HoldUse = action.IsPressed() || fHeldNow, Throw = throwRoll.WasPressedThisFrame(),
                 SpaceUrinate = keys?.vKey.wasPressedThisFrame == true,
                 Ascend = jump.IsPressed(), ReleaseThrust = jump.WasReleasedThisFrame(),
                 Descend = keys?.leftCtrlKey.isPressed == true || keys?.rightCtrlKey.isPressed == true,

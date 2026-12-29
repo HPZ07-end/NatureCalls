@@ -66,7 +66,7 @@ namespace NatureCalls.Map
                 GUI.matrix = previousMatrix;
                 return;
             }
-            if (online && input.Rescue != null)
+            if ((online || Archive.TutorialJourney.Playing) && input.Rescue != null)
             {
                 input.Rescue.Draw(width, height, centered);
                 GUI.matrix = previousMatrix;
@@ -206,6 +206,8 @@ namespace NatureCalls.Map
             GUI.DrawTexture(new Rect(0, 0, width, height), Texture2D.whiteTexture,
                 ScaleMode.StretchToFill, true, 0, new Color(.015f, .025f, .04f, .91f), 0, 0);
             Theme.Frame(new Rect(x, y, 900, 690));
+            var list = Archive.ArchiveTracker.Current?.Discoveries;
+            if (!string.IsNullOrEmpty(list)) Line(-84, 80, "本局新发现   /   " + list, detail);
             Line(24, 42, "空间站   ·   " + titleText, detail);
             Line(68, 78, "个人剩余面积排名", heading);
             GUI.DrawTexture(new Rect(x + 62, y + 161, 776, 238), Texture2D.whiteTexture,

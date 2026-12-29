@@ -30,6 +30,7 @@ namespace NatureCalls.UI
 
         internal static void Ensure(Playground world)
         {
+            if (Archive.TutorialJourney.Playing) return;
             foreach (var root in world.gameObject.scene.GetRootGameObjects())
                 if (root.GetComponentInChildren<MatchExit>(true)) return;
 
@@ -97,7 +98,8 @@ namespace NatureCalls.UI
 
         private void Update()
         {
-            Hold(Input.InputReader.ExitHeld, Time.unscaledDeltaTime);
+            if (Archive.TutorialJourney.Playing) {button.gameObject.SetActive(false);return;}
+            Hold(!Archive.ArchiveController.Reading && Input.InputReader.ExitHeld, Time.unscaledDeltaTime);
         }
 
         /// <summary>Advances (or resets) the hold-to-exit timer; leaves once it is full.</summary>

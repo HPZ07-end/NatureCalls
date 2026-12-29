@@ -26,7 +26,9 @@ namespace NatureCalls.Map
             }
         }
 
+        internal Archive.ToiletRollInteraction ReadingRack;
         public override bool CanInteract(InteractionContext context) => context.Player != null &&
+            !(ReadingRack && ReadingRack.Aimed(context)) &&
             Vector3.Distance(context.Player.ViewOrigin, transform.position) <= InteractionDistance;
 
         public override string Prompt(InteractionContext context)

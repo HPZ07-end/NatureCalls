@@ -13,7 +13,7 @@ namespace NatureCalls.Facility
         private bool waterAuthority = true;
         private int plungerStrokes;
         private static int RequiredStrokes => Map.MapRules.Current.Palace ? Mathf.Max(1, PalaceItemConfig.Current.strokes) : 4;
-        private static float StrokeInterval => Map.MapRules.Current.Palace ? Mathf.Max(0, PalaceItemConfig.Current.strokeInterval) : .65f;
+        internal static float StrokeInterval => Map.MapRules.Current.Palace ? Mathf.Max(0, PalaceItemConfig.Current.strokeInterval) : .65f;
         private float lastStroke = -999;
 
         public void SetAuthority(bool value) => waterAuthority = value;
@@ -51,6 +51,7 @@ namespace NatureCalls.Facility
             if (!waterAuthority || !Map.MapRules.Current.Network || NatureCalls.Map.Match.Frozen || !Blocked || Item.FindCarriedBy(player) is not Plunger ||
                 !Interaction.InReach(player, transform) || Time.time - lastStroke < StrokeInterval) return false;
             lastStroke = Time.time;
+            Archive.ArchiveTracker.Report(player, "Plunger");
             if (++plungerStrokes >= RequiredStrokes)
             {
                 Unclog();

@@ -254,7 +254,7 @@ namespace NatureCalls.Network
         {
             if (supply == null || !Station || !Station.CanInteract(new Facility.InteractionContext(player, 0, false, null))) return;
             TickAir(NetworkManager.ServerTime.Time);
-            supply.StartOxygenProduction();
+            if (supply.StartOxygenProduction()) supply.Operator = player;
         }
 
         internal void SpawnWaste(ulong owner, bool urine, StoolKind kind, float amount)

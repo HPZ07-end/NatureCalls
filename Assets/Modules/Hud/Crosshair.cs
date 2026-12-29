@@ -114,6 +114,8 @@ namespace NatureCalls.UI
                 !player.IsTraversing && player.Seat == null && !input.IsToileting && (input.Captured || !input.CaptureMouse);
             var target = aims && !input.AimingThrow && !input.SpaceThrowCharging ? input.AimTarget : null;
             if (target != null) outline.Show(target, input.AimUsable ? TargetOutline.Usable : TargetOutline.Unavailable, world.Camera.Output);
+            else if (aims && Archive.TutorialDirector.Active && Archive.TutorialDirector.Active.Highlight is { } goal)
+                outline.Show(goal, TargetOutline.Usable, world.Camera.Output);
             else outline.Hide();
             if (!show) { OnTarget = false; return; }
             OnTarget = input.CrosshairHighlight || input.Focus != null &&

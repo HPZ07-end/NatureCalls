@@ -347,7 +347,7 @@ namespace NatureCalls.UI
         {
             var world = Hud.World;
             if (!map || !world || !world.Camera || journal == null) return;
-            result.Show(map.Ended);
+            result.Show(map.Ended && !Archive.TutorialJourney.Playing);
             pin.Hide();
             var player = world.Camera.Target;
             var me = map.Find(player);
@@ -398,10 +398,10 @@ namespace NatureCalls.UI
             if (player.Controlled)
             {
                 var lifers = day.Informer == me.Slot ? Lifers() : System.Array.Empty<int>();
-                ObjectiveHud.ReadKeys(map.Practising ? 3 : lifers.Length, () => folded = !folded, i =>
+                ObjectiveHud.ReadKeys((map.Practising && !Archive.TutorialJourney.Playing) ? 3 : lifers.Length, () => folded = !folded, i =>
                 {
                     if (i < 0) pointing = !pointing;
-                    else if (map.Practising) map.Practise((Rank)i);
+                    else if ((map.Practising && !Archive.TutorialJourney.Playing)) map.Practise((Rank)i);
                     else PrisonSync.Name(map, me, lifers[i]);
                 });
             }
@@ -426,7 +426,7 @@ namespace NatureCalls.UI
                 say.rectTransform.anchoredPosition = new Vector2(44, -y);
                 y += sayHeight;
             }
-            practice.enabled = map.Practising && !folded;
+            practice.enabled = (map.Practising && !Archive.TutorialJourney.Playing) && !folded;
             if (practice.enabled)
             {
                 practice.rectTransform.anchoredPosition = new Vector2(16, -y - 2);

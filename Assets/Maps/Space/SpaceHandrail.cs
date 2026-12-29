@@ -37,6 +37,7 @@ namespace NatureCalls.Map
             var away = Vector3.ProjectOnPlane(movement.ViewOrigin - rail.Panel.bounds.center, Vector3.up);
             if (away.sqrMagnitude > .001f) movement.LookAt(movement.ViewOrigin + away.normalized * 5f);
             Holding = true; Charge = 0f;
+            Archive.ArchiveTracker.Local(movement, "rail");
             return true;
         }
         public void Cancel() { Holding = false; Charge = 0f; }

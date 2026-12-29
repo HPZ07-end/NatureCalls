@@ -184,9 +184,19 @@ namespace NatureCalls.Input
         }
         public static void Unlock() { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         private void OnApplicationFocus(bool focused) { if (!focused) { CancelInput(); Unlock(); } }
+        private bool readingLastFrame;
         private void Update()
         {
+            if (Archive.ArchiveController.Reading)
+            {
+                reader.Read();
+                if (!readingLastFrame) CancelInput();
+                readingLastFrame = true;
+                return;
+            }
+            readingLastFrame = false;
             var intent = reader.Read();
+            if (Archive.TutorialJourney.Playing && intent.Release && Rescue==null) return;
             bool leavingMap = MapChooser != null && intent.Move.sqrMagnitude >= .01f;
             if (MapChooser != null)
             {
@@ -200,6 +210,7 @@ namespace NatureCalls.Input
             {
                 if (Rescue.Tick(intent.Release))
                 {
+                    if (Archive.TutorialJourney.Playing) Archive.TutorialDirector.ClosedPanel();
                     Rescue.Close();
                     Rescue = null;
                     RescueTarget = null;
@@ -528,7 +539,7 @@ namespace NatureCalls.Input
             // First person: the crosshair (view ray). Seated, squatting, crawling or aiming: nearest by proximity.
             Ray? view = (posture.State == PostureState.Standing || movement.IsCrouching || IsToileting) && !movement.IsCrawling
                 ? movement.ViewRay : null;
-            if (MapRules.Current.Space && Online && view.HasValue)
+            if ((MapRules.Current.Space && Online || SpacePractice && Archive.TutorialJourney.Playing) && view.HasValue)
             {
                 RescueTarget = SpacePracticeNeeds.RescueTarget(movement);
                 if (RescueTarget)

@@ -50,6 +50,7 @@ namespace NatureCalls.Editor
 
         public static void DressingRoom() { DressingRoomSceneBuilder.Build(); Validate(); }
         public static void DressingRoomUI() { FloatingOutfitSetup.Configure(); Validate(); }
+        public static void Annals() { AnnalsSetup.Build(); Validate(); }
         public static void ToiletLobby() { ToiletLobbySetup.Build(); Validate(); }
         public static void ServerLobbyControls() { ServerLobbyControlsSetup.Configure(); Validate(); }
 

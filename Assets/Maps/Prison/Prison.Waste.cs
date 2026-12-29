@@ -64,6 +64,7 @@ namespace NatureCalls.Map
             Interrupt(sitter.Player);
             sitter.BannedUntil = Time.time + 1.5f;
             toilet.Sit(player);
+            if (toilet.Occupant == player) Archive.ArchiveTracker.Report(player, "squeeze");
             Say(Notice.Squeeze, Find(player).Slot, sitter.Slot);
             return true;
         }
@@ -74,6 +75,7 @@ namespace NatureCalls.Map
         internal bool Pull(Movement player)
         {
             if (!authority || !MayPull(player)) return false;
+            Archive.ArchiveTracker.Report(player, "rope");
             var toilet = Pits[1];
             var sitter = Find(toilet.Occupant);
             bool caught = sitter != null && !done[1];
@@ -124,6 +126,7 @@ namespace NatureCalls.Map
         internal bool Dump(Movement player)
         {
             if (!authority || Pot.PickedUpBy != player || Pot.Portions.Count == 0 || Find(player)?.Rank != Rank.Condemned) return false;
+            Archive.ArchiveTracker.Report(player, "ChamberPot");
             var toilet = Pits.FirstOrDefault(t => !t.IsOccupied && !t.Clogged && t.Contains(player));
             if (toilet)
             {
@@ -163,6 +166,7 @@ namespace NatureCalls.Map
             if (!authority || !MaySeize(player)) return false;
             int from = Find(Mop.PickedUpBy)?.Slot ?? 0;
             Mop.Take(player, FreeHand(player).Value);
+            if (Mop.PickedUpBy == player) Archive.ArchiveTracker.Report(player, "seize");
             Say(Notice.Seize, Find(player).Slot, from);
             return true;
         }
@@ -195,7 +199,13 @@ namespace NatureCalls.Map
             else Remove(index);
             if (!dry) Day.Mopped(p.Slot);
             if (!own && p.Rank != Rank.Detained) PayDebts(player, PrisonWaste.Credit(before, after));
-            if (dry && Day.Serve(p.Slot)) Say(Notice.Served, p.Slot);
+            Archive.ArchiveTracker.Report(player, "area", before.Area - (after?.Area ?? 0));
+            if (!dry) Archive.ArchiveTracker.Report(player, "Mop");
+            if (dry && Day.Serve(p.Slot))
+            {
+                Archive.ArchiveTracker.Report(player, "labor");
+                Say(Notice.Served, p.Slot);
+            }
             return true;
         }
 

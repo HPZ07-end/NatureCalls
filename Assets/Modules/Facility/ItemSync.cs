@@ -31,6 +31,28 @@ namespace NatureCalls.Network
     public sealed class ItemSync : PlayerSync
     {
         private Item[] items => Facilities.Current != null ? Facilities.Current.items : null;
+        private uint archiveSent, archiveReceived;
+        private readonly Dictionary<int, string> pendingTasks = new();
+        internal void ArchiveTask(int index, string task) => pendingTasks[index] = task;
+        internal void SendArchive(string id, float amount)
+        {
+            if (IsServer && IsSpawned) ArchiveRpc(++archiveSent, id, amount);
+        }
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        private void ArchiveRpc(uint sequence, string id, float amount)
+        {
+            if (sequence <= archiveReceived) return;
+            archiveReceived = sequence;
+            Archive.ArchiveTracker.Local(movement, id, amount);
+        }
+
+        [Rpc(SendTo.Owner, InvokePermission = RpcInvokePermission.Server)]
+        private void TaskAcceptedRpc(int index)
+        {
+            if (pendingTasks.Remove(index, out var task)) Archive.ArchiveTracker.Local(movement, "task:" + task);
+        }
+
         private int rewardsGranted;
         internal int RewardsGranted => rewardsGranted;
         internal void RequestPalaceReward(int index)
@@ -45,6 +67,7 @@ namespace NatureCalls.Network
             if (!Facilities.Current || Map.Match.Frozen || !Map.MapRules.Current.Palace ||
                 index != rewardsGranted || index >= Tasks.PalaceTaskManager.TasksPerPlayer) return;
             rewardsGranted++;
+            TaskAcceptedRpc(index);
             if (Map.PalaceRound.Current is { } round && TryGetComponent<Spray>(out var spray)) spray.Settle(round.BellsRung - rewardsGranted);
             if (PalaceItem.Grant(movement, index) is not PalaceItem reward) return;
             RewardReceivedRpc(Array.IndexOf(items, reward));
@@ -462,6 +485,7 @@ namespace NatureCalls.Network
                 var item = host.items[index];
                 if (!IsOwnedByServer) item.ApplySharedThrow(position, rotation, velocity, true);
                 item.GraceImpactFrom(movement);
+                if (item is PalaceItem { Spec: { model: "Weight" } }) Archive.ArchiveTracker.Report(movement, "Weight");
                 host.TrackFallingItem(item);
             }
             else if (carried && IsOwnedByServer) host.items[index].ApplySharedPickup(movement, hand);

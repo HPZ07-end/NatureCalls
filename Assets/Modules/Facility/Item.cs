@@ -150,6 +150,8 @@ namespace NatureCalls.Facility
             if (!CanPickup(player) || FindInSlot(player, hand) != null) return false;
             ApplySharedPickup(player, hand);
             GameplayLog.Pickup(this, player);
+            if (this is Tasks.IPalaceTaskObject) Archive.ArchiveTracker.Local(player, "+" + Archive.ArchiveTracker.Key(this));
+            else Archive.ArchiveTracker.Report(player, "+" + Archive.ArchiveTracker.Key(this));
             return true;
         }
 
@@ -191,10 +193,7 @@ namespace NatureCalls.Facility
 
             var position = player.transform.position + Vector3.up + forward * .65f;
             var velocity = forward * ThrowSpeed + Vector3.up * ThrowUpwardSpeed;
-            GraceImpactFrom(player);
-            ApplySharedThrow(position, transform.rotation, velocity, true);
-            GameplayLog.Throw(this, player, velocity);
-            return true;
+            return ThrowWithVelocity(player, position, velocity);
         }
 
         public bool ThrowWithVelocity(Movement player, Vector3 position, Vector3 velocity)
@@ -203,6 +202,8 @@ namespace NatureCalls.Facility
             GraceImpactFrom(player);
             ApplySharedThrow(position, transform.rotation, velocity, true);
             GameplayLog.Throw(this, player, velocity);
+            if (this is PalaceItem { Spec: { model: "Weight" } } && !Network.LobbyRoom.Current)
+                Archive.ArchiveTracker.Report(player, "Weight");
             return true;
         }
 

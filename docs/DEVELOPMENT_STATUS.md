@@ -1,5 +1,33 @@
 # 当前开发状态
 
+## 2026-12-29 卷纸玩法问答
+
+按用户确认稿改写画卷下方的开场白、玩法问答、任务和图鉴说明。沿用 HandwritingFont.Shared，任务地点与手记共用中文房间名。目录增加 12 条公开说明，收录仍为 123 项。Semantic-Diff: none。未改变对局规则或存档字段。
+
+Unity 6000.3.26f1 EditMode 150/150（20261229T085154Z-13fab0-test-editmode）。随后润色监狱与太空详情，Game View ArchivePlayTests 13/13（20261229T085327Z-097f6d-test-playmode）。已看宫殿开篇、问答、如厕、换纸、准备茶水、喷壶、刑级、警报截图，未逐项检查全部条目。
+
+## 2026-12-29 卷纸入口与分栏
+
+DressingRoom 卷纸改为「E 查看玩法与图鉴」。首页说明身份和个人排名，每章说明职责，查阅页按[内容树](ANNALS.md#卷纸内容树)分栏。宫殿 35 项侍从任务与 53 件物品分别计数。沿用 ArchiveCatalog、ArchiveTracker 和原存档 ID。Semantic-Diff: none。本次只调整呈现与导航，未改正式规则、教学判定或收录条件。
+
+Unity 6000.3.26f1 EditMode 149/149（20261229T082516Z-844473-test-editmode）。随后调整书签与履历分项。Game View 首次运行因 Package Manager 报 HTTP 400 中断一例（20261229T082703Z-a89045-test-playmode），带图形的批处理 ArchivePlayTests 13/13（20261229T082940Z-4f70a2-test-playmode）。Game View 重跑 13/13（20261229T083056Z-19d36d-test-playmode），已查看首页、宫殿、任务、物品和履历截图。
+
+## 2026-12-29 大厅收藏图鉴外观
+
+DressingRoom 墙上图鉴卷纸和展开纸面共用压花纹理。左右改为短纸签，悬停显示文字，当前章节、分类与状态保留提示。未改场内可拾取卷纸。Unity 6000.3.26f1 图形化 ArchivePlayTests 13/13 通过，记录见 Artifacts/20261228T155339Z-660eb9-test-playmode。已检查隔间、目录、章节和详情截图，未逐一点击所有纸签。
+
+Semantic Diff　none。HEAD 2ec1d9ef，origin/dev 19ff4cdf，origin/main 74c533f5，公共分支 Glossary 与上次图鉴同步点一致。沿用 ToiletRollInteraction 和 ArchiveController，无领域名称增删。
+
+## 2026-12-28 实景画卷
+
+准备房卷纸新增四章主线和八项离线练习。Unity EditMode 148/148，图鉴与教学图形化 PlayMode 合并回归 26/26。沿用真实宫殿、PrisonDay 和太空练习场景。交付范围、操作、测试证据和限制见[实景画卷](TUTORIAL.md)。工作树未合并。
+
+## 2026-12-28 准备房收藏与档案
+
+feat/lobby-archive 基于 feat/prison-day 的 2ec1d9e。四个隔间已接入独立卷纸阅读、三图行为记录、本地档案、发现提示和结算清单。监狱使用 PrisonDay。详见[进入方式、Semantic Diff、扩展方法及验收记录](ANNALS.md)。工作树未合并，联机双方需同步更新。
+
+Unity 6000.3.26f1 全量 EditMode 146/146，图鉴图形化 PlayMode 13/13。扩展 PlayMode 首轮 76/79，两项隔离复测通过，宫殿 1500 摊污物帧时增量仍超标。未完成独立客户端与正式服务器联调。
+
 ## 2026-12-23 监狱的一天
 
 分支 feat/prison-day，本地将 origin/dev b8c7a1b 合入 94fada0，origin/main e43122a。合并后尚未在 Unity 验证。应弈劼批准把监狱从越狱改为「抢坑」：六段时间表、三种身份、一条地道、一个黑盒便桶、一把拖把。规则见[设计](design/prison-day.md)，操作、布局和代码位置见 [PRISON](PRISON.md)。

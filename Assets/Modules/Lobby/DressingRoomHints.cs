@@ -16,9 +16,11 @@ namespace NatureCalls.UI
         public LobbyController Lobby;
         public Text Label;
 
+        private Vector2 rest;
         private void Start()
         {
             if (!Label) return;
+            rest = Label.rectTransform.anchoredPosition;
             var theme = HudTheme.For("DressingRoom");
             Label.color = theme.Paper;
             if (!Label.TryGetComponent<Outline>(out var outline)) outline = Label.gameObject.AddComponent<Outline>();
@@ -32,7 +34,7 @@ namespace NatureCalls.UI
             var avatar = manager != null ? manager.LocalClient?.PlayerObject : null;
             var player = avatar != null ? avatar.GetComponent<Movement>() : null;
             if (player == null && World != null) player = World.OfflinePlayer;
-            Label.enabled = player != null && (Lobby == null || (!Lobby.IsOutfitPanelOpen && !Lobby.IsLobbyOpen));
+            Label.enabled = !Archive.ArchiveController.Reading && player != null && (Lobby == null || (!Lobby.IsOutfitPanelOpen && !Lobby.IsLobbyOpen));
             if (!Label.enabled) return;
             var toilets = World != null ? World.GetComponentInChildren<ToiletLobby>() : null;
             if (toilets == null) toilets = FindFirstObjectByType<ToiletLobby>();
@@ -40,6 +42,8 @@ namespace NatureCalls.UI
             var input = player.GetComponent<PlayerInput>();
             input.RefreshFocus();
             var focus = input.FocusPrompt;
+            Label.rectTransform.anchoredPosition = input.Focus is Archive.ToiletRollInteraction
+                ? rest + Vector2.up * 136 : rest;
             var stool = DressingRoomStool.CarriedBy(player);
             var prompt = stool == null ? focus : "F  放下凳子";
             Label.text = string.IsNullOrEmpty(prompt) ? IdleHint(toilets) : prompt;

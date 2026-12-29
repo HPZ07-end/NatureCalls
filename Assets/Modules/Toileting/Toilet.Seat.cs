@@ -25,6 +25,7 @@ namespace NatureCalls.Facility
         public bool Sit(Movement player)
         {
             if(!waterAuthority || !CanSit(player))return false;
+            if (Map.MapRules.Current.Prison) Archive.ArchiveTracker.Report(player, "pit");
             Occupant=player;seatState=1;seatReadyAt=Time.time+.75f;ShowSeat();return true;
         }
         public bool Stand(Movement player)

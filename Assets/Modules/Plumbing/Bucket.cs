@@ -48,6 +48,7 @@ namespace NatureCalls.Facility
             if (Map.MapRules.Current.Network)
             {
                 if (WaterLitres < .999f) return false;
+                Archive.ArchiveTracker.Report(player, "Bucket");
                 foreach (var value in FindObjectsByType<Mess>(FindObjectsSortMode.None))
                     if (value.Kind == MessKind.Backflow && Vector3.Distance(value.transform.position, point) < .65f)
                     { TakeWater(1); if (rinseSharedMess != null) rinseSharedMess(value.Index); else value.Rinse(); return true; }

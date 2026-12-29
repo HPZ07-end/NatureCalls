@@ -182,6 +182,12 @@ namespace NatureCalls.UI
             float scale = Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
             if (scale <= 0) return;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+            if(Archive.TutorialJourney.Playing)
+            {
+                DrawStation(Screen.width / scale);
+                GUI.matrix=previous;
+                return;
+            }
             const float top = 92;
             theme.Frame(new Rect(24, top, 412, folded ? 52 : 202));
             label.normal.textColor = theme.Paper;

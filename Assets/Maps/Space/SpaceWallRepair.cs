@@ -29,6 +29,7 @@ namespace NatureCalls.Map
         {
             if (!CanInteract(context) || !CarryingPlate(context.Player)) return false;
             Plate.Store(HitArea.bounds.center);
+            Archive.ArchiveTracker.Report(context.Player, "plate");
             PlateAligned = true;
             if (InstalledPatch != null) InstalledPatch.SetActive(true);
             return true;
@@ -37,6 +38,7 @@ namespace NatureCalls.Map
         {
             if (!CanInteract(context) || !HammerHeld(context.Player) || !PlateAligned) return false;
             Preview.SetBroken(false);
+            Archive.ArchiveTracker.Report(context.Player, "hammer");
             InstalledPatch.SetActive(true);
             return true;
         }
