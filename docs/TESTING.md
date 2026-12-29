@@ -1,5 +1,7 @@
 ## 2026-12-23 图形化交互提示
 
+- 双手栏回归用 `GraphicHudTests`。核对准备房、宫殿、监狱、太空及其余带手栏的场景截图。对照 `shared-model.png` 和 `remaining-uses.png`，确认共用模型的名称、卷纸余量分别在对应的手上方。另在宽屏中检查准备房长按进度、太空扶手蓄力和任务距离，不应覆盖手或键帽。
+
 - 关闭同工程 Editor，执行 `UNITY_NOGRAPHICS=0 NATURECALLS_CAPTURE_PATH=$PWD/Artifacts/GraphicHud python3 scripts/unity.py test-playmode --test-filter 'GraphicHudTests;PalaceTaskFeedbackTests;ActiveHandTests;PalaceInteractionRegressionTests;PalaceTaskTests'`。查看 `Artifacts/GraphicHud`：`icons.png` 是全部物品图标（`icons.txt` 按行列给出名称），其余为指向、持物和手记画面。
 - 手测：指向物品、柜门、马桶、任务设施，应出现白色描边且模型不变色。双手已满或缺工具时描边变淡，此时按 E 双手栏抖动变红。指向物品时，将要接住它的那只手出现半透明预览。
 - 按 Tab，键帽跟随当前手移动。按住 E，键帽外圈逐渐填满后进入投掷瞄准，此时显示 Esc 取消。长按任务设施或清扫时，准星外圈显示进度。

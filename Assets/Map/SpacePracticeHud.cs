@@ -265,12 +265,13 @@ namespace NatureCalls.Map
             if (input.Focus is SpaceOxygenStation station && station.Confirming)
                 Box(new Rect(width * .5f - 350, height * .5f + 130, 700, 65), $"尿量 {round.CollectedUrine:0.0}  ·  可制取空气 {round.AvailableOxygen:0.0}");
             if (round.OxygenProcessing)
-                Box(new Rect(width * .5f - 260, height - 240, 520, 55), $"过滤并制氧中… {Mathf.CeilToInt(round.OxygenProcessRemaining)} 秒");
+                Box(new Rect(width * .5f - 260, height - HandBarTop - 155, 520, 55), $"过滤并制氧中… {Mathf.CeilToInt(round.OxygenProcessRemaining)} 秒");
             if (health > 0) DrawTools(input, width, height);
             GUI.matrix = previousMatrix;
         }
 
-        private const float HandBarTop = HandBar.Top * 1.5f; // 1280 x 720 units to this view's 1920 x 1080
+        // IMGUI fits the shorter axis, while the hand canvas matches both axes.
+        private static float HandBarTop => HandBar.Top * HandBar.ScreenScale / GUI.matrix.m11;
 
         private void DrawTools(PlayerInput input, float width, float height)
         {

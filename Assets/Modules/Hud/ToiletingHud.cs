@@ -34,6 +34,8 @@ namespace NatureCalls.UI
         {
             var theme=HudTheme.For(gameObject.scene.name);
             if (statusPanel.TryGetComponent<Image>(out var plate)) theme.Frame(plate);
+            ((RectTransform)statusPanel.transform).anchoredPosition = new Vector2(0, HandBar.Top1080 + 10);
+            ((RectTransform)unwipedWarning.transform).anchoredPosition = new Vector2(0, HandBar.Top1080 + 150);
             phaseLabel.color=theme.Paper;
             itemLabel.color=theme.Paper;
             progressFill.color=theme.Accent;

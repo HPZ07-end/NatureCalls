@@ -25,7 +25,8 @@ namespace NatureCalls.UI
                 (input != null && Map.MapRules.Current.Gait ? input.HandTarget(false) as RepairPoint ?? input.HandTarget(true) as RepairPoint :
                 InteractionRegistry.Resolve(new InteractionContext(movement,owner,false,null), movement.ViewRay) as RepairPoint);
             if (point == null) return;
-            var rect = new Rect(Screen.width/2-150, Screen.height*.65f,300,24);
+            float bottom = Screen.height - HandBar.Top * HandBar.ScreenScale;
+            var rect = new Rect(Screen.width/2-150, Mathf.Min(Screen.height*.65f, bottom - 100),300,24);
             var theme=HudTheme.Current;
             theme.Box(new Rect(rect.x-14,rect.y-10,328,100));
             GUI.Label(rect, point.State == RepairState.Repairing ? $"{point.Config.ActionLabel}  {point.Progress:P0}" : point.Prompt(new InteractionContext(movement,0,false,null)));

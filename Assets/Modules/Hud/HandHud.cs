@@ -45,7 +45,7 @@ namespace NatureCalls.UI
             if (move == 1 && release == 1) return;
             title.normal.textColor = theme.Paper;
             title.alignment = TextAnchor.MiddleCenter;
-            float scale = Mathf.Sqrt(Screen.width / 1280f * Screen.height / 720f); // the hand bar's canvas scale
+            float scale = HandBar.ScreenScale;
             ShadowText(new Rect(Screen.width * .5f - 180f, Screen.height - (HandBar.Top + 32f) * scale - 24f, 360f, 24f),
                 $"移动 {move:P0} · 排泄 {release:P0}", title);
         }

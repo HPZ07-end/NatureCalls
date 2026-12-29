@@ -252,7 +252,8 @@ namespace NatureCalls.Tests
             yield return null;
             Assert.That(view.Pictured, Is.EqualTo("hand grab"), "The old cloth comes off with a bare hand.");
             Assert.That(input.AimTarget, Is.SameAs(table));
-            Assert.That(bar.Actions, Is.EqualTo(new[] { "E grab" }));
+            Assert.That(bar.Actions, Is.EqualTo(new[] { "E grab" }),
+                $"After clearing the table: {service.name} still held = {service.IsPickedUp}, active item = {input.HeldItem?.name}");
             Capture("task-bare-hand");
 
             // With a tool in the active hand the fixture used to vanish from the HUD without a reason.
@@ -293,6 +294,79 @@ namespace NatureCalls.Tests
             Assert.That(view.Pictured, Is.EqualTo("hand align"));
         }
 
+        private static float Edge(RectTransform rect, int corner)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return corners[corner].y;
+        }
+
+        [UnityTest]
+        public IEnumerator MapLabelsClearTheHands([Values("Playground", "MapLayoutPrototype", "Map1", "Map2",
+            "Map3", "Gallery", "SpaceMapV2Prototype")] string scene)
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode($"Assets/Scenes/{scene}.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            world = Object.FindFirstObjectByType<Playground>();
+            world.OfflinePlayer.GetComponent<PlayerInput>().CaptureMouse = false;
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            bar = Object.FindFirstObjectByType<HandBar>();
+            Assert.That(bar.Visible, Is.True, scene);
+            var area = new Rect(Screen.width * .5f - 185 * HandBar.ScreenScale, 0,
+                370 * HandBar.ScreenScale, HandBar.Top * HandBar.ScreenScale);
+            foreach (var text in Object.FindObjectsByType<Text>(FindObjectsSortMode.None))
+            {
+                if (!text.enabled || string.IsNullOrWhiteSpace(text.text) || text.transform.IsChildOf(bar.transform) ||
+                    !text.canvas || text.canvas.rootCanvas.renderMode != RenderMode.ScreenSpaceOverlay) continue;
+                var corners = new Vector3[4];
+                text.rectTransform.GetWorldCorners(corners);
+                Assert.That(area.Overlaps(Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y)),
+                    Is.False, scene + " / " + text.name + " / " + text.text);
+            }
+            Capture(scene);
+        }
+
+        [UnityTest]
+        public IEnumerator RemainingUsesStayAboveTheInactiveHand()
+        {
+            var roll = Object.FindFirstObjectByType<PaperRoll>();
+            roll.ApplySharedPickup(player, HandSide.Left);
+            input.SetActiveHand(HandSide.Right);
+            yield return null;
+            yield return null;
+            var caption = bar.transform.Find("Left hand caption").GetComponent<Text>();
+            Assert.That(caption.text, Does.EndWith(roll.RemainingUses.ToString()));
+            Assert.That(Edge(caption.rectTransform, 0), Is.GreaterThan(Edge((RectTransform)bar.transform.Find("Left hand"), 1)));
+            Capture("remaining-uses");
+        }
+
+        [UnityTest]
+        public IEnumerator DressingRoomPromptsStayAboveBothHands()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/DressingRoom.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            world = Object.FindFirstObjectByType<Playground>();
+            world.OfflinePlayer.GetComponent<PlayerInput>().CaptureMouse = false;
+            yield return null;
+            yield return null;
+            Canvas.ForceUpdateCanvases();
+            bar = Object.FindFirstObjectByType<HandBar>();
+            var hint = Object.FindFirstObjectByType<DressingRoomHints>();
+            Assert.That(bar.Visible && hint.Label.enabled, Is.True);
+            Assert.That(hint.Label.text, Is.Not.Empty);
+            foreach (string hand in new[] { "Left hand", "Right hand" })
+            {
+                var caption = (RectTransform)bar.transform.Find(hand + " caption");
+                Assert.That(Edge(caption, 0), Is.GreaterThan(Edge((RectTransform)bar.transform.Find(hand), 1)));
+                Assert.That(Edge(hint.Label.rectTransform, 0), Is.GreaterThan(Edge(caption, 1)));
+            }
+            Capture("dressing-room");
+        }
+
         [UnityTest]
         public IEnumerator PrisonPromptsStayAboveTheHands()
         {
@@ -307,13 +381,7 @@ namespace NatureCalls.Tests
             Assert.That(bar.Visible, Is.True);
             Capture("prison");
             yield return null;
-            static float Edge(RectTransform rect, int corner)
-            {
-                var corners = new Vector3[4];
-                rect.GetWorldCorners(corners);
-                return corners[corner].y;
-            }
-            float hands = Edge((RectTransform)bar.transform.Find("Right hand"), 1);
+            float hands = Edge((RectTransform)bar.transform.Find("Right hand caption"), 1);
             var hud = Object.FindFirstObjectByType<PrisonHud>().transform;
             Assert.That(Edge((RectTransform)hud.Find("Controls"), 0), Is.GreaterThanOrEqualTo(hands));
         }
