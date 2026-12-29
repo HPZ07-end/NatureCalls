@@ -165,6 +165,7 @@ namespace NatureCalls.Input
         private void OnDisable()
         {
             ShowingControls = false;
+            if (SpacePowerConsole.Current && SpacePowerConsole.Current.IsOpenFor(movement)) SpacePowerConsole.Current.Close();
             Rescue?.Close();
             Rescue = null;
             reader?.Disable();
@@ -196,6 +197,12 @@ namespace NatureCalls.Input
             }
             readingLastFrame = false;
             var intent = reader.Read();
+            var console = SpacePowerConsole.Current;
+            if (console && console.IsOpenFor(movement) && intent.Release)
+            {
+                console.Close();
+                return;
+            }
             if (Archive.TutorialJourney.Playing && intent.Release && Rescue==null) return;
             bool leavingMap = MapChooser != null && intent.Move.sqrMagnitude >= .01f;
             if (MapChooser != null)
@@ -567,7 +574,7 @@ namespace NatureCalls.Input
                     .OrderBy(toolbox => Vector3.Distance(toolbox.AimPoint, view.Value.origin))
                     .FirstOrDefault();
             if (MapRules.Current.Space && Focus is not SpaceHandrail && Focus is not CabinDoorTransit &&
-                Focus is not SpaceAED && Focus is not SpaceRepairItem && Focus is not SpaceWallRepair && Focus is not SpaceOxygenStation &&
+                Focus is not SpaceAED && Focus is not SpaceRepairItem && Focus is not SpaceWallRepair && Focus is not SpaceOxygenStation && Focus is not SpacePowerConsole && Focus is not SpacePowerSwitch &&
                 !(Focus is HingedContainer cabinet && Facilities.Current &&
                     (cabinet == Facilities.Current.Vacuum?.PickupContainer || cabinet == Facilities.Current.AED?.PickupContainer)) &&
                 !(Focus is Door door && (SpacePracticeNeeds.IsCapsuleDoor(door) || Facilities.Current && door == Facilities.Current.ShelterDoor)))
@@ -774,6 +781,7 @@ namespace NatureCalls.Input
                 if (released)
                 {
                     carried.ApplySharedRest(carried.transform.position, carried.transform.rotation);
+                    FindFirstObjectByType<SpacePracticeRound>()?.Released(carried);
                     SpacePlacements++;
                 }
                 return released;

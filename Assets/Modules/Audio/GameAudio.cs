@@ -113,18 +113,24 @@ namespace NatureCalls.Audio
         }
 
         // Match tracks share the tempo and length that the Sprint drums are synchronised to.
-        static bool HasSprint(string track) => track is "Palace" or "Prison" or "Space";
+        static bool HasSprint(string track) => track is "Palace" or "Prison";
 
         internal void Change(string next)
         {
             if (next == Track) return;
+            if (next == "Space")
+            {
+                foreach (var source in players) source.Stop();
+                sprint.Stop();
+                sprint.volume = 0;
+            }
             Track = next;
             active ^= 1;
             var deck = players[active];
             deck.Stop();
             deck.volume = 0;
             intensity = 0;
-            deck.clip = next == null ? null : Get(next);
+            deck.clip = next == "Space" ? Resources.Load<AudioClip>("Audio/Space/Ambient/StationHum") : next == null ? null : Get(next);
             if (!deck.clip) return;
             double downbeat = AudioSettings.dspTime + .08;
             deck.PlayScheduled(downbeat);

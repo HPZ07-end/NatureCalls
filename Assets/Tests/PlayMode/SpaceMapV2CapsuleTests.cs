@@ -19,6 +19,43 @@ namespace NatureCalls.Tests
     public sealed class SpaceMapV2CapsuleTests : SpaceSceneTests
     {
         [UnityTest]
+        public IEnumerator RestoringPowerDrainsOnlyWasteStillInThatCapsule()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var round = Object.FindFirstObjectByType<SpacePracticeRound>();
+            var pilot = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+            var needs = pilot.GetComponent<SpacePracticeNeeds>();
+            var shell = GameObject.Find("Toilet capsule A").GetComponentsInChildren<MeshCollider>()
+                .First(m => m.name.StartsWith("Capsule_HollowShell"));
+            Assert.IsNull(round.RoutePower(SpaceDevice.A, SpaceDevice.Purifier));
+            round.Advance(16);
+            var controller = pilot.GetComponent<CharacterController>();
+            controller.enabled = false;
+            pilot.transform.position += shell.bounds.center - pilot.ViewOrigin;
+            controller.enabled = true;
+            Physics.SyncTransforms();
+            Assert.AreEqual(SpaceDevice.A, needs.CapsuleDevice);
+            Assert.AreEqual(1, SpacePower.Occupied() & 1);
+            var urine = SpaceWaste.Spawn(pilot, true, StoolKind.Soft, 80);
+            var stool = SpaceWaste.Spawn(pilot, false, StoolKind.Soft, 4);
+            var drops = urine.GetComponentsInChildren<Rigidbody>();
+            drops[2].position = shell.bounds.center + Vector3.up * 8;
+            float before = round.CollectedUrine;
+            Assert.Greater(stool.RemainingStoolArea, 0);
+            Assert.IsNull(round.RoutePower(SpaceDevice.Purifier, SpaceDevice.A));
+            Assert.AreEqual(before + 40, round.CollectedUrine, .001f);
+            Assert.Zero(stool.RemainingStoolArea);
+            Assert.IsFalse(drops[2].isKinematic);
+            Assert.IsTrue(drops[0].isKinematic);
+            Assert.IsFalse(urine.CanFlush(drops[0], SpaceDevice.A, out _));
+            yield return new WaitForSeconds(.8f);
+            Assert.AreEqual(1, urine.transform.childCount);
+            Assert.IsTrue(stool == null);
+        }
+
+        [UnityTest]
         public IEnumerator WasteHitsRepairWallFloorAndCeilingWithoutDoubleCounting()
         {
             Match.End();

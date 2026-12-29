@@ -281,6 +281,8 @@ namespace NatureCalls.Tests
             var save=ArchiveSaveService.Data;
             round.Advance(80);
             round.AddCollectedUrine(20);
+            Assert.False(round.StartOxygenProduction());
+            Assert.IsNull(round.RoutePower(SpaceDevice.A, SpaceDevice.Oxygen));
             Assert.True(round.StartOxygenProduction());
             Assert.False(round.StartOxygenProduction());
             Assert.IsNull(save.Get("oxygen"));

@@ -1,5 +1,16 @@
 # 当前开发状态
 
+## 2026-12-29 PR #93 同步 dev 7169cb7
+
+保留监狱新日程和太空配电、变轨、救援反馈。卷纸同步太空问答、设备说明、舱图、模拟器前提及制氧教学。自动抽吸不计入个人清理，制氧完成后记入履历。本次冲突处理 Semantic-Diff: none。
+
+Unity 6000.3.26f1 PlayMode（ArchivePlayTests、SpaceEngineeringTests、SpaceMapV2CapsuleTests）51/51 通过，记录 20261229T102425Z-e95f11-test-playmode。脚本单测 51/51 和仓库检查通过。未跑全量或双端联机。
+
+## 2026-12-27 清理旧资源和临时文件
+
+基于 dev b8c7a1b，main e43122a。移除第三方示例场景和配套配置、旧换装间及 Nolant 材质、NolantPlayerSetup、PlaygroundDemoRepair、WCLayoutNolantResize 和 SpaceMapPrototypeBuilder 的 V1 构建入口。SpaceMapV2Builder 仍用原有世界、相机、灯光、出生点设置。保留构建场景、复用模型、按路径加载的资源与当前角色配置。删除 work 下 130 个快照和检查产物，历史补丁恢复方式见 [手部记录](records/hand-active-e.md)。
+
+Windows Unity 6000.3.26f1。删除前检查 GUID 和 AssetDatabase 依赖。EditMode 141/141。PlayMode 筛选 DressingRoomTests、NatureCalls.Tests.SceneTests、PrisonSceneTests、SpaceMapV2CapsuleTests，62/65。CompartmentLeaveRestoresOfflineCamera 的两个参数与 CompartmentLobbyUsesCourseServerRoomCodesOnly 单独复测仍失败。未清理的 dev b8c7a1b 独立副本复现相同的房间对象为空和 NetworkManager 被销毁错误。脚本单测 51/51。未做完整打包、macOS 或双客户端验收。Semantic-Diff: none
 ## 2026-12-29 卷纸玩法问答
 
 按用户确认稿改写画卷下方的开场白、玩法问答、任务和图鉴说明。沿用 HandwritingFont.Shared，任务地点与手记共用中文房间名。目录增加 12 条公开说明，收录仍为 123 项。Semantic-Diff: none。未改变对局规则或存档字段。
@@ -897,3 +908,27 @@ Unity 6000.3.26f1。以下目录均相对 `Artifacts/`，日期按 UTC 记录。
 太空 HUD（dev 84729a4）：生命值下方新增个人尿意百分比条，公共储尿量独立显示。Unity Roslyn 编译通过，未实测画面。Semantic-Diff: none。
 
 太空喷气耗气（本地 dev 84729a4，fetch 超时）。复用 Thrusting，服务器按玩家上报的推进状态计时，0.6 秒无更新失效；每人暂定每秒 0.02 点。HUD 展示喷气人数与总耗气。专项 PlayMode 31/31 通过（20261221T104558Z-b9c661），多人实机未验。Semantic-Diff: changed。
+
+## Space 变轨
+
+按对局时钟触发三轮预警和推移，复用扶手、胶囊和污染附着判定。联机由本机控制自身位移，服务端处理污染物与工具并通过已有快照同步。双人实机验证待完成。
+
+进入 Space 时切换至 StationHum，停止大厅配乐与冲刺鼓点。变轨提前 10 秒提示，提前 5 秒播放语音，辐射和陨石提前 15 秒播放英文广播。高速撞墙由本机检测，联机服务端按变轨时段去重并扣血。
+
+## Space 驾驶台配电
+
+B 舱运行时生成待机终端和带风扇的净化器，按 E 在本机掀盖后通过准星操作实体开关。离线与服务端共用 SpacePower，通过 ItemSync 请求换电，Facilities 的太空状态快照同步供电与冷却。地面地图不安装控制台。配电规则已通过独立 NUnit 方法验证，场景与双人效果待验证。
+
+胶囊以局部光照区分供电，保留独立占用图标。配电箱复用 IndustrialHatchMetal 纹理，采用无字盖板和转轴拨杆。回电由离线对局或服务器逐颗核对来源和位置，复用抽吸结算并向客户端同步移除。场景与双人测试待验证。
+
+### 太空生命值、空气与漏气
+
+太空地图已接入本地低生命值反馈、共享空气分级提示与离线及服务端漏气牵引。C# 编译与独立规则检查通过，Unity 实机和双端表现待验证。
+
+### 太空状态图形与医疗终端
+
+空气、生命和尿意采用动态图形及数值。AED 加入终端过渡和局部镜头反馈，D 舱制氧机在运行时增加装饰及供电指示。沿用既有交互与同步数据。独立 C# 编译通过，Unity 定向 PlayMode 运行 100 秒超时，未取得用例结果，双端画面待验。
+
+太空房间兼容性。保留六参数 SpaceStatusRpc，新增 SpacePowerRpc 单独发布配电。旧服不启用配电与变轨，沿用原制氧。全部房间服务更新后可移除 HasSpacePower 兼容判断。Mac 开发版和 Editor 程序集均已核对接收方法 1579972538。
+
+太空 F6 测试请求支持开发版专用服务器和 Host。请求限玩家自己的角色，沿用原 RPC。课程服务器需更新后再做双端验收。

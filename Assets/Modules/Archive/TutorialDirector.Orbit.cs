@@ -116,6 +116,14 @@ namespace NatureCalls.Archive
                     if(Part==0)Next("E  打开厕所胶囊  ·  移入内部",pilot.InsideCapsule(),point);
                     else if(Part==1)Next("V  胶囊内排尿   ·   储尿 "+orbit.CollectedUrine.ToString("0"),pilot.Bladder<1 && orbit.CollectedUrine>0,point);
                     else if(Part==2)Next("C  胶囊内直接排便",needs.Unwiped && pilot.InsideCapsule() && facts.Contains("capsule"),point);
+                    else if (!orbit.Power.On(SpaceDevice.Oxygen))
+                    {
+                        var panel = SpacePowerConsole.Current;
+                        if (!panel) return Missing();
+                        string hint = !panel.IsOpenFor(actor) ? "E  打开 B 舱驾驶台配电箱" :
+                            panel.Selected == SpaceDevice.None ? "E  选择一座空闲的通电厕所" : "E  接通制氧机";
+                        return Guide(hint, false, panel.AimPoint);
+                    }
                     else return Guide(orbit.OxygenProcessing?"制氧中   ·   "+orbit.OxygenProcessRemaining.ToString("0.0")+" s":station.Confirming?"E  确认制氧":"E  查看 D 舱制氧站",facts.Contains("oxygen") && orbit.Air>oldAir && !orbit.OxygenProcessing,station.AimPoint);
                     return false;
                 case 2:

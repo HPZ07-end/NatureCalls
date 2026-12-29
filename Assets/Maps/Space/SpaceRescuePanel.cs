@@ -2,6 +2,8 @@ using NatureCalls.Network;
 using NatureCalls.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace NatureCalls.Map
 {
@@ -11,6 +13,25 @@ namespace NatureCalls.Map
         private readonly SpaceAudio audio;
         private readonly Movement player;
         private bool restored, exitRequested;
+        private readonly float opened = Time.unscaledTime;
+        private float closing = -1;
+        private readonly Volume blur;
+        private readonly UniversalAdditionalCameraData cameraData;
+        private readonly bool previousPost;
+        private float Reveal => Mathf.SmoothStep(0,1,(Time.unscaledTime-opened)/.38f) *
+            (closing < 0 ? 1 : 1-Mathf.SmoothStep(0,1,(Time.unscaledTime-closing)/.24f));
+        private float Lift => (1-Reveal)*980;
+
+        internal void Focus(Transform eye)
+        {
+            if (!target || !eye) return;
+            Vector3 delta = target.transform.position + Vector3.up * 1.15f - eye.position;
+            if (delta.sqrMagnitude < .36f) return;
+            var travel = delta.normalized * (.16f * Reveal);
+            if (!Physics.Raycast(eye.position, delta.normalized, .32f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                eye.position += travel;
+            eye.rotation = Quaternion.Slerp(eye.rotation, Quaternion.LookRotation(delta), .45f * Reveal);
+        }
         private float Elapsed => restored ? Time.unscaledTime - restoredAt : -1;
         internal bool Stable => Elapsed >= 4.2f;
         private float restoredAt;
@@ -33,6 +54,23 @@ namespace NatureCalls.Map
         {
             this.player = player;
             audio = Object.FindFirstObjectByType<SpaceAudio>();
+            if (audio) audio.StartMonitor();
+            var output = UI.Hud.World?.Camera?.Output;
+            if (output && output.TryGetComponent(out cameraData))
+            {
+                previousPost = cameraData.renderPostProcessing;
+                cameraData.renderPostProcessing = true;
+            }
+            blur = new GameObject("AED focus").AddComponent<Volume>();
+            blur.transform.SetParent(player.transform, false);
+            blur.isGlobal = true;
+            blur.priority = 90;
+            blur.weight = 0;
+            var depth = blur.profile.Add<DepthOfField>();
+            depth.mode.Override(DepthOfFieldMode.Gaussian);
+            depth.gaussianStart.Override(.2f);
+            depth.gaussianEnd.Override(1.6f);
+            depth.gaussianMaxRadius.Override(1f);
             this.target = target;
             emergency = target.Emergency;
             rescuer = player.GetComponent<SpacePracticeNeeds>();
@@ -40,6 +78,8 @@ namespace NatureCalls.Map
 
         internal bool Tick(bool cancel)
         {
+            if (blur) blur.weight = Reveal;
+            if (closing >= 0) return Time.unscaledTime - closing >= .24f;
             if (!target || !rescuer || rescuer.Incapacitated || (!target.LocalPatient && (!LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0)) || !player.Controlled) return true;
             if (target.Emergency != emergency && target.Incapacitated) return true;
             if (!target.Incapacitated)
@@ -51,7 +91,7 @@ namespace NatureCalls.Map
                     restoredAt = Time.unscaledTime;
                     if (audio) audio.Recovery(true);
                 }
-                if (exitRequested) return true;
+
             }
             else
             {
@@ -64,14 +104,19 @@ namespace NatureCalls.Map
                 }
                 if (submitted) return false;
             }
-            if (cancel) return true;
+            if (cancel || exitRequested)
+            {
+                closing = Time.unscaledTime;
+                drag = -1;
+                return false;
+            }
             var mouse = Mouse.current;
             if (!Application.isFocused || mouse == null) { pressing = false; drag = -1; return false; }
             var pos = mouse.position.ReadValue();
             float scale = Mathf.Min(Screen.width / 1920f, Screen.height / 1080f);
             if (scale <= 0) return false;
             var local = new Vector2(pos.x - Screen.width * .5f, Screen.height * .5f - pos.y) / scale;
-            Drag(local + new Vector2(960, 540), mouse.leftButton.wasPressedThisFrame, mouse.leftButton.wasReleasedThisFrame);
+            Drag(local + new Vector2(960, 540 - Lift), mouse.leftButton.wasPressedThisFrame, mouse.leftButton.wasReleasedThisFrame);
             return false;
         }
 
@@ -131,6 +176,14 @@ namespace NatureCalls.Map
 
         internal void Close()
         {
+            if (cameraData) cameraData.renderPostProcessing = previousPost;
+            if (blur)
+            {
+                blur.enabled = false;
+                foreach (var component in blur.profile.components) Object.Destroy(component);
+                Object.Destroy(blur.profile);
+                Object.Destroy(blur.gameObject);
+            }
             if (restored && audio) audio.Recovery(false);
         }
 
@@ -160,9 +213,33 @@ namespace NatureCalls.Map
             }
             int oldSize = style.fontSize;
             var oldColor = style.normal.textColor;
-            Fill(new Rect(-offset.x, -offset.y, width, height), new Color(0, .025f, .06f, .82f), 0);
-            Theme.Frame(new Rect(172 + offset.x, 145 + offset.y, 1576, 790));
-            Text(new Rect(460, 176, 1000, 65), "AED   /   紧急除颤", Theme.Paper, 42);
+            Fill(new Rect(-offset.x, -offset.y, width, height), new Color(.01f,.04f,.075f,.49f*Reveal), 0);
+            offset.y += Lift;
+            var rubber = new Color(.055f,.105f,.128f);
+            var alloy = new Color(.76f,.79f,.76f);
+            Fill(new Rect(145,145,1630,825),new Color(0,0,0,.4f),72);
+            Fill(new Rect(690,75,540,136),rubber,56);
+            Fill(new Rect(731,109,458,75),new Color(.18f,.245f,.25f),34);
+            Fill(new Rect(147,122,1626,822),rubber,68);
+            Fill(new Rect(158,130,1604,790),alloy,60);
+            Fill(new Rect(165,135,1590,770),new Color(.91f,.9f,.84f),55);
+            Fill(new Rect(190,158,1540,723),Ink,40);
+            foreach (int x in new[]{182,1738})
+            foreach (int y in new[]{160,870})
+            {
+                Fill(new Rect(x-10,y-10,20,20),rubber,10);
+                Fill(new Rect(x-6,y-1,12,2),alloy);
+            }
+            Fill(new Rect(224,195,130,48),Gold,9);
+            Text(new Rect(224,195,130,48),"AED",Ink,32);
+            Text(new Rect(360,191,1200,52),"空间站医疗终端    /    紧急除颤",Theme.Paper,36);
+            for (int i = 0; i < 5; i++)
+                Fill(new Rect(1554+i*23,203,16,29),Reveal > .15f*i ? Mint : rubber,3);
+            Fill(new Rect(216,304,1488,2),new Color(.32f,.52f,.53f));
+            Fill(new Rect(1294,316,410,482),rubber,24);
+            for (int i = 0; i < 2; i++)
+                Fill(new Rect(1353,406+132*i,300,120),new Color(.025f,.055f,.07f),19);
+            Fill(new Rect(1333,678,340,102),Color.black,23);
             float elapsed = Elapsed;
             string stage = Stable ? "生命体征恢复" : elapsed >= 1.5f ? "信号恢复中" :
                 restored ? "重新采集" : submitted ? "等待响应" : "信号异常";
@@ -236,12 +313,14 @@ namespace NatureCalls.Map
             offset = origin;
             Text(new Rect(1314, 335, 380, 62), $"连接进度   {(placed[0]?1:0) + (placed[1]?1:0)} / 2", Color.white);
             bool enabled = restored || Ready && !submitted;
-            Fill(Confirm, restored ? (pressing ? Color.white : Mint) : enabled ? (pressing ? Color.white : Gold) : new Color(.12f,.21f,.27f), 18);
-            Text(Confirm, restored ? "退出监护" : submitted ? "电击中…" : "确认电击", enabled ? Ink : suit);
+            var key = Confirm;
+            if (pressing) key.y += 6;
+            Fill(key, restored ? (pressing ? Color.white : Mint) : enabled ? (pressing ? Color.white : Gold) : new Color(.12f,.21f,.27f), 18);
+            Text(key, restored ? "退出监护" : submitted ? "电击中…" : "确认电击", enabled ? Ink : suit);
             Text(new Rect(460, 792, 1000, 48), restored ? "监护中    ·    点击退出监护或按 Esc 返回" : submitted ? "正在确认救援结果…" :
                 !Ready && Time.unscaledTime < missUntil ? "请对准相同编号再试" :
                 Ready ? "连接完成，等待确认    ·    Esc 取消" : "等待电极片连接    ·    Esc 取消", Gold, 24);
-            Text(new Rect(460, 850, 1000, 50), "游戏模拟  ·  非急救教学     /     对局计时和耗氧继续", suit, 22);
+            Text(new Rect(460, 832, 1000, 44), "游戏模拟  ·  非急救教学     /     对局计时和耗氧继续", suit, 22);
             if (drag >= 0)
             {
                 var r = new Rect(pointer.x - 45, pointer.y - 42, 90, 84);

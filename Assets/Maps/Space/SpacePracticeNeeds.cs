@@ -142,6 +142,58 @@ namespace NatureCalls.Map
             enabled = false;
         }
 
+        private SpacePracticeRound localRound;
+        internal bool Secured => GetComponent<SpaceHandrailFlight>()?.Holding == true || InsideCapsule();
+
+        private Vector3 pushing;
+        private Vector3 lastImpact;
+        private float freeTravel;
+        private bool wallContact;
+
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (pushing != Vector3.zero && Vector3.Dot(hit.normal, pushing) < -.5f &&
+                SpaceWasteBounce.IsSurface(hit.collider.transform)) wallContact = true;
+        }
+
+        private void LateUpdate()
+        {
+            if (Incapacitated) return;
+            double remaining;
+            if (sync)
+            {
+                if (!sync.IsSpawned || !sync.IsOwner || !LobbyRoom.Current || !Facilities.Current ||
+                    !Facilities.Current.HasSpacePower || Facilities.Current.Result.Ended) return;
+                remaining = LobbyRoom.Current.RoundRemaining;
+            }
+            else
+            {
+                if (!localRound) localRound = FindFirstObjectByType<SpacePracticeRound>();
+                if (!localRound || localRound.Result.Ended) return;
+                remaining = localRound.Remaining;
+            }
+            var maneuver = SpaceManeuver.At(remaining);
+            if (!maneuver.Active || Secured || !TryGetComponent<CharacterController>(out var controller) || !controller.enabled)
+            {
+                freeTravel = 0;
+                return;
+            }
+            var before = transform.position;
+            pushing = maneuver.Direction;
+            wallContact = false;
+            controller.Move(pushing * (maneuver.Speed * Time.deltaTime));
+            freeTravel += Mathf.Max(0, Vector3.Dot(transform.position - before, pushing));
+            pushing = Vector3.zero;
+            if (!wallContact) return;
+            bool hit = freeTravel >= .35f && maneuver.Speed >= 3f && lastImpact != maneuver.Direction;
+            freeTravel = 0;
+            if (!hit) return;
+            lastImpact = maneuver.Direction;
+            if (sync) sync.ManeuverImpactRpc(maneuver.Direction);
+            else ApplyDamage(SpaceManeuver.Damage);
+            Notify("变轨撞墙 · 生命值 -5");
+        }
+
         private void Update()
         {
             if (sync == null && !Archive.TutorialJourney.Playing) Advance(Time.deltaTime);
@@ -159,11 +211,27 @@ namespace NatureCalls.Map
             if (bladderFullSeconds >= AccidentDelay) Urinate(true);
         }
 
-        public bool InsideCapsule()
+        internal MeshCollider CurrentShell
         {
-            var point = GetComponent<Movement>().ViewOrigin;
-            return capsules.Any(c => c != null && c.gameObject.activeInHierarchy && c.sharedMesh != null &&
-                c.sharedMesh.bounds.Contains(c.transform.InverseTransformPoint(point)));
+            get
+            {
+                var point = GetComponent<Movement>().ViewOrigin;
+                foreach (var c in capsules)
+                    if (SpacePower.Contains(c, point)) return c;
+                return null;
+            }
+        }
+        internal SpaceDevice CapsuleDevice => CurrentShell is MeshCollider shell
+            ? SpacePower.Capsule(shell.transform) : SpaceDevice.None;
+
+        public bool InsideCapsule() => CapsuleDevice != SpaceDevice.None;
+        private bool SafeRelief()
+        {
+            var device = CapsuleDevice;
+            if (device == SpaceDevice.None) return false;
+            var grid = sync ? Facilities.Current?.Power : localRound?.Power;
+            if (grid == null) grid = SpacePowerConsole.Current?.Grid;
+            return grid != null && grid.On(device);
         }
 
         internal bool ReadyForRelief() => !Incapacitated;
@@ -182,7 +250,7 @@ namespace NatureCalls.Map
 
         private bool Urinate(bool accident)
         {
-            bool safe = InsideCapsule();
+            bool safe = SafeRelief();
             EmitWaste(true, safe, default, Bladder, accident);
             bladder = bladderFullSeconds = 0;
             if (accident) Accident(safe);
@@ -193,7 +261,7 @@ namespace NatureCalls.Map
         {
             if (!ReadyForRelief()) return false;
             if (!needs.Reserve()) { Show("便意不足"); return false; }
-            bool safe = InsideCapsule();
+            bool safe = SafeRelief();
             var kind = needs.NextStoolKind;
             if (!needs.Settle(!safe)) return false;
             needs.CompleteRelief();
@@ -205,7 +273,7 @@ namespace NatureCalls.Map
 
         private bool ForcedRelief(StoolKind kind)
         {
-            bool safe = InsideCapsule();
+            bool safe = SafeRelief();
             EmitWaste(false, safe, kind, needs.Transit.AtOutlet, accident: true);
             Accident(safe);
             return !safe;

@@ -50,7 +50,7 @@ namespace NatureCalls.Archive
                 float x=i==0?105:i==3?575:343;
                 if(Choice(x,y+(i==2?316:178),150,"ABCD"[i]+"  舱",i==cabin))cabin=i;
             }
-            string info=new[]{"西 · 通 B。胶囊 (−7.4, 1.65)，注意高墙破口。","中枢 · 通 A、C、D。屏蔽舱与 AED 壁柜，辐射预警先关屏蔽门。","南 · 通 B。胶囊 (1.65, −6.8)，高墙可发生破口。","东 · 通 B。两处胶囊，工具在 (9.15, −2.35)，制氧站在 (14.55, −2.12)，高墙需维修。"}[cabin];
+            string info=new[]{"西 · 通 B。胶囊 (−7.4, 1.65)，注意高墙破口。","中枢 · 通 A、C、D。驾驶台配电、屏蔽舱与 AED 壁柜。","南 · 通 B。胶囊 (1.65, −6.8)，高墙可发生破口。","东 · 通 B。两处胶囊，工具在 (9.15, −2.35)，制氧站在 (14.55, −2.12)，高墙需维修。"}[cabin];
             Text(new Rect(74,y+390,700,250),info+"\n\n走到舱门面板两米内，按 E 去另一边。想停下来，找根扶手抓住。",24,ink,TextAnchor.UpperLeft);
         }
         void Simulator(float y)
@@ -73,7 +73,7 @@ namespace NatureCalls.Archive
             var costs=new[]{Rate(0,0,0),Rate(pollution,0,0)-Rate(0,0,0),Rate(0,(int)values[4],0)-Rate(0,0,0),Rate(0,0,(int)values[0])-Rate(0,0,0)};
             var main=new[]{"基础","污染","漏点","喷气"}[System.Array.IndexOf(costs,costs.Max())];
             string after=values[6]<=rate*3?"耗尽风险，先减耗":started?$"{sim.Air:0.00}":"不满足启动条件";
-            Text(new Rect(62,y+431,733,216),$"耗气 {rate:0.00} / 秒    主要来源 · {main}\n3 秒后  {Mathf.Max(0,values[6]-rate*3):0.00}    同时启动制氧  {after}\n全部清理后 {Rate(0,(int)values[4],(int)values[0]):0.00} / 秒    修补后 {Rate(pollution,0,(int)values[0]):0.00} / 秒\n联机按有无漏点。干度固定，输入权重而非件数。",22,Ink(3));
+            Text(new Rect(62,y+431,733,216),$"耗气 {rate:0.00} / 秒    主要来源 · {main}\n3 秒后  {Mathf.Max(0,values[6]-rate*3):0.00}    同时启动制氧  {after}\n全部清理后 {Rate(0,(int)values[4],(int)values[0]):0.00} / 秒    修补后 {Rate(pollution,0,(int)values[0]):0.00} / 秒\n制氧通电、净化断电。联机按有无漏点。干度固定，输入权重而非件数。",22,Ink(3));
         }
         void Profile(ArchiveEntry e,float y)
         {

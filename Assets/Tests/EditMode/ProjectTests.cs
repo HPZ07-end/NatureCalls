@@ -157,7 +157,7 @@ namespace NatureCalls.Tests
         [Test]
         public void ScenesHaveNoMissingReferences()
         {
-            // Project scenes only; third-party demo scenes (e.g. Assets/WC/DemoScene) reference packages we do not use.
+            // Validate every project scene, including those outside the build list.
             var guids = AssetDatabase.FindAssets("t:Scene", new[] { "Assets/Scenes" });
             Assert.That(guids.Length, Is.GreaterThan(0), "No scene assets were found.");
             foreach (var guid in guids)

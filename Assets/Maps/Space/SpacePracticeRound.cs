@@ -74,6 +74,20 @@ namespace NatureCalls.Map
         public RadiationStage Radiation { get; private set; }
         public float RadiationRemaining { get; private set; }
         public float RadiationClearedUntil { get; private set; }
+        internal readonly SpacePower Power = new();
+        internal double PowerTime => Archive.TutorialJourney.Playing ? Time.timeAsDouble : Duration - Remaining;
+        internal string RoutePower(SpaceDevice from, SpaceDevice to)
+        {
+            var error = Power.Transfer(from, to, PowerTime, SpacePower.Occupied(), OxygenProcessing);
+            if (error != null || to >= SpaceDevice.Oxygen) return error;
+            foreach (var waste in FindObjectsByType<SpaceWaste>(FindObjectsSortMode.None))
+            {
+                if (waste.gameObject.scene != gameObject.scene) continue;
+                foreach (var piece in waste.GetComponentsInChildren<Rigidbody>())
+                    if (waste.CanFlush(piece, to, out var drain)) waste.Flush(piece.transform, drain);
+            }
+            return null;
+        }
         private readonly SpaceAirSupply supply = new();
         public const float AirPerUrine = .2f;
         public const float OxygenProcessSeconds = 3f;
@@ -84,7 +98,7 @@ namespace NatureCalls.Map
         public float AvailableOxygen => supply.AvailableOxygen;
         public bool StartOxygenProduction()
         {
-            if (Remaining <= 0 || !supply.StartOxygenProduction()) return false;
+            if (Remaining <= 0 || !Power.On(SpaceDevice.Oxygen) || !supply.StartOxygenProduction()) return false;
             if (world) supply.Operator = world.OfflinePlayer;
             return true;
         }
@@ -112,12 +126,33 @@ namespace NatureCalls.Map
             shelter = shelterObject != null ? shelterObject.transform : null;
             shelterDoor = shelterObject != null ? shelterObject.GetComponent<Door>() : null;
         }
+        private readonly System.Collections.Generic.HashSet<Item> looseTools = new();
+        internal void Released(Item tool) => looseTools.Add(tool);
+        private void FixedUpdate()
+        {
+            var maneuver = SpaceManeuver.At(Remaining);
+            if (Result.Ended) return;
+            var pull = new SpaceLeakPull(System.Array.Find(repairs, wall => wall && wall.Leaking));
+            if (!maneuver.Active && !pull.Active) return;
+            foreach (var tool in looseTools)
+            {
+                if (maneuver.Active) maneuver.PushTool(tool, Time.fixedDeltaTime);
+                else pull.Pull(tool);
+            }
+            foreach (var piece in FindObjectsByType<SpaceWasteBounce>(FindObjectsSortMode.None))
+            {
+                if (piece.gameObject.scene != gameObject.scene) continue;
+                if (maneuver.Active) piece.Push(maneuver.Direction);
+                else pull.Pull(piece);
+            }
+        }
+
         internal void TrainingAir(float air){if(Archive.TutorialJourney.Playing)supply.SetInitialAir(air);}
         private void LateUpdate()
         {
             if(Archive.TutorialJourney.Playing)
             {
-                if (OxygenProcessing) supply.Advance(Time.deltaTime, Pollution, LeakCount, 0);
+                if (OxygenProcessing) supply.Advance(Time.deltaTime, Power.Filter(Pollution), LeakCount, 0);
                 if (Radiation!=RadiationStage.Idle && (RadiationRemaining>1 || IsSheltered(world.OfflinePlayer)))
                     AdvanceRadiation(IsSheltered(world.OfflinePlayer)?Time.deltaTime*8:Time.deltaTime);
                 return;
@@ -222,7 +257,7 @@ namespace NatureCalls.Map
                 AdvanceRadiation(step);
                 if (Meteor == MeteorStage.Impact && world != null && world.OfflinePlayer != null && !IsSheltered(world.OfflinePlayer))
                     world.OfflinePlayer.GetComponent<SpacePracticeNeeds>()?.ApplyDamage(step * MeteorDamagePerSecond);
-                supply.Advance(step, Pollution, LeakCount, ThrustCount);
+                supply.Advance(step, Power.Filter(Pollution), LeakCount, ThrustCount);
                 remaining = step >= unprocessed ? endRemaining : System.Math.Max(endRemaining, remaining - step);
                 unprocessed -= step;
                 if (Meteor != MeteorStage.Idle)

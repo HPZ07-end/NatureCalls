@@ -44,6 +44,7 @@ namespace NatureCalls.Facility
         public bool LaunchInZeroGravity(NatureCalls.Player.Movement player, Vector3 position, Vector3 direction, float strength)
         {
             if (!Drop(player, position, direction.normalized * Mathf.Lerp(2f, 8f, Mathf.Clamp01(strength)))) return false;
+            FindFirstObjectByType<Map.SpacePracticeRound>()?.Released(this);
             Physics.SyncTransforms();
             var body = GetComponent<Rigidbody>();
             body.useGravity = false;

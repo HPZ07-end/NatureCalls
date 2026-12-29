@@ -43,6 +43,7 @@ namespace NatureCalls.Map
             // Must exist before Facilities indexes the scene, including on dedicated servers.
             if (MapRules.Current.Space && Match.Mode == MatchMode.Networked) SpaceVacuum.CreateNearTools();
             if (MapRules.Current.Space && Match.Mode == MatchMode.Networked) SpaceBrush.CreateNearTools();
+            if (SpacePractice || MapRules.Current.Space) SpacePowerConsole.Install();
             FixtureSetup.Install(this);
             UI.Hud.Attach(this);
             MessSinkRegistry.Register(this);

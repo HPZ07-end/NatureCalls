@@ -24,6 +24,96 @@ namespace NatureCalls.Map
             wall = marker != null ? marker.GetComponent<SpaceWallDamagePreview>() : null;
         }
 
+        // A single small atlas for the three animated instruments, independent of screen resolution.
+        private const int Side = 88;
+        private Texture2D gauges;
+        private readonly Color32[] pixels = new Color32[3 * Side * Side];
+        private float refresh, shownUrge = -1, previousHealth = -1, hurt, sway, beat;
+        private Vector3 previousPosition;
+
+        private void OnDestroy()
+        {
+            if (gauges) Destroy(gauges);
+        }
+
+        private void Instruments(Vector3 position, float air, float hp, float urge, bool producing, bool leaking)
+        {
+            float t = Time.unscaledTime;
+            if (gauges && t < refresh) return;
+            float dt = gauges ? Mathf.Clamp(t - refresh + .05f, 0, .1f) : 0;
+            refresh = t + .05f;
+            if (!gauges)
+            {
+                gauges = new Texture2D(3 * Side, Side, TextureFormat.RGBA32, false)
+                    { wrapMode = TextureWrapMode.Clamp, name = "Space vitals" };
+                shownUrge = urge;
+            }
+            if (previousHealth > hp) hurt = 1;
+            previousHealth = hp;
+            hurt = Mathf.Max(0, hurt - dt * 3);
+            beat = Mathf.Repeat(beat + dt * (hp < .2f ? 1.5f : hp < .4f ? 1.1f : 1), 1);
+            float pulse = hp <= 0 ? 0 : Mathf.Pow(Mathf.Max(0, Mathf.Cos(beat * 6.283f)), 8);
+            sway = Mathf.Lerp(sway, Mathf.Clamp((position - previousPosition).magnitude * 4, 0, 1), dt * 6);
+            previousPosition = position;
+            shownUrge = Mathf.MoveTowards(shownUrge, urge, dt * 1.5f);
+            var gas = air < .15f ? new Color(1,.26f,.18f) : air < .3f ? new Color(1,.62f,.12f) : new Color(.18f,.86f,1);
+            var steel = new Color(.7f,.81f,.83f);
+            var red = Color.Lerp(new Color(.44f,.49f,.52f), new Color(1,.19f,.31f), Mathf.Sqrt(hp));
+            float size = .72f + .28f * shownUrge;
+            for (int i = 0; i < Side; i++)
+            for (int j = 0; j < Side; j++)
+            {
+                int index = j * Side * 3 + i;
+                float x = (i + .5f) * 2 / Side - 1, y = (j + .5f) * 2 / Side - 1;
+                float u = Mathf.Abs(x);
+                float light = .89f - .18f*x + .14f*y;
+                Color c = Color.clear;
+                float shell = x*x + Mathf.Pow(Mathf.Max(0, Mathf.Abs(y+.1f)-.45f), 2);
+                if (shell < .19f) c = steel * light;
+                if (shell < .123f)
+                {
+                    c = y < -.89f + 1.59f * air ? gas : new Color(.12f,.24f,.3f);
+                    if (air > 0 && y < -.89f + 1.59f * air)
+                    {
+                        float step = Mathf.Repeat(y - t * (producing ? 1.6f : leaking ? 1 : .35f), .43f);
+                        float dx = x - .17f * Mathf.Sin(14 * (y-step));
+                        if (dx*dx + step*step < .004f) c = Color.white;
+                    }
+                    if (x < -.21f || x > .17f && Mathf.Repeat(y+.6f,.24f)<.032f) c = Color.Lerp(c,Color.white,.45f);
+                }
+                if (u < .16f && y > .72f && y < .92f || u < .26f && y > .84f && y < .94f) c = steel;
+                pixels[index] = c;
+
+                float scale = .8f + pulse*.085f - hurt*.13f;
+                float a = x/scale, b = (y+.09f)/scale;
+                float h = a*a+b*b- .86f;
+                bool inside = h*h*h < a*a*b*b*b;
+                c = inside ? red * (light - .28f*(a*a+b*b) + .2f) : Color.clear;
+                if (inside && (x+.38f)*(x+.38f) + 3*(y-.53f)*(y-.53f)<.017f) c = Color.Lerp(c, Color.white,.75f);
+                if (inside) c.a = 1;
+                pixels[index+Side] = c;
+
+                float r = x*x/(size*size) + Mathf.Pow((y-.08f)/(.78f*size),2);
+                c = Color.clear;
+                if (u < .11f && y < 0 && y > -.91f || y > .3f && y < .9f && Mathf.Abs(u - .73f*y) < .06f)
+                    c = new Color(1,.56f,.62f);
+                if (r < .79f)
+                {
+                    float level = .08f + size*(1.32f*shownUrge-.66f + sway*.085f*Mathf.Sin(5*x+7*t));
+                    c = r > .63f ? new Color(1,.52f,.6f) : y < level ? new Color(1,.78f,.12f) : new Color(.93f,.66f,.72f,.72f);
+                    if (r < .63f && Mathf.Abs(y-level)<.027f && shownUrge > 0) c = new Color(1,.95f,.6f);
+                    if (x < -.2f && y > .22f && r > .36f && r < .47f) c = Color.white;
+                    c *= light;
+                }
+                pixels[index+2*Side] = c;
+            }
+            gauges.SetPixels32(pixels);
+            gauges.Apply(false);
+        }
+
+        private void Dial(Rect rect, int index) =>
+            GUI.DrawTextureWithTexCoords(rect, gauges, new Rect(index/3f,0,1f/3,1));
+
         private void OnGUI()
         {
             if (world == null || Hud.ControlsOpen) return;
@@ -78,36 +168,56 @@ namespace NatureCalls.Map
             // Leave room for the exit button and expanded objective list.
             const float left = 24, statusOffset = 286;
             Theme.Frame(new Rect(left, statusOffset + 24, 390, 216));
-            GUI.Label(new Rect(left + 22, statusOffset + 35, 344, 36), $"空气  {air:0.0} / 100", label);
-            string airStatus = leaking && polluted ? "漏气 / 污染" : leaking ? "漏气中" : polluted ? "受污染" : "正常";
-            var airColor = leaking || polluted ? new Color(1f, .67f, .32f) : Theme.Accent;
-            detail.normal.textColor = airColor;
-            GUI.Label(new Rect(left + 230, statusOffset + 35, 142, 36), airStatus, detail);
-            detail.normal.textColor = Theme.Accent;
-            Bar(new Rect(left + 22, statusOffset + 77, 346, 13), air / SpacePracticeRound.MaximumAir, airColor);
-            GUI.Label(new Rect(left + 22, statusOffset + 100, 346, 36), online || needs != null ? $"生命值  {health:0} / {SpacePracticeNeeds.MaximumHealth:0}" : "生命值  --", label);
-            Bar(new Rect(left + 22, statusOffset + 145, 346, 13), health / SpacePracticeNeeds.MaximumHealth, new Color(1f, .48f, .42f));
             float bladder = Mathf.Clamp01((needs ? needs.Bladder : 0f) / Core.NeedsRules.UrgencyMax);
-            var bladderColor = Color.Lerp(new Color(1f, .84f, .34f), new Color(1f, .46f, .16f),
-                Mathf.InverseLerp(.8f, 1f, bladder));
-            GUI.Label(new Rect(left + 22, statusOffset + 166, 208, 36),
-                needs ? $"尿意  {Mathf.FloorToInt(bladder * 100)}%" : "尿意  --", label);
-            detail.normal.textColor = bladderColor;
-            int remaining = needs ? needs.UrineCountdown : 0;
-            GUI.Label(new Rect(left + 216, statusOffset + 166, 160, 36),
-                remaining > 0 ? $"失禁倒计时 {remaining}s" : needs && needs.Bladder < SpacePracticeNeeds.MinimumUrine ? "满 30 可排尿" : "V 排尿", detail);
+            bool producing = online ? shared.SpaceProcessing > 0 : round.OxygenProcessing;
+            Instruments(player.transform.position, air / SpacePracticeRound.MaximumAir,
+                Mathf.Clamp01(health / SpacePracticeNeeds.MaximumHealth), bladder, producing, leaking);
+            Dial(new Rect(left+8,statusOffset+34,92,92),0);
+            Dial(new Rect(left+12,statusOffset+137,84,84),1);
+            GUI.Label(new Rect(left+104,statusOffset+41,265,36), $"空气   {air:0.0}%", label);
+            string state = leaking ? (polluted ? "漏气 / 污染" : "漏气") : polluted ? "污染" : producing ? "制氧中" : "正常";
+            detail.normal.textColor = air < SpaceAudio.CriticalAir ? new Color(1,.35f,.25f) :
+                air < SpaceAudio.AirWarning || polluted || leaking ? new Color(1,.69f,.32f) : Theme.Accent;
+            GUI.Label(new Rect(left+90,statusOffset+80,274,34),
+                (air < SpaceAudio.CriticalAir ? "危急 · " : air < SpaceAudio.AirWarning ? "偏低 · " : "") + state, detail);
             detail.normal.textColor = Theme.Accent;
-            Bar(new Rect(left + 22, statusOffset + 210, 346, 13), bladder, bladderColor);
+            GUI.Label(new Rect(left+104,statusOffset+145,265,40), $"生命   {health:0} / 100", label);
+            GUI.Label(new Rect(left+90,statusOffset+184,274,34),
+                health <= 0 ? "等待救援" : health < 20 ? "危急" : health < 40 ? "虚弱" : "稳定", detail);
+            float mid = height*.5f + 264;
+            float right = width-111;
+            int remaining = needs ? needs.UrineCountdown : 0;
+            float jitter = bladder > .9f ? 3*Mathf.Sin(Time.unscaledTime*30) : 0;
+            Dial(new Rect(right-64+jitter,mid,128,128),2);
+            Theme.Frame(new Rect(right-106,mid+130,206,88));
+            detail.normal.textColor = remaining > 0 ? new Color(1,.46f,.23f) : new Color(1,.83f,.4f);
+            GUI.Label(new Rect(right-104,mid+137,202,34), $"尿意  {Mathf.FloorToInt(bladder*100)}%", detail);
+            GUI.Label(new Rect(right-104,mid+172,202,34), remaining > 0 ? $"失禁倒计时 {remaining}s" :
+                needs && needs.Bladder < SpacePracticeNeeds.MinimumUrine ? "满 30 可排尿" : "V 排尿", detail);
+            detail.normal.textColor = Theme.Accent;
 
             Theme.Frame(new Rect(left, statusOffset + 248, 390, 104));
             int jets = online ? shared.ThrustCount : round.ThrustCount;
-            float rate = SpacePracticeRound.AirRate(online ? shared.PollutionWeight : round.Pollution,
+            var grid = online ? shared.Power : round.Power;
+            float weight = online ? shared.PollutionWeight : round.Pollution;
+            float raw = weight * SpacePracticeRound.WasteAirPerSecond;
+            float rate = SpacePracticeRound.AirRate(grid.Filter(weight),
                 online ? (leaking ? 1 : 0) : round.LeakCount, jets);
             int count = online ? shared.SpacePollution : round.WastePieceCount;
             GUI.Label(new Rect(left + 18, statusOffset + 300, 362, 36), $"污染物 {count}  ·  耗气 {rate:0.00} / 秒", label);
             if (jets > 0) GUI.Label(new Rect(left + 251, statusOffset + 261, 122, 36), $"喷气 ×{jets}", detail);
             float stored = online ? shared.SpaceUrine : round.CollectedUrine;
             GUI.Label(new Rect(left + 22, statusOffset + 261, 226, 36), $"公共储尿量  {stored:0.0}", label);
+            bool purifying = grid.On(SpaceDevice.Purifier);
+            if (purifying)
+                Box(new Rect(left, statusOffset + 428, 390, 52), $"净化中 · 每秒节省 {raw * .5f:0.000}");
+            if (input.Focus is SpacePowerSwitch or SpacePowerConsole)
+                Box(new Rect(width * .5f - 215, height * .5f + 82, 430, 56), input.FocusPrompt);
+            else if (input.Focus is SpaceOxygenStation unpowered && !unpowered.Powered)
+                Box(new Rect(width * .5f - 325, height * .5f + 82, 650, 56), "制氧机断电 · 前往 B 舱驾驶台");
+            var maneuver = online && !shared.HasSpacePower ? default : SpaceManeuver.At(online ? LobbyRoom.Current.RoundRemaining : round.Remaining);
+            if (maneuver.Seconds > 0 && health > 0)
+                Box(new Rect(width * .5f - 455, 304, 910, 56), maneuver.Message(needs && needs.Secured));
             if (online)
             {
                 if (needs != null && needs.Incapacitated)

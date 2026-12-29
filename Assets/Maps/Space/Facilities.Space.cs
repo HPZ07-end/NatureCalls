@@ -9,7 +9,39 @@ namespace NatureCalls.Network
 {
     public sealed partial class Facilities
     {
+        internal SpacePower Power { get; private set; } = new();
         private SpaceAirSupply supply;
+
+        internal string RoutePower(Movement pilot, SpaceDevice from, SpaceDevice to)
+        {
+            var panel = SpacePowerConsole.Current;
+            if (supply == null || Result.Ended || !panel || !panel.InReach(pilot))
+                return "请靠近 B 舱配电盘";
+            TickAir(NetworkManager.ServerTime.Time);
+            var error = Power.Transfer(from,to,SpacePracticeRound.Duration - LobbyRoom.Current.RoundRemaining,
+                SpacePower.Occupied(),supply.OxygenProcessing);
+            if (error != null || to >= SpaceDevice.Oxygen) return error;
+            foreach (var id in new List<int>(pieces.Keys))
+            {
+                var body = pieces[id];
+                if (!body) continue;
+                var waste = body.GetComponentInParent<SpaceWaste>();
+                if (!waste || !waste.CanFlush(body, to, out var drain)) continue;
+                float amount = waste.Share(body.transform);
+                if (!waste.Flush(body.transform, drain)) continue;
+                pieces.Remove(id);
+                CollectSpaceUrine(amount);
+                FlushCapsulePieceRpc(id, drain);
+            }
+            return null;
+        }
+
+        [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
+        private void FlushCapsulePieceRpc(int id, Vector3 drain)
+        {
+            if (pieces != null && pieces.Remove(id, out var body) && body)
+                body.GetComponentInParent<SpaceWaste>().Flush(body.transform, drain, true);
+        }
         private Dictionary<int, Rigidbody> pieces;
         private int nextPiece;
         private double lastAirTick, nextSpaceSnapshot;
@@ -122,11 +154,17 @@ namespace NatureCalls.Network
 
         internal void TickBeforeRepair() => TickAir(NetworkManager.ServerTime.Time);
 
+        // compat: remove fallback once all room servers publish SpacePowerRpc.
+        internal bool HasSpacePower { get; private set; }
+
         private void InitSpace()
         {
             ShelterDoor = GameObject.Find("Emergency shelter")?.GetComponent<Facility.Door>();
             walls = FindObjectsByType<SpaceWallRepair>(FindObjectsSortMode.None);
             pieces = new();
+            Power = new SpacePower();
+            HasSpacePower = IsServer;
+            if (!IsServer) Power.Receive(SpacePower.Initial | (1 << (int)SpaceDevice.Oxygen), 0);
             AED = FindFirstObjectByType<Facility.SpaceAED>();
             Vacuum = FindFirstObjectByType<SpaceVacuum>();
             Station = FindFirstObjectByType<SpaceOxygenStation>();
@@ -155,7 +193,7 @@ namespace NatureCalls.Network
                 if (client.PlayerObject && client.PlayerObject.TryGetComponent<NeedsSync>(out var needs) &&
                     needs.ThrustingAt(lastAirTick)) jets++;
             ThrustCount = jets;
-            supply.Advance((float)(now - lastAirTick), weight, LeakingWall ? 1 : 0, jets);
+            supply.Advance((float)(now - lastAirTick), Power.Filter(weight), LeakingWall ? 1 : 0, jets);
             lastAirTick = now;
         }
 
@@ -186,6 +224,27 @@ namespace NatureCalls.Network
                 needs.FinishRound();
         }
 
+        private void FixedUpdate()
+        {
+            if (!IsSpawned || !IsServer || supply == null || Result.Ended || !LobbyRoom.Current) return;
+            var maneuver = SpaceManeuver.At(LobbyRoom.Current.RoundRemaining);
+            var pull = new SpaceLeakPull(LeakingWall);
+            if (!maneuver.Active && !pull.Active) return;
+            foreach (var piece in pieces.Values)
+            {
+                if (!piece || !piece.TryGetComponent<SpaceWasteBounce>(out var waste)) continue;
+                if (maneuver.Active) waste.Push(maneuver.Direction);
+                else pull.Pull(waste);
+            }
+            for (int i = 0; i < items.Length; i++)
+                if (items[i] is Facility.SpaceRepairItem or Facility.SpaceAED &&
+                    SharedItems[i].Mode is ItemSnapshot.Landed or ItemSnapshot.Flying)
+                {
+                    if (maneuver.Active) maneuver.PushTool(items[i], Time.fixedDeltaTime);
+                    else pull.Pull(items[i]);
+                }
+        }
+
         internal void AdvanceSpace(double now)
         {
             if (supply == null) return;
@@ -195,6 +254,9 @@ namespace NatureCalls.Network
             nextSpaceSnapshot = now + .1;
             for (int i = 0; i < items.Length; i++)
             {
+                if (items[i] is Facility.SpaceRepairItem or Facility.SpaceAED && SharedItems[i].Mode == ItemSnapshot.Landed &&
+                    items[i].transform.position != SharedItems[i].Position)
+                    SharedItems[i] = Snapshot(items[i], ItemSnapshot.Landed, 0);
                 if (items[i] is not Facility.SpaceRepairItem tool || SharedItems[i].Mode != ItemSnapshot.Flying) continue;
                 SharedItems[i] = Snapshot(tool, tool.InFlight ? ItemSnapshot.Flying : ItemSnapshot.Landed, 0);
             }
@@ -203,6 +265,7 @@ namespace NatureCalls.Network
             SpaceProcessing = supply.OxygenProcessRemaining;
             SpacePollution = pieces.Count;
             SpaceStatusRpc(SpaceAir, SpaceUrine, SpaceProcessing, SpacePollution, PollutionWeight, ThrustCount);
+            SpacePowerRpc(Power.Mask, Power.ReadyAt);
             // Bound each datagram independently of the amount of waste in the round.
             int count = 0;
             foreach (var pair in pieces)
@@ -216,6 +279,14 @@ namespace NatureCalls.Network
             if (count > 0) DriftRpc(ids, positions, count);
         }
 
+        [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
+        private void SpacePowerRpc(int powerMask, double powerReady)
+        {
+            Power.Receive(powerMask, powerReady);
+            HasSpacePower = true;
+        }
+
+        // Keep the original room protocol. Netcode derives the message ID from the full signature.
         [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
         private void SpaceStatusRpc(float air, float urine, float processing, int pollution, float weight, int jets)
         {
@@ -252,7 +323,7 @@ namespace NatureCalls.Network
 
         internal void ProduceSpaceOxygen(Movement player)
         {
-            if (supply == null || !Station || !Station.CanInteract(new Facility.InteractionContext(player, 0, false, null))) return;
+            if (supply == null || !Power.On(SpaceDevice.Oxygen) || !Station || !Station.CanInteract(new Facility.InteractionContext(player, 0, false, null))) return;
             TickAir(NetworkManager.ServerTime.Time);
             if (supply.StartOxygenProduction()) supply.Operator = player;
         }
