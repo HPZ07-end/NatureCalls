@@ -89,6 +89,8 @@ namespace NatureCalls.Facility
     public interface IHoldInteractable
     {
         float HoldSeconds { get; }
+        /// <summary>Keeps going for as long as the key stays down.</summary>
+        bool Repeats => false;
     }
 
     /// <summary>Scene-local registry. Components register themselves and disappear with their scene.</summary>

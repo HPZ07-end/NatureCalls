@@ -14,7 +14,7 @@ namespace NatureCalls.Facility
         {
             return Use(1);
         }
-        public bool Use(int units) { if (remainingUses <= 0 || units <= 0) return false; ApplyUses(System.Math.Max(0, remainingUses - units)); return true; }
+        public bool Use(int units) { if (remainingUses <= 0 || units <= 0) return false; Archive.ArchiveTracker.Report(PickedUpBy, "PaperRoll"); ApplyUses(System.Math.Max(0, remainingUses - units)); return true; }
         public void ApplyUses(int uses)
         {
             remainingUses = uses;

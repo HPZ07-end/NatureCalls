@@ -14,16 +14,16 @@ namespace NatureCalls.Tests
     public sealed class MapCatalogRulesTests
     {
         [Test]
-        public void ThreeMapsUseTenMinutesAndSupportZoomAndClothing()
+        public void TimedMapsPublishTheirLengthAndSupportZoomAndClothing()
         {
             var catalog = Resources.Load<MapCatalog>("MapCatalog");
             foreach (var mode in new[] { RoundMode.Palace, RoundMode.Prison, RoundMode.Space })
             {
                 var entry = Enumerable.Range(0, catalog.Count).Select(i => catalog[i])
                     .Single(map => map.Rules && map.Rules.Round == mode);
-                Assert.AreEqual(600, entry.RoundSeconds, entry.ScenePath);
+                Assert.AreEqual(mode == RoundMode.Prison ? 490 : 600, entry.RoundSeconds, entry.ScenePath);
                 Assert.IsTrue(entry.Rules.OverviewCamera, entry.ScenePath);
-                if (mode == RoundMode.Prison) Assert.AreEqual(600, entry.Rules.PrisonSettings.Duration);
+                if (mode == RoundMode.Prison) Assert.AreEqual(490, entry.Rules.PrisonSettings.Duration);
             }
             Assert.AreEqual(600, PalaceRound.Duration);
             Assert.AreEqual(600, SpacePracticeRound.Duration);
@@ -81,7 +81,7 @@ namespace NatureCalls.Tests
             Assert.That(rig.Eye.position.x, Is.LessThan(-1f));
         }
 
-        [UnityTest] public IEnumerator PrisonPaperSupports() => CheckSupports("Prison", 7);
+        [UnityTest] public IEnumerator PrisonPaperSupports() => CheckSupports("Prison", 2);
         [UnityTest] public IEnumerator PalacePaperSupports() => CheckSupports("Palace", 1);
 
         private static IEnumerator CheckSupports(string scene, int expected)

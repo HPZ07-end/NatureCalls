@@ -26,7 +26,7 @@ namespace NatureCalls.Network
             var world = FindFirstObjectByType<Map.Playground>();
             if (ServerFacilities() == null || world == null || index < 0 || index >= world.Messes.Count || world.Messes[index] == null || !world.Messes[index].CanClean(movement))
             { cleaningIndex = -1; return; }
-            if (cleaningIndex != index) { cleaningIndex = index; work = 0; }
+            if (cleaningIndex != index) { cleaningIndex = index; work = Map.MapRules.Current.Prison ? world.Messes[index].Work : 0; }
             cleaningHeartbeat = Time.time;
             sweepUntil = sweeping ? Time.time + .18f : 0;
         }
@@ -38,8 +38,10 @@ namespace NatureCalls.Network
             { cleaningIndex = -1; return; }
             bool sweeping = sweepUntil > Time.time;
             work += Time.deltaTime * GetComponent<PlayerNeeds>().CleaningSpeedMultiplier * (sweeping ? Mop.SweepSpeed : 1f);
+            world.Messes[cleaningIndex].Work = work;
             requiredWork = world.Messes[cleaningIndex].CleaningSeconds;
             if (work < requiredWork) return;
+            world.Messes[cleaningIndex].Work = 0;
             if (!Mop.Finish(world, world.Messes[cleaningIndex], movement, sweeping)) { cleaningIndex = -1; return; }
             GetComponent<PlayerNeeds>().AddDisgust(NeedsRules.CleaningDisgust);
             cleaningIndex = -1;

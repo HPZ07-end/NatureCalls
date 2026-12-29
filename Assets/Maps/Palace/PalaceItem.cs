@@ -245,6 +245,7 @@ namespace NatureCalls.Facility
             {
                 RestoreCharges(0);
                 turtle.Wind(player);
+                Archive.ArchiveTracker.Report(player, Spec.model);
                 return true;
             }
             else
@@ -253,6 +254,7 @@ namespace NatureCalls.Facility
                 RestoreCharges(0);
             }
             if (charges == 0) Store(transform.position);
+            Archive.ArchiveTracker.Report(player, Spec.model);
             return true;
         }
 

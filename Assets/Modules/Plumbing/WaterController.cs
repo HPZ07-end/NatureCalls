@@ -62,9 +62,8 @@ namespace NatureCalls.Input
             }
             private IInteractable filling;
             private float nextReport;
-            internal bool FillBucket(bool held)
+            internal bool FillBucket(bool held, IInteractable target)
             {
-                var target = owner.Focus;
                 var context = owner.Context();
                 bool fill = held && owner.HeldItem is Bucket && (target is Sink || target is Toilet) &&
                     WaterAction.CanHold(target, context);

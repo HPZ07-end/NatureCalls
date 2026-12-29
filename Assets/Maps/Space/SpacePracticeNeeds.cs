@@ -14,6 +14,8 @@ namespace NatureCalls.Map
         public const float MaximumHealth = 100f;
         public const float AccidentDamage = 10f;
         private NeedsSync sync;
+        internal bool TrainingPatient;
+        internal bool LocalPatient => TrainingPatient && Archive.TutorialJourney.Playing;
         private static readonly System.Collections.Generic.List<SpacePracticeNeeds> crew = new();
         private void OnEnable() => crew.Add(this);
         private void OnDisable() => crew.Remove(this);
@@ -26,7 +28,7 @@ namespace NatureCalls.Map
             SpacePracticeNeeds result = null;
             foreach (var member in crew)
             {
-                if (!member || !member.sync || !member.sync.IsSpawned || !member.Incapacitated ||
+                if (!member || (!member.LocalPatient && (!member.sync || !member.sync.IsSpawned)) || !member.Incapacitated ||
                     member.transform == player.transform) continue;
                 var body = new Bounds(member.transform.position + Vector3.up * .93f, new Vector3(.84f, 1.86f, .84f));
                 if (!body.IntersectRay(ray, out float distance) || distance > nearest) continue;
@@ -40,7 +42,7 @@ namespace NatureCalls.Map
         internal uint Emergency { get; private set; }
         internal bool InRescueRange(Movement player)
         {
-            if (!sync || !sync.IsSpawned || !Incapacitated || !player || player.transform == transform) return false;
+            if ((!LocalPatient && (!sync || !sync.IsSpawned)) || !Incapacitated || !player || player.transform == transform) return false;
             var origin = player.ViewOrigin;
             var point = transform.position + Vector3.up * Mathf.Clamp(origin.y - transform.position.y, .25f, 1.65f);
             return Vector3.Distance(origin, point) <= Facility.Interaction.ReachDistance + .42f &&
@@ -194,7 +196,7 @@ namespace NatureCalls.Map
 
         private void Update()
         {
-            if (sync == null) Advance(Time.deltaTime);
+            if (sync == null && !Archive.TutorialJourney.Playing) Advance(Time.deltaTime);
         }
 
         internal void Advance(float seconds)
@@ -285,6 +287,7 @@ namespace NatureCalls.Map
 
         private void EmitWaste(bool urine, bool safe, StoolKind kind, float amount = 0, bool accident = false)
         {
+            if (safe && !accident) Archive.ArchiveTracker.Report(GetComponent<Movement>(), "capsule");
             if (sync != null) sync.PublishSpaceRelief(urine, safe, accident, kind, amount);
             else PresentRelief(urine, safe, accident, kind, amount);
         }

@@ -96,6 +96,7 @@ namespace NatureCalls.Network
             if (!target || target == this || !target.space || target.space.Emergency != emergency ||
                 Facilities.Current.AED.PickedUpBy != player || !target.space.InRescueRange(player)) return;
             target.SetSpaceHealth(Map.SpacePracticeNeeds.MaximumHealth * .3f);
+            Archive.ArchiveTracker.Report(player, "SpaceAED");
         }
 
         private void SetSpaceHealth(float health)

@@ -100,7 +100,7 @@ namespace NatureCalls.Facility
             if (target && way.magnitude <= Reach)
             {
                 if (!world.FinishCleaning(target, owner, true)) unreachable.Add(target);
-                else MessFx.Sparkle(at + Vector3.up * .1f);
+                else { Archive.ArchiveTracker.Report(owner, "turtleClean"); MessFx.Sparkle(at + Vector3.up * .1f); }
                 target = null;
                 nextLook = 0;
                 return;

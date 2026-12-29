@@ -75,9 +75,10 @@ namespace NatureCalls.Map
         public float RadiationRemaining { get; private set; }
         public float RadiationClearedUntil { get; private set; }
         internal readonly SpacePower Power = new();
+        internal double PowerTime => Archive.TutorialJourney.Playing ? Time.timeAsDouble : Duration - Remaining;
         internal string RoutePower(SpaceDevice from, SpaceDevice to)
         {
-            var error = Power.Transfer(from, to, Duration - Remaining, SpacePower.Occupied(), OxygenProcessing);
+            var error = Power.Transfer(from, to, PowerTime, SpacePower.Occupied(), OxygenProcessing);
             if (error != null || to >= SpaceDevice.Oxygen) return error;
             foreach (var waste in FindObjectsByType<SpaceWaste>(FindObjectsSortMode.None))
             {
@@ -95,7 +96,12 @@ namespace NatureCalls.Map
         public float OxygenProcessRemaining => supply.OxygenProcessRemaining;
         public bool OxygenProcessing => supply.OxygenProcessing;
         public float AvailableOxygen => supply.AvailableOxygen;
-        public bool StartOxygenProduction() => Remaining > 0 && Power.On(SpaceDevice.Oxygen) && supply.StartOxygenProduction();
+        public bool StartOxygenProduction()
+        {
+            if (Remaining <= 0 || !Power.On(SpaceDevice.Oxygen) || !supply.StartOxygenProduction()) return false;
+            if (world) supply.Operator = world.OfflinePlayer;
+            return true;
+        }
         public void AddCollectedUrine(float amount) => supply.AddCollectedUrine(amount);
         private double remaining = Duration;
         public float Remaining => (float)remaining;
@@ -141,8 +147,16 @@ namespace NatureCalls.Map
             }
         }
 
+        internal void TrainingAir(float air){if(Archive.TutorialJourney.Playing)supply.SetInitialAir(air);}
         private void LateUpdate()
         {
+            if(Archive.TutorialJourney.Playing)
+            {
+                if (OxygenProcessing) supply.Advance(Time.deltaTime, Power.Filter(Pollution), LeakCount, 0);
+                if (Radiation!=RadiationStage.Idle && (RadiationRemaining>1 || IsSheltered(world.OfflinePlayer)))
+                    AdvanceRadiation(IsSheltered(world.OfflinePlayer)?Time.deltaTime*8:Time.deltaTime);
+                return;
+            }
             if (Result.Ended)
             {
                 if (Time.unscaledTimeAsDouble >= Result.ReturnAt) Match.ReturnToDressingRoom();
@@ -297,6 +311,8 @@ namespace NatureCalls.Map
         private const float AirPerUrine = SpacePracticeRound.AirPerUrine;
         private const float OxygenProcessSeconds = SpacePracticeRound.OxygenProcessSeconds;
         public float OxygenProcessRemaining { get; private set; }
+        internal Movement Operator;
+        internal void SetInitialAir(float value) => Air = Mathf.Clamp(value, 0, MaximumAir);
         private float urineReserved;
         public bool OxygenProcessing => OxygenProcessRemaining > 0f;
         public float AvailableOxygen => CollectedUrine * AirPerUrine;
@@ -322,6 +338,8 @@ namespace NatureCalls.Map
             if (OxygenProcessing) return;
             float used = Mathf.Min(urineReserved, CollectedUrine, (MaximumAir - Air) / AirPerUrine);
             CollectedUrine -= used;
+            if (Operator && used > 0) Archive.ArchiveTracker.Report(Operator, "oxygen", used * AirPerUrine);
+            Operator = null;
             Air = Mathf.Clamp(Air + used * AirPerUrine - rate * (seconds - step), 0, MaximumAir);
             urineReserved = 0;
         }

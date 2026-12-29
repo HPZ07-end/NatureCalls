@@ -38,6 +38,7 @@ namespace NatureCalls.Facility
                     QueryTriggerInteraction.Ignore)) return false;
 
             ReleaseAt(position, yaw);
+            Archive.ArchiveTracker.Report(player, "StepStool");
             Physics.SyncTransforms();
             return true;
         }

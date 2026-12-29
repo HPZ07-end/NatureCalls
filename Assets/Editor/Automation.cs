@@ -50,6 +50,7 @@ namespace NatureCalls.Editor
 
         public static void DressingRoom() { DressingRoomSceneBuilder.Build(); Validate(); }
         public static void DressingRoomUI() { FloatingOutfitSetup.Configure(); Validate(); }
+        public static void Annals() { AnnalsSetup.Build(); Validate(); }
         public static void ToiletLobby() { ToiletLobbySetup.Build(); Validate(); }
         public static void ServerLobbyControls() { ServerLobbyControlsSetup.Configure(); Validate(); }
 
@@ -164,10 +165,10 @@ namespace NatureCalls.Editor
                 var rules = entry.Rules = Ensure(entry.ScenePath == Map.MapCatalog.SpaceScene
                     ? "Space" : Path.GetFileNameWithoutExtension(entry.ScenePath));
                 if (!rules.Palace && !rules.Prison && !rules.Space) continue;
-                entry.RoundSeconds = Core.RoundClock.MapSeconds;
-                if (rules.Palace || rules.Prison && rules.PrisonSettings.Duration == Core.RoundClock.MapSeconds ||
+                // The prison day has its own length. The other timed maps share one.
+                entry.RoundSeconds = rules.Prison ? rules.PrisonSettings.Duration : Core.RoundClock.MapSeconds;
+                if (rules.Palace || rules.Prison ||
                     rules.Space && rules.OverviewCamera) continue;
-                if (rules.Prison) rules.PrisonSettings.Duration = Core.RoundClock.MapSeconds;
                 if (rules.Space) rules.OverviewCamera = true;
                 EditorUtility.SetDirty(rules);
                 AssetDatabase.SaveAssetIfDirty(rules);

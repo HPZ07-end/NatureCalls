@@ -97,7 +97,7 @@ namespace NatureCalls.Input
                 if (!owner.IsToileting && owner.controls.Foot == 0) owner.movement.SetCrouching(crouch);
                 bool groundMap = MapRules.Current.Palace || MapRules.Current.Prison;
                 if (groundMap && intent.Jump && !owner.IsToileting && !owner.movement.IsTraversing &&
-                    !owner.movement.Airborne && !(MapRules.Current.Prison && Prison.Current.Driving(owner.movement)))
+                    !owner.movement.Airborne)
                     owner.movement.Jump();
                 bool canStayStepping = !owner.movement.IsTraversing && !owner.movement.Immobile && (groundMap || !owner.movement.Airborne) &&
                     (owner.posture.State == PostureState.Standing || owner.posture.IsCrawling || owner.posture.IsSquatting && owner.movement.Seat==null || owner.IsToileting);
@@ -107,7 +107,7 @@ namespace NatureCalls.Input
                 owner.FocusPrompt = "";
                 if (owner.IsToileting && !owner.posture.IsResting) { owner.movement.transform.Rotate(Vector3.up, delta.x * owner.movement.Sensitivity, Space.World); owner.movement.SetPitch(owner.movement.Pitch - delta.y * owner.movement.Sensitivity); }
                 else owner.movement.Look(delta);
-                if (intent.Toilet && !(MapRules.Current.Prison && Prison.Current.Driving(owner.movement))) owner.TryToilet();
+                if (intent.Toilet) owner.TryToilet();
                 var displacement = owner.controls.Step(intent.Move, owner.movement.transform.forward, owner.movement.transform.right, Time.timeAsDouble, canStayStepping, Time.deltaTime);
                 if (owner.IsToileting)
                 {

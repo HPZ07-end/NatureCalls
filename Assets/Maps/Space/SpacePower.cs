@@ -119,7 +119,7 @@ namespace NatureCalls.Map
         private Movement operatorPlayer;
         private SpaceDevice selected = SpaceDevice.None;
         private int selectedMask;
-        private double Now => round ? SpacePracticeRound.Duration - round.Remaining :
+        private double Now => round ? round.PowerTime :
             LobbyRoom.Current ? SpacePracticeRound.Duration - LobbyRoom.Current.RoundRemaining : 0;
         internal SpacePower Grid => round ? round.Power : Facilities.Current ? Facilities.Current.Power : null;
         internal int Cooldown => Grid?.Wait(Now) ?? 0;

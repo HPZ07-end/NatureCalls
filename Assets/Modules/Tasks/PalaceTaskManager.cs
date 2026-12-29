@@ -103,18 +103,20 @@ namespace NatureCalls.Tasks
             {
                 var b = floor.bounds;
                 if (point.x < b.min.x || point.x > b.max.x || point.z < b.min.z || point.z > b.max.z) continue;
-                return floor.transform.parent.name switch
-                {
-                    "Winter garden" => "冬日花园", "Entrance hall" or "Entrance porch" => "门厅", "Central salon" => "会客厅",
-                    "Dining room" => "餐厅", "State dining" => "宴会厅", "Kitchen" => "厨房",
-                    "Pantry" => "食品储藏间", "WC" => "厕间", "Bathroom" => "浴室",
-                    "Wardrobe" => "更衣间", "Bedchamber" => "寝宫", "Royal suite" => "套房",
-                    "Store room" => "综合储藏间", "West gallery" => "西廊", "East gallery" => "东廊",
-                    _ => fallback
-                };
+                return RoomLabel(floor.transform.parent.name,fallback);
             }
             return fallback;
         }
+
+        internal static string RoomLabel(string room,string fallback)=>room switch
+        {
+            "Winter garden" => "冬日花园", "Entrance hall" or "Entrance porch" => "门厅", "Central salon" => "会客厅",
+            "Dining room" => "餐厅", "State dining" => "宴会厅", "Kitchen" => "厨房",
+            "Pantry" => "食品储藏间", "WC" => "厕间", "Bathroom" => "浴室",
+            "Wardrobe" => "更衣间", "Bedchamber" => "寝宫", "Royal suite" => "套房",
+            "Store room" => "综合储藏间", "West gallery" => "西廊", "East gallery" => "东廊",
+            _ => fallback
+        };
 
         internal Item AvailableKey() => keys.Where(k => k && !k.Stored && k.CanUnlock &&
                 (!k.IsPickedUp || k.PickedUpBy == LocalAssignment?.Owner) &&
@@ -618,9 +620,14 @@ namespace NatureCalls.Tasks
                     {
                         int index = assignment.Tasks.Count(task => task.Rewarded);
                         var sync = assignment.Owner.GetComponent<NatureCalls.Network.ItemSync>();
-                        if (sync != null && sync.IsSpawned) sync.RequestPalaceReward(index);
+                        if (sync != null && sync.IsSpawned)
+                        {
+                            sync.ArchiveTask(index, runtime.TaskId);
+                            sync.RequestPalaceReward(index);
+                        }
                         else if (PalaceItem.Grant(assignment.Owner, index) is PalaceItem reward)
                             assignment.Owner.GetComponent<Input.PlayerInput>()?.ShowReward(reward);
+                        if (sync == null || !sync.IsSpawned) Archive.ArchiveTracker.Local(assignment.Owner, "task:" + runtime.TaskId);
                         Audio.GameAudio.Play(Audio.Sound.Task);
                         runtime.Rewarded = true;
                         runtime.RewardIndex = index;

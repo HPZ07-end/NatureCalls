@@ -138,9 +138,41 @@ namespace NatureCalls.Facility
         {
             var returned = bowl.Flush();
             Clogged = bowl.Blocked;
+            Spray(returned);
+        }
+
+        /// <summary>Prison: the rope blocks the pipe without touching what is in the bowl.</summary>
+        internal void Clog()
+        {
+            if (!waterAuthority) return;
+            bowl.Block();
+            Clogged = true;
+        }
+
+        /// <summary>Prison: a whole bucket at once.</summary>
+        internal void PourIn(System.Collections.Generic.IReadOnlyList<Core.Portion> portions)
+        {
+            if (!waterAuthority) return;
+            foreach (var portion in portions) Take(portion);
+            BurstIfFull();
+        }
+
+        private void BurstIfFull()
+        {
+            if (!Map.MapRules.Current.Prison || bowl.Count < Map.MapRules.Current.PrisonSettings.Burst) return;
+            var all = bowl.Burst();
+            ClearBowl();
+            Clogged = true;
+            Spray(all);
+            Map.Prison.Current?.Say(Map.Notice.ToiletBurst, System.Array.IndexOf(Map.Prison.Current.Pits, this));
+        }
+
+        private void Spray(Core.Portion[] returned)
+        {
             var sink = MessSinkRegistry.Current;
             if (sink == null || returned.Length == 0) return;
-            int index = sink.ToiletIndex(this);
+            // In Prison the spray is ordinary floor dirt and the toilet stays usable.
+            int index = Map.MapRules.Current.Prison ? -1 : sink.ToiletIndex(this);
             Vector3 front = Anchor ? Anchor.position : transform.position + transform.forward * .5f;
             for (int i = 0; i < returned.Length; i++)
             {
@@ -162,6 +194,12 @@ namespace NatureCalls.Facility
         public void AddBowlStool(Core.Portion portion)
         {
             if (!waterAuthority) return;
+            Take(portion);
+            BurstIfFull();
+            if (Map.MapRules.Current.Prison) Map.Prison.Current?.Deposited(this);
+        }
+        private void Take(Core.Portion portion)
+        {
             bowl.Deposit(portion);
             BowlStools = bowl.Count;
             if (BowlStools == 1) bowlColors = 0;

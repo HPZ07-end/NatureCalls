@@ -64,6 +64,10 @@ namespace NatureCalls.UI
             switch (target)
             {
                 // Space trigger volumes are siblings of the visible models.
+                case Map.LobbyCompartmentPanel panel:
+                    var toilet = panel.transform.parent?.Find("Toilet " + (panel.Slot + 1));
+                    if (toilet) Add(toilet, into);
+                    return;
                 case Map.CabinDoorTransit door:
                     AddNearest(door.transform, door.AimPoint, "CabinDoor visual", into);
                     return;

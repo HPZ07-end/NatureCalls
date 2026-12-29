@@ -27,6 +27,9 @@ namespace NatureCalls.Map
         private void Awake()
         {
             MapRules.Bind(gameObject.scene);
+            if (Archive.TutorialJourney.For(gameObject.scene)) gameObject.AddComponent<Archive.TutorialDirector>();
+            else if (gameObject.scene.name is "Palace" or "Prison" or "SpaceMapV2Prototype")
+                gameObject.AddComponent<Archive.ArchiveTracker>();
             if (MapRules.Current.Palace) ScatterSpawns();
             // Keep offline practice separate from the network preview.
             if (StartOffline && Match.Mode != MatchMode.Networked && !RuntimeMode.Dedicated &&
@@ -103,7 +106,7 @@ namespace NatureCalls.Map
         }
         private void Update()
         {
-            if (SpacePractice) return;
+            if (SpacePractice || Archive.TutorialJourney.Playing) return;
             var needs = Match.Mode == MatchMode.Offline && OfflinePlayer != null ? OfflinePlayer.GetComponent<PlayerNeeds>() : null;
             if (Map.MapRules.Current.Versus && Match.Mode == MatchMode.Offline) Match.SetTidiness(MatchRules.Tidiness(DirtField.Total()));
             Match.Tick(Time.deltaTime);
@@ -202,10 +205,12 @@ namespace NatureCalls.Map
         public bool Clean(int index, Movement player)
         {
             if (Match.Frozen || index < 0 || index >= messes.Count || !messes[index] || !messes[index].CanClean(player)) return false;
+            if (MapRules.Current.Prison && messes[index].Portion.Present) return Prison.Current.Clean(messes[index], player);
             var at = messes[index].transform.position;
             var held = Item.FindInSlot(player, player.ActiveHand);
             var scraper = PalaceItem.IsScraper(held) ? (PalaceItem)held : null;
             if (!FinishCleaning(messes[index], player, scraper)) return false;
+            if (held) Archive.ArchiveTracker.Report(player, Archive.ArchiveTracker.Key(held));
             if (scraper)
             {
                 // The blade lifts everything around it, wet or dry, not one patch of a long spill.
@@ -225,7 +230,6 @@ namespace NatureCalls.Map
             else messes[index].SetPortion(portion, droppedAt);
         }
 
-        // The prison brush and cart validate their own reach and work time before completion.
         internal bool FinishCleaning(Mess mess, Movement player, bool scraping = false)
         {
             if (Match.Frozen || !mess || mess.Dry && !scraping || !player) return false;
@@ -240,7 +244,11 @@ namespace NatureCalls.Map
                 else RemoveMess(id);
             }
             if (messes[index] != null) return false;
-            if (removed.Portion.Present) Cleaned?.Invoke(removed);
+            if (removed.Portion.Present)
+            {
+                Archive.ArchiveTracker.Report(player, "area", removed.Portion.Area);
+                Cleaned?.Invoke(removed);
+            }
             return true;
         }
 

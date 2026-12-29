@@ -19,7 +19,7 @@ def main():
     maps = parser.add_mutually_exclusive_group()
     maps.add_argument("--space", action="store_true", help="Check Space lobby, ownership, vertical flight and return")
     maps.add_argument("--palace", action="store_true", help="Check Palace tasks, stuns, the bell spray, two rewards and standings on both peers")
-    maps.add_argument("--prison", action="store_true", help="Select Prison via the lobby and verify shared excavation and roll call")
+    maps.add_argument("--prison", action="store_true", help="Select Prison via the lobby and verify ranks, the tunnel, naming and lights-out")
     args = parser.parse_args()
     player = args.player.resolve()
     if player.suffix == ".app":

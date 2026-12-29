@@ -120,6 +120,108 @@ namespace NatureCalls.Tests
             }
         }
 
+        [UnityTest]
+        public IEnumerator HeldFPlungesTheAimedBowlWithoutFlushingOrDroppingTool()
+        {
+            var toilet = Object.FindObjectsByType<Toilet>(FindObjectsSortMode.InstanceID).First(t => t.Anchor);
+            var tool = Object.FindFirstObjectByType<Plunger>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            ManualInput();
+            try
+            {
+                tool.Take(player, input.ActiveHand);
+                toilet.Clog();
+                var start = toilet.transform.position + toilet.SittingRotation * Vector3.forward * .6f;
+                start.y = 1.84f;
+                Place(start, toilet.TargetCenter);
+                var flushes = toilet.FlushCount;
+                InputSystem.Update();
+                keyboard.MakeCurrent();
+                InputState.Change(keyboard, new KeyboardState(Key.F));
+                yield return null;
+                Assert.True(toilet.Blocked, "One stroke must not clear the blockage");
+                yield return WaitUntil(() => !toilet.Blocked, 4);
+                Assert.False(toilet.Blocked, $"{input.Focus} / {input.ToolTarget(tool)} / {toilet.WaterPrompt}");
+                Assert.AreEqual(flushes, toilet.FlushCount);
+                Assert.AreSame(tool, input.HeldItem);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                RestoreInput();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator WrenchUsesInletAndNeverTogglesValveWithF()
+        {
+            var port = Object.FindObjectsByType<PipeControl>(FindObjectsSortMode.None)
+                .First(c => c.Action == PipeAction.Inlet && c.Pipe.Sink && c.Pipe.InletRepair);
+            var pipe = port.Pipe;
+            var wrench = Object.FindFirstObjectByType<Wrench>();
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            ManualInput();
+            try
+            {
+                pipe.InletRepair.Break();
+                pipe.ValveOpen = false;
+                var sink = pipe.Sink.transform;
+                var feet = sink.position + sink.forward * .75f;
+                feet.y = 1.84f;
+                Place(feet, port.AimPoint);
+                wrench.Take(player, input.ActiveHand);
+                InputSystem.Update();
+                keyboard.MakeCurrent();
+                InputState.Change(keyboard, new KeyboardState(Key.F));
+                yield return null;
+                yield return null;
+                Assert.False(pipe.ValveOpen);
+                Assert.True(pipe.Worker == player || pipe.InletRepair.State == RepairState.Repairing,
+                    $"focus={input.Focus}, use={input.ToolTarget(wrench)}, port={port.CanWork(player)}");
+                pipe.Advance(10);
+                pipe.InletRepair.Advance(10);
+                Assert.False(pipe.InletFault);
+                Assert.AreSame(wrench, input.HeldItem);
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                RestoreInput();
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator DrinksRespondToFInEitherActiveSlot()
+        {
+            var keyboard = InputSystem.AddDevice<Keyboard>();
+            ManualInput();
+            try
+            {
+                var items = Object.FindObjectsByType<PalaceItem>(FindObjectsSortMode.None);
+                var side = HandSide.Left;
+                foreach (var model in new[] { "Coffee", "Calm", "Laxative", "Relief" })
+                {
+                    var drink = items.First(x => x.Spec.model == model && !x.Stored);
+                    drink.Take(player, side);
+                    input.SetActiveHand(side);
+                    InputSystem.Update();
+                    keyboard.MakeCurrent();
+                    InputState.Change(keyboard, new KeyboardState(Key.F));
+                    yield return null;
+                    Assert.True(drink.Stored, model);
+                    Assert.IsNull(drink.PickedUpBy);
+                    InputState.Change(keyboard, new KeyboardState());
+                    yield return null;
+                    side = side == HandSide.Left ? HandSide.Right : HandSide.Left;
+                }
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(keyboard);
+                RestoreInput();
+            }
+        }
+
         [Test]
         public void ThrowUsesElapsedSeconds()
         {

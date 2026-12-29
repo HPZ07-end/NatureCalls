@@ -126,7 +126,7 @@ namespace NatureCalls.Map
             elapsed = Math.Min(Duration, elapsed + seconds);
             foreach (var entry in wear)
             {
-                if (entry.Point == null || entry.FirstFault || Elapsed < entry.FirstAt) continue;
+                if (Archive.TutorialJourney.Playing || entry.Point == null || entry.FirstFault || Elapsed < entry.FirstAt) continue;
                 entry.FirstFault = true;
                 entry.Point.Break();
             }

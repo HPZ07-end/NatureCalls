@@ -13,7 +13,7 @@ namespace NatureCalls.Facility
         private bool waterAuthority = true;
         private int plungerStrokes;
         private static int RequiredStrokes => Map.MapRules.Current.Palace ? Mathf.Max(1, PalaceItemConfig.Current.strokes) : 4;
-        private static float StrokeInterval => Map.MapRules.Current.Palace ? Mathf.Max(0, PalaceItemConfig.Current.strokeInterval) : .65f;
+        internal static float StrokeInterval => Map.MapRules.Current.Palace ? Mathf.Max(0, PalaceItemConfig.Current.strokeInterval) : .65f;
         private float lastStroke = -999;
 
         public void SetAuthority(bool value) => waterAuthority = value;
@@ -29,13 +29,15 @@ namespace NatureCalls.Facility
         public bool Flush(float held)
         {
             if (!waterAuthority || Clogged || !Map.MapRules.Current.Network || NatureCalls.Map.Match.Frozen || IsBroken || Plumbing != null && Plumbing.HandleFault) return false;
+            // The prison has no wait between two flushes.
+            if (Map.MapRules.Current.Prison) Water.Tank = PlumbingConstants.ToiletTankLitres;
             float pollution = Water.Pollution;
             if (bowl.Count > 0) Water.Pollution = 0;
             float initialLoad = Water.Load;
             if (!Water.Flush(held, out _)) { Water.Pollution = pollution; return false; }
             Discharge();
-            // Only a strong flush adds hydraulic load in Prison.
-            if (Map.MapRules.Current.Prison && FlushState.Tier(held) != 2) Water.Load = initialLoad;
+            // Only the number of deposits blocks a toilet in Prison.
+            if (Map.MapRules.Current.Prison) Water.Load = initialLoad;
             if (FlushState.Tier(held) == 2) StrongFlushSerial = (StrongFlushSerial + 1) & 65535;
             FlushCount = (FlushCount + 1) & 15; PlayFlush();
             if (Water.Pollution <= .001f) { BowlStools = 0; BowlPaper = 0; bowlColors = 0; }
@@ -49,6 +51,7 @@ namespace NatureCalls.Facility
             if (!waterAuthority || !Map.MapRules.Current.Network || NatureCalls.Map.Match.Frozen || !Blocked || Item.FindCarriedBy(player) is not Plunger ||
                 !Interaction.InReach(player, transform) || Time.time - lastStroke < StrokeInterval) return false;
             lastStroke = Time.time;
+            Archive.ArchiveTracker.Report(player, "Plunger");
             if (++plungerStrokes >= RequiredStrokes)
             {
                 Unclog();

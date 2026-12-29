@@ -208,8 +208,9 @@ namespace NatureCalls.Network
                         SharedItems[i] = Snapshot(item, ItemSnapshot.Stored, 0);
                     continue;
                 }
-                if (SharedItems[i].Mode == ItemSnapshot.Carried) continue;
                 var network = carrier.GetComponent<NetworkObject>();
+                // Somebody else may have taken it out of the first carrier's hand.
+                if (SharedItems[i].Mode == ItemSnapshot.Carried && (network == null || SharedItems[i].Carrier == network.OwnerClientId)) continue;
                 SharedItems[i] = Snapshot(item, ItemSnapshot.Carried, network != null ? network.OwnerClientId : 0);
             }
         }
@@ -253,7 +254,7 @@ namespace NatureCalls.Network
             // A Palace round can change dozens of repair points in a single packet.
             // Replaying every fixture for each value stalls the network thread.
             // Full snapshots still use the ordered replay below.
-            if (Map.MapRules.Current.Palace && change.Type == NetworkListEvent<FacilityStateEntry>.EventType.Value)
+            if ((Map.MapRules.Current.Palace || Map.MapRules.Current.Prison) && change.Type == NetworkListEvent<FacilityStateEntry>.EventType.Value)
             {
                 var entry = change.Value;
                 for (int i = sharedSources.Length - 1; i >= 0; i--)

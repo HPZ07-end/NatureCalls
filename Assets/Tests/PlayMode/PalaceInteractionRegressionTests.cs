@@ -185,6 +185,9 @@ namespace NatureCalls.Tests
             key.Take(player);
             var door = Object.FindObjectsByType<Door>(FindObjectsSortMode.None).First(d => d.name == "Bath WC door");
             door.SetOpen(false);
+            // The bath door starts open. Aim at the closed leaf, not the old position of the swinging panel.
+            yield return new WaitForSeconds(.75f);
+            Physics.SyncTransforms();
             var target = door.Panel.bounds.center;
             target.y = door.transform.position.y + Movement.StandingEyeHeight;
             Place(player, target + door.Leaf.forward * .65f - Vector3.up * Movement.StandingEyeHeight, target);
@@ -197,7 +200,7 @@ namespace NatureCalls.Tests
             yield return null;
             Keys(Key.F);
             yield return null;
-            Assert.That(!door.Locked && door.IsOpen && key.Stored);
+            Assert.That(!door.Locked && door.IsOpen && key.Stored, $"focus={input.Focus}, locked={door.Locked}, open={door.IsOpen}, mask={key.ChargeMask}, held={input.HeldItem}, hint={input.HandHint}");
         }
 
         [UnityTest]
@@ -205,6 +208,9 @@ namespace NatureCalls.Tests
         {
             var door = Object.FindObjectsByType<Door>(FindObjectsSortMode.None).First(d => d.name == "Bath WC door");
             door.SetOpen(false);
+            // The bath door starts open. Aim at the closed leaf, not the old position of the swinging panel.
+            yield return new WaitForSeconds(.75f);
+            Physics.SyncTransforms();
             var target = door.Panel.bounds.center;
             target.y = door.transform.position.y + Movement.StandingEyeHeight;
             Place(player, target + door.Leaf.forward * .85f - Vector3.up * Movement.StandingEyeHeight, target);
@@ -368,6 +374,18 @@ namespace NatureCalls.Tests
 
         [UnityTest]
         public IEnumerator WorkingHandAnimationsDifferAndNeverStick()
+        {
+            // Sample every gesture at the same simulation time even on a slow graphics runner.
+            float previous = Time.captureDeltaTime;
+            try
+            {
+                Time.captureDeltaTime = 1f / 60f;
+                yield return CheckHandGestures();
+            }
+            finally { Time.captureDeltaTime = previous; }
+        }
+
+        private IEnumerator CheckHandGestures()
         {
             var appearance = player.GetComponent<PlayerAppearance>();
             var arm = appearance.GetHandBone(false);

@@ -1,17 +1,16 @@
 using UnityEngine;
-using NatureCalls.Core;
 
 namespace NatureCalls.Facility
 {
+    /// <summary>A wall that is either whole or broken through.</summary>
     public sealed class ProgressPoint : MonoBehaviour
     {
-        public readonly Progress Progress = new();
-        public int Limit;
-        public bool Open => Progress.Hits >= Limit;
-        public void Refresh()
+        public void Refresh(bool open)
         {
-            transform.Find("Intact").gameObject.SetActive(!Open);
-            transform.Find("Broken").gameObject.SetActive(Open);
+            var intact = transform.Find("Intact").gameObject;
+            if (intact.activeSelf != open) return;
+            intact.SetActive(!open);
+            transform.Find("Broken").gameObject.SetActive(open);
         }
     }
 }

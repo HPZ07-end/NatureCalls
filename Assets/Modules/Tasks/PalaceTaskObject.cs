@@ -440,6 +440,8 @@ namespace NatureCalls.Tasks
 
         private void Apply(TaskRule rule, Item held, InteractionContext context)
         {
+            if (held && context.Player && !string.IsNullOrEmpty(rule.RequiredToolId))
+                Archive.ArchiveTracker.Local(context.Player, Archive.ArchiveCatalog.Tool(rule.RequiredToolId));
             MarkUsed(rule);
             if (rule.Changes != null)
             {

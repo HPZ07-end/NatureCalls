@@ -185,8 +185,17 @@ namespace NatureCalls.Input
         }
         public static void Unlock() { Cursor.lockState = CursorLockMode.None; Cursor.visible = true; }
         private void OnApplicationFocus(bool focused) { if (!focused) { CancelInput(); Unlock(); } }
+        private bool readingLastFrame;
         private void Update()
         {
+            if (Archive.ArchiveController.Reading)
+            {
+                reader.Read();
+                if (!readingLastFrame) CancelInput();
+                readingLastFrame = true;
+                return;
+            }
+            readingLastFrame = false;
             var intent = reader.Read();
             var console = SpacePowerConsole.Current;
             if (console && console.IsOpenFor(movement) && intent.Release)
@@ -194,6 +203,7 @@ namespace NatureCalls.Input
                 console.Close();
                 return;
             }
+            if (Archive.TutorialJourney.Playing && intent.Release && Rescue==null) return;
             bool leavingMap = MapChooser != null && intent.Move.sqrMagnitude >= .01f;
             if (MapChooser != null)
             {
@@ -207,6 +217,7 @@ namespace NatureCalls.Input
             {
                 if (Rescue.Tick(intent.Release))
                 {
+                    if (Archive.TutorialJourney.Playing) Archive.TutorialDirector.ClosedPanel();
                     Rescue.Close();
                     Rescue = null;
                     RescueTarget = null;
@@ -345,12 +356,7 @@ namespace NatureCalls.Input
                             facilityIntent.Interact = false;
                         }
                     }
-                    if (MapRules.Current.Prison && !IsToileting)
-                    {
-                        interactionController.Tick(facilityIntent);
-                        if (Prison.Current.Driving(movement)) return;
-                    }
-                    if (!MapRules.Current.Prison && !IsToileting)
+                    if (!IsToileting)
                     {
                         RefreshFocus();
                         interactionController.Tick(facilityIntent);
@@ -540,7 +546,7 @@ namespace NatureCalls.Input
             // First person: the crosshair (view ray). Seated, squatting, crawling or aiming: nearest by proximity.
             Ray? view = (posture.State == PostureState.Standing || movement.IsCrouching || IsToileting) && !movement.IsCrawling
                 ? movement.ViewRay : null;
-            if (MapRules.Current.Space && Online && view.HasValue)
+            if ((MapRules.Current.Space && Online || SpacePractice && Archive.TutorialJourney.Playing) && view.HasValue)
             {
                 RescueTarget = SpacePracticeNeeds.RescueTarget(movement);
                 if (RescueTarget)
@@ -700,6 +706,7 @@ namespace NatureCalls.Input
             if(NatureCalls.Map.Match.Frozen)return false;
             if (needs != null && needs.Vomiting) return false;
             if (Mop.IsCleaner(HeldItem)) return TryMop();
+            if (HeldItem is ChamberPot pot) return pot.Perform(Context());
             var stool = DressingRoomStool.CarriedBy(movement);
             if (stool != null) return stool.Place(movement);
             if (HeldItem is Bucket { HasWater: true } filled) return Online ? facilities.GetComponent<WaterSync>().RequestPourBucket(filled) : filled.Pour(movement);
@@ -713,9 +720,12 @@ namespace NatureCalls.Input
             return false;
         }
 
+        /// <summary>F cleans: a mop or a scraper, or in Prison the brush of the labor duty when the hand is empty.</summary>
+        internal bool HoldsCleaner => Mop.IsCleaner(HeldItem) || MapRules.Current.Prison && HeldItem == null && !Unwiped && CanCleanHere;
+
         internal bool TryMop()
         {
-            if (Phase != Stage.None || !Mop.IsCleaner(HeldItem) || Match.Frozen || needs != null && needs.Vomiting) return false;
+            if (Phase != Stage.None || !HoldsCleaner || Match.Frozen || needs != null && needs.Vomiting) return false;
             var ray = movement.ViewRay;
             var nearest = FindObjectsByType<Mess>(FindObjectsSortMode.None).Where(m => m.CanClean(movement))
                 .OrderBy(m => Vector3.Cross(ray.direction, m.transform.position - ray.origin).sqrMagnitude).FirstOrDefault();

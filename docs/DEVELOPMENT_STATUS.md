@@ -1,10 +1,57 @@
 # 当前开发状态
 
+## 2026-12-29 PR #93 同步 dev 7169cb7
+
+保留监狱新日程和太空配电、变轨、救援反馈。卷纸同步太空问答、设备说明、舱图、模拟器前提及制氧教学。自动抽吸不计入个人清理，制氧完成后记入履历。本次冲突处理 Semantic-Diff: none。
+
+Unity 6000.3.26f1 PlayMode（ArchivePlayTests、SpaceEngineeringTests、SpaceMapV2CapsuleTests）51/51 通过，记录 20261229T102425Z-e95f11-test-playmode。脚本单测 51/51 和仓库检查通过。未跑全量或双端联机。
+
 ## 2026-12-27 清理旧资源和临时文件
 
 基于 dev b8c7a1b，main e43122a。移除第三方示例场景和配套配置、旧换装间及 Nolant 材质、NolantPlayerSetup、PlaygroundDemoRepair、WCLayoutNolantResize 和 SpaceMapPrototypeBuilder 的 V1 构建入口。SpaceMapV2Builder 仍用原有世界、相机、灯光、出生点设置。保留构建场景、复用模型、按路径加载的资源与当前角色配置。删除 work 下 130 个快照和检查产物，历史补丁恢复方式见 [手部记录](records/hand-active-e.md)。
 
 Windows Unity 6000.3.26f1。删除前检查 GUID 和 AssetDatabase 依赖。EditMode 141/141。PlayMode 筛选 DressingRoomTests、NatureCalls.Tests.SceneTests、PrisonSceneTests、SpaceMapV2CapsuleTests，62/65。CompartmentLeaveRestoresOfflineCamera 的两个参数与 CompartmentLobbyUsesCourseServerRoomCodesOnly 单独复测仍失败。未清理的 dev b8c7a1b 独立副本复现相同的房间对象为空和 NetworkManager 被销毁错误。脚本单测 51/51。未做完整打包、macOS 或双客户端验收。Semantic-Diff: none
+## 2026-12-29 卷纸玩法问答
+
+按用户确认稿改写画卷下方的开场白、玩法问答、任务和图鉴说明。沿用 HandwritingFont.Shared，任务地点与手记共用中文房间名。目录增加 12 条公开说明，收录仍为 123 项。Semantic-Diff: none。未改变对局规则或存档字段。
+
+Unity 6000.3.26f1 EditMode 150/150（20261229T085154Z-13fab0-test-editmode）。随后润色监狱与太空详情，Game View ArchivePlayTests 13/13（20261229T085327Z-097f6d-test-playmode）。已看宫殿开篇、问答、如厕、换纸、准备茶水、喷壶、刑级、警报截图，未逐项检查全部条目。
+
+## 2026-12-29 卷纸入口与分栏
+
+DressingRoom 卷纸改为「E 查看玩法与图鉴」。首页说明身份和个人排名，每章说明职责，查阅页按[内容树](ANNALS.md#卷纸内容树)分栏。宫殿 35 项侍从任务与 53 件物品分别计数。沿用 ArchiveCatalog、ArchiveTracker 和原存档 ID。Semantic-Diff: none。本次只调整呈现与导航，未改正式规则、教学判定或收录条件。
+
+Unity 6000.3.26f1 EditMode 149/149（20261229T082516Z-844473-test-editmode）。随后调整书签与履历分项。Game View 首次运行因 Package Manager 报 HTTP 400 中断一例（20261229T082703Z-a89045-test-playmode），带图形的批处理 ArchivePlayTests 13/13（20261229T082940Z-4f70a2-test-playmode）。Game View 重跑 13/13（20261229T083056Z-19d36d-test-playmode），已查看首页、宫殿、任务、物品和履历截图。
+
+## 2026-12-29 大厅收藏图鉴外观
+
+DressingRoom 墙上图鉴卷纸和展开纸面共用压花纹理。左右改为短纸签，悬停显示文字，当前章节、分类与状态保留提示。未改场内可拾取卷纸。Unity 6000.3.26f1 图形化 ArchivePlayTests 13/13 通过，记录见 Artifacts/20261228T155339Z-660eb9-test-playmode。已检查隔间、目录、章节和详情截图，未逐一点击所有纸签。
+
+Semantic Diff　none。HEAD 2ec1d9ef，origin/dev 19ff4cdf，origin/main 74c533f5，公共分支 Glossary 与上次图鉴同步点一致。沿用 ToiletRollInteraction 和 ArchiveController，无领域名称增删。
+
+## 2026-12-28 实景画卷
+
+准备房卷纸新增四章主线和八项离线练习。Unity EditMode 148/148，图鉴与教学图形化 PlayMode 合并回归 26/26。沿用真实宫殿、PrisonDay 和太空练习场景。交付范围、操作、测试证据和限制见[实景画卷](TUTORIAL.md)。工作树未合并。
+
+## 2026-12-28 准备房收藏与档案
+
+feat/lobby-archive 基于 feat/prison-day 的 2ec1d9e。四个隔间已接入独立卷纸阅读、三图行为记录、本地档案、发现提示和结算清单。监狱使用 PrisonDay。详见[进入方式、Semantic Diff、扩展方法及验收记录](ANNALS.md)。工作树未合并，联机双方需同步更新。
+
+Unity 6000.3.26f1 全量 EditMode 146/146，图鉴图形化 PlayMode 13/13。扩展 PlayMode 首轮 76/79，两项隔离复测通过，宫殿 1500 摊污物帧时增量仍超标。未完成独立客户端与正式服务器联调。
+
+## 2026-12-23 监狱的一天
+
+分支 feat/prison-day，本地将 origin/dev b8c7a1b 合入 94fada0，origin/main e43122a。合并后尚未在 Unity 验证。应弈劼批准把监狱从越狱改为「抢坑」：六段时间表、三种身份、一条地道、一个黑盒便桶、一把拖把。规则见[设计](design/prison-day.md)，操作、布局和代码位置见 [PRISON](PRISON.md)。
+
+规则在 Core 的 PrisonDay，场景部分为 Prison、Prison.Waste、Prison.Shared。移除 PrisonState、PrisonModel、Drain、凿墙、碎石、警戒值、排污主管逃生和放风场。宫殿的手记纸、圆钟、结算卡和位置标记抽到 HudKit，两图共用；PalaceRoundView 和 PalaceTaskView 只改为调用它，外观不变。模型全部沿用已有资源，没有新增美术。
+
+macOS Unity 6000.3.26f1。监狱场景重建与净空检查通过，EditMode 全量 145/145（113059Z-635f44），PlayMode 筛选 138/138（112548Z-671b2c：监狱、GraphicHud、PalaceRound、PalaceBell、太空、俯视碰撞、准备房选图、服装）。合入最新 dev 之前另跑过大厅、声音、宫殿全部与手部等 185 项，184 过，1 项为生成器把地图名写成英文，已修并复测通过。validate 和 macOS 打包（113147Z-416ce1）通过。本机双进程监狱联机通过：分配身份、挖通地道、查出、供人换身份、熄灯结算、回准备房。
+
+用户首次试玩后：看不出自己是哪个犯人，且单人无法测死刑犯。手记标题改为「你是……」，开局和换身份时广播，地图上自己的点与名单同色并标「你」；单人离线按 1、2、3 换身份（Prison.Practise，多人时无效）。PlayMode 37/37（115818Z-c8ee0a），打包 115938Z-109daf，之后未重跑双进程联机。
+
+未验证：PlayMode 全量、真人试玩、三至四个客户端、Relay、Windows。规则只由 agent 在文字模拟里玩过，定稿前去掉的冲水等待和新增的掂桶没有再模拟。第一人称看不到手里拿的物品，便桶也一样。地道头碰头只靠普通碰撞，没有单独测试。合并前要告诉 hpz：减免旧账属于清理奖励，HudKit 动了他负责的界面。
+
+Semantic-Diff: changed，见 [GLOSSARY](../GLOSSARY.md)「2026-12-23 监狱的一天」。
 
 ## 太空交互与音频
 

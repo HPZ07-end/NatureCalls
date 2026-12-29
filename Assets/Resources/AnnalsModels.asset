@@ -1,0 +1,2819 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b4096076a3353774d9b281701fbed248, type: 3}
+  m_Name: AnnalsModels
+  m_EditorClassIdentifier: NatureCalls.Runtime::NatureCalls.Archive.ArchiveModels
+  parts:
+  - id: Calm
+    name: Calm
+    mesh: {fileID: 3952732552192938767, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    materials:
+    - {fileID: -5907785906219716158, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: -5383110578942152736, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 1128638343990582533, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: Coffee
+    name: Coffee
+    mesh: {fileID: -6352269545477938083, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    materials:
+    - {fileID: -5907785906219716158, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 4874767375780787462, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 1128638343990582533, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: Key
+    name: Key
+    mesh: {fileID: -5546940888850326318, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    materials:
+    - {fileID: -5907785906219716158, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: Laxative
+    name: Laxative
+    mesh: {fileID: -41423562808341318, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    materials:
+    - {fileID: -5907785906219716158, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 1109444810174521719, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 1128638343990582533, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: Relief
+    name: Relief
+    mesh: {fileID: 6801995890258096326, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    materials:
+    - {fileID: -5907785906219716158, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 7045235515034882677, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 1128638343990582533, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: Scraper
+    name: Scraper
+    mesh: {fileID: -8035127794311694317, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    materials:
+    - {fileID: 1128638343990582533, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: -5907785906219716158, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 7045235515034882677, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: Sprayer
+    name: Sprayer
+    mesh: {fileID: 4427031451063287781, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    materials:
+    - {fileID: 3716496369641019019, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: -5907785906219716158, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 8197328046977891817, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: Stamp
+    name: Stamp
+    mesh: {fileID: -1793090875079514752, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    materials:
+    - {fileID: 8197328046977891817, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: -5907785906219716158, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 1128638343990582533, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 3716496369641019019, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: Turtle
+    name: Turtle
+    mesh: {fileID: -8687930037020855540, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    materials:
+    - {fileID: 7490952440742008943, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: -5907785906219716158, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 8197328046977891817, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: Weight
+    name: Weight
+    mesh: {fileID: -5541781841659588262, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    materials:
+    - {fileID: -5907785906219716158, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 1128638343990582533, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: WideMop
+    name: WideMop
+    mesh: {fileID: 7407411787063649123, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    materials:
+    - {fileID: -5907785906219716158, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 3716496369641019019, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    - {fileID: 1128638343990582533, guid: 45dfa5ea928eeff4d91248f4e7ca5298, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: rack
+    name: Roll Arm
+    mesh: {fileID: -7074076887730049287, guid: a144bd43df611294ba3c2aaabcb1e7ea, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: -0.073, y: 0.0010000058, z: -0.057999995}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: rack
+    name: Roll Arm.001
+    mesh: {fileID: 1861492234313153232, guid: a144bd43df611294ba3c2aaabcb1e7ea, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: 0.073, y: 0.0010000058, z: -0.057999995}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: rack
+    name: Spindle
+    mesh: {fileID: 5446372057829444495, guid: a144bd43df611294ba3c2aaabcb1e7ea, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: 0, y: 0.000000014901161, z: -0.107999995}
+    scale: {x: 0.9999998, y: 0.99999994, z: 0.9999999}
+    rotation: {x: -0.000000029802322, y: 0.70710677, z: 0.000000059604645, w: -0.7071067}
+  - id: rack
+    name: Wall Mount
+    mesh: {fileID: 4121809188495288367, guid: a144bd43df611294ba3c2aaabcb1e7ea, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: 0, y: 0.0000000018626451, z: -0.011999999}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: roll
+    name: Cardboard Core
+    mesh: {fileID: 4170478486639857015, guid: 52e413c15031dc343afb4f95874b0317, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c04c3ece5cfeaf143b48aba848b1cdca, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: roll
+    name: Loose Paper End
+    mesh: {fileID: -7702161925211336011, guid: 52e413c15031dc343afb4f95874b0317, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: roll
+    name: Rolled Paper
+    mesh: {fileID: -5814140255149862559, guid: 52e413c15031dc343afb4f95874b0317, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: PlaceableItem
+    name: Blue.005
+    mesh: {fileID: -2049407150575515515, guid: a4518ae738ff20d48901fba9afcaa367, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3ade98cd56a14ef4e9dbf2e349d62bd8, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: PlaceableItem
+    name: Gilt.026
+    mesh: {fileID: 1724790396094423239, guid: a4518ae738ff20d48901fba9afcaa367, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: -0.23999977, y: 0.6409999, z: 0}
+    scale: {x: 2.5, y: 2.4999995, z: 1.8999997}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: PlaceableItem
+    name: Leaf
+    mesh: {fileID: 240824333094594727, guid: a4518ae738ff20d48901fba9afcaa367, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8a12f283b13dae1499659757c6fc2b6b, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: PlaceableItem
+    name: Linen.003
+    mesh: {fileID: 7803555211994636739, guid: a4518ae738ff20d48901fba9afcaa367, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c0d2e842861822245a3ff3f1b2c99fb6, type: 2}
+    position: {x: -0.2800002, y: 0.62, z: 0}
+    scale: {x: 4.2, y: 3.8999996, z: 2.6999996}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: PlaceableItem
+    name: Rose.008
+    mesh: {fileID: -3244931010655800931, guid: a4518ae738ff20d48901fba9afcaa367, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1b1ac8ee6d64f1340aa53f5867e8bbe1, type: 2}
+    position: {x: 0.13697433, y: 0.704, z: -0.16211128}
+    scale: {x: 4.2, y: 3.8999996, z: 2.6999996}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: StepStool
+    name: Gilt.014
+    mesh: {fileID: 8421516476486311816, guid: 3d065b259245cbd4eae9538589eaccc3, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0.30999994, y: 0.06099999, z: 0.26000023}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: StepStool
+    name: Walnut.006
+    mesh: {fileID: 6270418593232591933, guid: 3d065b259245cbd4eae9538589eaccc3, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c06fc51945f3eae41a3ee14b0b3f9c40, type: 2}
+    position: {x: 0, y: 0.14499998, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Screwdriver
+    name: Screwdriver prototype
+    mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 0.050000016, y: 0.05, z: 0.30000007}
+    rotation: {x: 0, y: 0, z: 0, w: 1.0000001}
+  - id: Plunger
+    name: Cable Drum
+    mesh: {fileID: -6008901476072817550, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 534ed86a5c6434847a606dcebc538689, type: 2}
+    position: {x: 0, y: 0.08525348, z: -0}
+    scale: {x: 0.37228575, y: 0.37228578, z: 0.3722858}
+    rotation: {x: 0.50000006, y: -0.5, z: -0.50000006, w: 0.5}
+  - id: Plunger
+    name: Auger Tip
+    mesh: {fileID: 7251173167745459560, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e71c6fea258a6ef408b7e724e4f5e5b0, type: 2}
+    position: {x: 0.2751198, y: 0.08525348, z: -0.000000032796834}
+    scale: {x: 0.37228575, y: 0.37228578, z: 0.3722858}
+    rotation: {x: 0.50000006, y: -0.5, z: -0.50000006, w: 0.5}
+  - id: Plunger
+    name: Cable
+    mesh: {fileID: -7966592091268404495, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: 0.15449907, y: 0.08525348, z: -0.000000018417722}
+    scale: {x: 0.37228575, y: 0.37228578, z: 0.3722858}
+    rotation: {x: 0.50000006, y: -0.5, z: -0.50000006, w: 0.5}
+  - id: Plunger
+    name: Coil Rib Mesh
+    mesh: {fileID: -6333861387511705373, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c4073579ac61e6244a239765625147b5, type: 2}
+    position: {x: 0.2326794, y: 0.08525348, z: -0.000000027737542}
+    scale: {x: 0.3722858, y: 0.37228578, z: 0.37228575}
+    rotation: {x: 0.7071069, y: 0, z: 0, w: 0.70710677}
+  - id: Plunger
+    name: Crank Arm
+    mesh: {fileID: -4915084249916529244, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: -0.047281273, y: 0.118759155, z: 0.000000005636366}
+    scale: {x: 0.3722858, y: 0.37228578, z: 0.37228575}
+    rotation: {x: 0.7071069, y: 0, z: 0, w: 0.70710677}
+  - id: Plunger
+    name: Crank Grip
+    mesh: {fileID: 5212726019974151299, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e71c6fea258a6ef408b7e724e4f5e5b0, type: 2}
+    position: {x: -0.060682304, y: 0.14779758, z: 0.0000000072338935}
+    scale: {x: 0.37228575, y: 0.37228578, z: 0.3722858}
+    rotation: {x: 0.50000006, y: -0.5, z: -0.50000006, w: 0.5}
+  - id: Plunger
+    name: Spool Cap
+    mesh: {fileID: 1056377041762104306, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c4073579ac61e6244a239765625147b5, type: 2}
+    position: {x: -0.03238869, y: 0.08525348, z: 0.0000000038610324}
+    scale: {x: 0.37228575, y: 0.37228578, z: 0.3722858}
+    rotation: {x: 0.50000006, y: -0.5, z: -0.50000006, w: 0.5}
+  - id: Plunger
+    name: Spool Cap.001
+    mesh: {fileID: -9130084710090154288, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c4073579ac61e6244a239765625147b5, type: 2}
+    position: {x: 0.03238869, y: 0.08525348, z: -0.0000000038610324}
+    scale: {x: 0.37228575, y: 0.37228578, z: 0.3722858}
+    rotation: {x: 0.50000006, y: -0.5, z: -0.50000006, w: 0.5}
+  - id: Plunger
+    name: Stand Runner
+    mesh: {fileID: -7146670387429296531, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9787847423ca51b46b1de85b1d59534f, type: 2}
+    position: {x: 0.020475386, y: 0.014146805, z: -0.035367258}
+    scale: {x: 0.3722858, y: 0.37228578, z: 0.37228575}
+    rotation: {x: 0.7071069, y: 0, z: 0, w: 0.70710677}
+  - id: Plunger
+    name: Stand Runner.001
+    mesh: {fileID: 4256013035635027155, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9787847423ca51b46b1de85b1d59534f, type: 2}
+    position: {x: 0.020475395, y: 0.014146805, z: 0.03536725}
+    scale: {x: 0.3722858, y: 0.37228578, z: 0.37228575}
+    rotation: {x: 0.7071069, y: 0, z: 0, w: 0.70710677}
+  - id: Plunger
+    name: Stand Upright
+    mesh: {fileID: -2267200029555127176, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9787847423ca51b46b1de85b1d59534f, type: 2}
+    position: {x: -0.000000004216105, y: 0.049514055, z: -0.035367254}
+    scale: {x: 0.3722858, y: 0.37228578, z: 0.37228575}
+    rotation: {x: 0.7071069, y: 0, z: 0, w: 0.70710677}
+  - id: Plunger
+    name: Stand Upright.001
+    mesh: {fileID: -8500027912605416861, guid: ac3a011f3a21efb4fb78663288cc1789, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9787847423ca51b46b1de85b1d59534f, type: 2}
+    position: {x: 0.000000004216105, y: 0.049514055, z: 0.035367254}
+    scale: {x: 0.3722858, y: 0.37228578, z: 0.37228575}
+    rotation: {x: 0.7071069, y: 0, z: 0, w: 0.70710677}
+  - id: Wrench
+    name: Grip Inset
+    mesh: {fileID: 8030758359321224480, guid: bbd6d04c165ce0c4a8cf475a96510263, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9787847423ca51b46b1de85b1d59534f, type: 2}
+    position: {x: -7.1526074e-10, y: 0.09200001, z: -0.006000043}
+    scale: {x: 1.0000001, y: 1, z: 0.99999994}
+    rotation: {x: 0.7071069, y: 0, z: 0, w: 0.70710677}
+  - id: Wrench
+    name: Open End Wrench
+    mesh: {fileID: -461757588240194832, guid: bbd6d04c165ce0c4a8cf475a96510263, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: 0, y: 0, z: -0}
+    scale: {x: 1.0000001, y: 1, z: 0.99999994}
+    rotation: {x: 0.7071069, y: 0, z: 0, w: 0.70710677}
+  - id: pit
+    name: Ivory.007
+    mesh: {fileID: 1103107413930490239, guid: 82b41928048ff6c4e9018907e5b9ec4f, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f80ab006b84ecd14cb19978020ae2540, type: 2}
+    position: {x: 0, y: 0, z: -0}
+    scale: {x: 100.000015, y: 100.00001, z: 99.99999}
+    rotation: {x: -0.7071069, y: 0, z: 0, w: 0.70710677}
+  - id: pit
+    name: Porcelain
+    mesh: {fileID: -8449616615273064941, guid: 82b41928048ff6c4e9018907e5b9ec4f, type: 3}
+    materials:
+    - {fileID: 2100000, guid: d835f19d07e0e90449482b2acc14c877, type: 2}
+    position: {x: 0, y: 0, z: -0}
+    scale: {x: 100.000015, y: 100.00001, z: 99.99999}
+    rotation: {x: -0.7071069, y: 0, z: 0, w: 0.70710677}
+  - id: pit
+    name: Water
+    mesh: {fileID: -6564086670116265437, guid: 82b41928048ff6c4e9018907e5b9ec4f, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f9360f67e76281a43aab0a94896e2b57, type: 2}
+    position: {x: 0.000000009536734, y: 0.49699998, z: 0.07999993}
+    scale: {x: 13.500003, y: 17, z: 0.79999995}
+    rotation: {x: -0.7071069, y: 0, z: 0, w: 0.70710677}
+  - id: PaperRoll
+    name: Cardboard Core
+    mesh: {fileID: 4170478486639857015, guid: 52e413c15031dc343afb4f95874b0317, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c04c3ece5cfeaf143b48aba848b1cdca, type: 2}
+    position: {x: 0, y: -0.025000095, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: PaperRoll
+    name: Loose Paper End
+    mesh: {fileID: -7702161925211336011, guid: 52e413c15031dc343afb4f95874b0317, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0, y: -0.025000095, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: PaperRoll
+    name: Rolled Paper
+    mesh: {fileID: -5814140255149862559, guid: 52e413c15031dc343afb4f95874b0317, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0, y: -0.025000095, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Bucket
+    name: Bail Pivot
+    mesh: {fileID: 2075451616495567518, guid: 93306997793e24f4ba562a3b7439430e, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: -0.18300009, y: 0.24099994, z: 0}
+    scale: {x: 0.9999998, y: 0.99999994, z: 0.9999999}
+    rotation: {x: 0.000000029802322, y: 0.70710677, z: 0.000000059604645, w: 0.7071067}
+  - id: Bucket
+    name: Bail Pivot.001
+    mesh: {fileID: 6736323238705814947, guid: 93306997793e24f4ba562a3b7439430e, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: 0.18300009, y: 0.24099994, z: 0}
+    scale: {x: 0.9999998, y: 0.99999994, z: 0.9999999}
+    rotation: {x: -0.000000029802322, y: 0.70710677, z: 0.000000059604645, w: -0.7071067}
+  - id: Bucket
+    name: Bucket Rim
+    mesh: {fileID: 2515460166969548402, guid: 93306997793e24f4ba562a3b7439430e, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9787847423ca51b46b1de85b1d59534f, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Bucket
+    name: Carry Bail
+    mesh: {fileID: 4260536238811149957, guid: 93306997793e24f4ba562a3b7439430e, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Bucket
+    name: Carry Grip
+    mesh: {fileID: -4880718851688591549, guid: 93306997793e24f4ba562a3b7439430e, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c4073579ac61e6244a239765625147b5, type: 2}
+    position: {x: 0, y: 0.411, z: 0}
+    scale: {x: 0.9999998, y: 0.99999994, z: 0.9999999}
+    rotation: {x: -0.000000029802322, y: 0.70710677, z: 0.000000059604645, w: -0.7071067}
+  - id: Bucket
+    name: Open Bucket
+    mesh: {fileID: 3075157726716098145, guid: 93306997793e24f4ba562a3b7439430e, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle
+    mesh: {fileID: -1290842449125547842, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.1079998, y: 0.024000049, z: -0.048000336}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.001
+    mesh: {fileID: -920277032034780369, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.07200003, y: 0.024000049, z: -0.04570198}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.002
+    mesh: {fileID: 3583577638977529047, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.035999775, y: 0.024000049, z: -0.04091835}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.003
+    mesh: {fileID: 4084759866608485395, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0, y: 0.024000049, z: -0.038049698}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.004
+    mesh: {fileID: -7667965758123504551, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.035999775, y: 0.024000049, z: -0.03973198}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.005
+    mesh: {fileID: 2186843810099854700, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.07200003, y: 0.024000049, z: -0.044418335}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.006
+    mesh: {fileID: -2362784722109574086, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.1079998, y: 0.024000049, z: -0.047800064}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.007
+    mesh: {fileID: 8280872714727284274, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.1079998, y: 0.024000049, z: 0.048000336}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.008
+    mesh: {fileID: 6494938384153740520, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.07200003, y: 0.024000049, z: 0.04570198}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.009
+    mesh: {fileID: -1200744856690522875, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.035999775, y: 0.024000049, z: 0.04091835}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.010
+    mesh: {fileID: -4356512323021773350, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0, y: 0.024000049, z: 0.038049698}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.011
+    mesh: {fileID: -2021851346701974685, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.035999775, y: 0.024000049, z: 0.03973198}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.012
+    mesh: {fileID: 4671209108963047729, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.07200003, y: 0.024000049, z: 0.044418335}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Cotton Bundle.013
+    mesh: {fileID: 2763143306521428961, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.1079998, y: 0.024000049, z: 0.047800064}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Hand Grip
+    mesh: {fileID: 1644131281448942411, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 06433747d34d91847ab30431ea0d7764, type: 2}
+    position: {x: 0, y: 1.2784998, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: -0.000000053385083, y: -0.7071068, z: 0.7071067, w: -0.000000053385072}
+  - id: Mop
+    name: Mop Head
+    mesh: {fileID: 6974687742466399220, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.055999994, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: Mop
+    name: Neck Socket
+    mesh: {fileID: 2371633024817604918, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.0905, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: -0.000000053385083, y: -0.7071068, z: 0.7071067, w: -0.000000053385072}
+  - id: Mop
+    name: Shaft
+    mesh: {fileID: -3152895889083857318, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: 0, y: 0.7084999, z: 0}
+    scale: {x: 1, y: 0.9999999, z: 0.9999999}
+    rotation: {x: -0.000000053385083, y: -0.7071068, z: 0.7071067, w: -0.000000053385072}
+  - id: tool.detergent
+    name: Cap
+    mesh: {fileID: 3365645382605875686, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 06433747d34d91847ab30431ea0d7764, type: 2}
+    position: {x: 0.011956692, y: 0.2068479, z: 0.0015544891}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: -0.000000053385083, y: -0.7071068, z: 0.7071067, w: -0.000000053385072}
+  - id: tool.detergent
+    name: Detergent Bottle
+    mesh: {fileID: -8983031612404675921, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8716b061b2c32224087e6f31d231265d, type: 2}
+    position: {x: 0, y: 0, z: 0.0015544891}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.detergent
+    name: Label Graphic
+    mesh: {fileID: -2141467460963416191, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.102028966, z: -0.03032875}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.detergent
+    name: Label Graphic.001
+    mesh: {fileID: 8552449765134686773, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.08927536, z: -0.03032875}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.detergent
+    name: Label Graphic.002
+    mesh: {fileID: 7599292021835660324, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.07731879, z: -0.03032875}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.detergent
+    name: Label Plate
+    mesh: {fileID: 1375918158514049035, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1700d991ad33cf34d971dbf141b269db, type: 2}
+    position: {x: 0, y: 0.08847821, z: -0.028736115}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.toilet_brush
+    name: Model
+    mesh: {fileID: 2534964839176971238, guid: 9084ac7b128b17a40bf2096a93d9b27d, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+    position: {x: 0.00000047683716, y: 0, z: 0}
+    scale: {x: 1.3140486, y: 1.3140486, z: 1.3140486}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: tool.seal_ring
+    name: Raised End Band
+    mesh: {fileID: -5759091899968729703, guid: 4c236ab7560483a4ca83a28eb1c48c70, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9787847423ca51b46b1de85b1d59534f, type: 2}
+    position: {x: 0, y: 0.05504501, z: 0}
+    scale: {x: 1.1711711, y: 1.1711708, z: 1.1711708}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.seal_ring
+    name: Raised End Band.001
+    mesh: {fileID: -4031997661188762808, guid: 4c236ab7560483a4ca83a28eb1c48c70, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9787847423ca51b46b1de85b1d59534f, type: 2}
+    position: {x: 0, y: 0.05504501, z: 0}
+    scale: {x: 1.1711711, y: 1.1711708, z: 1.1711708}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.seal_ring
+    name: Sleeve
+    mesh: {fileID: 5235170190391837353, guid: 4c236ab7560483a4ca83a28eb1c48c70, type: 3}
+    materials:
+    - {fileID: 2100000, guid: b53068938c192fd42a92e0dc63ff1b15, type: 2}
+    position: {x: 0, y: 0.05504501, z: 0}
+    scale: {x: 1.1711711, y: 1.1711708, z: 1.1711708}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.soap_refill
+    name: Cap
+    mesh: {fileID: 3365645382605875686, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 06433747d34d91847ab30431ea0d7764, type: 2}
+    position: {x: 0.0141304135, y: 0.24445653, z: 0.0018386841}
+    scale: {x: 0.9420289, y: 0.94202876, z: 0.94202876}
+    rotation: {x: -0.000000053385083, y: -0.7071068, z: 0.7071067, w: -0.000000053385072}
+  - id: tool.soap_refill
+    name: Detergent Bottle
+    mesh: {fileID: -8983031612404675921, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8716b061b2c32224087e6f31d231265d, type: 2}
+    position: {x: 0, y: 0, z: 0.0018386841}
+    scale: {x: 0.9420289, y: 0.94202876, z: 0.94202876}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.soap_refill
+    name: Label Graphic
+    mesh: {fileID: -2141467460963416191, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.12057972, z: -0.035842896}
+    scale: {x: 0.9420289, y: 0.94202876, z: 0.94202876}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.soap_refill
+    name: Label Graphic.001
+    mesh: {fileID: 8552449765134686773, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.105507255, z: -0.035842896}
+    scale: {x: 0.9420289, y: 0.94202876, z: 0.94202876}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.soap_refill
+    name: Label Graphic.002
+    mesh: {fileID: 7599292021835660324, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.09137678, z: -0.035842896}
+    scale: {x: 0.9420289, y: 0.94202876, z: 0.94202876}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.soap_refill
+    name: Label Plate
+    mesh: {fileID: 1375918158514049035, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1700d991ad33cf34d971dbf141b269db, type: 2}
+    position: {x: 0, y: 0.10456514, z: -0.033958435}
+    scale: {x: 0.9420289, y: 0.94202876, z: 0.94202876}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.spray_bottle
+    name: Bottle stopper.002
+    mesh: {fileID: -8108597008610775837, guid: f3d810ee03c5d17488bad5bb56ea24f5, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 40a9e995cfd3df04ea7db233c6dd9488, type: 2}
+    position: {x: 0, y: 0.21254611, z: -0.0029125214}
+    scale: {x: 2.272285, y: 3.1073978, z: 2.745386}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.spray_bottle
+    name: Collar.002
+    mesh: {fileID: -7628533516128174395, guid: f3d810ee03c5d17488bad5bb56ea24f5, type: 3}
+    materials:
+    - {fileID: 2100000, guid: ce646ac15c141de488446c467d54107f, type: 2}
+    position: {x: 0, y: 0.18819177, z: -0.0029125214}
+    scale: {x: 194.21239, y: 194.21236, z: 194.21236}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.spray_bottle
+    name: Rounded bottle.002
+    mesh: {fileID: -1751153606750791563, guid: f3d810ee03c5d17488bad5bb56ea24f5, type: 3}
+    materials:
+    - {fileID: 2100000, guid: d9de2c67bf5c6894cb2283df2a45d04f, type: 2}
+    position: {x: 0, y: 0.090774894, z: -0.0029125214}
+    scale: {x: 194.21239, y: 194.21236, z: 194.21236}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.spray_bottle
+    name: Unlettered label.004
+    mesh: {fileID: -4774582021289067342, guid: f3d810ee03c5d17488bad5bb56ea24f5, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.106273055, z: 0.047582626}
+    scale: {x: 194.21239, y: 194.21236, z: 194.21236}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cloth
+    name: Folded linen
+    mesh: {fileID: 328689848609345967, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.000000029802322, y: 0.013750076, z: 0.06233406}
+    scale: {x: 91.66669, y: 91.66667, z: 91.66667}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cloth
+    name: Folded linen.001
+    mesh: {fileID: -4860990102797537645, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.000000029802322, y: 0.020166755, z: 0.031166077}
+    scale: {x: 91.66669, y: 91.66667, z: 91.66667}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cloth
+    name: Folded linen.002
+    mesh: {fileID: -3147626204997791113, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.000000029802322, y: 0.026583433, z: 0}
+    scale: {x: 91.66669, y: 91.66667, z: 91.66667}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cloth
+    name: Folded linen.003
+    mesh: {fileID: -9022691028500794129, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.000000029802322, y: 0.032999992, z: -0.031166077}
+    scale: {x: 91.66669, y: 91.66667, z: 91.66667}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cloth
+    name: Folded linen.004
+    mesh: {fileID: -7667614950996658380, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.000000029802322, y: 0.03941667, z: -0.06233406}
+    scale: {x: 91.66669, y: 91.66667, z: 91.66667}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cloth
+    name: Red weave stripe
+    mesh: {fileID: 628095481388606875, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9f3966489f2ce4442a0e59d2e5868408, type: 2}
+    position: {x: -0.068750024, y: 0.030250072, z: 0.0027503967}
+    scale: {x: 91.66669, y: 91.66667, z: 91.66667}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.bag_full
+    name: Folded linen
+    mesh: {fileID: 328689848609345967, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.014999986, z: 0.067998886}
+    scale: {x: 99.99988, y: 99.999855, z: 99.999855}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.bag_full
+    name: Folded linen.001
+    mesh: {fileID: -4860990102797537645, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.021999955, z: 0.03399849}
+    scale: {x: 99.99988, y: 99.999855, z: 99.999855}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.bag_full
+    name: Folded linen.002
+    mesh: {fileID: -3147626204997791113, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.029000044, z: 0}
+    scale: {x: 99.99988, y: 99.999855, z: 99.999855}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.bag_full
+    name: Folded linen.003
+    mesh: {fileID: -9022691028500794129, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.036000013, z: -0.034000397}
+    scale: {x: 99.99988, y: 99.999855, z: 99.999855}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.bag_full
+    name: Folded linen.004
+    mesh: {fileID: -7667614950996658380, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.042999983, z: -0.06800079}
+    scale: {x: 99.99988, y: 99.999855, z: 99.999855}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.bag_full
+    name: Red weave stripe
+    mesh: {fileID: 628095481388606875, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9f3966489f2ce4442a0e59d2e5868408, type: 2}
+    position: {x: -0.07499981, y: 0.032999992, z: 0.0030002594}
+    scale: {x: 99.99988, y: 99.999855, z: 99.999855}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_bag
+    name: Folded linen
+    mesh: {fileID: 328689848609345967, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.00999999, z: 0.045333862}
+    scale: {x: 66.66675, y: 66.66673, z: 66.66673}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_bag
+    name: Folded linen.001
+    mesh: {fileID: -4860990102797537645, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.0146666765, z: 0.022666931}
+    scale: {x: 66.66675, y: 66.66673, z: 66.66673}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_bag
+    name: Folded linen.002
+    mesh: {fileID: -3147626204997791113, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.019333363, z: 0}
+    scale: {x: 66.66675, y: 66.66673, z: 66.66673}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_bag
+    name: Folded linen.003
+    mesh: {fileID: -9022691028500794129, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.024000049, z: -0.022666931}
+    scale: {x: 66.66675, y: 66.66673, z: 66.66673}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_bag
+    name: Folded linen.004
+    mesh: {fileID: -7667614950996658380, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.028666735, z: -0.045333862}
+    scale: {x: 66.66675, y: 66.66673, z: 66.66673}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_bag
+    name: Red weave stripe
+    mesh: {fileID: 628095481388606875, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9f3966489f2ce4442a0e59d2e5868408, type: 2}
+    position: {x: -0.05000019, y: 0.021999955, z: 0.0020008087}
+    scale: {x: 66.66675, y: 66.66673, z: 66.66673}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.bathtub_brush
+    name: Model
+    mesh: {fileID: 2534964839176971238, guid: 9084ac7b128b17a40bf2096a93d9b27d, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 31321ba15b8f8eb4c954353edc038b1d, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 1.1826438, y: 1.1826438, z: 1.1826438}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: tool.dish_soap
+    name: Cap
+    mesh: {fileID: 3365645382605875686, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 06433747d34d91847ab30431ea0d7764, type: 2}
+    position: {x: 0.011957169, y: 0.2068479, z: 0.0015544891}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: -0.000000053385083, y: -0.7071068, z: 0.7071067, w: -0.000000053385072}
+  - id: tool.dish_soap
+    name: Detergent Bottle
+    mesh: {fileID: -8983031612404675921, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8716b061b2c32224087e6f31d231265d, type: 2}
+    position: {x: 0, y: 0, z: 0.0015544891}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.dish_soap
+    name: Label Graphic
+    mesh: {fileID: -2141467460963416191, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.102028966, z: -0.03032875}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.dish_soap
+    name: Label Graphic.001
+    mesh: {fileID: 8552449765134686773, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.08927536, z: -0.03032875}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.dish_soap
+    name: Label Graphic.002
+    mesh: {fileID: 7599292021835660324, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.07731879, z: -0.03032875}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.dish_soap
+    name: Label Plate
+    mesh: {fileID: 1375918158514049035, guid: 3ec9184c1e1efae4d8aa996eb0a0d778, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1700d991ad33cf34d971dbf141b269db, type: 2}
+    position: {x: 0, y: 0.08847821, z: -0.028736115}
+    scale: {x: 0.7971014, y: 0.79710126, z: 0.79710126}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.sponge
+    name: Folded linen
+    mesh: {fileID: 328689848609345967, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.0112499, z: 0.050998688}
+    scale: {x: 74.999916, y: 74.9999, z: 74.9999}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.sponge
+    name: Folded linen.001
+    mesh: {fileID: -4860990102797537645, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.016499996, z: 0.025499344}
+    scale: {x: 74.999916, y: 74.9999, z: 74.9999}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.sponge
+    name: Folded linen.002
+    mesh: {fileID: -3147626204997791113, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.021749973, z: 0}
+    scale: {x: 74.999916, y: 74.9999, z: 74.9999}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.sponge
+    name: Folded linen.003
+    mesh: {fileID: -9022691028500794129, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.02699995, z: -0.025501251}
+    scale: {x: 74.999916, y: 74.9999, z: 74.9999}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.sponge
+    name: Folded linen.004
+    mesh: {fileID: -7667614950996658380, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.032249928, z: -0.051000595}
+    scale: {x: 74.999916, y: 74.9999, z: 74.9999}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.sponge
+    name: Red weave stripe
+    mesh: {fileID: 628095481388606875, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9f3966489f2ce4442a0e59d2e5868408, type: 2}
+    position: {x: -0.05624962, y: 0.024749875, z: 0.002248764}
+    scale: {x: 74.999916, y: 74.9999, z: 74.9999}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.pot
+    name: Copper.002
+    mesh: {fileID: -7720269454075146538, guid: 4556b036e68209b4aa4c735d303144b8, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c8c22c35b652c6d45a93b3cfeab22dc1, type: 2}
+    position: {x: 0.12216759, y: 0.024170756, z: -0.02215004}
+    scale: {x: 26.272568, y: 26.272564, z: 26.272564}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.pot
+    name: Gilt.022
+    mesh: {fileID: 7280818718562843138, guid: 4556b036e68209b4aa4c735d303144b8, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0, y: 0, z: -0.02215004}
+    scale: {x: 26.272568, y: 26.272564, z: 26.272564}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.pot
+    name: Walnut.009
+    mesh: {fileID: -8426106880296581115, guid: 4556b036e68209b4aa4c735d303144b8, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c06fc51945f3eae41a3ee14b0b3f9c40, type: 2}
+    position: {x: 0.12216759, y: 0.06252873, z: -0.02215004}
+    scale: {x: 0.9458124, y: 0.9458123, z: 0.8932672}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle
+    mesh: {fileID: -1290842449125547842, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.055588722, y: 0.012352943, z: -0.024705887}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.001
+    mesh: {fileID: -920277032034780369, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.03705883, y: 0.012352943, z: -0.02352333}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.002
+    mesh: {fileID: 3583577638977529047, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.018529892, y: 0.012352943, z: -0.021062851}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.003
+    mesh: {fileID: 4084759866608485395, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0, y: 0.012352943, z: -0.019584656}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.004
+    mesh: {fileID: -7667965758123504551, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.018528938, y: 0.012352943, z: -0.020450592}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.005
+    mesh: {fileID: 2186843810099854700, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.03705883, y: 0.012352943, z: -0.022863388}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.006
+    mesh: {fileID: -2362784722109574086, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.05558777, y: 0.012352943, z: -0.024604797}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.007
+    mesh: {fileID: 8280872714727284274, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.055588722, y: 0.012352943, z: 0.024705887}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.008
+    mesh: {fileID: 6494938384153740520, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.03705883, y: 0.012352943, z: 0.023521423}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.009
+    mesh: {fileID: -1200744856690522875, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: -0.018529892, y: 0.012352943, z: 0.021060944}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.010
+    mesh: {fileID: -4356512323021773350, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0, y: 0.012352943, z: 0.019584656}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.011
+    mesh: {fileID: -2021851346701974685, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.018528938, y: 0.012352943, z: 0.020448685}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.012
+    mesh: {fileID: 4671209108963047729, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.03705883, y: 0.012352943, z: 0.02286148}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Cotton Bundle.013
+    mesh: {fileID: 2763143306521428961, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8337c99e1d3a6fc4999e8524b080fcee, type: 2}
+    position: {x: 0.05558777, y: 0.012352943, z: 0.02460289}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Hand Grip
+    mesh: {fileID: 1644131281448942411, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 06433747d34d91847ab30431ea0d7764, type: 2}
+    position: {x: 0, y: 0.6580515, z: 0}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: -0.000000053385083, y: -0.7071068, z: 0.7071067, w: -0.000000053385072}
+  - id: tool.broom
+    name: Mop Head
+    mesh: {fileID: 6974687742466399220, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.028823495, z: 0}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.broom
+    name: Neck Socket
+    mesh: {fileID: 2371633024817604918, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 5f2289ac56e4b434eb3f233418f61bc3, type: 2}
+    position: {x: 0, y: 0.04658091, z: 0}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: -0.000000053385083, y: -0.7071068, z: 0.7071067, w: -0.000000053385072}
+  - id: tool.broom
+    name: Shaft
+    mesh: {fileID: -3152895889083857318, guid: b8acddcc3b891e64ba05592c73e3e6c0, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: 0, y: 0.36466908, z: 0}
+    scale: {x: 0.5147059, y: 0.5147058, z: 0.5147058}
+    rotation: {x: -0.000000053385083, y: -0.7071068, z: 0.7071067, w: -0.000000053385072}
+  - id: tool.ingredient_flour
+    name: Glazed jar.001
+    mesh: {fileID: 7968749318675325629, guid: dbe9400acbe362c47be3cb934d19c55f, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.077109456, z: -0.0000019073486}
+    scale: {x: 225.03827, y: 225.03824, z: 225.03824}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.ingredient_flour
+    name: Gold lid.001
+    mesh: {fileID: 5759227354671007818, guid: dbe9400acbe362c47be3cb934d19c55f, type: 3}
+    materials:
+    - {fileID: 2100000, guid: ce646ac15c141de488446c467d54107f, type: 2}
+    position: {x: 0, y: 0.1792543, z: -0.0000019073486}
+    scale: {x: 225.03827, y: 225.03824, z: 225.03824}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.ingredient_flour
+    name: Unlettered label.003
+    mesh: {fileID: 7735304796439996168, guid: dbe9400acbe362c47be3cb934d19c55f, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.09513497, z: 0.09676552}
+    scale: {x: 225.03827, y: 225.03824, z: 225.03824}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.ingredient_sugar
+    name: Glazed jar.001
+    mesh: {fileID: 7968749318675325629, guid: dbe9400acbe362c47be3cb934d19c55f, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.070100784, z: 0}
+    scale: {x: 204.58424, y: 204.58421, z: 204.58421}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.ingredient_sugar
+    name: Gold lid.001
+    mesh: {fileID: 5759227354671007818, guid: dbe9400acbe362c47be3cb934d19c55f, type: 3}
+    materials:
+    - {fileID: 2100000, guid: ce646ac15c141de488446c467d54107f, type: 2}
+    position: {x: 0, y: 0.1629616, z: 0}
+    scale: {x: 204.58424, y: 204.58421, z: 204.58421}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.ingredient_sugar
+    name: Unlettered label.003
+    mesh: {fileID: 7735304796439996168, guid: dbe9400acbe362c47be3cb934d19c55f, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.08648801, z: 0.08797264}
+    scale: {x: 204.58424, y: 204.58421, z: 204.58421}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.kettle
+    name: Copper.002
+    mesh: {fileID: -7720269454075146538, guid: 4556b036e68209b4aa4c735d303144b8, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c8c22c35b652c6d45a93b3cfeab22dc1, type: 2}
+    position: {x: 0.099261284, y: 0.019638777, z: -0.017997742}
+    scale: {x: 21.346462, y: 21.346458, z: 21.346458}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.kettle
+    name: Gilt.022
+    mesh: {fileID: 7280818718562843138, guid: 4556b036e68209b4aa4c735d303144b8, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0, y: 0, z: -0.017997742}
+    scale: {x: 21.346462, y: 21.346458, z: 21.346458}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.kettle
+    name: Walnut.009
+    mesh: {fileID: -8426106880296581115, guid: 4556b036e68209b4aa4c735d303144b8, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c06fc51945f3eae41a3ee14b0b3f9c40, type: 2}
+    position: {x: 0.099261284, y: 0.050804615, z: -0.017997742}
+    scale: {x: 0.7684726, y: 0.7684725, z: 0.7257796}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tea_leaves
+    name: Glazed jar
+    mesh: {fileID: -3823856181291139596, guid: f0b57f584ef2f8f419febb6e12903b89, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 42c651cb49b6605429cc9ec254c01eee, type: 2}
+    position: {x: 0, y: 0.02909565, z: 0}
+    scale: {x: 118.08288, y: 118.08286, z: 118.08286}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tea_leaves
+    name: Gold lid
+    mesh: {fileID: 188540881121139092, guid: f0b57f584ef2f8f419febb6e12903b89, type: 3}
+    materials:
+    - {fileID: 2100000, guid: ce646ac15c141de488446c467d54107f, type: 2}
+    position: {x: 0, y: 0.0676378, z: 0}
+    scale: {x: 118.08288, y: 118.08286, z: 118.08286}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tea_leaves
+    name: Unlettered label.002
+    mesh: {fileID: -8901079625614915700, guid: f0b57f584ef2f8f419febb6e12903b89, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.035897136, z: 0.059041977}
+    scale: {x: 118.08288, y: 118.08286, z: 118.08286}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.plate
+    name: Gilt.020
+    mesh: {fileID: 7635366497257586238, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0.0068454742, y: 0, z: 0.01852417}
+    scale: {x: 40.268475, y: 40.268467, z: 40.268467}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.plate
+    name: Ivory.011
+    mesh: {fileID: 5709498357456156947, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f80ab006b84ecd14cb19978020ae2540, type: 2}
+    position: {x: 0.0068454742, y: 0.00805366, z: 0.01852417}
+    scale: {x: 40.268475, y: 40.268467, z: 40.268467}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.plate
+    name: Porcelain
+    mesh: {fileID: -8449616615273064941, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: d835f19d07e0e90449482b2acc14c877, type: 2}
+    position: {x: 0.0068454742, y: 0.022147655, z: 0.01852417}
+    scale: {x: 40.268475, y: 40.268467, z: 40.268467}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.plate
+    name: Rose.007
+    mesh: {fileID: -7876363436055532894, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1b1ac8ee6d64f1340aa53f5867e8bbe1, type: 2}
+    position: {x: 0.0068454742, y: 0.037852407, z: 0.01852417}
+    scale: {x: 40.26848, y: 40.268486, z: 40.268486}
+    rotation: {x: -0.69438195, y: -0.13354343, z: -0.13354345, w: 0.69438183}
+  - id: tool.cutlery
+    name: Gilt.020
+    mesh: {fileID: 7635366497257586238, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0.00855732, y: 0, z: 0.023153305}
+    scale: {x: 50.335598, y: 50.33559, z: 50.33559}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cutlery
+    name: Ivory.011
+    mesh: {fileID: 5709498357456156947, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f80ab006b84ecd14cb19978020ae2540, type: 2}
+    position: {x: 0.00855732, y: 0.010067105, z: 0.023153305}
+    scale: {x: 50.335598, y: 50.33559, z: 50.33559}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cutlery
+    name: Porcelain
+    mesh: {fileID: -8449616615273064941, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: d835f19d07e0e90449482b2acc14c877, type: 2}
+    position: {x: 0.00855732, y: 0.02768457, z: 0.023153305}
+    scale: {x: 50.335598, y: 50.33559, z: 50.33559}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cutlery
+    name: Rose.007
+    mesh: {fileID: -7876363436055532894, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1b1ac8ee6d64f1340aa53f5867e8bbe1, type: 2}
+    position: {x: 0.00855732, y: 0.04731548, z: 0.023153305}
+    scale: {x: 50.3356, y: 50.33561, z: 50.335613}
+    rotation: {x: -0.69438195, y: -0.13354343, z: -0.13354345, w: 0.69438183}
+  - id: tool.glass
+    name: Blue.003
+    mesh: {fileID: 8879151720345697726, guid: 6fb565a5b4240a147ad59aaa21b0d6f9, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3ade98cd56a14ef4e9dbf2e349d62bd8, type: 2}
+    position: {x: 0.0039548874, y: 0.05084741, z: 0}
+    scale: {x: 56.49716, y: 56.497154, z: 56.497154}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.glass
+    name: Gilt.012
+    mesh: {fileID: -381902716646589669, guid: 6fb565a5b4240a147ad59aaa21b0d6f9, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0.0039548874, y: 0, z: 0}
+    scale: {x: 56.49716, y: 56.497154, z: 56.497154}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.glass
+    name: Ivory.006
+    mesh: {fileID: 2279520339775912988, guid: 6fb565a5b4240a147ad59aaa21b0d6f9, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f80ab006b84ecd14cb19978020ae2540, type: 2}
+    position: {x: 0.0039548874, y: 0.007909656, z: 0}
+    scale: {x: 56.49716, y: 56.497154, z: 56.497154}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.glass
+    name: Walnut.004
+    mesh: {fileID: 1256352029013969936, guid: 6fb565a5b4240a147ad59aaa21b0d6f9, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c06fc51945f3eae41a3ee14b0b3f9c40, type: 2}
+    position: {x: 0.0039548874, y: 0.08757055, z: 0}
+    scale: {x: 56.49716, y: 56.497154, z: 56.497154}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.napkin
+    name: Folded linen
+    mesh: {fileID: 328689848609345967, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.00999999, z: 0.045333862}
+    scale: {x: 66.66659, y: 66.66657, z: 66.66657}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.napkin
+    name: Folded linen.001
+    mesh: {fileID: -4860990102797537645, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.0146666765, z: 0.022666931}
+    scale: {x: 66.66659, y: 66.66657, z: 66.66657}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.napkin
+    name: Folded linen.002
+    mesh: {fileID: -3147626204997791113, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.019333243, z: 0}
+    scale: {x: 66.66659, y: 66.66657, z: 66.66657}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.napkin
+    name: Folded linen.003
+    mesh: {fileID: -9022691028500794129, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.02399993, z: -0.022666931}
+    scale: {x: 66.66659, y: 66.66657, z: 66.66657}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.napkin
+    name: Folded linen.004
+    mesh: {fileID: -7667614950996658380, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.028666615, z: -0.045331955}
+    scale: {x: 66.66659, y: 66.66657, z: 66.66657}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.napkin
+    name: Red weave stripe
+    mesh: {fileID: 628095481388606875, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9f3966489f2ce4442a0e59d2e5868408, type: 2}
+    position: {x: -0.049999237, y: 0.021999955, z: 0.0020008087}
+    scale: {x: 66.66659, y: 66.66657, z: 66.66657}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.crockery
+    name: Gilt.020
+    mesh: {fileID: 7635366497257586238, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0.0071315765, y: 0, z: 0.019295216}
+    scale: {x: 41.946262, y: 41.946255, z: 41.946255}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.crockery
+    name: Ivory.011
+    mesh: {fileID: 5709498357456156947, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f80ab006b84ecd14cb19978020ae2540, type: 2}
+    position: {x: 0.0071315765, y: 0.008389235, z: 0.019295216}
+    scale: {x: 41.946262, y: 41.946255, z: 41.946255}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.crockery
+    name: Porcelain
+    mesh: {fileID: -8449616615273064941, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: d835f19d07e0e90449482b2acc14c877, type: 2}
+    position: {x: 0.0071315765, y: 0.023070455, z: 0.019295216}
+    scale: {x: 41.946262, y: 41.946255, z: 41.946255}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.crockery
+    name: Rose.007
+    mesh: {fileID: -7876363436055532894, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1b1ac8ee6d64f1340aa53f5867e8bbe1, type: 2}
+    position: {x: 0.0071315765, y: 0.039429426, z: 0.019295216}
+    scale: {x: 41.946266, y: 41.94627, z: 41.946274}
+    rotation: {x: -0.69438195, y: -0.13354343, z: -0.13354345, w: 0.69438183}
+  - id: tool.cup
+    name: Blue.003
+    mesh: {fileID: 8879151720345697726, guid: 6fb565a5b4240a147ad59aaa21b0d6f9, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3ade98cd56a14ef4e9dbf2e349d62bd8, type: 2}
+    position: {x: 0.003162384, y: 0.040677905, z: -0.00000023841858}
+    scale: {x: 45.197727, y: 45.19772, z: 45.19772}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cup
+    name: Gilt.012
+    mesh: {fileID: -381902716646589669, guid: 6fb565a5b4240a147ad59aaa21b0d6f9, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0.003162384, y: 0, z: -0.00000023841858}
+    scale: {x: 45.197727, y: 45.19772, z: 45.19772}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cup
+    name: Ivory.006
+    mesh: {fileID: 2279520339775912988, guid: 6fb565a5b4240a147ad59aaa21b0d6f9, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f80ab006b84ecd14cb19978020ae2540, type: 2}
+    position: {x: 0.003162384, y: 0.006327629, z: -0.00000023841858}
+    scale: {x: 45.197727, y: 45.19772, z: 45.19772}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.cup
+    name: Walnut.004
+    mesh: {fileID: 1256352029013969936, guid: 6fb565a5b4240a147ad59aaa21b0d6f9, type: 3}
+    materials:
+    - {fileID: 2100000, guid: c06fc51945f3eae41a3ee14b0b3f9c40, type: 2}
+    position: {x: 0.003162384, y: 0.07005644, z: -0.00000023841858}
+    scale: {x: 45.197727, y: 45.19772, z: 45.19772}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.dirty_plate
+    name: Gilt.020
+    mesh: {fileID: 7635366497257586238, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0.0057048798, y: 0, z: 0.0154361725}
+    scale: {x: 33.55701, y: 33.557003, z: 33.557003}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.dirty_plate
+    name: Ivory.011
+    mesh: {fileID: 5709498357456156947, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f80ab006b84ecd14cb19978020ae2540, type: 2}
+    position: {x: 0.0057048798, y: 0.006711364, z: 0.0154361725}
+    scale: {x: 33.55701, y: 33.557003, z: 33.557003}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.dirty_plate
+    name: Porcelain
+    mesh: {fileID: -8449616615273064941, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: d835f19d07e0e90449482b2acc14c877, type: 2}
+    position: {x: 0.0057048798, y: 0.01845634, z: 0.0154361725}
+    scale: {x: 33.55701, y: 33.557003, z: 33.557003}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.dirty_plate
+    name: Rose.007
+    mesh: {fileID: -7876363436055532894, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1b1ac8ee6d64f1340aa53f5867e8bbe1, type: 2}
+    position: {x: 0.0057048798, y: 0.031543612, z: 0.0154361725}
+    scale: {x: 33.55701, y: 33.557014, z: 33.55702}
+    rotation: {x: -0.69438195, y: -0.13354343, z: -0.13354345, w: 0.69438183}
+  - id: tool.dirty_cutlery
+    name: Gilt.020
+    mesh: {fileID: 7635366497257586238, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0.0068454742, y: 0, z: 0.018523693}
+    scale: {x: 40.26841, y: 40.268402, z: 40.268402}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.dirty_cutlery
+    name: Ivory.011
+    mesh: {fileID: 5709498357456156947, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f80ab006b84ecd14cb19978020ae2540, type: 2}
+    position: {x: 0.0068454742, y: 0.00805366, z: 0.018523693}
+    scale: {x: 40.26841, y: 40.268402, z: 40.268402}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.dirty_cutlery
+    name: Porcelain
+    mesh: {fileID: -8449616615273064941, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: d835f19d07e0e90449482b2acc14c877, type: 2}
+    position: {x: 0.0068454742, y: 0.022147655, z: 0.018523693}
+    scale: {x: 40.26841, y: 40.268402, z: 40.268402}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.dirty_cutlery
+    name: Rose.007
+    mesh: {fileID: -7876363436055532894, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1b1ac8ee6d64f1340aa53f5867e8bbe1, type: 2}
+    position: {x: 0.0068454742, y: 0.037852287, z: 0.018523693}
+    scale: {x: 40.26841, y: 40.268417, z: 40.268417}
+    rotation: {x: -0.69438195, y: -0.13354343, z: -0.13354345, w: 0.69438183}
+  - id: tool.tableware_set
+    name: Gilt.020
+    mesh: {fileID: 7635366497257586238, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0.007986069, y: 0, z: 0.021610737}
+    scale: {x: 46.979813, y: 46.979805, z: 46.979805}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tableware_set
+    name: Ivory.011
+    mesh: {fileID: 5709498357456156947, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f80ab006b84ecd14cb19978020ae2540, type: 2}
+    position: {x: 0.007986069, y: 0.009395957, z: 0.021610737}
+    scale: {x: 46.979813, y: 46.979805, z: 46.979805}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tableware_set
+    name: Porcelain
+    mesh: {fileID: -8449616615273064941, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: d835f19d07e0e90449482b2acc14c877, type: 2}
+    position: {x: 0.007986069, y: 0.025838852, z: 0.021610737}
+    scale: {x: 46.979813, y: 46.979805, z: 46.979805}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tableware_set
+    name: Rose.007
+    mesh: {fileID: -7876363436055532894, guid: e141508b36d746c419adfb6a01c9b8aa, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1b1ac8ee6d64f1340aa53f5867e8bbe1, type: 2}
+    position: {x: 0.007986069, y: 0.04416108, z: 0.021610737}
+    scale: {x: 46.979816, y: 46.979824, z: 46.979824}
+    rotation: {x: -0.69438195, y: -0.13354343, z: -0.13354345, w: 0.69438183}
+  - id: tool.new_tablecloth
+    name: Folded linen
+    mesh: {fileID: 328689848609345967, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.018749952, z: 0.08500004}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_tablecloth
+    name: Folded linen.001
+    mesh: {fileID: -4860990102797537645, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.027499914, z: 0.04250002}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_tablecloth
+    name: Folded linen.002
+    mesh: {fileID: -3147626204997791113, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.036249876, z: 0}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_tablecloth
+    name: Folded linen.003
+    mesh: {fileID: -9022691028500794129, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.044999957, z: -0.042499542}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_tablecloth
+    name: Folded linen.004
+    mesh: {fileID: -7667614950996658380, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.05374992, z: -0.08499956}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_tablecloth
+    name: Red weave stripe
+    mesh: {fileID: 628095481388606875, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9f3966489f2ce4442a0e59d2e5868408, type: 2}
+    position: {x: -0.09375, y: 0.04124987, z: 0.0037503242}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.bottle
+    name: Bottle stopper
+    mesh: {fileID: 4978119217765127495, guid: ff67696531a7f1b4388e8238c25ad2cb, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 40a9e995cfd3df04ea7db233c6dd9488, type: 2}
+    position: {x: 0, y: 0.30110717, z: -0.0036473274}
+    scale: {x: 6.0177655, y: 5.601992, z: 3.8892996}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.bottle
+    name: Collar
+    mesh: {fileID: 3377216930602325389, guid: ff67696531a7f1b4388e8238c25ad2cb, type: 3}
+    materials:
+    - {fileID: 2100000, guid: ce646ac15c141de488446c467d54107f, type: 2}
+    position: {x: 0, y: 0.26660514, z: -0.0036473274}
+    scale: {x: 243.14206, y: 243.14203, z: 243.14203}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.bottle
+    name: Rounded bottle
+    mesh: {fileID: -232660580665263333, guid: ff67696531a7f1b4388e8238c25ad2cb, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1e319c6bfee701a47a477a8c1a863c29, type: 2}
+    position: {x: 0, y: 0.12859786, z: -0.0036473274}
+    scale: {x: 243.14206, y: 243.14203, z: 243.14203}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.bottle
+    name: Unlettered label
+    mesh: {fileID: 7496448085243560715, guid: ff67696531a7f1b4388e8238c25ad2cb, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.15055358, z: 0.08631539}
+    scale: {x: 243.14206, y: 243.14203, z: 243.14203}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.fire_tongs
+    name: Grip Inset
+    mesh: {fileID: 8030758359321224480, guid: bbd6d04c165ce0c4a8cf475a96510263, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9787847423ca51b46b1de85b1d59534f, type: 2}
+    position: {x: 0.0035448074, y: 0.13044786, z: -0.007089615}
+    scale: {x: 1.417911, y: 1.4179108, z: 1.4179108}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.fire_tongs
+    name: Open End Wrench
+    mesh: {fileID: -461757588240194832, guid: bbd6d04c165ce0c4a8cf475a96510263, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 0ff4eac77cd3d0e4dbfa0e654105641c, type: 2}
+    position: {x: 0.0035448074, y: 0, z: 0.0014190674}
+    scale: {x: 1.417911, y: 1.4179108, z: 1.4179108}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.hanging_clothes
+    name: Folded linen
+    mesh: {fileID: 328689848609345967, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.00000047683716, y: 0.018749952, z: 0.08500099}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.hanging_clothes
+    name: Folded linen.001
+    mesh: {fileID: -4860990102797537645, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.00000047683716, y: 0.027499914, z: 0.042499542}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.hanging_clothes
+    name: Folded linen.002
+    mesh: {fileID: -3147626204997791113, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.00000047683716, y: 0.036249876, z: 0}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.hanging_clothes
+    name: Folded linen.003
+    mesh: {fileID: -9022691028500794129, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.00000047683716, y: 0.044999957, z: -0.042499542}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.hanging_clothes
+    name: Folded linen.004
+    mesh: {fileID: -7667614950996658380, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.00000047683716, y: 0.05374992, z: -0.084999084}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.hanging_clothes
+    name: Red weave stripe
+    mesh: {fileID: 628095481388606875, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9f3966489f2ce4442a0e59d2e5868408, type: 2}
+    position: {x: -0.09375, y: 0.04124987, z: 0.0037498474}
+    scale: {x: 124.99986, y: 124.99984, z: 124.99984}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.folded_clothes
+    name: Folded linen
+    mesh: {fileID: 328689848609345967, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.00000047683716, y: 0.013750076, z: 0.062332153}
+    scale: {x: 91.66656, y: 91.66654, z: 91.66654}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.folded_clothes
+    name: Folded linen.001
+    mesh: {fileID: -4860990102797537645, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.00000047683716, y: 0.020166636, z: 0.031166077}
+    scale: {x: 91.66656, y: 91.66654, z: 91.66654}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.folded_clothes
+    name: Folded linen.002
+    mesh: {fileID: -3147626204997791113, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.00000047683716, y: 0.026583314, z: 0}
+    scale: {x: 91.66656, y: 91.66654, z: 91.66654}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.folded_clothes
+    name: Folded linen.003
+    mesh: {fileID: -9022691028500794129, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.00000047683716, y: 0.032999992, z: -0.031167984}
+    scale: {x: 91.66656, y: 91.66654, z: 91.66654}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.folded_clothes
+    name: Folded linen.004
+    mesh: {fileID: -7667614950996658380, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: -0.00000047683716, y: 0.03941667, z: -0.06233406}
+    scale: {x: 91.66656, y: 91.66654, z: 91.66654}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.folded_clothes
+    name: Red weave stripe
+    mesh: {fileID: 628095481388606875, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9f3966489f2ce4442a0e59d2e5868408, type: 2}
+    position: {x: -0.068749905, y: 0.030249953, z: 0.0027484894}
+    scale: {x: 91.66656, y: 91.66654, z: 91.66654}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tieback
+    name: Folded linen
+    mesh: {fileID: 328689848609345967, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.017499924, z: 0.079333305}
+    scale: {x: 116.66653, y: 116.666504, z: 116.666504}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tieback
+    name: Folded linen.001
+    mesh: {fileID: -4860990102797537645, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.025666595, z: 0.039666176}
+    scale: {x: 116.66653, y: 116.666504, z: 116.666504}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tieback
+    name: Folded linen.002
+    mesh: {fileID: -3147626204997791113, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.033833265, z: 0}
+    scale: {x: 116.66653, y: 116.666504, z: 116.666504}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tieback
+    name: Folded linen.003
+    mesh: {fileID: -9022691028500794129, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.041999936, z: -0.03966713}
+    scale: {x: 116.66653, y: 116.666504, z: 116.666504}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tieback
+    name: Folded linen.004
+    mesh: {fileID: -7667614950996658380, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e183a13d48d74bc4d8580203ed43dfd3, type: 2}
+    position: {x: 0, y: 0.050166607, z: -0.079333305}
+    scale: {x: 116.66653, y: 116.666504, z: 116.666504}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.tieback
+    name: Red weave stripe
+    mesh: {fileID: 628095481388606875, guid: 3489e51de55ce9d4db409a49c920734c, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 9f3966489f2ce4442a0e59d2e5868408, type: 2}
+    position: {x: -0.08749962, y: 0.03849995, z: 0.0034999847}
+    scale: {x: 116.66653, y: 116.666504, z: 116.666504}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_bulb
+    name: Blue.004
+    mesh: {fileID: 7825415455813198696, guid: a341ac92d24dfe24581aff079b8fdf44, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3ade98cd56a14ef4e9dbf2e349d62bd8, type: 2}
+    position: {x: 0, y: 0.089999914, z: 0.03299904}
+    scale: {x: 6.239997, y: 3.119998, z: 6.239996}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.new_bulb
+    name: Gilt.015
+    mesh: {fileID: 6999863546026126838, guid: a341ac92d24dfe24581aff079b8fdf44, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    position: {x: 0, y: 0.089999914, z: -0.005399704}
+    scale: {x: 8.879995, y: 5.879996, z: 8.999994}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: tool.water_can
+    name: Model
+    mesh: {fileID: -4044437974157047871, guid: 1b44abf8c006fc640bd4695a63d73517, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 3ade98cd56a14ef4e9dbf2e349d62bd8, type: 2}
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    - {fileID: 2100000, guid: c8c22c35b652c6d45a93b3cfeab22dc1, type: 2}
+    - {fileID: 2100000, guid: c06fc51945f3eae41a3ee14b0b3f9c40, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 0.36, y: 0.26, z: 0.2}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: tool.fresh_bouquet
+    name: Model
+    mesh: {fileID: 3372378973642772433, guid: 1b44abf8c006fc640bd4695a63d73517, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 8a12f283b13dae1499659757c6fc2b6b, type: 2}
+    - {fileID: 2100000, guid: c0d2e842861822245a3ff3f1b2c99fb6, type: 2}
+    - {fileID: 2100000, guid: 3378598bcdcc22c4d8e90d6fb70e5c60, type: 2}
+    - {fileID: 2100000, guid: 1b1ac8ee6d64f1340aa53f5867e8bbe1, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 0.27, y: 0.37, z: 0.27}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: ChamberPot
+    name: Bucket Ochre
+    mesh: {fileID: -3979819945495383083, guid: 810ac3475e4f44377bd257706190dfbb, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 33de228b181f34046b8220274b34d264, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: ChamberPot
+    name: Bucket Rust
+    mesh: {fileID: -5118694198992725879, guid: 810ac3475e4f44377bd257706190dfbb, type: 3}
+    materials:
+    - {fileID: 2100000, guid: e836a0912b08548abb214d695d33e51d, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: ChamberPot
+    name: Bucket Steel
+    mesh: {fileID: 7377837998235998550, guid: 810ac3475e4f44377bd257706190dfbb, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 6aaff944a9aea4afeba52775dcba6bab, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: ChamberPot
+    name: Bucket Waste
+    mesh: {fileID: 2589315910859791710, guid: 810ac3475e4f44377bd257706190dfbb, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 88d84b0c4e9c648e2845c6ccdd66613c, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: capsule
+    name: Capsule_HollowShell
+    mesh: {fileID: 4300000, guid: 1107d84bb139b41aebb2fe8f1b0ba99b, type: 2}
+    materials:
+    - {fileID: 2100000, guid: f9cc891ec9f0147e1a9cfad3e87a246f, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: capsule
+    name: Interior_StandingPlatform
+    mesh: {fileID: -7133192801693552442, guid: 78cd9e3de4b614df89a1bb37c970b40d, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0, y: 0.35999995, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: capsule
+    name: Capsule_Door_Leaf
+    mesh: {fileID: 4300000, guid: 82de3f5e36f1c449fa6e5c5703f6f5c3, type: 2}
+    materials:
+    - {fileID: 2100000, guid: f9cc891ec9f0147e1a9cfad3e87a246f, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0, y: 0.000001013279, z: -0.00000047683716}
+    scale: {x: 99.999985, y: 99.999985, z: 99.99999}
+    rotation: {x: -0.70710635, y: -0.00000015430871, z: 0.00000015980157, w: -0.70710725}
+  - id: hammer
+    name: Hammer_Grip
+    mesh: {fileID: 6835564881324586133, guid: 8b055314c1942445e8dc724ffc1aead1, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 38bbd8b066e5f40dc9ad15f4737bda92, type: 2}
+    position: {x: 0, y: 0.1500001, z: -0}
+    scale: {x: 150, y: 149.99998, z: 149.99998}
+    rotation: {x: -0.00000003090862, y: -0.7071067, z: 0.7071068, w: -0.000000030908616}
+  - id: hammer
+    name: Hammer_GripAccent
+    mesh: {fileID: -3450237850282162027, guid: 8b055314c1942445e8dc724ffc1aead1, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f9cc891ec9f0147e1a9cfad3e87a246f, type: 2}
+    position: {x: 0, y: 0.1500001, z: -0}
+    scale: {x: 150, y: 149.99998, z: 149.99998}
+    rotation: {x: -0.00000003090862, y: -0.7071067, z: 0.7071068, w: -0.000000030908616}
+  - id: hammer
+    name: Hammer_Handle
+    mesh: {fileID: -7140573382426352112, guid: 8b055314c1942445e8dc724ffc1aead1, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f9cc891ec9f0147e1a9cfad3e87a246f, type: 2}
+    position: {x: 0, y: 0.24000001, z: -0}
+    scale: {x: 150, y: 149.99998, z: 149.99998}
+    rotation: {x: -0.00000003090862, y: -0.7071067, z: 0.7071068, w: -0.000000030908616}
+  - id: hammer
+    name: Hammer_Head
+    mesh: {fileID: 2341272649387233690, guid: 8b055314c1942445e8dc724ffc1aead1, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f9cc891ec9f0147e1a9cfad3e87a246f, type: 2}
+    position: {x: 0, y: 0.51750016, z: -0}
+    scale: {x: 150, y: 149.99998, z: 149.99998}
+    rotation: {x: -0.00000003090862, y: -0.7071067, z: 0.7071068, w: -0.000000030908616}
+  - id: hammer
+    name: Hammer_StrikingFace
+    mesh: {fileID: 120979850310675824, guid: 8b055314c1942445e8dc724ffc1aead1, type: 3}
+    materials:
+    - {fileID: 2100000, guid: f9cc891ec9f0147e1a9cfad3e87a246f, type: 2}
+    position: {x: -0.12900066, y: 0.51750016, z: -0.000000011277597}
+    scale: {x: 150, y: 149.99998, z: 149.99998}
+    rotation: {x: -0.00000003090862, y: -0.7071067, z: 0.7071068, w: -0.000000030908616}
+  - id: plate
+    name: Steel_Plate
+    mesh: {fileID: 3032866279715396791, guid: 8b055314c1942445e8dc724ffc1aead1, type: 3}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: -2.475001, y: 0.07031277, z: -0.00000023003665}
+    scale: {x: 449.99994, y: 450.00006, z: 562.5}
+    rotation: {x: -0.000000030908627, y: -0.70710677, z: 0.7071069, w: -0.00000003090862}
+  - id: shelter
+    name: Back_Wall
+    mesh: {fileID: 8677843986332592481, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    materials:
+    - {fileID: 5520170506595460849, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    position: {x: 0, y: 1.3499999, z: 1.1}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Ceiling
+    mesh: {fileID: 3633865748600368068, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    materials:
+    - {fileID: 5520170506595460849, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    position: {x: 0, y: 2.6499996, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Door_Frame_Top
+    mesh: {fileID: 4300000, guid: 09a873ad56dbc481c8e746d729954fb3, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 38bbd8b066e5f40dc9ad15f4737bda92, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0, y: 2.12, z: -1.165}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 8539dc793bacb4ebe9f14cf57af796b6, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0, y: 2.12, z: -1.165}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Door_Header
+    mesh: {fileID: 4300000, guid: 62fea11aedfd34883b80fa3981d3fe8e, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0, y: 2.4099998, z: -1.1}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 8fdc8fadda8dd4736b0c01b8f4fb4bb0, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0, y: 2.4099998, z: -1.1}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Door_Jamb
+    mesh: {fileID: 4300000, guid: b1926672188e84948b276401c1249dde, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 38bbd8b066e5f40dc9ad15f4737bda92, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: -0.6, y: 1.06, z: -1.165}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 7929ab46561504200871d5453b469ed3, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: -0.6, y: 1.06, z: -1.165}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Door_Jamb.001
+    mesh: {fileID: 4300000, guid: 853fe510e9d2040f686c02c80f46ccb1, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 38bbd8b066e5f40dc9ad15f4737bda92, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0.6, y: 1.06, z: -1.165}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 8e0b48468735d465086e11d51df859c5, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0.6, y: 1.06, z: -1.165}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Floor
+    mesh: {fileID: -629719859055844128, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    materials:
+    - {fileID: 106209158105956388, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    position: {x: 0, y: 0.049999952, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Front_Accent
+    mesh: {fileID: 3727883024652155826, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    materials:
+    - {fileID: -249317051431075862, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    position: {x: -0.88, y: 0.6799998, z: -1.155}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Front_Accent.001
+    mesh: {fileID: 4692320317066829140, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    materials:
+    - {fileID: -249317051431075862, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    position: {x: 0.88, y: 0.6799998, z: -1.155}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Front_Wall_Side
+    mesh: {fileID: -8063744517498273568, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    materials:
+    - {fileID: 5520170506595460849, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    position: {x: -0.9, y: 1.3499999, z: -1.1}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Front_Wall_Side.001
+    mesh: {fileID: -9176257448311041920, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    materials:
+    - {fileID: 5520170506595460849, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    position: {x: 0.9, y: 1.3499999, z: -1.1}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Side_Wall
+    mesh: {fileID: -2587256060179561058, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    materials:
+    - {fileID: 5520170506595460849, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    position: {x: -1.15, y: 1.3499999, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Side_Wall.001
+    mesh: {fileID: -4012926606433890546, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    materials:
+    - {fileID: 5520170506595460849, guid: 7df66b9bf77224581865e067c75288f6, type: 3}
+    position: {x: 1.15, y: 1.3499999, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: shelter
+    name: Door_Leaf
+    mesh: {fileID: 4300000, guid: 7a96c352e0d3a4a8c9aea213b4d24308, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: b9e6fae4d4ef8414cb9903cb9ef6dd6d, type: 2}
+    position: {x: 0, y: 1.06, z: -1.1999997}
+    scale: {x: 99.99999, y: 100.00003, z: 100.00003}
+    rotation: {x: 0.7071066, y: -0.0000005966639, z: 0.00000057793574, w: 0.70710707}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: f9c74b6c197394864b557cf519b83707, type: 2}
+    materials:
+    - {fileID: 2100000, guid: b9e6fae4d4ef8414cb9903cb9ef6dd6d, type: 2}
+    position: {x: 0, y: 1.06, z: -1.1999997}
+    scale: {x: 99.99999, y: 100.00003, z: 100.00003}
+    rotation: {x: 0.7071066, y: -0.0000005966639, z: 0.00000057793574, w: 0.70710707}
+  - id: shelter
+    name: Emergency shelter label
+    mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 7a3cca3c74454493e9736bd0d5f7a5c1, type: 2}
+    position: {x: 0.000000059604645, y: 1.5544, z: -1.2600012}
+    scale: {x: 0.9690001, y: 0.22, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: shelter
+    name: Beveled floor
+    mesh: {fileID: 4300000, guid: ec382b175a0f34d4cb11bfd21247e0a9, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 38bbd8b066e5f40dc9ad15f4737bda92, type: 2}
+    - {fileID: 2100000, guid: b9e6fae4d4ef8414cb9903cb9ef6dd6d, type: 2}
+    position: {x: 0, y: 0.049999952, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 8a95f55dcc53240179d84171d159e587, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0, y: 0.049999952, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: shelter
+    name: Beveled ceiling
+    mesh: {fileID: 4300000, guid: 1ddcc3ef64105401b9f9df0db6c5ec17, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: b9e6fae4d4ef8414cb9903cb9ef6dd6d, type: 2}
+    position: {x: 0, y: 2.65, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 9cd4b7e69402e4b90a0f3c92214a2097, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0, y: 2.65, z: 0}
+    scale: {x: 1, y: 1, z: 1}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: shelter
+    name: Front left
+    mesh: {fileID: 4300000, guid: 2e9f1486749814b2a9d1e3e26612f33a, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: -0.725, y: 1.3499999, z: -1.15}
+    scale: {x: 0.10000003, y: 2.7, z: 0.25000006}
+    rotation: {x: 0, y: 0.7071068, z: -0, w: 0.7071068}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: beb3e2397cde747d09af46c41de43f52, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: -0.725, y: 1.3499999, z: -1.15}
+    scale: {x: 0.10000003, y: 2.7, z: 0.25000006}
+    rotation: {x: 0, y: 0.7071068, z: -0, w: 0.7071068}
+  - id: shelter
+    name: Front right
+    mesh: {fileID: 4300000, guid: 0d3374769de4245d9a7bb588b8f67d3f, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0.725, y: 1.3499999, z: -1.15}
+    scale: {x: 0.10000003, y: 2.7, z: 0.25000006}
+    rotation: {x: 0, y: 0.7071068, z: -0, w: 0.7071068}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 81d5901e255f94a52819956248b47380, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0.725, y: 1.3499999, z: -1.15}
+    scale: {x: 0.10000003, y: 2.7, z: 0.25000006}
+    rotation: {x: 0, y: 0.7071068, z: -0, w: 0.7071068}
+  - id: shelter
+    name: Beveled wall 1
+    mesh: {fileID: 4300000, guid: fc750b404cc044b5d88cfe4222496ee1, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 1.0250001, y: 1.3499999, z: -0.975}
+    scale: {x: 0.099999994, y: 2.7, z: 0.49497473}
+    rotation: {x: 0, y: 0.38268346, z: -0, w: 0.9238795}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 43927bbf79aeb49a39f659c0d2d678db, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 1.0250001, y: 1.3499999, z: -0.975}
+    scale: {x: 0.099999994, y: 2.7, z: 0.49497473}
+    rotation: {x: 0, y: 0.38268346, z: -0, w: 0.9238795}
+  - id: shelter
+    name: Beveled wall 2
+    mesh: {fileID: 4300000, guid: f8a0430c7456947d89114562e908d2db, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: b9e6fae4d4ef8414cb9903cb9ef6dd6d, type: 2}
+    position: {x: 1.2, y: 1.3499999, z: 0}
+    scale: {x: 0.1, y: 2.7, z: 1.6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 0604e6417e47f4d318a3a3b9004e6e40, type: 2}
+    materials:
+    - {fileID: 2100000, guid: b9e6fae4d4ef8414cb9903cb9ef6dd6d, type: 2}
+    position: {x: 1.2, y: 1.3499999, z: 0}
+    scale: {x: 0.1, y: 2.7, z: 1.6}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: shelter
+    name: Beveled wall 3
+    mesh: {fileID: 4300000, guid: c6be17a72e5ee4dd3a756b727187eab7, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 1.0250001, y: 1.3499999, z: 0.975}
+    scale: {x: 0.099999994, y: 2.7, z: 0.49497473}
+    rotation: {x: 0, y: -0.38268346, z: 0, w: 0.9238795}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: b78f706f1300d45408ce2f1968ba1039, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 1.0250001, y: 1.3499999, z: 0.975}
+    scale: {x: 0.099999994, y: 2.7, z: 0.49497473}
+    rotation: {x: 0, y: -0.38268346, z: 0, w: 0.9238795}
+  - id: shelter
+    name: Beveled wall 4
+    mesh: {fileID: 4300000, guid: c354ae5f5a1c54c31a285461673a5676, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: b9e6fae4d4ef8414cb9903cb9ef6dd6d, type: 2}
+    position: {x: 0, y: 1.3499999, z: 1.15}
+    scale: {x: 0.10000003, y: 2.7, z: 1.7000005}
+    rotation: {x: 0, y: -0.7071068, z: 0, w: 0.7071068}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 530e274f2d43a490784386fc3c4752b2, type: 2}
+    materials:
+    - {fileID: 2100000, guid: b9e6fae4d4ef8414cb9903cb9ef6dd6d, type: 2}
+    position: {x: 0, y: 1.3499999, z: 1.15}
+    scale: {x: 0.10000003, y: 2.7, z: 1.7000005}
+    rotation: {x: 0, y: -0.7071068, z: 0, w: 0.7071068}
+  - id: shelter
+    name: Beveled wall 5
+    mesh: {fileID: 4300000, guid: 56b89de8216924b55aa44b9953f73153, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: -1.0250001, y: 1.3499999, z: 0.975}
+    scale: {x: 0.099999994, y: 2.7, z: 0.49497473}
+    rotation: {x: 0, y: 0.9238795, z: 0, w: -0.38268346}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 193a9c31894df43939c1ef868ec70081, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: -1.0250001, y: 1.3499999, z: 0.975}
+    scale: {x: 0.099999994, y: 2.7, z: 0.49497473}
+    rotation: {x: 0, y: 0.9238795, z: 0, w: -0.38268346}
+  - id: shelter
+    name: Beveled wall 6
+    mesh: {fileID: 4300000, guid: fd6241200fd4942448d69e23cbde7497, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: b9e6fae4d4ef8414cb9903cb9ef6dd6d, type: 2}
+    position: {x: -1.2, y: 1.3499999, z: 0}
+    scale: {x: 0.1, y: 2.7, z: 1.6}
+    rotation: {x: 0, y: 1, z: -0, w: 0}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: fe260a46427384ab7b48c474af00861a, type: 2}
+    materials:
+    - {fileID: 2100000, guid: b9e6fae4d4ef8414cb9903cb9ef6dd6d, type: 2}
+    position: {x: -1.2, y: 1.3499999, z: 0}
+    scale: {x: 0.1, y: 2.7, z: 1.6}
+    rotation: {x: 0, y: 1, z: -0, w: 0}
+  - id: shelter
+    name: Beveled wall 7
+    mesh: {fileID: 4300000, guid: 3fed118cb7c1245228f85354060a4552, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: -1.0250001, y: 1.3499999, z: -0.975}
+    scale: {x: 0.099999994, y: 2.7, z: 0.49497473}
+    rotation: {x: 0, y: 0.9238795, z: -0, w: 0.38268346}
+  - id: shelter
+    name: Interior texture
+    mesh: {fileID: 4300000, guid: 2f400198ab9f747fa8cc545b96f5811e, type: 2}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: -1.0250001, y: 1.3499999, z: -0.975}
+    scale: {x: 0.099999994, y: 2.7, z: 0.49497473}
+    rotation: {x: 0, y: 0.9238795, z: -0, w: 0.38268346}
+  - id: SpaceAED
+    name: Device body
+    mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 33093d903e35a4d468df6cf562aaee99, type: 2}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 0.51, y: 0.42, z: 0.14}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: SpaceAED
+    name: Handle left
+    mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 33093d903e35a4d468df6cf562aaee99, type: 2}
+    position: {x: -0.1400001, y: 0.25499988, z: 0}
+    scale: {x: 0.045, y: 0.1, z: 0.08}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: SpaceAED
+    name: Handle right
+    mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 33093d903e35a4d468df6cf562aaee99, type: 2}
+    position: {x: 0.1400001, y: 0.25499988, z: 0}
+    scale: {x: 0.045, y: 0.1, z: 0.08}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: SpaceAED
+    name: Handle top
+    mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 33093d903e35a4d468df6cf562aaee99, type: 2}
+    position: {x: 0, y: 0.29999995, z: 0}
+    scale: {x: 0.32, y: 0.045, z: 0.08}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: oxygen
+    name: Urine storage tank
+    mesh: {fileID: 10206, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: -0.5, y: 0, z: 0}
+    scale: {x: 0.75, y: 0.85, z: 0.75}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: oxygen
+    name: Filter housing
+    mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: 0.35000038, y: -0.100000024, z: 0}
+    scale: {x: 0.7, y: 1.3, z: 0.55}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: oxygen
+    name: Connecting pipe
+    mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 1f3fd3d0314304d0eb448558e0134e3f, type: 2}
+    position: {x: -0.06000042, y: 0.17999995, z: 0}
+    scale: {x: 0.35, y: 0.12, z: 0.12}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: oxygen
+    name: Production button
+    mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 33093d903e35a4d468df6cf562aaee99, type: 2}
+    position: {x: 0.35000038, y: 0.14999998, z: 0.30999994}
+    scale: {x: 0.32, y: 0.28, z: 0.08}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: oxygen
+    name: Rotating process indicator
+    mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 33093d903e35a4d468df6cf562aaee99, type: 2}
+    position: {x: 0.35000038, y: 0.5200001, z: 0.30999994}
+    scale: {x: 0.22, y: 0.05, z: 0.04}
+    rotation: {x: 0, y: 0, z: 0, w: 1}
+  - id: oxygen
+    name: Urine tank label texture
+    mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: d3c674cf5e42a45b992d65f92be80500, type: 2}
+    position: {x: -0.5, y: 0.17999995, z: 0.39499998}
+    scale: {x: 0.65, y: 0.16, z: 1}
+    rotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
+  - id: oxygen
+    name: Water filter label texture
+    mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 5ee9799f8a6f04dddae92c106362ab74, type: 2}
+    position: {x: 0.35000038, y: -0.16999996, z: 0.286}
+    scale: {x: 0.62, y: 0.15, z: 1}
+    rotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
+  - id: oxygen
+    name: Oxygen label texture
+    mesh: {fileID: 10210, guid: 0000000000000000e000000000000000, type: 0}
+    materials:
+    - {fileID: 2100000, guid: 733006cbb27c443bfa41729a80724cd8, type: 2}
+    position: {x: 0.35000038, y: -0.39, z: 0.286}
+    scale: {x: 0.55, y: 0.15, z: 1}
+    rotation: {x: 0, y: 1, z: 0, w: -0.00000004371139}
+  - id: rail
+    name: Mount_Fastener
+    mesh: {fileID: 6485199911810946323, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: -0.675, y: -0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Fastener.001
+    mesh: {fileID: -6018259486652301070, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: -0.60499996, y: -0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Fastener.002
+    mesh: {fileID: 1828345779389763093, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: -0.675, y: 0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Fastener.003
+    mesh: {fileID: 5616566283682810095, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: -0.60499996, y: 0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Fastener.004
+    mesh: {fileID: -2782913841921256638, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: -0.035, y: -0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Fastener.005
+    mesh: {fileID: -5142466307298358093, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0.035, y: -0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Fastener.006
+    mesh: {fileID: -5184906269032212354, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: -0.035, y: 0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Fastener.007
+    mesh: {fileID: 742471465593635685, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0.035, y: 0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Fastener.008
+    mesh: {fileID: 5424620808476944796, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0.60499996, y: -0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Fastener.009
+    mesh: {fileID: 299565397705204510, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0.675, y: -0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Fastener.010
+    mesh: {fileID: 7696093053341497921, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0.60499996, y: 0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Fastener.011
+    mesh: {fileID: -1048133766642194488, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 8689597331353521172, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0.675, y: 0.055, z: -0.027}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Plate
+    mesh: {fileID: -8578674691865499195, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: -7993473159846570696, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: -0.64, y: 0, z: -0.012}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: rail
+    name: Mount_Plate.001
+    mesh: {fileID: 5017939605566892741, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: -7993473159846570696, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0, y: 0, z: -0.012}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: rail
+    name: Mount_Plate.002
+    mesh: {fileID: -907752172128318174, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: -7993473159846570696, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0.64, y: 0, z: -0.012}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: rail
+    name: Mount_Standoff
+    mesh: {fileID: 9012040164214529826, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: -5170527900549596903, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: -0.64, y: 0, z: -0.063}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Standoff.001
+    mesh: {fileID: -7668108989715215776, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: -5170527900549596903, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0, y: 0, z: -0.063}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Mount_Standoff.002
+    mesh: {fileID: 8399719248899946443, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: -5170527900549596903, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0.64, y: 0, z: -0.063}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.000000021855694, y: 0, z: 0, w: 1}
+  - id: rail
+    name: Rail_Main
+    mesh: {fileID: 4545725918819120694, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: -5170527900549596903, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0, y: 0, z: -0.105}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: -0.5, y: 0.5, z: 0.5, w: -0.49999997}
+  - id: rail
+    name: Rail_RoundedEnd
+    mesh: {fileID: 8230712680715684022, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: -5170527900549596903, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: -0.75, y: 0, z: -0.105}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: rail
+    name: Rail_RoundedEnd.001
+    mesh: {fileID: 6759715609325923034, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: -5170527900549596903, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0.75, y: 0, z: -0.105}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: rail
+    name: Rail_Violet_Insert
+    mesh: {fileID: 5952638146032887191, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    materials:
+    - {fileID: 363015111918858208, guid: 0d967a37d74314da1818fc0ba71dc408, type: 3}
+    position: {x: 0, y: 0.015, z: -0.139}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: 0.7071068, y: -0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Center_Inset
+    mesh: {fileID: -2606351034128508174, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: -314165784997528577, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0.055, y: 0, z: 0}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: 0.5, y: 0.5, z: -0.5, w: -0.49999997}
+  - id: door
+    name: Barrier_Center_Inset.001
+    mesh: {fileID: 5405249359406657803, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: -314165784997528577, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: -0.055, y: 0, z: 0}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: 0.5, y: 0.5, z: -0.5, w: -0.49999997}
+  - id: door
+    name: Barrier_Radial_Detail
+    mesh: {fileID: -2677505786477736405, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Radial_Detail.001
+    mesh: {fileID: -7851708701118683688, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Radial_Detail.002
+    mesh: {fileID: 8021809494112126044, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Radial_Detail.003
+    mesh: {fileID: 1315379007501690337, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Radial_Detail.004
+    mesh: {fileID: -4474606641993243323, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Radial_Detail.005
+    mesh: {fileID: 3233472071419233825, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Radial_Detail.006
+    mesh: {fileID: 652098072094557400, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Radial_Detail.007
+    mesh: {fileID: 6999653313191437778, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Radial_Detail.008
+    mesh: {fileID: -6624078069882475876, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Radial_Detail.009
+    mesh: {fileID: 7964050930647761363, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Radial_Detail.010
+    mesh: {fileID: -393514189526122450, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Barrier_Radial_Detail.011
+    mesh: {fileID: 1938587865190184259, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: Fixed_Circular_Barrier
+    mesh: {fileID: -6058581258314344544, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 8751390247054357735, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 100, z: 100}
+    rotation: {x: 0.5, y: 0.5, z: -0.5, w: -0.49999997}
+  - id: door
+    name: FramePanel_00
+    mesh: {fileID: -1557637184116851339, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FramePanel_01
+    mesh: {fileID: -7087603685275570861, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FramePanel_02
+    mesh: {fileID: 870695834787113211, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: -3510588942230301709, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FramePanel_03
+    mesh: {fileID: 8687866990179687045, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FramePanel_04
+    mesh: {fileID: 2321950457288403988, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FramePanel_05
+    mesh: {fileID: 5665955912367945624, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FramePanel_06
+    mesh: {fileID: -691147072724892388, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FramePanel_07
+    mesh: {fileID: 3107221032265804164, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: -3510588942230301709, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FramePanel_08
+    mesh: {fileID: -3266095212741346476, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FramePanel_09
+    mesh: {fileID: 7109453140043677511, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FramePanel_10
+    mesh: {fileID: 1547298863547994267, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: -3510588942230301709, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FramePanel_11
+    mesh: {fileID: 5231459381723603937, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: FrontTrim
+    mesh: {fileID: 4378815629161644208, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: 5655035809278990953, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: InnerSeal
+    mesh: {fileID: 843097253540167954, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: -291008835025264717, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}
+  - id: door
+    name: OuterStructuralFrame
+    mesh: {fileID: 9141136800653671601, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    materials:
+    - {fileID: -314165784997528577, guid: bfd105ee4e67c4377a6121972be714c1, type: 3}
+    position: {x: 0, y: 0, z: 0}
+    scale: {x: 100, y: 99.999985, z: 99.999985}
+    rotation: {x: -0.7071068, y: 0, z: 0, w: 0.7071067}

@@ -50,6 +50,8 @@ namespace NatureCalls.Facility
         }
 
         public float CleaningSeconds => Dry ? Mop.ScrapeSeconds : Portion.Present ? Portion.CleaningTime((float)(Now - DroppedAt)) : !Map.MapRules.Current.Network ? NeedsRules.CleaningSeconds : Kind == MessKind.Puddle ? 1.5f : Kind == MessKind.Backflow ? 4f : 3f;
+        /// <summary>Prison: seconds already mopped, so that whoever takes the mop over goes on from there.</summary>
+        internal float Work;
         public int Index { get; private set; }
         public MessKind Kind { get; private set; }
         public int ToiletIndex { get; private set; }
@@ -61,6 +63,7 @@ namespace NatureCalls.Facility
         {
             Source = null; Portion = default; DroppedAt = 0;
             Rinsed = false;
+            if (index != Index || kind != Kind) Work = 0;
             Index = index; Kind = kind; ToiletIndex = toiletIndex; SaboteurSource = saboteurSource;
             name = kind.ToString();
             transform.position = position + Vector3.up * (kind == MessKind.Puddle ? .015f : .11f);
@@ -79,6 +82,7 @@ namespace NatureCalls.Facility
             if (!Portion.Present) return Kind == MessKind.Backflow && !Rinsed && Map.MapRules.Current.Network
                 ? "先用水桶冲洗，再用拖把清理" : "按住清洁";
             string owner = Portion.Author.Equals(StoolOutput.AuthorOf(player)) ? "自己" : "他人";
+            if (Map.MapRules.Current.Prison) return Dry ? $"{owner} · 已干透 · 劳务时刮" : $"{owner} · 按住 F 拖掉一半";
             return Dry ? $"{owner} · 已干透 · 需要刮铲" : $"{owner} · 干燥 {Dryness:P0} · 按住清洁";
         }
 
@@ -87,7 +91,8 @@ namespace NatureCalls.Facility
             if (!Portion.Present && Map.MapRules.Current.Network && Kind == MessKind.Backflow && !Rinsed) return false;
             if (player == null || player.GaitFalling) return false;
             var tool = Item.FindInSlot(player, player.ActiveHand);
-            if (!PalaceItem.IsScraper(tool) && (Dry || !Mop.IsMop(tool))) return false;
+            if (Map.MapRules.Current.Prison) { if (!Map.Prison.Current || !Map.Prison.Current.MayClean(player, this)) return false; }
+            else if (!PalaceItem.IsScraper(tool) && (Dry || !Mop.IsMop(tool))) return false;
             var delta = Vector3.ProjectOnPlane(transform.position - player.transform.position, Vector3.up);
             return Mathf.Abs(transform.position.y - player.transform.position.y) < 1.6f && delta.magnitude <= NeedsRules.InteractionDistance && (delta.magnitude < .15f || Vector3.Dot(player.transform.forward, delta.normalized) >= NeedsRules.CleaningFacingCosine);
         }

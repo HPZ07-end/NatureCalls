@@ -19,10 +19,9 @@ namespace NatureCalls.UI
         private PalaceRound round;
         private Playground world;
         private Canvas canvas;
-        private Font font;
-        private Text timer, resultTitle, resultReason;
+        private RoundDial dial;
         private Text controls;
-        private GameObject result;
+        private ResultCard result;
         private RectTransform map;
         private Sprite circle;
         private Texture2D coverage;
@@ -32,8 +31,7 @@ namespace NatureCalls.UI
         private readonly Dictionary<RepairPoint, Text> faults = new();
         public int PlayerMarkers => players.Count;
         public int FaultMarkers => faults.Count(pair => pair.Key != null && pair.Key.State != RepairState.Normal);
-        private Button button;
-        public bool ResultVisible => result != null && result.activeSelf;
+        public bool ResultVisible => result != null && result.Root.activeSelf;
         private const int Width = 40, Depth = 40, South = -5;
         public static Vector2 MapPosition(Vector3 world) => new((world.x + Width / 2) / Width * MapWidth, (world.z - South) / Depth * MapHeight);
 
@@ -42,7 +40,6 @@ namespace NatureCalls.UI
             round = GetComponent<PalaceRound>();
             world = Hud.World;
             if (RuntimeMode.Dedicated || !Hud.Visible<PalaceRoundView>()) { enabled = false; return; }
-            font = NatureCalls.UI.HandwritingFont.Shared;
             var hud = new GameObject("Palace runtime HUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
             hud.transform.SetParent(transform, false);
             canvas = hud.GetComponent<Canvas>();
@@ -57,10 +54,12 @@ namespace NatureCalls.UI
             var root = hud.GetComponent<RectTransform>();
 
             // The top-left area is reserved for the five-task PalaceTaskView checklist.
-            timer = Label(root, "Timer", new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -18), new Vector2(240, 40), 30);
-            timer.alignment = TextAnchor.MiddleCenter;
-            BuildDial(root);
-            timer.color=HudTheme.For("Palace").Paper;
+            edges = Image(Rect(root, "Warning edges", Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, Vector2.zero), Color.white);
+            edges.sprite = Edges();
+            edges.enabled = false;
+            edges.transform.SetAsFirstSibling();
+            dial = new RoundDial(root, HudTheme.For("Palace"),
+                Enumerable.Range(1, PalaceRound.Bells).Select(i => i * PalaceRound.BellInterval / PalaceRound.Duration).ToArray());
             var bottom = new Vector2(.5f, 0);
             controls = Label(root, "Palace controls", bottom, bottom, new Vector2(0, HandBar.Top + 2), new Vector2(680, 26), 16);
             controls.alignment = TextAnchor.MiddleCenter;
@@ -85,79 +84,15 @@ namespace NatureCalls.UI
             var layer = Rect(map, "Remaining area", Vector2.zero, Vector2.zero, Vector2.zero, map.sizeDelta).gameObject.AddComponent<RawImage>();
             layer.texture = coverage;
             layer.raycastTarget = false;
-            var tex = new Texture2D(24, 24, TextureFormat.RGBA32, false);
-            var pixels = new Color[24 * 24];
-            for (int y = 0; y < 24; y++)
-                for (int x = 0; x < 24; x++)
-                    pixels[y * 24 + x] = new Color(1, 1, 1, Mathf.Clamp01((11.5f - Vector2.Distance(new Vector2(x, y), Vector2.one * 11.5f)) * 2));
-            tex.SetPixels(pixels);
-            tex.Apply();
-            circle = Sprite.Create(tex, new Rect(0, 0, 24, 24), Vector2.one * .5f);
-            result = Rect(root, "Round result", Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero).gameObject;
-            var stretch = result.GetComponent<RectTransform>();
-            stretch.anchorMax = Vector2.one;
-            stretch.offsetMin = stretch.offsetMax = Vector2.zero;
-            Image(stretch, new Color(.015f, .025f, .04f, .93f));
-            var card = Rect(stretch, "Result card", Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, new Vector2(520, 316));
-            HudTheme.For("Palace").Frame(Image(card,Color.white));
-            resultTitle = Label(card, "Title", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, 112), new Vector2(460, 60), 38);
-            resultTitle.alignment = TextAnchor.MiddleCenter;
-            resultReason = Label(card, "Reason", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, 4), new Vector2(460, 142), 22);
-            resultReason.alignment = TextAnchor.MiddleCenter;
-            var buttonRect = Rect(card, "Return", Vector2.one * .5f, Vector2.one * .5f, new Vector2(0, -112), new Vector2(220, 42));
-            HudTheme.For("Palace").Frame(Image(buttonRect,Color.white));
-            buttonRect.GetComponent<Image>().raycastTarget = true;
-            button = buttonRect.gameObject.AddComponent<Button>();
-            button.onClick.AddListener(() =>
+            circle = HudKit.Dot();
+            result = new ResultCard(root, HudTheme.For("Palace"), () =>
             {
-                if (!round || !round.Ended || !button.interactable) return;
-                button.interactable = false;
                 if (Network.LobbyRoom.Current != null && Match.Mode == MatchMode.Networked) Network.LobbyRoom.Current.ReturnFromPalace();
                 else FindFirstObjectByType<MatchExit>()?.Exit();
             });
-            var caption = Label(buttonRect, "Caption", Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, new Vector2(220, 42), 20);
-            caption.text = "返回准备房";
-            caption.alignment = TextAnchor.MiddleCenter;
-            result.SetActive(false);
         }
 
-        private const float DialSize = 104;
-        private RectTransform dial;
-        private Image passed, edges;
-        private readonly Image[] notches = new Image[PalaceRound.Bells];
-
-        // A round clock: the ring fills over the ten minutes, and each bell is a mark on it.
-        private void BuildDial(RectTransform root)
-        {
-            edges = Image(Rect(root, "Warning edges", Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, Vector2.zero), Color.white);
-            edges.sprite = Edges();
-            edges.enabled = false;
-            edges.transform.SetAsFirstSibling();
-            dial = Rect(root, "Clock", new Vector2(.5f, 1), Vector2.one * .5f, new Vector2(0, -DialSize * .5f - 6), Vector2.one * DialSize);
-            Image Ring(string name, string glyph, float size, Color color)
-            {
-                var image = Image(Rect(dial, name, Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, Vector2.one * size), color);
-                image.sprite = ItemIcons.Glyph(glyph);
-                return image;
-            }
-            var theme = HudTheme.For("Palace");
-            Ring("Face", "disc", DialSize, new Color(theme.Ink.r, theme.Ink.g, theme.Ink.b, .9f));
-            Ring("Track", "ring", DialSize * 1.05f, new Color(1, .95f, .85f, .22f));
-            passed = Ring("Passed", "ring", DialSize * 1.05f, theme.Accent);
-            passed.type = UnityEngine.UI.Image.Type.Filled;
-            passed.fillMethod = UnityEngine.UI.Image.FillMethod.Radial360;
-            passed.fillOrigin = (int)UnityEngine.UI.Image.Origin360.Top;
-            for (int i = 0; i < notches.Length; i++)
-            {
-                float angle = (i + 1) * PalaceRound.BellInterval / PalaceRound.Duration * 2 * Mathf.PI;
-                notches[i] = Ring("Bell " + (i + 1), "bell", 27, Color.white);
-                notches[i].rectTransform.anchoredPosition = new Vector2(Mathf.Sin(angle), Mathf.Cos(angle)) * DialSize * .435f;
-            }
-            timer.transform.SetParent(dial, false);
-            timer.rectTransform.anchorMin = timer.rectTransform.anchorMax = timer.rectTransform.pivot = Vector2.one * .5f;
-            timer.rectTransform.anchoredPosition = Vector2.zero;
-            timer.fontSize = 24;
-        }
+        private Image edges;
 
         private static Sprite Edges()
         {
@@ -179,16 +114,11 @@ namespace NatureCalls.UI
         {
             var player = world.Camera.Target;
             bool playing = player != null && round.Phase == PalaceRoundPhase.Playing;
-            passed.fillAmount = round.Elapsed / PalaceRound.Duration;
+            dial.Show(round.Remaining, round.Elapsed / PalaceRound.Duration);
             int owed = playing ? round.Owed(player) : 0;
             float hurry = owed > 0 ? Mathf.InverseLerp(30, 5, round.NextBellIn) : 0;
-            for (int i = 0; i < notches.Length; i++)
-            {
-                bool next = playing && i == round.BellsRung;
-                notches[i].color = i < round.BellsRung ? new Color(1, 1, 1, .35f) : next && owed > 0 ? Color.Lerp(Color.white, new Color(1, .42f, .3f), .45f + .55f * hurry) : Color.white;
-                notches[i].transform.localScale = Vector3.one * (next ? 1.25f + hurry * .3f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 9)) : 1);
-                notches[i].transform.localRotation = Quaternion.Euler(0, 0, next ? hurry * 22 * Mathf.Sin(Time.unscaledTime * 24) : 0);
-            }
+            for (int i = 0; i < dial.Notches.Length; i++)
+                dial.ShowBell(i, i < round.BellsRung, playing && i == round.BellsRung, owed > 0, hurry);
             var spray = playing ? player.GetComponent<Spray>() : null;
             float build = spray == null ? 0 : spray.Phase == SprayPhase.Spraying ? .55f : spray.Build;
             edges.enabled = build > 0;
@@ -198,34 +128,11 @@ namespace NatureCalls.UI
             edges.rectTransform.sizeDelta = ((RectTransform)canvas.transform).rect.size * (1.9f - .75f * build + beat);
         }
 
-        private RectTransform Rect(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size)
-        {
-            var t = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-            t.SetParent(parent, false);
-            t.anchorMin = t.anchorMax = anchor;
-            t.pivot = pivot;
-            t.anchoredPosition = position;
-            t.sizeDelta = size;
-            return t;
-        }
-
-        private Image Image(RectTransform rect, Color color)
-        {
-            var image = rect.gameObject.AddComponent<Image>();
-            image.color = color;
-            image.raycastTarget = false;
-            return image;
-        }
-
-        private Text Label(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size, int fontSize)
-        {
-            var label = Rect(parent, name, anchor, pivot, position, size).gameObject.AddComponent<Text>();
-            label.font = font;
-            label.fontSize = fontSize;
-            label.color = HudTheme.For("Palace").Paper;
-            label.raycastTarget = false;
-            return label;
-        }
+        private static RectTransform Rect(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size) =>
+            HudKit.Rect(parent, name, anchor, pivot, position, size);
+        private static Image Image(RectTransform rect, Color color) => HudKit.Image(rect, color);
+        private static Text Label(Transform parent, string name, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size, int fontSize) =>
+            HudKit.Label(parent, name, anchor, pivot, position, size, fontSize, HudTheme.For("Palace").Paper);
 
         private readonly List<Image> depositMarkers = new();
         private int markers;
@@ -310,10 +217,7 @@ namespace NatureCalls.UI
         {
             if (canvas == null || round == null) return;
             canvas.worldCamera = world.Camera.Output;
-            timer.text = RoundClock.Format(round.Remaining);
             ShowBells();
-            if (round.Ended && UnityEngine.InputSystem.Keyboard.current?.enterKey.wasPressedThisFrame == true)
-                button.onClick.Invoke();
             foreach (var p in FindObjectsByType<Movement>(FindObjectsSortMode.None))
             {
                 if (!players.TryGetValue(p, out var marker))
@@ -343,12 +247,7 @@ namespace NatureCalls.UI
                 marker.color = point.State == RepairState.Repairing ? new Color(1, .7f, .1f) : new Color(.95f, .12f, .15f);
                 marker.gameObject.SetActive(point.State != RepairState.Normal);
             }
-            result.SetActive(round.Ended);
-            if (round.Ended)
-            {
-                resultTitle.text = "个人剩余面积排名";
-                resultReason.text = Standings.Summary(showColors: true);
-            }
+            result.Show(round.Ended);
         }
 
         private void OnDestroy()
@@ -359,11 +258,7 @@ namespace NatureCalls.UI
                 Object.Destroy(edges.sprite.texture);
                 Object.Destroy(edges.sprite);
             }
-            if (circle != null)
-            {
-                Object.Destroy(circle.texture);
-                Object.Destroy(circle);
-            }
+            HudKit.Release(circle);
         }
     }
 }

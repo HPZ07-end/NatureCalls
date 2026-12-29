@@ -30,6 +30,7 @@ namespace NatureCalls.UI
 
         internal static void Ensure(Playground world)
         {
+            if (Archive.TutorialJourney.Playing) return;
             foreach (var root in world.gameObject.scene.GetRootGameObjects())
                 if (root.GetComponentInChildren<MatchExit>(true)) return;
 
@@ -58,7 +59,7 @@ namespace NatureCalls.UI
                 scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             }
             rect.anchorMin = rect.anchorMax = rect.pivot = Vector2.up;
-            rect.anchoredPosition = new Vector2(24, !space && MapRules.Current.Prison ? -426 : -22);
+            rect.anchoredPosition = new Vector2(24, -22);
             rect.sizeDelta = new Vector2(260,52);
             var caption = new GameObject("Caption",typeof(RectTransform),typeof(Text)).GetComponent<Text>();
             caption.transform.SetParent(rect,false);
@@ -97,7 +98,8 @@ namespace NatureCalls.UI
 
         private void Update()
         {
-            Hold(Input.InputReader.ExitHeld, Time.unscaledDeltaTime);
+            if (Archive.TutorialJourney.Playing) {button.gameObject.SetActive(false);return;}
+            Hold(!Archive.ArchiveController.Reading && Input.InputReader.ExitHeld, Time.unscaledDeltaTime);
         }
 
         /// <summary>Advances (or resets) the hold-to-exit timer; leaves once it is full.</summary>

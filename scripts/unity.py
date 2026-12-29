@@ -304,6 +304,7 @@ EDITOR_METHODS = {
     "gallery-palace": "GalleryPalace",
     "gallery-toilets": "GalleryToilets",
     "lobby-flow": "LobbyFlow",
+    "annals": "Annals",
     "lobby-hall": "LobbyHall",
     "lobby-review": "LobbyReview",
     "map-integration": "MapIntegration",
@@ -348,6 +349,8 @@ def run(action, timeout, test_filter=None):
                  else ROOT / "Builds/Windows" / stamp / "NatureCalls.exe" if action == "build-windows"
                  else ROOT / "Builds/macOS" / stamp / "NatureCalls.app")
         command = [str(editor), "-batchmode", "-projectPath", str(ROOT), "-logFile", str(directory / "editor.log")]
+        if action == "test-playmode" and os.environ.get("UNITY_GAME_VIEW") == "1":
+            command.remove("-batchmode")
         if action != "build-server":
             target = {"build-macos": "osxuniversal", "build-windows": "Win64"}.get(action, player_target())
             command += ["-buildTarget", target, "-standaloneBuildSubtarget", "Player"]

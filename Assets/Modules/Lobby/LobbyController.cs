@@ -600,7 +600,7 @@ namespace NatureCalls.UI
             if (OfflineFlow != null)
             {
                 if (OfflineFlow.Phase == LobbyFlowPhase.MapSelected &&
-                    UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+                    !Archive.ArchiveController.Reading && UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
                     OfflineFlow.CancelMap(0);
                 if (!view.LobbyPanel.activeSelf) return;
                 if (OfflineFlow.Phase == LobbyFlowPhase.Waiting) { RefreshOfflineRoom(); return; }
@@ -624,7 +624,7 @@ namespace NatureCalls.UI
                 OpenCompartmentPanel();
             }
             if (room != null && phase == LobbyPhase.MapSelected && room.IsLeader &&
-                !view.LobbyPanel.activeSelf && UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+                !view.LobbyPanel.activeSelf && !Archive.ArchiveController.Reading && UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
                 room.CancelMapSelection();
             if (OfflineFlow == null && mapPanelRequested && (room == null || !room.IsLeader || phase == LobbyPhase.Meeting))
                 CloseLobby();
@@ -643,7 +643,7 @@ namespace NatureCalls.UI
                 var walker = LocalPlayer;
                 if (!mapPanelRequested && walker != null && walker.Controlled) SetPlayerControl(false);
             }
-            if (!FocusedWaterLobby && UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
+            if (!FocusedWaterLobby && !Archive.ArchiveController.Reading && UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true)
             {
                 if (view.MapPanel.activeSelf) BackFromMap();
                 else CloseLobby();

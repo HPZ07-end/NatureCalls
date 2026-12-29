@@ -11,9 +11,47 @@ namespace NatureCalls.Input
 {
     public sealed partial class PlayerInput
     {
+        private readonly System.Collections.Generic.List<PipeControl> repairPorts = new();
+
+        // An inspect button, valve and repair port can share one fixture collider.
+        // Keep the E target, but resolve F against the matching part of that same fixture.
+        internal IInteractable ToolTarget(Item held)
+        {
+            if (held is not (Wrench or Plunger or Bucket or Screwdriver)) return Focus;
+            if (Focus is NatureCalls.Tasks.PalaceTaskObject task && task.ReadyFor(held)) return task;
+            if (Focus is RepairPoint direct && direct.Config && direct.Config.Accepts(held) &&
+                direct.Config.RequiredTool != RepairToolKind.None) return direct;
+            var pipe = Focus switch
+            {
+                PipeControl control => control.Pipe,
+                Toilet toilet => toilet.Plumbing,
+                ToiletFlushButton button when button.Toilet => button.Toilet.Plumbing,
+                Sink sink => sink.Plumbing,
+                FixtureSwitch tap when tap.Sink => tap.Sink.Plumbing,
+                RepairPoint repair => repair.Plumbing,
+                _ => null
+            };
+            if (!pipe) return Focus;
+            var context = Context();
+            if (held is Bucket && pipe.Sink && pipe.Sink.CanInteract(context)) return pipe.Sink;
+            if (held is Plunger or Bucket && pipe.Toilet && pipe.Toilet.CanInteract(context)) return pipe.Toilet;
+            if (held is not Wrench) return Focus;
+            if (Focus is PipeControl port && RepairPort(port, context)) return port;
+            pipe.GetComponentsInChildren(false, repairPorts);
+            foreach (var candidate in repairPorts)
+                if (candidate.Pipe == pipe && RepairPort(candidate, context)) return candidate;
+            return Focus;
+        }
+
+        private static bool RepairPort(PipeControl port, InteractionContext context) =>
+            port.Action is not (PipeAction.Valve or PipeAction.Inspect) &&
+            port.CanInteract(context) && port.CanWork(context.Player);
+
         private sealed class InteractionController
         {
             private readonly PlayerInput owner;
+            private float nextStroke;
+            private Toilet plunging;
             private LobbyMapDoor tapDoor;
             private float tapStarted;
             private NatureCalls.Tasks.PalaceTaskObject tapTask;
@@ -22,12 +60,6 @@ namespace NatureCalls.Input
 
             internal void Tick(Intent intent)
             {
-                if (MapRules.Current.Prison)
-                {
-                    if (owner.Online) owner.GetComponent<PrisonSync>().Send(intent.Interact,intent.HoldUse);
-                    else Prison.Current.Request(owner.movement,intent.Interact,intent.HoldUse);
-                    return;
-                }
                 if (intent.Interact)
                 {
                     owner.RefreshFocus();
@@ -67,7 +99,7 @@ namespace NatureCalls.Input
                     intent.HoldInteraction = false;
                 bool toolTask = owner.Focus is SpaceWallRepair ||
                     owner.Focus is NatureCalls.Tasks.PalaceTaskObject fixture && owner.HeldItem != null && fixture.ReadyFor(owner.HeldItem);
-                if (intent.HoldUse && !toolTask && Mop.IsCleaner(owner.HeldItem))
+                if (intent.HoldUse && !toolTask && owner.HoldsCleaner)
                 {
                     owner.TickHeldInteraction(null, false, 0);
                     if (owner.Phase != Stage.Cleaning) owner.TryMop();
@@ -78,16 +110,33 @@ namespace NatureCalls.Input
                 owner.TickHeldInteraction(hold, toolTask ? intent.HoldUse : intent.HoldInteraction, Time.deltaTime);
                 if (owner.SpacePractice != null && owner.HeldItem is SpaceVacuum vacuum && intent.HoldUse) vacuum.TrySuction(owner.movement);
                 if (owner.SpacePractice != null && owner.HeldItem is SpaceBrush brush && intent.HoldUse) brush.TryClean(owner.movement, owner.movement.ViewRay, null);
-                bool filling = MapRules.Current.Palace && owner.waterController.FillBucket(intent.HoldUse && !toolTask);
-                if (intent.Use && owner.Focus is RepairPoint repairPoint && owner.HeldItem != null)
-                    repairPoint.Perform(owner.Context());
-                else if (intent.Use && !toolTask && !filling)
+                var held = owner.HeldItem;
+                var useTarget = !toolTask && (intent.Use || intent.HoldUse) ? owner.ToolTarget(held) : null;
+                bool filling = MapRules.Current.Palace && owner.waterController.FillBucket(intent.HoldUse && !toolTask, useTarget);
+                bool networkPlunger = MapRules.Current.Network && held is Plunger;
+                if (networkPlunger && useTarget is Toilet { Blocked: true } toilet && toilet.CanInteract(owner.Context()))
                 {
-                    owner.RefreshFocus();
-                    if (owner.HeldItem is not (Wrench or Plunger) && (owner.SpacePractice == null || owner.HeldItem == null))
+                    if (plunging != toilet || intent.Use || Time.time >= nextStroke)
+                    {
+                        plunging = toilet;
+                        nextStroke = Time.time + Toilet.StrokeInterval;
+                        if (owner.Online) owner.facilities.GetComponent<WaterSync>().RequestWater(toilet, 3);
+                        else toilet.Plunge(owner.movement);
+                    }
+                }
+                else plunging = null;
+                if (intent.Use && !toolTask && !filling)
+                {
+                    if (useTarget is RepairPoint point && held && point.Config &&
+                        point.Config.RequiredTool != RepairToolKind.None && point.Config.Accepts(held))
+                        point.Perform(owner.Context());
+                    else if (held is Wrench && useTarget is PipeControl port && RepairPort(port, owner.Context()))
+                        port.Perform(owner.Context());
+                    else if (held is not (Wrench or Plunger or Screwdriver) && (owner.SpacePractice == null || held == null))
                         owner.TryAction();
                 }
-                owner.ContinueToolAction(intent.HoldUse && (owner.HeldItem is Wrench || owner.HeldItem is Plunger));
+                owner.ContinueToolAction(intent.HoldUse && !toolTask && !networkPlunger &&
+                    (held is Wrench && useTarget is Breakable || held is Plunger && useTarget is Toilet));
                 if (!owner.UsesMapControls && intent.Throw) owner.TryThrowCarriedItem();
             }
         }
@@ -148,7 +197,7 @@ namespace NatureCalls.Input
             if (pressed && hold != null)
             {
                 if (heldInteract != hold) { heldInteract = hold; heldInteractSeconds = 0; heldInteractDone = false; }
-                if (!heldInteractDone) { heldInteractSeconds += deltaTime; if (heldInteractSeconds >= hold.HoldSeconds) heldInteractDone = Focus.Perform(Context()); }
+                if (!heldInteractDone) { heldInteractSeconds += deltaTime; if (heldInteractSeconds >= hold.HoldSeconds) heldInteractDone = Focus.Perform(Context()); if (heldInteractDone && hold.Repeats) { heldInteractDone = false; heldInteractSeconds = 0; } }
             }
             else { heldInteract = null; heldInteractSeconds = 0; heldInteractDone = false; }
         }

@@ -54,7 +54,7 @@ namespace NatureCalls.Facility
             if (!Interaction.InReach(player, step.Target) ||
                 step.Tool != null && !step.Tool.IsInstanceOfType(Item.FindCarriedBy(player))) return false;
             SetStep(StepIndex + 1);
-            if (StepIndex == steps.Length) { Repaired.Invoke(); Completed?.Invoke(this); }
+            if (StepIndex == steps.Length) { Archive.ArchiveTracker.Report(player, Archive.ArchiveTracker.Key(Item.FindCarriedBy(player))); Repaired.Invoke(); Completed?.Invoke(this); }
             return true;
         }
         private void SetStep(int index)
@@ -130,6 +130,7 @@ namespace NatureCalls.Facility
             if (!CanWork(worker)) { Interrupt(); return; }
             Progress = Mathf.Clamp01(Progress + Mathf.Max(0, seconds) / Mathf.Max(.1f, Config.Duration));
             if (Progress < 1) return;
+            Archive.ArchiveTracker.Report(worker, Archive.ArchiveTracker.Key(Item.FindCarriedBy(worker)));
             worker = null; Repairer = 0; State = RepairState.Normal;
             if (CompletionCount < ushort.MaxValue) CompletionCount++;
             RefreshVisuals();

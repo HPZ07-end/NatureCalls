@@ -80,8 +80,7 @@ namespace NatureCalls.Map
         {
             if (blur) blur.weight = Reveal;
             if (closing >= 0) return Time.unscaledTime - closing >= .24f;
-            if (!target || !rescuer || rescuer.Incapacitated || !LobbyRoom.Current ||
-                LobbyRoom.Current.RoundRemaining <= 0 || !player.Controlled) return true;
+            if (!target || !rescuer || rescuer.Incapacitated || (!target.LocalPatient && (!LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0)) || !player.Controlled) return true;
             if (target.Emergency != emergency && target.Incapacitated) return true;
             if (!target.Incapacitated)
             {
@@ -96,7 +95,8 @@ namespace NatureCalls.Map
             }
             else
             {
-                if (!Facilities.Current || !Facilities.Current.AED || Facilities.Current.AED.PickedUpBy != player ||
+                if ((target.LocalPatient ? player.GetComponent<Input.PlayerInput>().HeldItem is not Facility.SpaceAED :
+                    !Facilities.Current || !Facilities.Current.AED || Facilities.Current.AED.PickedUpBy != player) ||
                     !target.InRescueRange(player) || submitted && Time.unscaledTime - submittedAt > 4f)
                 {
                     rescuer.Notify("救援中断 · 请靠近队友并重新尝试");
@@ -143,7 +143,8 @@ namespace NatureCalls.Map
                 if (!confirm) return;
                 submitted = true;
                 submittedAt = Time.unscaledTime;
-                player.GetComponent<NeedsSync>().FinishSpaceRescueRpc(target.GetComponent<NeedsSync>().OwnerClientId, emergency);
+                if (target.LocalPatient) target.SetHealth(SpacePracticeNeeds.MaximumHealth);
+                else player.GetComponent<NeedsSync>().FinishSpaceRescueRpc(target.GetComponent<NeedsSync>().OwnerClientId, emergency);
                 return;
             }
             if (down)

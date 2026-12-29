@@ -53,6 +53,7 @@ namespace NatureCalls.UI
 
         private void Start()
         {
+            if (World && !GetComponent<Archive.ArchiveController>()) gameObject.AddComponent<Archive.ArchiveController>().Install(this);
             var spawn = LobbySpawnPoint.ForSlot(0);
             if (spawn == null) return;
             var toilet = spawn.transform.parent.Find("Toilet 1");
@@ -90,12 +91,15 @@ namespace NatureCalls.UI
         }
         private void Update()
         {
+            if (Archive.ArchiveController.Reading) { dwell = 0; return; }
             if (Focused || Transitioning || Time.unscaledTime < suppressUntil || World.OfflinePlayer == null) return;
             if (!Inside)
             {
                 if (compartmentWater == null || LobbyRoom.Current != null || Lobby.IsLobbyOpen ||
                     Lobby.IsOutfitPanelOpen || Lobby.OfflineFlow != null) return;
                 var walker = World.OfflinePlayer;
+                if (walker.GetComponent<NatureCalls.Input.PlayerInput>().Focus is Archive.ToiletRollInteraction)
+                { dwell = 0; return; }
                 var toWater = compartmentWater.position - walker.ViewOrigin;
                 bool near = Vector3.ProjectOnPlane(toWater, Vector3.up).magnitude < .96f &&
                     Vector3.Dot(walker.ViewRay.direction, toWater.normalized) > .82f;

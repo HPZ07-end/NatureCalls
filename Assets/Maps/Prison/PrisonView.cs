@@ -3,38 +3,32 @@ using UnityEngine;
 
 namespace NatureCalls.Map
 {
+    /// <summary>The searchlight. Its place follows from the clock, so nothing about it is sent.</summary>
     public sealed class PrisonView : MonoBehaviour
     {
-        Transform beam;
-        AudioSource speaker;
-        AudioClip bell;
-        bool ringing;
-        Quaternion rest;
+        Transform lamp, pool;
 
         void Start()
         {
-            var roots = gameObject.scene.GetRootGameObjects();
-            var booth = roots.First(g => g.name == "GuardBooth").transform;
-            beam = booth.Find("Searchlight");
-            rest = beam.localRotation;
-            beam.GetComponentInChildren<Light>().intensity = 2;
-            speaker = booth.Find("Speaker").gameObject.AddComponent<AudioSource>();
-            var samples = new float[44100];
-            for (int i=0;i<samples.Length;i++)
-            {
-                float t = i/22050f;
-                samples[i] = .23f*Mathf.Sin(t*(t<1 ? 5530 : 4150))*Mathf.Exp(-4*(t%.5f));
-            }
-            bell = AudioClip.Create("Roll call",samples.Length,1,22050,false);
-            bell.SetData(samples,0);
+            lamp = gameObject.scene.GetRootGameObjects().First(g => g.name == "GuardBooth").transform.Find("Searchlight");
+            lamp.GetComponentInChildren<Light>().enabled = false;
+            pool = new GameObject("Searchlight pool").transform;
+            pool.SetParent(transform, false);
+            pool.rotation = Quaternion.Euler(90, 0, 0);
+            var light = pool.gameObject.AddComponent<Light>();
+            light.type = LightType.Spot;
+            light.color = new Color(1, .9f, .62f);
+            light.intensity = 26;
+            light.range = 4;
+            light.spotAngle = 2 * Mathf.Atan(Prison.Current.Config.BeamRadius / 2.25f) * Mathf.Rad2Deg;
+            light.innerSpotAngle = light.spotAngle * .85f;
         }
+
         void Update()
         {
-            bool calling = Prison.Current.State.Calling;
-            if (calling && !ringing) speaker.PlayOneShot(bell);
-            ringing = calling;
-            beam.localRotation = rest * Quaternion.Euler(0,calling ? Mathf.Sin(Time.time*2)*32 : 0,0);
+            var at = new Vector3(0, 0, Prison.Current.BeamZ);
+            pool.position = at + Vector3.up * 2.28f;
+            lamp.rotation = Quaternion.LookRotation(at - lamp.position);
         }
-        void OnDestroy() { if (bell) Destroy(bell); }
     }
 }

@@ -75,6 +75,7 @@ namespace NatureCalls.Map
             if (attachment) attachment.AirWeight = 0;
             foreach (var collider in piece.GetComponentsInChildren<Collider>()) collider.enabled = false;
             if (player && player.Controlled && player.TryGetComponent<SpacePracticeNeeds>(out var needs)) needs.SuctionCount++;
+            if (player && !replica) Archive.ArchiveTracker.Report(player, attachment && attachment.Attached ? "SpaceBrush" : "SpaceVacuum", area);
             StartCoroutine(SuctionPieceAnimation(piece, player, drain));
             return true;
         }
@@ -219,9 +220,9 @@ namespace NatureCalls.Map
         internal const string Rotor = "Scrubber rotor";
         private readonly Material[] materials = new Material[5];
 
-        internal SpaceCleaningModel(Transform tool)
+        internal SpaceCleaningModel(Transform tool, bool previewBrush = false)
         {
-            bool brush = tool.GetComponent<SpaceBrush>() != null;
+            bool brush = previewBrush || tool.GetComponent<SpaceBrush>() != null;
             var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             Material Finish(string name, Color32 color, float metal, float polish)
             {
