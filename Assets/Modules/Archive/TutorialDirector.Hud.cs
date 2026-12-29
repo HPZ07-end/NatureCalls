@@ -79,7 +79,8 @@ namespace NatureCalls.Archive
                 {
                     // SpacePracticeHud fits a 1920 x 1080 canvas even in narrow Editor Game Views.
                     float stationScale=Mathf.Min(w/1920f,900f/1080f);
-                    var box=gut?new Rect(w-184,369,164,324):hands?new Rect(w/2-213,755,426,123):
+                    float handScale=HandBar.ScreenScale/scale;
+                    var box=gut?new Rect(w-184,369,164,324):hands?new Rect(w/2-190*handScale,900-HandBar.Top*handScale,380*handScale,(HandBar.Top-3)*handScale):
                         air?new Rect(22*stationScale,308*stationScale,394*stationScale,332*stationScale):new Rect(w/2-90,4,180,147);
                     var edgeColor=new Color(gold.r,gold.g,gold.b,.32f+.46f*pulse);
                     Panel(new Rect(box.x,box.y,box.width,3),edgeColor);

@@ -142,6 +142,9 @@ namespace NatureCalls.UI
             BuildServerRoomList();
             if (view.LanRooms != null) view.LanRooms.gameObject.SetActive(false);
             BuildMapButtons();
+            // Legacy proximity prompts share the focus hint's space.
+            foreach (var prompt in new[] { view.MirrorPrompt, view.DoorPrompt })
+                if (prompt) ((RectTransform)prompt.transform).anchoredPosition = new Vector2(0, HandBar.Top1080 + 48);
             BuildHoldBar();
             HideAll();
             LobbyPanelRequested += OpenLobby;
@@ -168,9 +171,9 @@ namespace NatureCalls.UI
 
         // ---- Prompts and mirror (wired from DressingMirror / LobbyDoor UnityEvents) ----
 
-        public void ShowMirrorPrompt() { if (!AnyPanelOpen) view.MirrorPrompt.SetActive(true); }
+        public void ShowMirrorPrompt() { if (!AnyPanelOpen && !GetComponentInChildren<DressingRoomHints>()) view.MirrorPrompt.SetActive(true); }
         public void HideMirrorPrompt() => view.MirrorPrompt.SetActive(false);
-        public void ShowDoorPrompt() { if (!AnyPanelOpen) view.DoorPrompt.SetActive(true); }
+        public void ShowDoorPrompt() { if (!AnyPanelOpen && !GetComponentInChildren<DressingRoomHints>()) view.DoorPrompt.SetActive(true); }
         public void HideDoorPrompt() => view.DoorPrompt.SetActive(false);
 
         public void OpenOutfitPanel()
@@ -1130,7 +1133,7 @@ namespace NatureCalls.UI
             root.SetParent(canvas, false);
             root.anchorMin = root.anchorMax = new Vector2(.5f, 0);
             root.pivot = new Vector2(.5f, 0);
-            root.anchoredPosition = new Vector2(0, 120);
+            root.anchoredPosition = new Vector2(0, HandBar.Top1080 + 8);
             root.sizeDelta = new Vector2(360, 34);
             holdBar = root;
             var background = new GameObject("Track", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
@@ -1157,7 +1160,7 @@ namespace NatureCalls.UI
             var toastRect = toast.rectTransform;
             toastRect.anchorMin = toastRect.anchorMax = new Vector2(.5f, 0);
             toastRect.pivot = new Vector2(.5f, 0);
-            toastRect.anchoredPosition = new Vector2(0, 172);
+            toastRect.anchoredPosition = new Vector2(0, HandBar.Top1080 + 140);
             toastRect.sizeDelta = new Vector2(980, 60);
             toast.gameObject.SetActive(false);
             toastLabel = toast;

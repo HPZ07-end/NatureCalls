@@ -463,7 +463,10 @@ namespace NatureCalls.UI
                 if (visible)
                 {
                     var scale = root.lossyScale.x > 0 ? root.lossyScale.x : 1f;
-                    label.rectTransform.anchoredPosition = new Vector2(screen.x / scale, screen.y / scale + 4f * Mathf.Sin(Time.unscaledTime * 3f));
+                    var position = new Vector2(screen.x / scale, screen.y / scale + 4f * Mathf.Sin(Time.unscaledTime * 3f));
+                    if (screen.y >= 0 && Mathf.Abs(position.x - root.rect.width * .5f) < 370)
+                        position.y = Mathf.Max(position.y, HandBar.Top1080 + 12);
+                    label.rectTransform.anchoredPosition = position;
                 }
             }
             var stale = new List<Movement>();

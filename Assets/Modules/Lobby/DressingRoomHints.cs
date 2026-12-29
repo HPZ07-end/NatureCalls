@@ -16,11 +16,10 @@ namespace NatureCalls.UI
         public LobbyController Lobby;
         public Text Label;
 
-        private Vector2 rest;
         private void Start()
         {
             if (!Label) return;
-            rest = Label.rectTransform.anchoredPosition;
+            Label.rectTransform.anchoredPosition = new Vector2(0, HandBar.Top1080 + 48);
             var theme = HudTheme.For("DressingRoom");
             Label.color = theme.Paper;
             if (!Label.TryGetComponent<Outline>(out var outline)) outline = Label.gameObject.AddComponent<Outline>();
@@ -42,11 +41,10 @@ namespace NatureCalls.UI
             var input = player.GetComponent<PlayerInput>();
             input.RefreshFocus();
             var focus = input.FocusPrompt;
-            Label.rectTransform.anchoredPosition = input.Focus is Archive.ToiletRollInteraction
-                ? rest + Vector2.up * 136 : rest;
             var stool = DressingRoomStool.CarriedBy(player);
             var prompt = stool == null ? focus : "F  放下凳子";
-            Label.text = string.IsNullOrEmpty(prompt) ? IdleHint(toilets) : prompt;
+            // The lesson already guides the player through the room.
+            Label.text = !string.IsNullOrEmpty(prompt) ? prompt : Archive.TutorialDirector.Active ? "" : IdleHint(toilets);
         }
 
         private static string IdleHint(ToiletLobby toilets)

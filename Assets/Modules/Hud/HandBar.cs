@@ -19,7 +19,10 @@ namespace NatureCalls.UI
         private static void Install() => Hud.Register<HandBar>("Hand bar", rules => true);
 
         /// <summary>Top edge in the 1280 x 720 layout. Other bottom-centre prompts stay above it.</summary>
-        internal const float Top = 94;
+        internal const float Top = 122;
+        // LobbyCanvas and MatchHud use the same width/height match at 1920 x 1080.
+        internal const float Top1080 = Top * 1.5f;
+        internal static float ScreenScale => Mathf.Sqrt(Screen.width / 1280f * Screen.height / 720f);
         private const float SlotSize = 80, SlotX = 63, SlotY = 50, RowHeight = 30;
 
         private sealed class Slot
@@ -27,7 +30,7 @@ namespace NatureCalls.UI
             internal RectTransform Root;
             internal Image Plate, Ring, Hand;
             internal RawImage Picture;
-            internal Text Count, Name;
+            internal Text Caption;
             internal Image Lock, Unlock, Wanted;
         }
 
@@ -144,10 +147,15 @@ namespace NatureCalls.UI
             slot.Hand = Picture(slot.Root, "hand", new Vector2(0, -1), 58);
             slot.Picture = Box("Item", slot.Root, Vector2.zero, Vector2.one * 66).gameObject.AddComponent<RawImage>();
             slot.Picture.raycastTarget = false;
-            slot.Count = Words(slot.Root, "", new Vector2(24, -26), new Vector2(40, 24), 17, theme.Paper);
-            slot.Count.gameObject.AddComponent<Outline>().effectColor = theme.Ink;
-            slot.Name = Words(slot.Root, "", new Vector2(0, -31), new Vector2(76, 18), 14, theme.Paper);
-            slot.Name.gameObject.AddComponent<Outline>().effectColor = theme.Ink;
+            // Keep the caption independent of the inactive hand's shrink animation.
+            slot.Caption = Words(transform, "", new Vector2(x, Top - 13), new Vector2(116, 22), 16, theme.Paper);
+            slot.Caption.name = name + " caption";
+            slot.Caption.horizontalOverflow = HorizontalWrapMode.Wrap;
+            slot.Caption.verticalOverflow = VerticalWrapMode.Truncate;
+            slot.Caption.resizeTextForBestFit = true;
+            slot.Caption.resizeTextMinSize = 9;
+            slot.Caption.resizeTextMaxSize = 16;
+            slot.Caption.gameObject.AddComponent<Outline>().effectColor = theme.Ink;
             slot.Lock = Picture(slot.Root, "lock", new Vector2(18, -30), 22);
             slot.Unlock = Picture(slot.Root, "unlock", new Vector2(36, -20), 22);
             slot.Wanted = Picture(slot.Root, "use", new Vector2(24, -26), 30);
@@ -224,7 +232,8 @@ namespace NatureCalls.UI
             var player = world != null && world.Camera != null ? world.Camera.Target : null;
             var input = player != null ? player.GetComponent<PlayerInput>() : null;
             bool show = !Match.Frozen && input != null && input.isActiveAndEnabled && player.Controlled &&
-                !input.ShowingControls && input.MapChooser == null && (!input.CaptureMouse || input.Captured);
+                !input.ShowingControls && input.MapChooser == null && input.Rescue == null && !Hud.SpaceEnded &&
+                (!input.CaptureMouse || input.Captured);
             canvas.enabled = show;
             if (show) { Refresh(input); ShowGift(input); }
         }
@@ -323,13 +332,14 @@ namespace NatureCalls.UI
             slot.Picture.color = new Color(1, 1, 1, item != null ? active ? 1 : .8f : .5f + .15f * Mathf.Sin(Time.unscaledTime * 5));
             slot.Hand.color = new Color(1, 1, 1, shown != null ? .22f : active ? 1 : .6f);
 
-            slot.Name.text = picture == null && shown != null ? PlayerInput.PalaceItemName(shown) : ItemIcons.NameIfShared(shown);
+            string name = picture == null && shown != null ? PlayerInput.PalaceItemName(shown) : ItemIcons.NameIfShared(shown);
             var key = item as PalaceItem;
             bool isKey = key != null && key.Spec.model == "Key";
             slot.Lock.enabled = isKey && key.CanLock;
             slot.Unlock.enabled = isKey && key.CanUnlock;
-            slot.Count.text = item is PaperRoll paper ? paper.RemainingUses.ToString() :
+            string count = item is PaperRoll paper ? paper.RemainingUses.ToString() :
                 item is PalaceItem { Counted: true } ? item.RemainingUses.ToString() : "";
+            slot.Caption.text = string.IsNullOrEmpty(name) ? count : count.Length == 0 ? name : name + " ×" + count;
         }
 
         private static string UseGlyph(Item item, IInteractable target, PlayerInput input)

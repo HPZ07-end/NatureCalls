@@ -249,7 +249,11 @@ namespace NatureCalls.UI
             pin.rectTransform.anchoredPosition = pos;
             distance.enabled = true;
             distance.text = $"<color=#FFDA85>{Vector3.Distance(from, point):0} m</color>";
-            distance.rectTransform.anchoredPosition = pos + Vector2.up * (pos.y > root.rect.height * .5f - 60 ? -28 : 26);
+            var caption = pos + Vector2.up * (pos.y > root.rect.height * .5f - 60 ? -28 : 26);
+            // Keep the target itself accurate when looking down. Only lift the distance.
+            if (Mathf.Abs(caption.x) < 235)
+                caption.y = Mathf.Max(caption.y, root.rect.yMin + HandBar.Top + 76);
+            distance.rectTransform.anchoredPosition = caption;
         }
 
         internal void Release() => HudKit.Release(arrow);
