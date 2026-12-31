@@ -162,11 +162,8 @@ namespace NatureCalls.Map
                 GUI.matrix = previousMatrix;
                 return;
             }
-            var clockRect = new Rect(width * .5f - 140, 22, 280, 80);
-            Theme.Frame(clockRect);
-            GUI.Label(clockRect, Core.RoundClock.Format(online ? LobbyRoom.Current.RoundRemaining : round.Remaining), clock);
             // Leave room for the exit button and expanded objective list.
-            const float left = 24, statusOffset = 286;
+            const float left = 24, statusOffset = 400;
             Theme.Frame(new Rect(left, statusOffset + 24, 390, 216));
             float bladder = Mathf.Clamp01((needs ? needs.Bladder : 0f) / Core.NeedsRules.UrgencyMax);
             bool producing = online ? shared.SpaceProcessing > 0 : round.OxygenProcessing;
@@ -217,19 +214,19 @@ namespace NatureCalls.Map
                 Box(new Rect(width * .5f - 325, height * .5f + 82, 650, 56), "制氧机断电 · 前往 B 舱驾驶台");
             var maneuver = online && !shared.HasSpacePower ? default : SpaceManeuver.At(online ? LobbyRoom.Current.RoundRemaining : round.Remaining);
             if (maneuver.Seconds > 0 && health > 0)
-                Box(new Rect(width * .5f - 455, 304, 910, 56), maneuver.Message(needs && needs.Secured));
+                Box(new Rect(width * .5f - 455, 370, 910, 56), maneuver.Message(needs && needs.Secured));
             if (online)
             {
                 if (needs != null && needs.Incapacitated)
                     Box(new Rect(width * .5f - 330, height * .5f - 135, 660, 65), "呼吸心跳停止，等待队友救援");
                 else if (needs != null && needs.NoticeVisible)
-                    Box(new Rect(width * .5f - 340, 170, 680, 54), needs.Notice);
+                    Box(new Rect(width * .5f - 340, 236, 680, 54), needs.Notice);
                 if (shared.SpaceProcessing > 0)
-                    Box(new Rect(width * .5f - 260, 112, 520, 54), $"过滤并制氧中… {Mathf.CeilToInt(shared.SpaceProcessing)} 秒");
+                    Box(new Rect(width * .5f - 260, 178, 520, 54), $"过滤并制氧中… {Mathf.CeilToInt(shared.SpaceProcessing)} 秒");
                 else if (input.Focus is SpaceOxygenStation device && device.Confirming)
-                    Box(new Rect(width * .5f - 300, 112, 600, 54), $"可制取空气  {shared.SpaceUrine * SpacePracticeRound.AirPerUrine:0.0}");
+                    Box(new Rect(width * .5f - 300, 178, 600, 54), $"可制取空气  {shared.SpaceUrine * SpacePracticeRound.AirPerUrine:0.0}");
                 var warning = shared.EventText(player);
-                if (!string.IsNullOrEmpty(warning)) Box(new Rect(width * .5f - 470, 236, 940, 60), warning);
+                if (!string.IsNullOrEmpty(warning)) Box(new Rect(width * .5f - 470, 298, 940, 60), warning);
                 if (shared.LeakingWall is SpaceWallRepair breach)
                 {
                     var task = breach.PlateAligned ? $"钢板已安装　维修 {breach.Progress:P0}" : "需要钢板";
@@ -246,20 +243,20 @@ namespace NatureCalls.Map
                 Box(new Rect(width * .5f - 330, height * .5f - 135, 660, 65), "呼吸心跳停止，等待队友救援");
             }
 
-            if (wall != null && !string.IsNullOrEmpty(wall.Notice)) Box(new Rect(width * .5f - 340, 108, 680, 54), wall.Notice);
-            if (needs != null && needs.NoticeVisible) Box(new Rect(width * .5f - 340, 170, 680, 54), needs.Notice);
+            if (wall != null && !string.IsNullOrEmpty(wall.Notice)) Box(new Rect(width * .5f - 340, 178, 680, 54), wall.Notice);
+            if (needs != null && needs.NoticeVisible) Box(new Rect(width * .5f - 340, 236, 680, 54), needs.Notice);
             if (round.Meteor == SpacePracticeRound.MeteorStage.Warning)
-                Box(new Rect(width * .5f - 450, 230, 900, 64), $"陨石即将撞击！前往 B 舱屏蔽舱并关门  {Mathf.CeilToInt(round.MeteorRemaining)} 秒");
+                Box(new Rect(width * .5f - 450, 298, 900, 64), $"陨石即将撞击！前往 B 舱屏蔽舱并关门  {Mathf.CeilToInt(round.MeteorRemaining)} 秒");
             else if (round.Meteor == SpacePracticeRound.MeteorStage.Impact)
-                Box(new Rect(width * .5f - 390, 230, 780, 64), $"陨石撞击中  {Mathf.CeilToInt(round.MeteorRemaining)} 秒  ·  {(round.IsSheltered(player) ? "屏蔽舱内安全" : "请进入屏蔽舱并关门")}");
+                Box(new Rect(width * .5f - 390, 298, 780, 64), $"陨石撞击中  {Mathf.CeilToInt(round.MeteorRemaining)} 秒  ·  {(round.IsSheltered(player) ? "屏蔽舱内安全" : "请进入屏蔽舱并关门")}");
             else if (round.MeteorResultUntil > Time.unscaledTime && !string.IsNullOrEmpty(round.MeteorResult))
-                Box(new Rect(width * .5f - 390, 230, 780, 64), round.MeteorResult);
+                Box(new Rect(width * .5f - 390, 298, 780, 64), round.MeteorResult);
             else if (round.Radiation == SpacePracticeRound.RadiationStage.Warning)
-                Box(new Rect(width * .5f - 450, 230, 900, 64), $"辐射风暴即将来袭！前往 B 舱屏蔽舱并关门  {Mathf.CeilToInt(round.RadiationRemaining)} 秒");
+                Box(new Rect(width * .5f - 450, 298, 900, 64), $"辐射风暴即将来袭！前往 B 舱屏蔽舱并关门  {Mathf.CeilToInt(round.RadiationRemaining)} 秒");
             else if (round.Radiation == SpacePracticeRound.RadiationStage.Storm)
-                Box(new Rect(width * .5f - 390, 230, 780, 64), $"辐射风暴中  {Mathf.CeilToInt(round.RadiationRemaining)} 秒  ·  {(round.IsSheltered(player) ? "屏蔽舱内安全" : "请进入屏蔽舱并关门")}");
+                Box(new Rect(width * .5f - 390, 298, 780, 64), $"辐射风暴中  {Mathf.CeilToInt(round.RadiationRemaining)} 秒  ·  {(round.IsSheltered(player) ? "屏蔽舱内安全" : "请进入屏蔽舱并关门")}");
             else if (round.RadiationClearedUntil > Time.unscaledTime)
-                Box(new Rect(width * .5f - 260, 230, 520, 64), "辐射风暴已结束");
+                Box(new Rect(width * .5f - 260, 298, 520, 64), "辐射风暴已结束");
 
             if (needs != null && needs.Incapacitated) { GUI.matrix = previousMatrix; return; }
             if (input.Focus is SpaceOxygenStation station && station.Confirming)

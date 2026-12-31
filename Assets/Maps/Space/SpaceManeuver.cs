@@ -53,6 +53,7 @@ namespace NatureCalls.Map
         {
             (45, Vector3.right), (185, Vector3.back), (325, Vector3.left)
         };
+        internal static System.Collections.Generic.IEnumerable<float> EventTimes => System.Array.ConvertAll(Slots, slot => (float)slot.start);
         internal readonly Vector3 Direction;
         internal readonly int Seconds;
         internal readonly float Elapsed;

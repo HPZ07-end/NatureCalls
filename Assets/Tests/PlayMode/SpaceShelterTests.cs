@@ -179,6 +179,10 @@ namespace NatureCalls.Tests
             var hud = Object.FindFirstObjectByType<NatureCalls.UI.ObjectiveHud>();
             Assert.That(hud, Is.Not.Null);
             Assert.That(hud.ReadDecks(), Is.True);
+            CollectionAssert.AreEqual(new float[]{45,105,185,255,325,405,525}, NatureCalls.UI.ObjectiveHud.Events(true));
+            CollectionAssert.AreEqual(new float[]{105,255,405,525}, NatureCalls.UI.ObjectiveHud.Events(false));
+            yield return null;
+            Assert.IsNotNull(hud.transform.Find("Station clock/Clock/Timer"));
             Assert.That(Object.FindObjectsByType<CabinDoorTransit>(FindObjectsSortMode.None), Has.Length.EqualTo(3));
             Match.End();
         }

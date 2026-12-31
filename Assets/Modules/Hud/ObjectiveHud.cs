@@ -1,6 +1,8 @@
 using System;
 using System.Linq;
 using NatureCalls.Map;
+using NatureCalls.Facility;
+using UnityEngine.UI;
 using NatureCalls.Player;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -32,10 +34,84 @@ namespace NatureCalls.UI
         Movement player;
         GUIStyle label;
 
+        readonly string[] titles = { "维持空气储备", "修复舱壁", "清理污染", "保障船员安全" };
+        readonly bool[] clear = new bool[4];
+        string breachCabin;
+        RoundDial dial;
+        Canvas overlay;
+        float[] times;
+        bool includeBurns;
+        GUIStyle instruction;
+        internal static float[] Events(bool burns) => (burns
+            ? SpaceHazardSchedule.EventTimes.Concat(SpaceManeuver.EventTimes)
+            : SpaceHazardSchedule.EventTimes).OrderBy(t => t).ToArray();
+
+        void Clock(float remaining, bool burns)
+        {
+            if (!overlay)
+            {
+                var layer = new GameObject("Station clock", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+                layer.transform.SetParent(transform, false);
+                overlay = layer.GetComponent<Canvas>();
+                overlay.renderMode = RenderMode.ScreenSpaceOverlay;
+                overlay.sortingOrder = 80;
+                var scaler = layer.GetComponent<CanvasScaler>();
+                scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                scaler.referenceResolution = new Vector2(1280,720);
+                scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+            }
+            if (dial == null || includeBurns != burns)
+            {
+                if (dial != null) Destroy(dial.Root.gameObject);
+                includeBurns = burns;
+                times = Events(burns);
+                dial = new RoundDial(overlay.transform, HudTheme.Current,
+                    times.Select(t => t / SpacePracticeRound.Duration).ToArray());
+            }
+            if (!overlay.enabled) overlay.enabled = true;
+            float elapsed = SpacePracticeRound.Duration - remaining;
+            dial.Show(remaining, Mathf.Clamp01(elapsed / SpacePracticeRound.Duration));
+            for (int i=0; i<times.Length; i++)
+            {
+                bool next = elapsed < times[i] && (i == 0 || elapsed >= times[i-1]);
+                dial.ShowBell(i, elapsed >= times[i], next, next, Mathf.InverseLerp(10,0,times[i]-elapsed));
+            }
+        }
+
+        void OnDisable() { if (overlay) overlay.enabled = false; }
+
+        (string text, Transform anchor) TaskWith(Item tool, Transform goal, string action, string name)
+        {
+            if (!tool) return ("等待设备就绪", null);
+            if (tool.PickedUpBy == player)
+                return (Item.FindInSlot(player,player.ActiveHand) == tool ? action : "Tab 换到" + name, goal);
+            if (tool.PickedUpBy) return ("队友携带" + name, tool.PickedUpBy.transform);
+            var cabinet = tool.PickupContainer;
+            if (cabinet && !cabinet.IsOpen && tool.transform.IsChildOf(cabinet.transform))
+                return ("E 开柜取" + name, cabinet.transform);
+            return ("E 拿起" + name, tool.transform);
+        }
+
+        string Deck(Transform target)
+        {
+            if (!target || station.size.x <= 0) return "";
+            float best = float.PositiveInfinity;
+            int index = 0;
+            for (int i=0; i<decks.Length; i++)
+            {
+                var point = target.position;
+                point.y = decks[i].center.y;
+                float distance = decks[i].SqrDistance(point);
+                if (distance < best) { best = distance; index = i; }
+            }
+            return "ABCD"[index] + " 舱 · ";
+        }
+
         readonly Bounds[] decks = new Bounds[4];
         Bounds station;
         CabinDoorTransit[] doors;
         Transform shelter;
+        Facility.Door[] capsules;
         SpacePracticeNeeds[] teammates = Array.Empty<SpacePracticeNeeds>();
         GUIStyle caption;
         static readonly Color Cyan = new(.36f, .91f, .94f);
@@ -53,6 +129,8 @@ namespace NatureCalls.UI
                 if (i == 0) station = decks[i];
                 else station.Encapsulate(decks[i]);
             }
+            capsules = FindObjectsByType<Facility.Door>(FindObjectsSortMode.None)
+                .Where(SpacePracticeNeeds.IsCapsuleDoor).ToArray();
             doors = FindObjectsByType<CabinDoorTransit>(FindObjectsSortMode.None);
             shelter = GameObject.Find("Emergency shelter")?.transform;
             return true;
@@ -92,7 +170,7 @@ namespace NatureCalls.UI
                 var b = decks[i];
                 var size = new Vector2(b.size.x, b.size.z) * zoom;
                 var rect = new Rect(Project(b.center) - size/2, size);
-                bool leak = rows[1].anchor && rows[1].anchor.name.StartsWith("ABCD"[i].ToString(), StringComparison.Ordinal);
+                bool leak = breachCabin != null && breachCabin.StartsWith("ABCD"[i].ToString(), StringComparison.Ordinal);
                 Color rim = leak ? Color.Lerp(Color.red, Color.yellow, Mathf.PingPong(Time.unscaledTime, 1))
                     : i == current ? Cyan : new Color(.36f, .54f, .61f);
                 Fill(rect, rim, 6);
@@ -118,6 +196,7 @@ namespace NatureCalls.UI
             var self = Project(player.transform.position);
             for (int i = 0; i < rows.Length; i++)
             {
+                if (!folded && selected >= 0 && selected != i && rows[selected].anchor) continue;
                 var anchor = rows[i].anchor;
                 if (!anchor) continue;
                 var p = Project(anchor.position);
@@ -150,6 +229,10 @@ namespace NatureCalls.UI
             var round = world.GetComponent<SpacePracticeRound>();
             var shared = Network.Facilities.Current;
             if (round ? round.Result.Ended : !shared || shared.Result.Ended) return;
+            if (!round && !Network.LobbyRoom.Current) return;
+            float remaining = round ? round.Remaining : (float)Network.LobbyRoom.Current.RoundRemaining;
+            if (!Hud.ControlsOpen && !Archive.TutorialJourney.Playing && remaining >= 0)
+                Clock(remaining, round || shared.HasSpacePower);
             if (Time.unscaledTime >= refresh)
             {
                 refresh = Time.unscaledTime + .5f;
@@ -160,20 +243,49 @@ namespace NatureCalls.UI
                 var crew = teammates
                     .FirstOrDefault(p => p.Incapacitated && p.transform != player.transform);
                 var pieces = FindObjectsByType<SpaceWasteBounce>(FindObjectsSortMode.None);
-                var waste = pieces.FirstOrDefault(piece => !piece.Dry) ?? pieces.FirstOrDefault();
+                var waste = pieces.Where(piece => !piece.Dry)
+                    .OrderBy(piece => (piece.transform.position-player.transform.position).sqrMagnitude).FirstOrDefault();
                 var grid = round ? round.Power : shared.Power;
-                rows[0] = grid.On(SpaceDevice.Oxygen) || !SpacePowerConsole.Current
-                    ? ("回收尿液制氧", FindFirstObjectByType<SpaceOxygenStation>()?.transform)
-                    : ("B 舱 · 接通制氧机", SpacePowerConsole.Current.transform);
-                rows[1] = (wall ? $"修补漏气  {wall.Progress:P0}" : "无漏气", wall?.transform);
-                string cleanup = !waste ? "舱内洁净" : waste.Dry ? "污渍已干，无法清理" :
-                    waste.Attached ? "用清洁刷刷洗污渍" :
-                    waste.GetComponentInParent<SpaceWaste>() is { IsUrine: true } ? "吸取漂浮尿液" : "吸取漂浮粪便";
-                rows[2] = (cleanup, waste?.transform);
-                rows[3] = (crew ? "携带 AED 救援队友" : round ? "AED 救援（单人练习）" : "AED 救援 · 暂无伤员", crew?.transform);
+                var stationControl = FindFirstObjectByType<SpaceOxygenStation>();
+                float stored = round ? round.CollectedUrine : shared.SpaceUrine;
+                bool producing = round ? round.OxygenProcessing : shared.SpaceProcessing > 0;
+                clear[0] = (round ? round.Air : shared.SpaceAir) >= SpacePracticeRound.MaximumAir;
+                rows[0] = clear[0] ? ("空气已满", null) :
+                    producing ? ("正在制氧", stationControl?.transform) :
+                    stored <= 0 ? ("在通电胶囊排尿或吸取漂浮尿液", null) :
+                    !grid.On(SpaceDevice.Oxygen) && SpacePowerConsole.Current
+                        ? ("在驾驶台接通制氧机", SpacePowerConsole.Current.transform)
+                        : (stationControl && stationControl.Confirming ? "再次按 E 确认制氧" : "E 查看制氧站", stationControl?.transform);
+                if (stored <= 0 && !producing && !clear[0] && capsules != null)
+                {
+                    int occupied = SpacePower.Occupied();
+                    var capsule = capsules.Where(c => c && grid.On(SpacePower.Capsule(c.transform)) &&
+                        (occupied & (1 << (int)SpacePower.Capsule(c.transform))) == 0)
+                        .OrderBy(c => (c.transform.position-player.transform.position).sqrMagnitude).FirstOrDefault();
+                    if (capsule) rows[0] = ("进胶囊，尿意满 30 按 V", capsule.transform);
+                }
+                breachCabin = wall ? wall.name : null;
+                clear[1] = !wall;
+                rows[1] = !wall ? ("舱壁完好", null) : !wall.PlateAligned
+                    ? TaskWith(wall.Plate, wall.transform, "F 安装钢板", "钢板")
+                    : TaskWith(wall.Hammer, wall.transform, $"按住 F 维修 {wall.Progress:P0}", "锤子");
+                clear[2] = pieces.Length == 0;
+                titles[2] = clear[2] ? "清理污染" : $"清理污染   还剩 {pieces.Length} 片";
+                rows[2] = !waste ? (clear[2] ? "舱内洁净" : "污渍已干，无法清理", null) :
+                    waste.Attached ? TaskWith(FindFirstObjectByType<SpaceBrush>(), waste.transform, "按住 F 刷洗", "清洁刷")
+                    : TaskWith(FindFirstObjectByType<SpaceVacuum>(), waste.transform, "按住 F 吸取漂浮物", "吸尘器");
+                clear[3] = !crew;
+                rows[3] = crew ? TaskWith(FindFirstObjectByType<SpaceAED>(), crew.transform, "对准队友按 E 救援", "AED")
+                    : ("暂无需要救援的队友", null);
             }
             visible = true;
             ReadKeys(rows.Length, () => folded = !folded, i => { selected = i; folded = false; });
+        }
+
+        void LateUpdate()
+        {
+            if (overlay && (!visible || Hud.ControlsOpen || Archive.TutorialJourney.Playing))
+                overlay.enabled = false;
         }
 
         void OnGUI()
@@ -192,14 +304,24 @@ namespace NatureCalls.UI
                 return;
             }
             const float top = 92;
-            theme.Frame(new Rect(24, top, 412, folded ? 52 : 202));
+            instruction ??= new GUIStyle(label) { fontSize = 20, wordWrap = false };
+            theme.Frame(new Rect(24, top, 390, folded ? 52 : 318));
             label.normal.textColor = theme.Paper;
-            GUI.Label(new Rect(40, top + 8, 390, 38), folded ? "任务   J 展开" : "任务   1–4 选择   J 收起", label);
+            GUI.Label(new Rect(42, top+7, 358, 36), folded ? "船员日志    J 展开" : "船员日志    1–4 定位    J 收起", label);
             DrawStation(Screen.width / scale);
-            for (int i = 0; i < rows.Length; i++)
+            for (int i = 0; !folded && i < rows.Length; i++)
             {
-                label.normal.textColor = selected == i ? theme.Accent : theme.Paper;
-                if (!folded) GUI.Label(new Rect(40, top + 46 + 36*i, 390, 36), $"{i+1}   {rows[i].text}", label);
+                float y = top + 51 + i*64;
+                Color tint = selected == i ? Gold : clear[i] ? theme.Accent : theme.Paper;
+                Fill(new Rect(42,y-3,352,1),new Color(.6f,.9f,.9f,.2f));
+                if (selected == i) Fill(new Rect(33,y,4,55), Gold);
+                Fill(new Rect(45,y+9,19,19),tint,4);
+                Fill(new Rect(47,y+11,15,15),theme.Ink,3);
+                if (clear[i]) Fill(new Rect(50,y+14,9,9),tint,2);
+                label.normal.textColor = tint;
+                GUI.Label(new Rect(74,y,328,34),$"{i+1}   {titles[i]}",label);
+                instruction.normal.textColor = clear[i] ? theme.Accent : theme.Paper;
+                GUI.Label(new Rect(74,y+30,332,29),Deck(rows[i].anchor)+rows[i].text,instruction);
             }
             GUI.matrix = previous;
         }

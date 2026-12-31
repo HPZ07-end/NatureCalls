@@ -290,6 +290,8 @@ namespace NatureCalls.Map
             (90, Hazard.Radiation), (240, Hazard.Meteor),
             (390, Hazard.Radiation), (510, Hazard.Radiation)
         };
+        internal static System.Collections.Generic.IEnumerable<float> EventTimes => System.Array.ConvertAll(Slots, slot => (float)slot.Time +
+            (slot.Kind == Hazard.Meteor ? SpacePracticeRound.MeteorWarningSeconds : SpacePracticeRound.RadiationWarningSeconds));
         private int next;
         private double earliest;
         internal void RecordStart(double elapsed) => earliest = elapsed + 60;
