@@ -21,7 +21,7 @@ namespace NatureCalls.Archive
         Playground world;
         Journey run;
         Movement local;
-        bool online, dirty, danger, low, down, leak, storm, impact, spray, sheltered;
+        bool maneuver, online, dirty, danger, low, down, leak, storm, impact, spray, sheltered;
         float saveAt, toastAt;
         ArchiveEntry toast;
         int chapter;
@@ -194,11 +194,14 @@ namespace NatureCalls.Archive
                         practice && practice.Meteor==SpacePracticeRound.MeteorStage.Impact;
                     Edge(ref sheltered,online ? net && SpacePracticeRound.IsSheltered(local,net.ShelterDoor) :
                         practice && practice.IsSheltered(local),"shelter");
+                    bool burning=online ? net && net.HasSpacePower && SpaceManeuver.At(room.RoundRemaining).Active :
+                        practice && SpaceManeuver.At(practice.Remaining).Active;
+                    Edge(ref maneuver,burning,"spaceBurn");
                     Edge(ref storm,radiation,"radiation");
                     Edge(ref impact,meteor,"meteor");
                     Edge(ref leak,online ? net && net.LeakingWall : practice && practice.LeakCount>0,"leak");
                     Edge(ref low,online ? net && net.SpaceAir<20 : practice && practice.Air<20,"!空气不足 20%");
-                    Edge(ref down,local.TryGetComponent<SpacePracticeNeeds>(out var needs) && needs.Incapacitated,"!本人倒地");
+                    Edge(ref down,local.TryGetComponent<SpacePracticeNeeds>(out var needs) && needs.Incapacitated,"!本人失去行动能力");
                     danger=radiation || meteor || low || down || (online ? net && net.Warning : practice && practice.Meteor!=SpacePracticeRound.MeteorStage.Idle);
                 }
                 if(online && room && room.Results.Count>0)

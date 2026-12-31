@@ -20,7 +20,7 @@ namespace NatureCalls.Map
         {
             SpaceOutcome.Survived => "时间结束，剩余粪便面积最少者获胜",
             SpaceOutcome.OutOfAir => "空间站空气储备耗尽",
-            SpaceOutcome.CrewDown => "全员倒地，无法继续救援",
+            SpaceOutcome.CrewDown => "全员失去行动能力，无法继续救援",
             _ => ""
         };
 
@@ -79,6 +79,11 @@ namespace NatureCalls.Map
         internal string RoutePower(SpaceDevice from, SpaceDevice to)
         {
             var error = Power.Transfer(from, to, PowerTime, SpacePower.Occupied(), OxygenProcessing);
+            if (error == null)
+            {
+                Archive.ArchiveTracker.Report(world.OfflinePlayer, "spacePanel");
+                if (to == SpaceDevice.Purifier) Archive.ArchiveTracker.Report(world.OfflinePlayer, "spaceFilter");
+            }
             if (error != null || to >= SpaceDevice.Oxygen) return error;
             foreach (var waste in FindObjectsByType<SpaceWaste>(FindObjectsSortMode.None))
             {

@@ -13,6 +13,30 @@ namespace NatureCalls.Tests
 {
     public sealed class SpaceEngineeringTests : SpaceSceneTests
     {
+        [UnityTest]
+        public IEnumerator ManeuverHitsSolidFittingOnlyOnce()
+        {
+            Match.End();
+            yield return EditorSceneManager.LoadSceneAsyncInPlayMode("Assets/Scenes/SpaceMapV2Prototype.unity", new LoadSceneParameters(LoadSceneMode.Single));
+            yield return null;
+            var round = Object.FindFirstObjectByType<SpacePracticeRound>();
+            var pilot = Object.FindFirstObjectByType<Playground>().OfflinePlayer;
+            var needs = pilot.GetComponent<SpacePracticeNeeds>();
+            var controller = pilot.GetComponent<CharacterController>();
+            controller.enabled = false;
+            pilot.transform.position = Vector3.up * 50;
+            controller.enabled = true;
+            var panel = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            panel.transform.position = pilot.transform.position + Vector3.right * 2;
+            panel.transform.localScale = new Vector3(.15f, 6, 6);
+            Physics.SyncTransforms();
+            float before = needs.Health;
+            round.Advance(round.Remaining - SpacePracticeRound.Duration + 45f);
+            yield return new WaitForSeconds(1.2f);
+            Assert.AreEqual(before - 5f, needs.Health);
+            Object.Destroy(panel);
+        }
+
         [Test]
         public void AirWarningWaitsForQuietAndRearmsAfterRecovery()
         {
@@ -409,6 +433,14 @@ namespace NatureCalls.Tests
             yield return null;
             Physics.SyncTransforms();
             var vacuum = Object.FindFirstObjectByType<SpaceVacuum>();
+            var brush = Object.FindFirstObjectByType<SpaceBrush>();
+            var cabinet = vacuum.PickupContainer;
+            Assert.AreSame(cabinet, brush.PickupContainer);
+            var brushShape = brush.GetComponent<Collider>();
+            Assert.IsTrue(cabinet.Shape.bounds.Contains(brushShape.bounds.min));
+            Assert.IsTrue(cabinet.Shape.bounds.Contains(brushShape.bounds.max));
+            foreach (var other in Physics.OverlapSphere(brushShape.bounds.center, brushShape.bounds.extents.x, ~0, QueryTriggerInteraction.Ignore))
+                Assert.AreSame(brushShape, other, other.name);
             Assert.That(GameObject.Find("Hammer fittings"), Is.Not.Null);
             var shape = vacuum.GetComponent<Collider>();
             Assert.That(vacuum.PickupContainer.Shape.bounds.Contains(shape.bounds.center), Is.True, "vacuum must start inside cabinet");

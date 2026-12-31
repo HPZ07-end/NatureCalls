@@ -308,13 +308,22 @@ namespace NatureCalls.Tests
             yield return Goal(1,2);
             Assert.True(pilot.Relieve());
             yield return Goal(1,3);
+            var power=SpacePowerConsole.Current;
+            Move(Player.transform.position+power.AimPoint-Vector3.forward-Player.ViewOrigin,power.AimPoint);
+            Assert.True(power.Perform(Context));
+            yield return Wait(()=>power.Opened);
+            Assert.True(power.Select(Player,SpaceDevice.A));
+            Assert.True(power.Select(Player,SpaceDevice.Oxygen));
+            power.Close();
             var station=Object.FindFirstObjectByType<SpaceOxygenStation>();
             Move(station.AimPoint+Vector3.back-Vector3.up,station.AimPoint);
             Assert.True(station.Perform(Context));Assert.True(station.Perform(Context));
             yield return Shot("oxygen");
             yield return Goal(2);
             Move(p,p+Vector3.forward);
-            var vacuum=Object.FindFirstObjectByType<SpaceVacuum>();vacuum.Take(Player);
+            var vacuum=Object.FindFirstObjectByType<SpaceVacuum>();
+            vacuum.PickupContainer.SetOpen(true);
+            vacuum.Take(Player);
             yield return Goal(2,1);
             bool Remove()
             {

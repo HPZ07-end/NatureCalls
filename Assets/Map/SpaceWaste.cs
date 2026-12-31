@@ -516,10 +516,30 @@ namespace NatureCalls.Map
             node.transform.SetParent(cabinet.transform, false);
             var scale = cabinet.transform.lossyScale;
             node.transform.localScale = new Vector3(1 / Mathf.Max(.001f, scale.x), 1 / Mathf.Max(.001f, scale.y), 1 / Mathf.Max(.001f, scale.z));
+            // Look from the upper shelf down, keeping the head and handle behind the doors.
+            Physics.SyncTransforms();
             var bounds = cabinet.Shape.bounds;
-            node.transform.position = bounds.center + cabinet.transform.right * (bounds.extents.magnitude + .35f);
-            node.AddComponent<SphereCollider>().radius = .24f;
+            const float radius = .2f;
+            var room = bounds.extents - Vector3.one * radius;
+            bool found = false;
+            for (int y = 9; y >= -9 && !found; y--)
+            for (int x = 0; x <= 8 && !found; x++)
+            for (int z = 0; z <= 8 && !found; z++)
+            {
+                var offset = new Vector3((x % 2 == 0 ? x : -x-1)/8f, y/10f, (z % 2 == 0 ? z : -z-1)/8f);
+                var point = bounds.center + Vector3.Scale(room, offset);
+                if (Physics.CheckSphere(point, radius, ~0, QueryTriggerInteraction.Ignore)) continue;
+                node.transform.position = point;
+                found = true;
+            }
+            if (!found)
+            {
+                Debug.LogWarning("No clear brush slot in tool cabinet");
+                node.transform.position = bounds.center;
+            }
+            node.AddComponent<SphereCollider>().radius = radius;
             var brush = node.AddComponent<SpaceBrush>();
+            brush.PickupContainer = cabinet;
             if (!RuntimeMode.Dedicated) brush.model = new SpaceCleaningModel(node.transform);
 
             brush.PromptLabel = "拾取清洁刷";
