@@ -40,13 +40,10 @@ namespace NatureCalls.UI
         RoundDial dial;
         Canvas overlay;
         float[] times;
-        bool includeBurns;
         GUIStyle instruction;
-        internal static float[] Events(bool burns) => (burns
-            ? SpaceHazardSchedule.EventTimes.Concat(SpaceManeuver.EventTimes)
-            : SpaceHazardSchedule.EventTimes).OrderBy(t => t).ToArray();
+        internal static float[] Events() => SpaceHazardSchedule.EventTimes.OrderBy(t => t).ToArray();
 
-        void Clock(float remaining, bool burns)
+        void Clock(float remaining)
         {
             if (!overlay)
             {
@@ -60,11 +57,9 @@ namespace NatureCalls.UI
                 scaler.referenceResolution = new Vector2(1280,720);
                 scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             }
-            if (dial == null || includeBurns != burns)
+            if (dial == null)
             {
-                if (dial != null) Destroy(dial.Root.gameObject);
-                includeBurns = burns;
-                times = Events(burns);
+                times = Events();
                 dial = new RoundDial(overlay.transform, HudTheme.Current,
                     times.Select(t => t / SpacePracticeRound.Duration).ToArray());
             }
@@ -232,7 +227,7 @@ namespace NatureCalls.UI
             if (!round && !Network.LobbyRoom.Current) return;
             float remaining = round ? round.Remaining : (float)Network.LobbyRoom.Current.RoundRemaining;
             if (!Hud.ControlsOpen && !Archive.TutorialJourney.Playing && remaining >= 0)
-                Clock(remaining, round || shared.HasSpacePower);
+                Clock(remaining);
             if (Time.unscaledTime >= refresh)
             {
                 refresh = Time.unscaledTime + .5f;
