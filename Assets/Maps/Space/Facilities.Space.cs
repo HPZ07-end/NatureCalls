@@ -20,6 +20,11 @@ namespace NatureCalls.Network
             TickAir(NetworkManager.ServerTime.Time);
             var error = Power.Transfer(from,to,SpacePracticeRound.Duration - LobbyRoom.Current.RoundRemaining,
                 SpacePower.Occupied(),supply.OxygenProcessing);
+            if (error == null)
+            {
+                Archive.ArchiveTracker.Report(pilot, "spacePanel");
+                if (to == SpaceDevice.Purifier) Archive.ArchiveTracker.Report(pilot, "spaceFilter");
+            }
             if (error != null || to >= SpaceDevice.Oxygen) return error;
             foreach (var id in new List<int>(pieces.Keys))
             {

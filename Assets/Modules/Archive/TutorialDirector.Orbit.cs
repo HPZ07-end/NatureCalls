@@ -58,11 +58,6 @@ namespace NatureCalls.Archive
             {
                 pilot.Advance(42);Ready();orbit.TrainingAir(72);oldAir=orbit.Air;
             }
-            if(Step==2)
-            {
-                Put(vacuum,actor.ViewOrigin+actor.transform.forward*.95f-actor.transform.right*.45f);
-                Put(brush,actor.ViewOrigin+actor.transform.forward*.95f+actor.transform.right*.45f);
-            }
             if(Step==3)orbit.StartRadiation();
         }
         bool Orbit()
@@ -70,14 +65,14 @@ namespace NatureCalls.Archive
             if(Id=="aed")
             {
                 if(!aed || !patient)return Missing();
-                if(Step==0)return Guide("E  找到 B 舱 AED",input.HeldItem==aed,aed.AimPoint);
+                if(Step==0)return Guide("B 舱按 E 开壁柜，再按 E 拿 AED",input.HeldItem==aed,aed.AimPoint);
                 if(Step==1)return Guide("E  对准伤员进入救援",input.Rescue!=null,patient.transform.position+Vector3.up);
                 if(patient.Incapacitated && input.Rescue==null)
                 {
                     Step=input.HeldItem==aed?1:0;
                     BeginStep();return false;
                 }
-                return Guide("连接两片电极并确认电击",!patient.Incapacitated && input.Rescue==null,patient.transform.position+Vector3.up);
+                return Guide("鼠标拖动两片电极，确认电击后退出监护",!patient.Incapacitated && input.Rescue==null,patient.transform.position+Vector3.up);
             }
             if(Id=="patch")
             {
@@ -92,7 +87,7 @@ namespace NatureCalls.Archive
                 case 0:
                     if(!rail)return Missing();
                     var flight=actor.GetComponent<SpaceHandrailFlight>();
-                    if(Part==0)Next("WASD  水平移动",Vector3.ProjectOnPlane(At-start,Vector3.up).magnitude>.38f,start+(actor.ViewOrigin-At)+actor.transform.forward*1.5f);
+                    if(Part==0)Next("WASD  喷气移动，松键停下",Vector3.ProjectOnPlane(At-start,Vector3.up).magnitude>.38f,start+(actor.ViewOrigin-At)+actor.transform.forward*1.5f);
                     else if(Part==1)
                     {
                         if(Next("Space  上升",At.y>initialY+.4f,At+Vector3.up))initialY=At.y;
@@ -105,7 +100,7 @@ namespace NatureCalls.Archive
                     else if(flight && flight.Holding)
                     {
                         charged|=flight.Charge>.12f;
-                        return Guide("Space  按住蓄力再松开    "+flight.Charge.ToString("P0"),false,At+actor.ViewRay.direction*2);
+                        return Guide("Space  蓄力松开，不耗气    "+flight.Charge.ToString("P0"),false,At+actor.ViewRay.direction*2);
                     }
                     else if(flight && charged && Vector3.Distance(At,start)>.2f)return true;
                     else if(!flight || !flight.Flying){Part=3;charged=false;}
@@ -121,16 +116,20 @@ namespace NatureCalls.Archive
                         var panel = SpacePowerConsole.Current;
                         if (!panel) return Missing();
                         string hint = !panel.IsOpenFor(actor) ? "E  打开 B 舱驾驶台配电箱" :
-                            panel.Selected == SpaceDevice.None ? "E  选择一座空闲的通电厕所" : "E  接通制氧机";
+                            panel.Selected == SpaceDevice.None ? "E  选择空闲的绿灯厕所" : "E  在配电箱选橙灯制氧机";
                         return Guide(hint, false, panel.AimPoint);
                     }
                     else return Guide(orbit.OxygenProcessing?"制氧中   ·   "+orbit.OxygenProcessRemaining.ToString("0.0")+" s":station.Confirming?"E  确认制氧":"E  查看 D 舱制氧站",facts.Contains("oxygen") && orbit.Air>oldAir && !orbit.OxygenProcessing,station.AimPoint);
                     return false;
                 case 2:
                     if(!vacuum||!brush)return Missing();
+                    var tool=Part==0?(SpaceRepairItem)vacuum:Part==2?brush:null;
+                    if(tool && tool.PickupContainer && !tool.PickupContainer.IsOpen &&
+                        tool.transform.IsChildOf(tool.PickupContainer.transform))
+                        return Guide("D 舱按 E 打开工具柜",false,tool.PickupContainer.Shape.bounds.center);
                     if(Part==0)
                     {
-                        if(Next("E  拿起吸尘器",input.HeldItem==vacuum,vacuum.AimPoint))Pollute(false);
+                        if(Next("E  拿起吸尘器，离开柜门再清理",input.HeldItem==vacuum,vacuum.AimPoint))Pollute(false);
                     }
                     else if(Part==1)
                     {
@@ -139,7 +138,7 @@ namespace NatureCalls.Archive
                     }
                     else if(Part==2)
                     {
-                        if(Next("Tab  换手  ·  E 拿清洁刷",input.HeldItem==brush,brush.AimPoint))Pollute(true);
+                        if(Next("Tab 换空手，按 E 取柜内清洁刷",input.HeldItem==brush,brush.AimPoint))Pollute(true);
                     }
                     else return Guide("F  持续刷洗附着物   ·   "+Rate(),facts.Contains("SpaceBrush"),particle?particle.transform.position:At);
                     return false;

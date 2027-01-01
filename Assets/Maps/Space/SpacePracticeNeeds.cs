@@ -152,8 +152,13 @@ namespace NatureCalls.Map
 
         private void OnControllerColliderHit(ControllerColliderHit hit)
         {
-            if (pushing != Vector3.zero && Vector3.Dot(hit.normal, pushing) < -.5f &&
-                SpaceWasteBounce.IsSurface(hit.collider.transform)) wallContact = true;
+            // Solid cabin fittings can stop a pilot even when they cannot hold a stain.
+            if (pushing == Vector3.zero || Vector3.Dot(hit.normal, pushing) >= -.5f) return;
+            if (hit.collider.GetComponentInParent<Movement>() ||
+                hit.collider.GetComponentInParent<NatureCalls.Facility.Item>() ||
+                hit.collider.GetComponentInParent<SpaceWasteBounce>() ||
+                hit.collider.attachedRigidbody is { isKinematic: false }) return;
+            wallContact = true;
         }
 
         private void LateUpdate()

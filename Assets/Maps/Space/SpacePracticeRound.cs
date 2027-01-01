@@ -20,7 +20,7 @@ namespace NatureCalls.Map
         {
             SpaceOutcome.Survived => "时间结束，剩余粪便面积最少者获胜",
             SpaceOutcome.OutOfAir => "空间站空气储备耗尽",
-            SpaceOutcome.CrewDown => "全员倒地，无法继续救援",
+            SpaceOutcome.CrewDown => "全员失去行动能力，无法继续救援",
             _ => ""
         };
 
@@ -79,6 +79,11 @@ namespace NatureCalls.Map
         internal string RoutePower(SpaceDevice from, SpaceDevice to)
         {
             var error = Power.Transfer(from, to, PowerTime, SpacePower.Occupied(), OxygenProcessing);
+            if (error == null)
+            {
+                Archive.ArchiveTracker.Report(world.OfflinePlayer, "spacePanel");
+                if (to == SpaceDevice.Purifier) Archive.ArchiveTracker.Report(world.OfflinePlayer, "spaceFilter");
+            }
             if (error != null || to >= SpaceDevice.Oxygen) return error;
             foreach (var waste in FindObjectsByType<SpaceWaste>(FindObjectsSortMode.None))
             {
@@ -285,6 +290,8 @@ namespace NatureCalls.Map
             (90, Hazard.Radiation), (240, Hazard.Meteor),
             (390, Hazard.Radiation), (510, Hazard.Radiation)
         };
+        internal static System.Collections.Generic.IEnumerable<float> EventTimes => System.Array.ConvertAll(Slots, slot => (float)slot.Time +
+            (slot.Kind == Hazard.Meteor ? SpacePracticeRound.MeteorWarningSeconds : SpacePracticeRound.RadiationWarningSeconds));
         private int next;
         private double earliest;
         internal void RecordStart(double elapsed) => earliest = elapsed + 60;

@@ -269,6 +269,8 @@ namespace NatureCalls.Archive
                 "SpaceBrush"=>"趁没干|按住 F|刷净",
                 "plate" or "hammer"=>"F 装板|Tab|F 维修",
                 "SpaceAED"=>"E 救援|连电极|确认",
+                "spacePanel"=>"E 掀盖|选绿灯|选橙灯",
+                "spaceFilter"=>"转出电力|接通净化|污染减耗",
                 "oxygen"=>"B 舱送电|E 查看|E 确认",
                 "shelter"=>"进入 B|关门|屏蔽",
                 "capsule"=>"进胶囊|C 排便|V 排尿",

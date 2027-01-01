@@ -28,7 +28,7 @@ namespace NatureCalls.Tests
         [Test] public void GuideKeepsTasksInOrderAndOutOfCollectionCounts()
         {
             var catalog=ArchiveCatalog.All;
-            Assert.AreEqual(123,catalog.Count(e=>e.collectible));
+            Assert.AreEqual(126,catalog.Count(e=>e.collectible));
             foreach(var id in new[]{"duties","spray","rewards","sentence","relief","checkin","mopping","flight","air","alarm"})
                 Assert.False(ArchiveCatalog.Find(id).collectible,id);
             foreach(var e in catalog.Where(e=>e.group=="侍从任务"))
