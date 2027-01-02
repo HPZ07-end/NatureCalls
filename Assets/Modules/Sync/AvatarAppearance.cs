@@ -45,10 +45,12 @@ namespace NatureCalls.Network
         private void RefreshAppearance()
         {
             appearance.SetBodyType(BodyType.Value);
+            // Keep the catalog selection for the profile, but the mirror owns the shirt tint.
+            var identity = LobbyPalette.ColorOf(ColorIndex.Value);
             if (OutfitIndex.Value >= 0 && appearance.Catalog != null && appearance.Catalog.Contains(OutfitIndex.Value))
-                appearance.ApplyOutfit(OutfitIndex.Value);
+                appearance.ApplyOutfit(OutfitIndex.Value, LobbyRoom.Current != null ? identity : null);
             else
-                appearance.ApplyIdentityColor(LobbyPalette.ColorOf(ColorIndex.Value));
+                appearance.ApplyIdentityColor(identity);
         }
 
         public override void OnNetworkDespawn()

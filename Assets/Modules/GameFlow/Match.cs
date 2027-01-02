@@ -58,9 +58,12 @@ namespace NatureCalls.Map
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetOnPlay() => End();
 
-        public static void Begin(MatchMode mode, MapCatalog catalog, int mapIndex)
+        internal static int? OfflineColor { get; private set; }
+
+        public static void Begin(MatchMode mode, MapCatalog catalog, int mapIndex, int? offlineColor = null)
         {
             Prepare(mode, mapIndex, catalog[mapIndex].RoundSeconds);
+            OfflineColor = mode == MatchMode.Offline ? offlineColor : null;
             string path = catalog[mapIndex].ScenePath;
             if (UI.RoomLoading.Current != null)
                 UI.RoomLoading.Current.Load(path);
@@ -107,6 +110,6 @@ namespace NatureCalls.Map
         public static void ReturnToDressingRoom(string message = "") { End(); ReturnMessage = message ?? ""; SceneManager.LoadScene(DressingRoomScenePath, LoadSceneMode.Single); }
         public static string FailureMessage(string who, bool urgency) => "";
         public static string TakeReturnMessage() { var message = ReturnMessage; ReturnMessage = ""; return message; }
-        public static void End() { Mode = MatchMode.None; MapIndex = -1; offlineRoundEnd = -1; phaseStart = -1; settlementUntil = -1; nextRandomEvent = -1; MatchContext.Reset(); RoleRegistry.Clear(); MatchDirector.Reset(); SettlementDurationSeconds = MatchRules.SettlementSeconds; CleanupDurationSeconds = MatchRules.CleanupSeconds; RevealDurationSeconds = MatchRules.RevealSeconds; }
+        public static void End() { OfflineColor = null; Mode = MatchMode.None; MapIndex = -1; offlineRoundEnd = -1; phaseStart = -1; settlementUntil = -1; nextRandomEvent = -1; MatchContext.Reset(); RoleRegistry.Clear(); MatchDirector.Reset(); SettlementDurationSeconds = MatchRules.SettlementSeconds; CleanupDurationSeconds = MatchRules.CleanupSeconds; RevealDurationSeconds = MatchRules.RevealSeconds; }
     }
 }

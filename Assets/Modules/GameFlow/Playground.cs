@@ -21,12 +21,15 @@ namespace NatureCalls.Map
         [SerializeField] private bool startOfflineRoundOnDirectPlay;
         public Movement OfflinePlayer { get; private set; }
         private MapRules practiceRules;
+        internal int? OfflineColor { get; private set; }
         internal bool SpacePractice => practiceRules != null;
         // A networked match spawns its players through the Lobby room instead.
 
         private void Awake()
         {
             MapRules.Bind(gameObject.scene);
+            // Space practice ends the round before instantiating its player.
+            OfflineColor = Match.OfflineColor;
             if (Archive.TutorialJourney.For(gameObject.scene)) gameObject.AddComponent<Archive.TutorialDirector>();
             else if (gameObject.scene.name is "Palace" or "Prison" or "SpaceMapV2Prototype")
                 gameObject.AddComponent<Archive.ArchiveTracker>();
@@ -325,7 +328,8 @@ namespace NatureCalls.Map
             playerInput.enabled = true;
             var appearance = instance.GetComponent<PlayerAppearance>();
             appearance.SetBodyType(LocalProfile.BodyType);
-            if (appearance.Catalog != null) appearance.ApplyOutfit(appearance.Catalog.Clamp(LocalProfile.OutfitIndex));
+            if (OfflineColor is int color) appearance.ApplyIdentityColor(LobbyPalette.ColorOf(color));
+            else if (appearance.Catalog != null) appearance.ApplyOutfit(appearance.Catalog.Clamp(LocalProfile.OutfitIndex));
             Camera.Bind(OfflinePlayer);
             GameplayLog.Ready(OfflinePlayer);
         }

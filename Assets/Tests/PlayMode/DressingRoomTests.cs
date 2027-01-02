@@ -152,6 +152,8 @@ namespace NatureCalls.Tests
             var lamp = station.ReadyMark.GetComponent<Light>();
             Assert.That(lamp.isActiveAndEnabled, Is.False);
             swatch.Perform(context);
+            var selected = LobbyPalette.ColorOf(1);
+            Assert.That(player.GetComponent<PlayerAppearance>().OutfitColor, Is.EqualTo(selected));
             yield return HoldAndRelease(input, 1.2f);
             Assert.That(lamp.isActiveAndEnabled, Is.True);
             Assert.That(buttons[0].Perform(context), Is.False);
@@ -214,6 +216,20 @@ namespace NatureCalls.Tests
             yield return HoldAndRelease(input, 1.15f);
             yield return AwaitPlayableMap("Assets/Scenes/Palace.unity");
             Assert.That(Match.Mode, Is.EqualTo(MatchMode.Offline));
+            var map = Object.FindFirstObjectByType<Playground>();
+            var actor = map.OfflinePlayer;
+            Assert.That(RendererColor(actor.GetComponent<PlayerAppearance>()), Is.EqualTo(selected));
+            var author = StoolOutput.AuthorOf(actor);
+            Assert.That(LobbyPalette.IndexFor(author), Is.EqualTo(1));
+            Assert.That(LobbyPalette.ForAuthor(author), Is.EqualTo(selected));
+            foreach (var kind in new[] { MessKind.Dropping, MessKind.Backflow })
+            {
+                int index = map.AddPortion(kind, actor.transform.position, -1, null,
+                    new Portion(author, StoolKind.Soft, 40));
+                var renderer = map.Messes[index].GetComponent<MessLook>().Look.GetComponent<MeshRenderer>();
+                Assert.That(renderer.sharedMaterial.GetColor("_BaseColor"),
+                    Is.EqualTo(Color.Lerp(new Color(.42f,.20f,.08f), selected, .83f)));
+            }
         }
 
         private sealed class LobbyMouse : BaseInput
@@ -1658,6 +1674,9 @@ namespace NatureCalls.Tests
             view.StartButton.onClick.Invoke();
             yield return null;
             Assert.That(room.Phase.Value, Is.EqualTo(LobbyPhase.Meeting));
+            room.SetColor(2);
+            yield return null;
+            Assert.That(room.Members[0].Color, Is.EqualTo(2));
             room.SetMeetingReady(true);
             room.ServerSetMeetingReady(999, true);
             yield return null;
@@ -1695,7 +1714,17 @@ namespace NatureCalls.Tests
             Assert.That(map.OfflinePlayer, Is.Null);
             AssertLocalCamera(map, avatar.GetComponent<Movement>());
             Assert.That(Facilities.Current, Is.Not.Null);
+            var former = new Author(999);
+            room.Members.Add(new LobbyMember { ClientId = former.Id, Slot = 1, Color = 1 });
+            Assert.That(LobbyPalette.ForAuthor(former), Is.EqualTo(LobbyPalette.ColorOf(1)));
+            room.Members.RemoveAt(room.Members.Count - 1);
+            Assert.That(LobbyPalette.ForAuthor(former), Is.EqualTo(LobbyPalette.ColorOf(1)),
+                "Backflow must keep the original color after disconnection.");
             Assert.That(avatar.GetComponent<AvatarAppearance>().OutfitIndex.Value, Is.EqualTo(outfit));
+            Assert.That(avatar.GetComponent<AvatarAppearance>().ColorIndex.Value, Is.EqualTo(2));
+            Assert.That(avatar.GetComponent<PlayerAppearance>().OutfitColor, Is.EqualTo(LobbyPalette.ColorOf(2)));
+            Assert.That(LobbyPalette.ForAuthor(StoolOutput.AuthorOf(avatar.GetComponent<Movement>())),
+                Is.EqualTo(LobbyPalette.ColorOf(2)));
             Assert.That(avatar.GetComponent<AvatarAppearance>().BodyType.Value, Is.EqualTo(PlayerBodyType.Tall));
             var appearance = avatar.GetComponent<PlayerAppearance>();
             Assert.That(appearance.BodyType, Is.EqualTo(PlayerBodyType.Tall));
@@ -1766,7 +1795,7 @@ namespace NatureCalls.Tests
             }
             Assert.That(room.Roles, Has.Count.EqualTo(1), "Host publishes a role entry.");
             Assert.That(RoleRegistry.Of(avatar.GetComponent<Movement>()), Is.EqualTo(room.Roles[0].Role), "Host applies the published role locally.");
-            Assert.That(RendererColor(appearance), Is.EqualTo(appearance.Catalog[outfit].Color));
+            Assert.That(RendererColor(appearance), Is.EqualTo(LobbyPalette.ColorOf(2)));
             Assert.That(NetworkManager.Singleton, Is.SameAs(Session.Instance.Manager), "The map's own Network object yields to the Lobby's.");
             if (mapPath == "Assets/Scenes/Map1.unity")
             {

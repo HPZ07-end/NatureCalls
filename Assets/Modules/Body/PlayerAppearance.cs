@@ -579,7 +579,9 @@ namespace NatureCalls.Player
             ApplyColor(color);
         }
 
-        public void ApplyOutfit(int index)
+        public void ApplyOutfit(int index) => ApplyOutfit(index, null);
+
+        internal void ApplyOutfit(int index, Color? identity)
         {
             if (catalog == null || !catalog.Contains(index))
             {
@@ -587,7 +589,7 @@ namespace NatureCalls.Player
                 return;
             }
             OutfitIndex = index;
-            ApplyColor(catalog[index].Color);
+            ApplyColor(identity ?? catalog[index].Color);
         }
 
         private void ApplyColor(Color color)

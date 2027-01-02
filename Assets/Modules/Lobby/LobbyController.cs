@@ -395,7 +395,8 @@ namespace NatureCalls.UI
             if (OfflineFlow.OpenMapDoor(0) != LobbyRefusal.None) return;
             SetPlayerControl(false);
             var index = OfflineFlow.SelectedMap;
-            void Begin() => Match.Begin(MatchMode.Offline, maps, index);
+            var color = OfflineFlow.Find(0).Color;
+            void Begin() => Match.Begin(MatchMode.Offline, maps, index, color);
             var departure = FindFirstObjectByType<LobbyDeparture>();
             if (departure != null) departure.PlayDeparture(Begin);
             else Begin();

@@ -42,7 +42,7 @@ Assets/Prefabs/Characters/DressingRoomPlayer.prefab
 - `Network.AvatarAppearance` 同步服务器写入的性别与服装编号。直接打开地图联机时服装编号为 -1，显示 `ColorIndex` 身份颜色，性别仍从该玩家的已确认外观取得。
 - `Network.AvatarAppearance` 不直接遍历 Renderer，只调用 `PlayerAppearance`。
 
-身份颜色和服装是两个概念：`ColorIndex` 是出生槽位颜色，`OutfitIndex` 是玩家选择的衣服编号，两者优先级保持原样并只作用于上衣。
+从隔间大厅出发时，上衣使用镜前确认的身份色。联机时 `ColorIndex` 来自房间成员的 `Color`，`OutfitIndex` 仍同步服装编号，目录色不会覆盖身份色。离线时 `Match.Begin` 将本局颜色交给 `Playground`，没有经过隔间选色的离线入口继续使用本地服装。粪便和倒灌按原排出者取色，房间为本局离开的成员保留颜色。
 
 Animator 读取玩家的平面位移、落地状态和 `Posture`，播放原地动作。角色根坐标仍由 `Movement` 与 NGO 控制，移除了对正式 Humanoid 模型的纵向缩放蹲姿。远端复用位置与姿态同步，额外共享离地标志以播放跳跃。
 

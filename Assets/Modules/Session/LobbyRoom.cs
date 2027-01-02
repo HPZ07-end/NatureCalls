@@ -65,6 +65,22 @@ namespace NatureCalls.Network
         public NetworkVariable<MatchSettlementNet> Settlement = new();
         public float SpaceAir => Facilities.Current ? Facilities.Current.SpaceAir : SpacePracticeRound.MaximumAir;
         private readonly LobbyFlow flow = new();
+        private readonly Dictionary<ulong, int> departedColors = new();
+
+        // A later backflow can still contain portions from a disconnected player.
+        private void RememberColor(NetworkListEvent<LobbyMember> change)
+        {
+            if (change.Type == NetworkListEvent<LobbyMember>.EventType.RemoveAt && Phase.Value == LobbyPhase.InGame)
+                departedColors[change.Value.ClientId] = change.Value.Color;
+        }
+
+        internal bool TryGetColor(ulong clientId, out int color)
+        {
+            if (!TryGetMember(clientId, out var member)) return departedColors.TryGetValue(clientId, out color);
+            color = member.Color;
+            return true;
+        }
+
         private double nextRandomEvent = -1;
         private double settlementUntil = -1;
         private bool settlementPending;
@@ -94,6 +110,7 @@ namespace NatureCalls.Network
             Current = this;
             DontDestroyOnLoad(gameObject);
             SceneManager.sceneLoaded += SceneLoaded;
+            Members.OnListChanged += RememberColor;
             if (IsClient) HideOfflinePlayer();
             if (IsServer)
             {
@@ -107,6 +124,8 @@ namespace NatureCalls.Network
         public override void OnNetworkDespawn()
         {
             SceneManager.sceneLoaded -= SceneLoaded;
+            Members.OnListChanged -= RememberColor;
+            departedColors.Clear();
             if (IsServer && NetworkManager != null)
             {
                 NetworkManager.OnClientConnectedCallback -= AddMember;
@@ -495,6 +514,7 @@ namespace NatureCalls.Network
         [Rpc(SendTo.Everyone)]
         private void LoadMapRpc(int mapIndex)
         {
+            departedColors.Clear();
             Match.Begin(MatchMode.Networked, maps, mapIndex);
         }
 

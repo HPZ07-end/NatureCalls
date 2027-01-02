@@ -23,15 +23,18 @@ namespace NatureCalls.Player
         internal static int IndexFor(Core.Author author)
         {
             var room = Network.LobbyRoom.Current;
-            return room && room.IsSpawned && room.TryGetMember(author.Id, out var member)
-                ? Clamp(member.Color) : (int)(author.Id % (ulong)Count);
+            if (room && room.IsSpawned && room.TryGetColor(author.Id, out var color)) return Clamp(color);
+            var world = UI.Hud.World;
+            if (world && world.OfflineColor is int selected && world.OfflinePlayer &&
+                Facility.StoolOutput.AuthorOf(world.OfflinePlayer).Equals(author)) return Clamp(selected);
+            return (int)(author.Id % (ulong)Count);
         }
 
         internal static Color ForAuthor(Core.Author author)
         {
             var world = UI.Hud.World;
             var player = world ? world.OfflinePlayer : null;
-            if (player && Facility.StoolOutput.AuthorOf(player).Equals(author))
+            if (player && !world.OfflineColor.HasValue && Facility.StoolOutput.AuthorOf(player).Equals(author))
             {
                 if (player.TryGetComponent<PlayerAppearance>(out var outfit) && outfit.OutfitColor != Color.white)
                     return outfit.OutfitColor;
