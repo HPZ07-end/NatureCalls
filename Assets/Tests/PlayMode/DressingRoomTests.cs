@@ -230,6 +230,8 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator CompartmentLeaveRestoresOfflineCamera([Values(false, true)] bool closeImmediately)
         {
+            // Exercise local teardown without a broker request outliving the test scene.
+            lobby.PreferLan = true;
             var player = world.OfflinePlayer;
             var input = player.GetComponent<NatureCalls.Input.PlayerInput>();
             input.enabled = true;
@@ -238,8 +240,14 @@ namespace NatureCalls.Tests
             LobbyController.RequestCompartmentPanel();
             yield return new WaitForSecondsRealtime(.9f);
             ClickFloating(view.CreateButton, world.Camera.Output);
-            yield return new WaitForSecondsRealtime(.5f);
-            Assert.That(LobbyRoom.Current, Is.Not.Null);
+            float joinedBy = Time.unscaledTime + 5;
+            var voice = Audio.GameAudio.Current.voice;
+            while ((!LobbyRoom.Current || !voice.Actor(LobbyRoom.Current.LocalClientId) ||
+                FloatingTarget(view.LeaveButton, world.Camera.Output).target != view.LeaveButton) &&
+                Time.unscaledTime < joinedBy) yield return null;
+            Assert.That(LobbyRoom.Current, Is.Not.Null, view.Status.text);
+            ulong clientId = LobbyRoom.Current.LocalClientId;
+            Assert.IsTrue(voice.Actor(clientId));
             Assert.That(world.Camera.Target, Is.Not.SameAs(player));
             ClickFloating(view.LeaveButton, world.Camera.Output);
             if (closeImmediately) lobby.CloseLobby();
@@ -247,6 +255,7 @@ namespace NatureCalls.Tests
             while (Session.Instance.Active && Time.unscaledTime < deadline) yield return null;
             yield return null;
             Assert.That(LobbyRoom.Current, Is.Null);
+            Assert.IsFalse(voice.Actor(clientId));
             if (!closeImmediately)
             {
                 Assert.That(view.EntryGroup.activeInHierarchy, Is.True);
@@ -1541,6 +1550,7 @@ namespace NatureCalls.Tests
             var room = LobbyRoom.Current;
             Assert.IsTrue(room && room.IsHost);
             room.RegisterVoiceRpc("");
+            room.RegisterVoiceRpc("   ");
             room.RegisterVoiceRpc(new string('x', 65));
             Assert.IsNull(room.VoiceKey);
             room.RegisterVoiceRpc("host");

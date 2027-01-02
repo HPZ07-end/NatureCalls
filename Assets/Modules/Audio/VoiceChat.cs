@@ -23,6 +23,9 @@ namespace NatureCalls.Audio
         LobbyRoom room;
         readonly Dictionary<ulong, Movement> actors = new();
         readonly Dictionary<VivoxParticipant, VoiceAcoustics> streams = new();
+        readonly Dictionary<VivoxParticipant, float> retryTapAt = new();
+        readonly Predicate<ulong> departed;
+        internal VoiceChat() => departed = id => !room.TryGetMember(id, out _);
         string joined, notice;
         bool busy, transmitting, recovering, stopped, registered, reset, paused;
         float nextPosition, nextAttempt, registeredAt, noticeUntil;
@@ -33,10 +36,30 @@ namespace NatureCalls.Audio
 #endif
         internal bool Probe { get; set; }
         internal bool MissingConfiguration { get; private set; }
-        internal static bool HasSettings(string config) =>
-            config.Contains("\"com.unity.services.vivox.server\"") &&
-            config.Contains("\"com.unity.services.vivox.domain\"") &&
-            config.Contains("\"com.unity.services.vivox.issuer\"");
+        // UGS serializes parallel arrays. A key alone does not configure the service.
+        [Serializable] sealed class Settings
+        {
+            [Serializable] public sealed class Entry { public string m_Value = null; }
+            public string[] Keys = null;
+            public Entry[] Values = null;
+            public bool Present(string name)
+            {
+                int index = Array.IndexOf(Keys, "com.unity.services.vivox." + name);
+                return index >= 0 && !string.IsNullOrWhiteSpace(Values[index]?.m_Value);
+            }
+        }
+
+        internal static bool HasSettings(string config)
+        {
+            if (string.IsNullOrWhiteSpace(config)) return false;
+            try
+            {
+                var settings = JsonUtility.FromJson<Settings>(config);
+                return settings?.Keys != null && settings.Values?.Length == settings.Keys.Length &&
+                    settings.Present("server") && settings.Present("domain") && settings.Present("issuer");
+            }
+            catch (ArgumentException) { return false; }
+        }
 
         // Desktop UGS builds omit unset keys. Calling SDK initialization without them
         // logs an exception for every retry. Editor configuration is supplied in memory.
@@ -44,7 +67,7 @@ namespace NatureCalls.Audio
         {
             if (Application.isEditor) return false;
             var path = Path.Combine(Application.streamingAssetsPath, "UnityServicesProjectConfiguration.json");
-            return File.Exists(path) && !HasSettings(File.ReadAllText(path));
+            return !File.Exists(path) || !HasSettings(File.ReadAllText(path));
         }
         internal bool HasPeer(bool spatial) => joined != null && joined.EndsWith(spatial ? "-near" : "-all") &&
             sdk.ActiveChannels.TryGetValue(joined, out var participants) && participants.Count == 2 &&
@@ -110,6 +133,7 @@ namespace NatureCalls.Audio
                     failures = 0;
                     nextAttempt = 0;
                 }
+                if (room && muted.Count > 0) muted.RemoveWhere(departed);
                 if (Application.isBatchMode && !Probe) return;
                 float now = Time.unscaledTime;
                 if (now > noticeUntil) notice = null;
@@ -211,9 +235,11 @@ namespace NatureCalls.Audio
 
         void Spatialize(VivoxParticipant peer, Movement listener, Movement speaker, float now)
         {
-            if (!streams.TryGetValue(peer, out var stream) ||
-                (stream != null && !stream.Owns(peer.ParticipantTapAudioSource)))
+            if (retryTapAt.TryGetValue(peer, out float retry) && now < retry) return;
+            if (!streams.TryGetValue(peer, out var stream) || !stream.Owns(peer.ParticipantTapAudioSource))
             {
+                stream?.Silence();
+                streams.Remove(peer);
                 // One active voice channel. Exclude each tapped participant from the SDK mix.
                 // If this device cannot supply a tap, retain Vivox's native positional mix.
                 try
@@ -221,17 +247,18 @@ namespace NatureCalls.Audio
                     var tap = peer.CreateVivoxParticipantTap("Remote voice", true);
                     if (!tap || !tap.TryGetComponent<VivoxParticipantTap>(out var input) || !input.IsRunning)
                         throw new InvalidOperationException("Participant audio unavailable");
-                    stream = new VoiceAcoustics(peer.ParticipantTapAudioSource);
+                    streams[peer] = stream = new VoiceAcoustics(peer.ParticipantTapAudioSource);
+                    retryTapAt.Remove(peer);
                 }
                 catch (Exception error)
                 {
                     peer.DestroyVivoxParticipantTap();
-                    stream = null;
-                    Debug.LogWarning("Using native Vivox audio: " + error.GetType().Name);
+                    if (!retryTapAt.ContainsKey(peer))
+                        Debug.LogWarning("Using native Vivox audio: " + error.GetType().Name);
+                    retryTapAt[peer] = now + 5;
+                    return;
                 }
-                streams[peer] = stream;
             }
-            if (stream == null) return;
             if (!speaker) { stream.Silence(); return; }
             var rig = Hud.World ? Hud.World.Camera : null;
             var origin = listener.ViewOrigin;
@@ -245,6 +272,7 @@ namespace NatureCalls.Audio
             // Vivox owns and destroys the tap on departure, including out-of-range removal.
             if (streams.TryGetValue(peer, out var stream)) stream?.Silence();
             streams.Remove(peer);
+            retryTapAt.Remove(peer);
         }
 
         async Task Connect(LobbyRoom target, string channel, bool spatial)
@@ -254,11 +282,16 @@ namespace NatureCalls.Audio
             {
                 Silence();
                 streams.Clear();
+                retryTapAt.Clear();
                 joined = null;
                 if (sdk != null && sdk.IsLoggedIn)
                 {
                     if (!target || reset) await sdk.LogoutAsync();
-                    else if (sdk.ActiveChannels.Count > 0) await sdk.LeaveAllChannelsAsync();
+                    else if (sdk.ActiveChannels.Count > 0)
+                    {
+                        await sdk.LeaveAllChannelsAsync();
+                        if (stopped && sdk.IsLoggedIn) await sdk.LogoutAsync();
+                    }
                 }
                 reset = false;
                 if (!target || stopped || target != room || !target.IsSpawned) return;
@@ -284,6 +317,7 @@ namespace NatureCalls.Audio
                         sdk.ConnectionFailedToRecover += Lost;
                         sdk.ParticipantRemovedFromChannel += RemoveStream;
                     }
+                    if (!target || target != room || !target.IsSpawned) return;
                     sdk.MuteInputDevice();
                     sdk.MuteOutputDevice();
                     await sdk.LoginAsync(new LoginOptions
@@ -318,6 +352,7 @@ namespace NatureCalls.Audio
                 if (channel != target.VoiceChannel(spatial))
                 {
                     await sdk.LeaveAllChannelsAsync();
+                    if (stopped && sdk.IsLoggedIn) await sdk.LogoutAsync();
                     return;
                 }
                 joined = channel;
@@ -369,9 +404,13 @@ namespace NatureCalls.Audio
             try
             {
                 if (!sdk.IsInputDeviceMuted) sdk.MuteInputDevice();
+            }
+            catch (Exception error) { Debug.LogWarning("Voice input mute failed: " + error.GetType().Name); }
+            try
+            {
                 if (!sdk.IsOutputDeviceMuted) sdk.MuteOutputDevice();
             }
-            catch (Exception error) { Debug.LogWarning("Voice mute failed: " + error.GetType().Name); }
+            catch (Exception error) { Debug.LogWarning("Voice output mute failed: " + error.GetType().Name); }
         }
 
         internal void Stop()

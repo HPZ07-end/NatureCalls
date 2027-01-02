@@ -19,7 +19,7 @@ namespace NatureCalls.Network
         internal void RegisterVoiceRpc(string playerId, RpcParams rpc = default)
         {
             ulong client = rpc.Receive.SenderClientId;
-            if (!TryGetMember(client, out _) || string.IsNullOrEmpty(playerId) || playerId.Length > 64 ||
+            if (!TryGetMember(client, out _) || string.IsNullOrWhiteSpace(playerId) || playerId.Length > 64 ||
                 voiceMembers.ContainsKey(client) || voiceMembers.ContainsValue(playerId)) return;
             voiceMembers.Add(client, playerId);
             voiceKey ??= Guid.NewGuid().ToString("N");
