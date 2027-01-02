@@ -1,5 +1,7 @@
 ## 交互目标可见性
 
+- Palace 原物件回归使用 `PalaceContactAudit;PalaceFloatAndRiserContactsResolveOnTheActualSurfaces;RepairToolsAreInsideSeparateCabinetsAndRequireOpening;InvisibleTargetsHaveSelectableTextAndSharedStateSoundsPlayOnce;TutorialPlayTests.Exercises`。检查维修点没有可见的原型球或圆柱、螺丝刀沿用原拾取碰撞体、吊灯白边不包含墙壁开关、冲水维修指向按钮。逐条立管检查 E 关阀和扳手 F 维修目标，分别从立管和检修夹层侧壁验证浮球局部白边与维修。全场景跨房间扫描临时关闭宫殿房间剔除，单独的物件测试和 `PalaceVisibilityTests` 保持正常剔除。
+
 - 使用图形设备运行 `python scripts/unity.py test-playmode --test-filter "InteractionVisibilityTests;GraphicHudTests;WardrobeDrawerDoesNotToggleDoorAndClothesCanBePutAway;TheDetainedTakesTheMopOutOfOtherHands;SpaceHandrailTests;PalaceTaskFeedbackTests;TutorialPlayTests"`。查看日志中的 `AUDIT` 注册数量、`OUTLINES` 检查次数与 `EDGE` 新增白色像素数。Smoke 可为零。
 - `BuildScenes` 加载构建列表中的项目场景。排除库存、已拾取物品、未呈现的任务、没有持有人时的夺取操作及已禁用的维修区域。逐批分配宫殿任务，模拟维修故障与垃圾袋露出，检查目标附近的有效渲染器，包括内外浮球。每张有交互的地图至少抽取一个目标，太空扶手逐个检查，在同一帧比较主相机启用与关闭描边的图像。模型检查与抽样渲染不代表所有角度、状态及实际按键路径都已测试。
 - 宫殿 WC 洗手台前向下看供水阀，核对图形提示、准星焦点、描边与实际关水一致。转身后提示消失。扳手 F 应维修进水接头，不得再次开阀。任务步骤另看 `EveryTargetAnswersWhereItLooksLikeIt` 的 `AIM` 和 `UNSEEN` 日志。

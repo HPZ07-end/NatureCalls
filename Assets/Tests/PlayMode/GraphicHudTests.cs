@@ -43,6 +43,9 @@ namespace NatureCalls.Tests
                 Assert.IsNotNull(cross, path);
                 var world = Object.FindFirstObjectByType<Playground>();
                 Assert.IsNotNull(world.Camera.Output, path);
+                // Inspect all rooms at once, including lamps culled from the spawn camera.
+                var visibility = Object.FindFirstObjectByType<PalaceVisibility>();
+                if (visibility) visibility.enabled = false;
                 int inspected = 0;
                 bool rendered = false;
                 void Check(IInteractable entry)
@@ -115,6 +118,7 @@ namespace NatureCalls.Tests
                         foreach (var entry in InteractionRegistry.All.OfType<IPalaceTaskObject>().OfType<IInteractable>()) Check(entry);
                     }
                 }
+                if (visibility) visibility.enabled = true;
                 cross.Outline.Hide();
                 Assert.IsTrue(rendered, path + " did not draw a white edge");
                 Debug.Log($"OUTLINES {path} {inspected}");
@@ -124,7 +128,7 @@ namespace NatureCalls.Tests
         }
 
         // Compare the same camera and model with the outline pass on and off, without advancing time.
-        private static bool RendersWhiteEdge(UnityEngine.Camera camera, TargetOutline outline)
+        internal static bool RendersWhiteEdge(UnityEngine.Camera camera, TargetOutline outline)
         {
             var part = outline.Renderers.OrderByDescending(p => p.bounds.size.sqrMagnitude).First();
             var bounds = part.bounds;
@@ -152,6 +156,12 @@ namespace NatureCalls.Tests
                     direction = model.forward;
                 }
                 float distance = outline.Target is SpaceHandrail ? .85f : Mathf.Max(.4f, bounds.size.magnitude * 1.2f);
+                if (outline.Target is PipeControl { Action: PipeAction.Float } port)
+                {
+                    direction = Vector3.left;
+                    bounds.center = port.AimPoint;
+                    distance = port.Internal ? .48f : .85f;
+                }
                 camera.transform.SetPositionAndRotation(bounds.center - direction * distance,
                     Quaternion.LookRotation(direction));
                 var on = Frame();
@@ -237,6 +247,98 @@ namespace NatureCalls.Tests
             near.y = 1.84f;
             Place(near, flower.AimPoint);
             return flower;
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceContactAudit()
+        {
+            yield return null;
+            var tool = Object.FindFirstObjectByType<Screwdriver>();
+            Assert.AreEqual("Screwdriver", tool.GetComponent<MeshFilter>().sharedMesh.name);
+            Assert.AreEqual(1, tool.GetComponentsInChildren<Collider>().Length);
+            var repairs = Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None);
+            foreach (var repair in repairs)
+            {
+                Assert.IsFalse(repair.GetComponentsInChildren<MeshRenderer>(true)
+                    .Any(m => m.enabled && m.name is "Fault" or "Completion" or "FaucetModel"), repair.name);
+                if (repair.name == "BulbPoint") Assert.AreSame(repair.transform.parent, repair.ContactSurface);
+                if (repair.name == "FaucetPoint")
+                    Assert.AreEqual("Gilt", repair.ContactSurface.GetComponent<Renderer>().sharedMaterial.name);
+            }
+            var lamp = repairs.First(r => r.name == "BulbPoint" && r.transform.parent.parent.name == "Central salon");
+            lamp.Break();
+            Place(lamp.transform.position + new Vector3(.35f, -2.5f, 0), lamp.AimPoint);
+            tool.Take(player);
+            input.RefreshFocus();
+            Assert.AreSame(lamp, input.Focus);
+            Assert.IsTrue(lamp.Perform(input.AimContext));
+            lamp.Advance(lamp.Config.Duration);
+            Assert.AreEqual(RepairState.Normal, lamp.State);
+            yield return null;
+            yield return null;
+            var parts = new System.Collections.Generic.List<Renderer>();
+            TargetOutline.Collect(lamp, parts);
+            Assert.IsNotEmpty(parts);
+            Assert.IsTrue(parts.All(m => m.transform.IsChildOf(lamp.ContactSurface) && !m.GetComponentInParent<FixtureSwitch>()));
+            Assert.That(parts.Min(m => m.bounds.SqrDistance(lamp.AimPoint)), Is.LessThan(.001f));
+            var flush = Object.FindFirstObjectByType<ToiletFlushButton>();
+            Assert.AreSame(flush.transform, repairs.Single(r => r.name == "FlushHandlePoint").ContactSurface);
+            var ports = Object.FindObjectsByType<PipeControl>(FindObjectsSortMode.None);
+            Assert.That(ports.All(p => p.GetComponentsInChildren<Renderer>(true).Length == 0), Is.True);
+            var floats = ports.Where(p => p.Action == PipeAction.Float).ToArray();
+            Assert.AreEqual(2, floats.Length);
+            foreach (var port in floats)
+            {
+                Assert.IsTrue(port.ContactSurface);
+                Assert.AreEqual(port.Internal ? "检修侧墙" : "供排水检修立管", port.ContactSurface.name);
+                Assert.IsFalse(port.Owns(port.Pipe.Toilet.transform));
+                crosshair.Outline.Show(port, Color.white, world.Camera.Output);
+                Assert.AreSame(port.ContactSurface, crosshair.Outline.Renderers.Single().transform);
+                Assert.IsTrue(InteractionVisibilityTests.RendersWhiteEdge(world.Camera.Output, crosshair.Outline), port.name);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator PalaceFloatAndRiserContactsResolveOnTheActualSurfaces()
+        {
+            yield return null;
+            var ports = Object.FindObjectsByType<PipeControl>(FindObjectsSortMode.None);
+            var wrench = Object.FindFirstObjectByType<Wrench>();
+            player.GetComponent<PlayerAppearance>().SetBodyType(Core.PlayerBodyType.Tall);
+            wrench.Take(player);
+            foreach (var valve in ports.Where(p => p.Action == PipeAction.Valve && p.Pipe.Level < 2))
+            {
+                var at = valve.AimPoint + Vector3.right * .85f;
+                at.y = 1.84f;
+                Place(at, valve.AimPoint);
+                input.RefreshFocus();
+                Assert.AreSame(valve, input.Focus, valve.Pipe.name);
+                var regulator = ports.Single(p => p.Pipe == valve.Pipe && p.Action == PipeAction.Regulator);
+                valve.Pipe.ValveOpen = false;
+                valve.Pipe.RegulatorRepair.Break();
+                Assert.AreSame(regulator, input.ToolTarget(wrench));
+                valve.Pipe.ValveOpen = true;
+            }
+            foreach (var p in ports.Where(p => p.Action == PipeAction.Float).OrderBy(p => p.Internal))
+            {
+                p.Pipe.FloatRepair.Break();
+                if (p.Internal)
+                {
+                    wrench.Store(wrench.transform.position);
+                    player.GetComponent<PlayerAppearance>().SetBodyType(Core.PlayerBodyType.Swift);
+                }
+                var at = p.AimPoint + Vector3.right * (p.Internal ? .38f : .85f);
+                at.y = p.Internal ? .84f : 1.84f;
+                Place(at, p.AimPoint);
+                player.RefreshVentPosture();
+                player.LookAt(p.AimPoint);
+                Assert.AreEqual(p.Internal, player.IsCrawling);
+                input.RefreshFocus();
+                Assert.AreSame(p, input.Focus, $"{p.name} eye={player.ViewOrigin} can={p.CanInteract(input.AimContext)}");
+                Assert.IsTrue(input.TryInteract(), p.name);
+                p.Pipe.Advance(p.Duration);
+                Assert.IsFalse(p.Pipe.FloatFault);
+            }
         }
 
         [UnityTest]

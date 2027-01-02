@@ -69,7 +69,9 @@ namespace NatureCalls.Facility
         public IEnumerable<IInteractable> Interactables { get { yield return this; } }
         public float DirtWeight => steps != null || State == RepairState.Normal ? 0 : 1;
         public Vector3 DirtPosition => transform.position;
-        public override Vector3 AimPoint => HitArea != null ? HitArea.bounds.center : transform.position;
+        internal Transform ContactSurface { get; private set; }
+        private Vector3? lampAim;
+        public override Vector3 AimPoint => lampAim ?? (HitArea != null ? HitArea.bounds.center : transform.position);
         public override float Distance => Config != null ? Config.Reach : 1.5f;
         public override int Priority => -10;
         public event Action<RepairPoint> Completed;
@@ -77,11 +79,57 @@ namespace NatureCalls.Facility
         private void Awake() => State = InitiallyBroken ? RepairState.Broken : RepairState.Normal;
         private void Start()
         {
-            // Existing Palace exports disabled the only mesh at the bulb hit area.
-            if (name == "BulbPoint" && FaultVisual && FaultVisual.TryGetComponent<MeshRenderer>(out var bulb))
-                bulb.enabled = true;
+            if (Map.MapRules.Current.Palace) BindFixture();
             RefreshVisuals();
         }
+
+        private void BindFixture()
+        {
+            // Older Palace exports put primitive markers on top of the imported art.
+            // Keep the leak line, the real light state and the original network entries.
+            if (FaultVisual && FaultVisual.TryGetComponent<MeshRenderer>(out var marker)) marker.enabled = false;
+            if (CompletionVisual && CompletionVisual.TryGetComponent<MeshRenderer>(out var done)) done.enabled = false;
+            if (AffectedSink)
+            {
+                ContactSurface = AffectedSink.transform;
+                if (transform.Find("FaucetModel") is { } prototype && prototype.TryGetComponent<MeshRenderer>(out var cylinder))
+                    cylinder.enabled = false;
+                foreach (var part in AffectedSink.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (part.GetComponentInParent<FixtureSwitch>() || !part.sharedMaterial || part.sharedMaterial.name != "Gilt") continue;
+                    ContactSurface = part.transform;
+                    transform.position = part.bounds.center;
+                    break;
+                }
+            }
+            else if (name == "HearthPoint") ContactSurface = transform.parent;
+            else if (name == "BulbPoint" && HitArea is BoxCollider box)
+            {
+                ContactSurface = transform.parent;
+                // The switch is parented to the light but mounted on a distant wall.
+                // Extend the existing trigger to the underside, retaining the lower reach.
+                float bottom = float.PositiveInfinity;
+                foreach (var mesh in ContactSurface.GetComponentsInChildren<MeshRenderer>())
+                    if (mesh.enabled && !mesh.transform.IsChildOf(transform) && !mesh.GetComponentInParent<FixtureSwitch>())
+                        bottom = Mathf.Min(bottom, mesh.bounds.min.y);
+                if (float.IsInfinity(bottom)) return;
+                lampAim = new Vector3(transform.position.x, bottom, transform.position.z);
+                var bounds = new Bounds(box.center, box.size);
+                bounds.Encapsulate(transform.InverseTransformPoint(lampAim.Value));
+                box.center = bounds.center;
+                box.size = bounds.size;
+            }
+        }
+
+        internal void BindHandle(ToiletFlushButton button)
+        {
+            ContactSurface = button.transform;
+            transform.position = button.AimPoint;
+        }
+
+        public override bool Owns(Transform hit) => base.Owns(hit) ||
+            (ContactSurface && hit.IsChildOf(ContactSurface) && !hit.GetComponentInParent<FixtureSwitch>() &&
+             (lampAim.HasValue || AffectedSink || AffectedToilet));
         protected override void OnEnable() { base.OnEnable(); DirtField.Register(this); }
         protected override void OnDisable() { if (IsAuthority) Interrupt(); DirtField.Unregister(this); base.OnDisable(); }
         public void SetAuthority(bool value) => IsAuthority = value;

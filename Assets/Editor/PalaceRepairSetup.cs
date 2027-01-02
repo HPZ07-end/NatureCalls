@@ -102,20 +102,11 @@ namespace NatureCalls.Editor
             var go=new GameObject(name); go.transform.SetParent(parent,false); go.transform.localPosition=position;
             var collider=go.AddComponent<BoxCollider>(); collider.size=Vector3.one*.22f; collider.isTrigger=true;
             var point=go.AddComponent<RepairPoint>(); point.Config=config; point.HitArea=collider;
-            var fault=GameObject.CreatePrimitive(PrimitiveType.Sphere); fault.name="Fault"; fault.transform.SetParent(go.transform,false);
-            fault.transform.localScale=Vector3.one*.09f; Object.DestroyImmediate(fault.GetComponent<Collider>());
-            fault.GetComponent<Renderer>().sharedMaterial=AssetDatabase.LoadAssetAtPath<Material>("Assets/Art/Palace/Materials/Copper.mat");
-            point.FaultVisual=fault;
-            var done=GameObject.CreatePrimitive(PrimitiveType.Sphere); done.name="Completion";
-            Object.DestroyImmediate(done.GetComponent<Collider>());
-            done.transform.SetParent(go.transform,false); done.transform.localScale=Vector3.one*.08f;
-            var material=AssetDatabase.LoadAssetAtPath<Material>(Folder+"/Repair success.mat");
-            if(material==null)
-            {
-                material=new Material(Shader.Find("Universal Render Pipeline/Unlit")); material.SetColor("_BaseColor",new Color(.2f,1,.45f));
-                AssetDatabase.CreateAsset(material,Folder+"/Repair success.mat");
-            }
-            done.GetComponent<Renderer>().sharedMaterial=material;
+            // State hooks only. The imported fixture supplies the visible repair target.
+            point.FaultVisual=new GameObject("Fault");
+            point.FaultVisual.transform.SetParent(go.transform,false);
+            var done=new GameObject("Completion");
+            done.transform.SetParent(go.transform,false);
             done.AddComponent<RepairCompletionEffect>(); done.SetActive(false); point.CompletionVisual=done;
             return point;
         }
@@ -125,10 +116,6 @@ namespace NatureCalls.Editor
             if(!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder("Assets/Prefabs","Repair");
             var root=new GameObject("Faucet");
             var point=Point(root.transform,"FaucetPoint",Vector3.zero,config);
-            // A small replaceable tap, separate from the sink's imported art.
-            var model=GameObject.CreatePrimitive(PrimitiveType.Cylinder); model.name="FaucetModel";
-            model.transform.SetParent(point.transform,false); model.transform.localScale=new Vector3(.06f,.10f,.06f);
-            Object.DestroyImmediate(model.GetComponent<Collider>());
             var leak=new GameObject("Leak"); leak.transform.SetParent(point.transform,false);
             var line=leak.AddComponent<LineRenderer>(); line.useWorldSpace=false; line.positionCount=2;
             line.SetPosition(0,new Vector3(0,0,-.04f)); line.SetPosition(1,new Vector3(0,-.3f,-.04f));

@@ -16,10 +16,21 @@ Shader "Hidden/NatureCalls/TargetOutline"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/DeclareDepthTexture.hlsl"
 
-            float4 Vert(float3 position : POSITION) : SV_POSITION { return TransformObjectToHClip(position); }
-
-            half4 Frag(float4 position : SV_POSITION) : SV_Target
+            float4 _ContactRegion;
+            struct OutlineVertex { float4 position : SV_POSITION; float3 world : TEXCOORD0; };
+            OutlineVertex Vert(float3 position : POSITION)
             {
+                OutlineVertex o;
+                o.world = TransformObjectToWorld(position);
+                o.position = TransformWorldToHClip(o.world);
+                return o;
+            }
+
+            half4 Frag(OutlineVertex input) : SV_Target
+            {
+                if (_ContactRegion.w > 0)
+                    clip(_ContactRegion.w - distance(input.world, _ContactRegion.xyz));
+                float4 position = input.position;
                 float scene = LinearEyeDepth(SampleSceneDepth(position.xy / _ScaledScreenParams.xy), _ZBufferParams);
                 float self = LinearEyeDepth(position.z, _ZBufferParams);
                 clip(scene + .02 + self * .01 - self);

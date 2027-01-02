@@ -44,7 +44,18 @@ namespace NatureCalls.UI
         {
             camera = view;
             Color = color;
-            if (material != null) material.SetColor("_OutlineColor", color);
+            if (material != null)
+            {
+                material.SetColor("_OutlineColor", color);
+                // Clip the mask on shared surfaces, never the original scene material.
+                var region = Vector4.zero;
+                if (next is PipeControl { Action: PipeAction.Float } port && port.ContactSurface)
+                {
+                    var point = port.AimPoint;
+                    region = new Vector4(point.x, point.y, point.z, port.Internal ? .11f : .14f);
+                }
+                material.SetVector("_ContactRegion", region);
+            }
             if (ReferenceEquals(next, target) && selectedPart == part && renderers.Count > 0 && Time.unscaledTime < refreshAt) return;
             target = next;
             selectedPart = part;
@@ -67,6 +78,15 @@ namespace NatureCalls.UI
             if (target == null || target is UnityEngine.Object unity && unity == null) return;
             switch (target)
             {
+                case Map.PalaceMaintenanceAccess { ManualPanel: true } access when access.Lid:
+                    Add(access.Lid, into);
+                    return;
+                case RepairPoint repair when repair.ContactSurface:
+                    Add(repair.ContactSurface, into);
+                    return;
+                case PipeControl port when port.ContactSurface:
+                    Add(port.ContactSurface, into);
+                    return;
                 case PipeControl control when control.Lever:
                     Add(control.Lever, into);
                     if (into.Count > 0) return;
@@ -99,7 +119,9 @@ namespace NatureCalls.UI
                     if (into.Count > 0) return;
                     break;
                 case PalaceTaskObject fixture:
-                    if (fixture.Source != null) Add(fixture.Source, into);
+                    if (fixture.Source && fixture.Source.TryGetComponent<RepairPoint>(out var point) && point.ContactSurface)
+                        Add(point.ContactSurface, into);
+                    else if (fixture.Source != null) Add(fixture.Source, into);
                     Add(fixture.transform, into);
                     // Stains and puddles are authored beside the fixture, not always below it.
                     foreach (var visual in fixture.Visuals)
@@ -152,6 +174,10 @@ namespace NatureCalls.UI
             foreach (var part in root.GetComponentsInChildren<Renderer>())
             {
                 if (part is not (MeshRenderer or SkinnedMeshRenderer) || !part.enabled || part.forceRenderingOff || ItemIcons.IsEffect(part) || into.Contains(part)) continue;
+                // Control meshes can be children of a different operation's root.
+                if (part.name == "Water tank cover" && root.TryGetComponent<ToiletFlushButton>(out _)) continue;
+                var control = part.GetComponentInParent<FixtureSwitch>();
+                if (control && control.transform != root && control.transform.IsChildOf(root)) continue;
                 // A cup in a cabinet or a roll beside a toilet is a target of its own. Seats that a task lets the
                 // player carry are the exception: they are the thing being carried.
                 var owner = part.GetComponentInParent<Item>();

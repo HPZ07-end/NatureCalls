@@ -144,6 +144,11 @@ namespace NatureCalls.Facility
                         .ThenBy(item=>item.Priority)
                         // Two tasks can share one table or fireplace. The nearer mark wins.
                         .ThenBy(item=>item is Tasks.PalaceTaskObject ? (item.AimPoint-value.point).sqrMagnitude : 0).FirstOrDefault();
+                    // A service riser has one visible control. Keep E on its valve even
+                    // when the overlapping regulator trigger is reported first. F resolves the repair.
+                    if (palaceHands && target is PipeControl { Action: PipeAction.Regulator } regulator && regulator.ContactSurface)
+                        target = candidates.OfType<PipeControl>().FirstOrDefault(p => p.Action == PipeAction.Valve &&
+                            p.Pipe == regulator.Pipe && p.ContactSurface == regulator.ContactSurface) ?? regulator;
                     // Looking down at the valve can first hit the inlet box above it.
                     // Only disambiguate controls on this fixture, never bypass another object.
                     if (target is PipeControl port && palaceHands && port.Action is PipeAction.Valve or PipeAction.Inlet)

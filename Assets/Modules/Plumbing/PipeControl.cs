@@ -12,21 +12,75 @@ namespace NatureCalls.Facility
         public bool Internal, NeedsCover;
         public Collider Shape;
         public Transform Lever;
+        internal Transform ContactSurface { get; private set; }
         private void Start()
         {
-            // Both float access points are away from the toilet and have only a trigger.
-            if (Action != PipeAction.Float || Lever || !Shape || GetComponentInChildren<Renderer>()) return;
-            var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-            ball.name = "Float";
-            var collider = ball.GetComponent<Collider>();
-            collider.enabled = false;
-            Destroy(collider);
-            ball.transform.position = AimPoint;
-            ball.transform.localScale = Vector3.one * .14f;
-            ball.transform.SetParent(transform, true);
+            if (!Map.MapRules.Current.Palace || !Pipe || !Shape) return;
+            if (Pipe.Level < 2 && Pipe.InteractionSurface && Action is PipeAction.Valve or PipeAction.Regulator)
+            {
+                // E isolates this riser. F with a wrench uses the same riser's regulator.
+                ContactSurface = Pipe.InteractionSurface;
+                var top = ContactSurface.position;
+                top.y = transform.position.y;
+                transform.position = top;
+            }
+            if (Pipe.Sink && Action is PipeAction.Valve or PipeAction.Inlet)
+            {
+                // Seat the two existing triggers against the pedestal, keeping their heights distinct.
+                foreach (var part in Pipe.Sink.GetComponentsInChildren<MeshRenderer>())
+                {
+                    if (!part.sharedMaterial || part.sharedMaterial.name != "Porcelain") continue;
+                    ContactSurface = part.transform;
+                    transform.position = part.bounds.ClosestPoint(transform.position);
+                    break;
+                }
+            }
+            if (Action == PipeAction.Handle && Pipe.Toilet)
+            {
+                foreach (var button in FindObjectsByType<ToiletFlushButton>(FindObjectsSortMode.None))
+                    if (button.Toilet == Pipe.Toilet)
+                    {
+                        ContactSurface = button.transform;
+                        transform.position = button.AimPoint;
+                        if (Pipe.HandleRepair) Pipe.HandleRepair.BindHandle(button);
+                        break;
+                    }
+            }
+            if (Action != PipeAction.Float || !Pipe.Parent) return;
+            // Both routes adjust the same float. Keep the triggers on their own side
+            // of the floor, on the existing riser and the duct lining below it.
+            if (Internal)
+            {
+                float best = .5f;
+                Vector3 contact = transform.position;
+                foreach (var wall in Pipe.transform.parent.GetComponentsInChildren<BoxCollider>())
+                {
+                    if (wall.name != "检修侧墙" || !wall.enabled) continue;
+                    var point = wall.ClosestPoint(transform.position);
+                    float distance = Vector3.Distance(point, transform.position);
+                    if (distance >= best) continue;
+                    best = distance;
+                    ContactSurface = wall.transform;
+                    contact = point;
+                }
+                transform.position = contact;
+            }
+            else if (Pipe.Parent.InteractionSurface)
+            {
+                ContactSurface = Pipe.Parent.InteractionSurface;
+                var at = ContactSurface.position;
+                at.y = transform.position.y;
+                transform.position = at;
+            }
         }
         public override int Priority => 120;
-        public override bool Owns(Transform hit)=>base.Owns(hit) || Pipe.InteractionSurface!=null && (hit==Pipe.InteractionSurface || hit.IsChildOf(Pipe.InteractionSurface));
+        public override bool Owns(Transform hit) => base.Owns(hit) || (Action switch
+        {
+            PipeAction.Float => false, // neither the entire wall nor the distant toilet
+            PipeAction.Handle => ContactSurface && hit.IsChildOf(ContactSurface),
+            PipeAction.Inlet or PipeAction.Valve or PipeAction.Regulator when ContactSurface => false,
+            _ => Pipe.InteractionSurface && hit.IsChildOf(Pipe.InteractionSurface)
+        });
         public IEnumerable<IInteractable> Interactables { get { yield return this; } }
         public override Vector3 AimPoint => Shape != null ? Shape.bounds.center : transform.position;
         private bool Reach(Movement p) => p!=null && Shape!=null && Vector3.Distance(p.ViewOrigin, Shape.ClosestPoint(p.ViewOrigin))<=1.5f &&
@@ -35,7 +89,7 @@ namespace NatureCalls.Facility
         {
             var delta=AimPoint-p.ViewOrigin;
             foreach(var hit in Physics.RaycastAll(p.ViewOrigin,delta.normalized,delta.magnitude,Physics.DefaultRaycastLayers,QueryTriggerInteraction.Ignore))
-                if(!hit.transform.IsChildOf(p.transform) && !hit.transform.IsChildOf(transform) && !(Pipe.InteractionSurface!=null && hit.transform.IsChildOf(Pipe.InteractionSurface)))return false;
+                if(!hit.transform.IsChildOf(p.transform) && !hit.transform.IsChildOf(transform) && hit.transform != ContactSurface && !(Pipe.InteractionSurface!=null && hit.transform.IsChildOf(Pipe.InteractionSurface)))return false;
             return true;
         }
         public bool CanWork(Movement p)
@@ -50,7 +104,17 @@ namespace NatureCalls.Facility
                 PipeAction.Float => Pipe.FloatFault && (Internal || held is Wrench),
                 _ => true };
         }
-        public override bool CanInteract(InteractionContext c) => !c.Busy && Reach(c.Player) && (Pipe.Toilet==null || Item.FindCarriedBy(c.Player) is not PaperRoll && (Action==PipeAction.Inspect || !c.Player.Controlled || Map.Match.Mode==Map.MatchMode.Networked && !c.Online || UI.ToiletDetails.IsSelected(Pipe.Toilet,c.Player)));
+        public override bool CanInteract(InteractionContext c)
+        {
+            if (c.Busy || !Reach(c.Player)) return false;
+            if (!Pipe.Toilet) return true;
+            if (Item.FindCarriedBy(c.Player) is PaperRoll) return false;
+            // The duct cannot keep the remote toilet's inspection panel open.
+            if (Action == PipeAction.Float) return Pipe.FloatFault;
+            if (Action == PipeAction.Handle && !Pipe.HandleFault) return false;
+            return Action == PipeAction.Inspect || !c.Player.Controlled ||
+                Map.Match.Mode == Map.MatchMode.Networked && !c.Online || UI.ToiletDetails.IsSelected(Pipe.Toilet,c.Player);
+        }
         public override string Prompt(InteractionContext c) => Pipe.Toilet!=null ? ActionLabel() : Pipe.Progress>0 ? $"维修中 {Pipe.Progress:P0}" :
             $"{ActionLabel()} · {Pipe.Diagnosis} · 存水 {Pipe.Water.Volume:0.0} L";
         public string MenuLabel=>ActionLabel();

@@ -105,6 +105,7 @@ namespace NatureCalls.UI
             if (view && !Archive.TutorialDirector.Active && !input.AimingThrow)
             {
                 var context = input.AimContext;
+                var work = input.ToolTarget(input.HeldItem) as PipeControl;
                 foreach (var port in ports)
                 {
                     if (!port || !port.isActiveAndEnabled || port.Action == PipeAction.Inspect ||
@@ -112,6 +113,8 @@ namespace NatureCalls.UI
                     var point = view.WorldToViewportPoint(port.AimPoint);
                     if (point.z <= 0 || point.x <= 0 || point.x >= 1 || point.y <= 0 || point.y >= 1) continue;
                     float distance = new Vector2((point.x-.5f)*view.aspect,point.y-.5f).sqrMagnitude;
+                    if (port == work) distance = -2;
+                    else if (ReferenceEquals(port, input.Focus)) distance = -1;
                     if (distance >= best || !port.CanInteract(context) || !port.CanWork(player)) continue;
                     PipeTarget = port;
                     screen = view.ViewportToScreenPoint(point);
