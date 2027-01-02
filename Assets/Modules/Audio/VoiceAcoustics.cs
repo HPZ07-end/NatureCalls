@@ -12,7 +12,7 @@ namespace NatureCalls.Audio
         readonly AudioLowPassFilter low;
         readonly AudioHighPassFilter high;
         readonly RaycastHit[] hits = new RaycastHit[32];
-        float nextScan, obstruction, target;
+        float nextScan, obstruction, target, gain;
         bool initialized;
 
         internal VoiceAcoustics(AudioSource audio)
@@ -32,7 +32,12 @@ namespace NatureCalls.Audio
         }
 
         internal bool Owns(AudioSource audio) => source && source == audio;
-        internal void Silence() { if (source) source.volume = 0; }
+        internal void Silence()
+        {
+            initialized = false;
+            gain = 0;
+            if (source) source.volume = 0;
+        }
 
         // Trigger volumes are interaction targets. The solid panel moves or is disabled when opened.
         static float Barrier(Collider shape)
@@ -92,8 +97,7 @@ namespace NatureCalls.Audio
             source.transform.position = camera + offset;
             if (level <= 0 || offset.sqrMagnitude >= VoiceChat.Far * VoiceChat.Far)
             {
-                source.volume = 0;
-                initialized = false;
+                Silence();
                 return;
             }
             if (!initialized || now >= nextScan)
@@ -113,7 +117,8 @@ namespace NatureCalls.Audio
                 low.cutoffFrequency = clear * Mathf.Pow(950f / clear, obstruction);
             }
             // Logarithmic rolloff handles inverse distance. Fade its residual during the final metre.
-            source.volume = level * Mathf.Lerp(1, .32f, obstruction) * Mathf.Clamp01(VoiceChat.Far - offset.magnitude);
+            gain = Mathf.Min(level, VoiceChat.NextLevel(gain, level, false, deltaTime));
+            source.volume = gain * Mathf.Lerp(1, .32f, obstruction) * Mathf.Clamp01(VoiceChat.Far - offset.magnitude);
         }
     }
 }

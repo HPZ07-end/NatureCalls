@@ -129,7 +129,6 @@ namespace NatureCalls.Network
                 {
                     voice.Toggle(oldId);
                     if (!voice.IsMuted(oldId) || voice.IsMuted(room.LeaderId)) { Finish("Mute isolation"); yield break; }
-                    voice.Toggle(oldId);
                 }
                 string previousChannel = room.VoiceChannel(false);
                 Mark(report.role + "-full");
@@ -150,7 +149,7 @@ namespace NatureCalls.Network
                 else
                 {
                     yield return Await(() => Roster(3) && room.VoiceKey != key && room.VoiceId(oldId) == null &&
-                        !voice.Actor(oldId), "remove old identity");
+                        !voice.Actor(oldId) && !voice.IsMuted(oldId), "remove old identity and mute");
                     if (finished) yield break;
                     Mark(report.role + "-removed");
                 }

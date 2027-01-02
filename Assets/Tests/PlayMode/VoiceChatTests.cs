@@ -26,7 +26,7 @@ namespace NatureCalls.Tests
                 shape.size = new Vector3(4, 3, .2f);
                 wall.transform.position = (ear + speaker) / 2;
                 Physics.SyncTransforms();
-                stream.Apply(ear, speaker, camera, false, 1, 0, .02f);
+                stream.Apply(ear, speaker, camera, false, 1, 0, .2f);
                 Assert.AreEqual(camera + Vector3.forward * 4, output.transform.position);
                 Assert.AreEqual(1, source.spatialBlend);
                 Assert.Zero(source.dopplerLevel);
@@ -94,7 +94,42 @@ namespace NatureCalls.Tests
             const string keys = "\"com.unity.services.vivox.server\",\"com.unity.services.vivox.domain\"";
             Assert.IsFalse(VoiceChat.HasSettings("\"com.unity.services.vivox.version\""));
             Assert.IsFalse(VoiceChat.HasSettings(keys));
-            Assert.IsTrue(VoiceChat.HasSettings(keys + ",\"com.unity.services.vivox.issuer\""));
+            const string prefix = "{\"Keys\":[" + keys + ",\"com.unity.services.vivox.issuer\"],\"Values\":[";
+            const string values = "{\"m_Value\":\"s\"},{\"m_Value\":\"d\"}";
+            Assert.IsFalse(VoiceChat.HasSettings(prefix + values + "]}"));
+            Assert.IsFalse(VoiceChat.HasSettings(prefix + values + ",{\"m_Value\":\"  \"}]}"));
+            Assert.IsTrue(VoiceChat.HasSettings(prefix + values + ",{\"m_Value\":\"i\"}]}"));
+        }
+
+        [Test]
+        public void UnmuteBehindWallRescansImmediatelyAndFadesIndependently()
+        {
+            var output = new GameObject("Voice test");
+            var wall = new GameObject("Wall");
+            try
+            {
+                var source = output.AddComponent<AudioSource>();
+                var stream = new VoiceAcoustics(source);
+                var ear = Vector3.up * 650;
+                var speaker = ear + Vector3.forward * 3;
+                stream.Apply(ear, speaker, ear, false, 1, 0, .2f);
+                Assert.AreEqual(1, source.volume);
+                stream.Silence();
+                Assert.Zero(source.volume);
+                wall.transform.position = (ear + speaker) / 2;
+                wall.AddComponent<BoxCollider>();
+                Physics.SyncTransforms();
+                stream.Apply(ear, speaker, ear, false, 1, .05f, .03f);
+                Assert.IsTrue(output.GetComponent<AudioLowPassFilter>().enabled);
+                Assert.AreEqual(.064f, source.volume, .002f);
+                stream.Apply(ear, speaker, ear, false, 1, .2f, .15f);
+                Assert.AreEqual(.32f, source.volume, .002f);
+            }
+            finally
+            {
+                Object.DestroyImmediate(wall);
+                Object.DestroyImmediate(output);
+            }
         }
 
         [Test]
