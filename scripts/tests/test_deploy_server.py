@@ -38,6 +38,7 @@ class DeployTests(unittest.TestCase):
         self.assertIn("for port in 8000 8001; do", script)
         self.assertIn('mv -T "$ROOT/current.next" "$ROOT/current"', script)
         self.assertIn("Server listening on UDP $port", script)
+        self.assertNotIn("| grep -q", script)  # early exit + pipefail fails healthy rooms
         self.assertIn("ROLLED_BACK", script)
         self.assertIn("tail -n +4", script, "Keeps the new release plus three older ones.")
         self.assertIn("install -m 644 /tmp/naturecalls-room@.service", script)

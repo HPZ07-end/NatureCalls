@@ -1,5 +1,13 @@
 # 当前开发状态
 
+## 2027-01-02 语音版课程服部署与部署检查误判
+
+基于 dev 7fd5169，main 74c533f。Semantic-Diff: none。未改游戏代码，《厕纸上的文明史》不受影响。首次部署 7fd5169 时，房间 1 秒内已监听，但 `deploy_server.py` 在 `pipefail` 下用 `journalctl | grep -q`，grep 提前退出使 journalctl 返回 141，误判失败并退回旧版。用当次日志重放 10 次均为 141。改为读完全部输出后，用同一构建部署成功，版本目录为 `7fd5169-dirty-20270102T074749Z-3b3ca6`，`dirty` 仅指部署脚本当时未提交。
+
+脚本单测 51/51，仓库检查通过。macOS 客户端 20270102T064604Z-c03594 已含 Vivox 配置，本机双端静音登录并进入普通和空间频道（20270102T064656Z-bfb49a），四客户端重进通过。两个客户端经课程服建房、进宫殿和空房回收通过（20270102T075730Z-939e9f）。真人通话、音质、距离与遮挡听感、不经代理的网络及 Windows 语音包未验证。
+
+待修：专服启动时 `ToiletRollInteraction.Build` 因没有着色器抛出 ArgumentNullException，未见影响建房和进图。
+
 ## 2027-01-02 语音遮挡与头盔滤音
 
 Windows 本地开发版 20270102T044031Z-763b5e 构建成功，未部署。该版 Unity Services 配置仍未包含 Vivox server、domain 和 issuer。
