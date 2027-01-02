@@ -181,6 +181,7 @@ namespace NatureCalls.Tasks
         public Transform Source;
         private Vector3 offset;
         private HingedContainer cabinet;
+        internal BoxCollider DrawerFace { get; set; }
         private string doorField;
         private FixtureSwitch control;
         private string switchField;

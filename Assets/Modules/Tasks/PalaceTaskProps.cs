@@ -511,10 +511,18 @@ namespace NatureCalls.Tasks
                     Drop("FoldedClothes");
                     var drawer = Group("drawer", P(-6.44f, 2.02f, 25.2f));
                     SlabAt("Walnut", P(-6.46f, 1.93f, 25.2f), P(.42f, .03f, 1.5f), default, drawer);
-                    SlabAt("Walnut", P(-6.25f, 2.04f, 25.2f), P(.03f, .24f, 1.5f), default, drawer);
+                    var front = SlabAt("Walnut", P(-6.25f, 2.04f, 25.2f), P(.03f, .24f, 1.5f), default, drawer);
                     SlabAt("Walnut", P(-6.46f, 2.0f, 24.46f), P(.42f, .16f, .03f), default, drawer);
                     SlabAt("Walnut", P(-6.46f, 2.0f, 25.94f), P(.42f, .16f, .03f), default, drawer);
-                    BallAt("Gilt", P(-6.21f, 2.04f, 25.2f), Vector3.one * .07f, drawer);
+                    var handle = BallAt("Gilt", P(-6.21f, 2.04f, 25.2f), Vector3.one * .07f, drawer);
+                    // Follow the moving drawer, including the protruding handle.
+                    var face = drawer.gameObject.AddComponent<BoxCollider>();
+                    face.isTrigger = true;
+                    var bounds = front.GetComponent<Renderer>().bounds;
+                    bounds.Encapsulate(handle.GetComponent<Renderer>().bounds);
+                    face.center = drawer.InverseTransformPoint(bounds.center);
+                    face.size = bounds.size;
+                    owner.DrawerFace = face;
                     for (int i = 0; i < 2; i++)
                     {
                         int n = i;

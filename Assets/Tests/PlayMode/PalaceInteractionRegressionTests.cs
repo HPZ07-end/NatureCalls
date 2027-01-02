@@ -112,6 +112,70 @@ namespace NatureCalls.Tests
         }
 
         [UnityTest]
+        public IEnumerator WardrobeDrawerDoesNotToggleDoorAndClothesCanBePutAway()
+        {
+            var manager = PalaceTaskManager.Current;
+            manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, player,
+                new[] { "BA-01", "KI-02", "KI-03", "DI-03", "BE-02" }, 123);
+            yield return null;
+            var fixture = (PalaceTaskObject)manager.GetObject("be02_wardrobe");
+            var cabinet = fixture.Source.GetComponent<HingedContainer>();
+            var drawer = fixture.transform.Find("Task drawer");
+            var handle = drawer.Find("Task part Gilt");
+            var at = cabinet.transform.position + cabinet.transform.forward * 1.15f;
+            at.y = cabinet.Shape.bounds.min.y + .04f;
+            Place(player, at, cabinet.Shape.bounds.center);
+            input.enabled = true;
+            yield return null;
+
+            IEnumerator Press(Key key, float duration = 0)
+            {
+                Keys(key);
+                yield return null;
+                if (duration > 0) yield return new WaitForSeconds(duration);
+                Keys();
+                yield return new WaitForSeconds(.65f);
+            }
+
+            yield return Press(Key.E);
+            Assert.That(cabinet.IsOpen, Is.True, $"Open door, focus {input.Focus}");
+            Assert.That(handle.gameObject.activeInHierarchy, Is.True);
+            player.LookAt(handle.position);
+            yield return null;
+            Assert.That(input.Focus, Is.SameAs(fixture), $"Handle {handle.position}, player {player.transform.position}, door {cabinet.Shape.bounds}");
+            yield return Press(Key.E);
+            Assert.That(cabinet.IsOpen, Is.True, "An interrupted drawer press must not close the door.");
+            Assert.That(fixture.Value("DrawerOpen"), Is.Zero);
+            yield return Press(Key.E, .65f);
+            Assert.That(fixture.Value("DrawerOpen"), Is.EqualTo(1));
+            Assert.That(cabinet.IsOpen, Is.True);
+            player.LookAt(handle.position);
+            yield return null;
+            yield return Press(Key.E);
+            Assert.That(cabinet.IsOpen, Is.True, "The extended drawer must still shield the door.");
+            foreach (var tool in new[] { "hanging_clothes", "hanging_clothes", "folded_clothes", "folded_clothes" })
+            {
+                var supply = manager.Supply("BE-02", tool);
+                Assert.That(supply.Stored, Is.False);
+                supply.Take(player);
+                player.LookAt(tool == "folded_clothes" ? handle.position : cabinet.Shape.bounds.center);
+                yield return null;
+                yield return Press(Key.F, .65f);
+                Assert.That(input.HeldItem == null, Is.True, tool);
+            }
+            player.LookAt(handle.position);
+            yield return null;
+            yield return Press(Key.E, .65f);
+            Assert.That(fixture.Value("DrawerOpen"), Is.Zero);
+            Assert.That(cabinet.IsOpen, Is.True);
+            player.LookAt(cabinet.Shape.bounds.center);
+            yield return null;
+            yield return Press(Key.E);
+            manager.Refresh();
+            Assert.That(manager.GetTask("BE-02").Completed, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator CrouchedEmptyHandShowsEOpenPromptAndRealEClosesOpenCabinet()
         {
             var cabinet = Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None).First(c => c.transform.parent.name == "Wardrobe");

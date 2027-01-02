@@ -163,6 +163,11 @@ namespace NatureCalls.Facility
                     }
                     if (target is FurnitureSeat or PipeControl && palaceHands) return TaskBehind(hits, candidates, self) ?? target;
                     if (target != null) return target;
+                    // Even when the drawer has no available action or a tap skips hold tasks,
+                    // its visible front must not fall through to the open cabinet's door.
+                    if (palaceHands && value.collider.isTrigger &&
+                        value.collider.GetComponentInParent<Tasks.PalaceTaskObject>()?.DrawerFace == value.collider)
+                        return null;
                 }
                 // Open cabinet panels rotate away from the closed body box. Intersect their real renderer bounds
                 // as a fallback only after physical targets, so opened doors stay closeable without blocking contents.
