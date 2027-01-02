@@ -18,6 +18,7 @@ namespace NatureCalls.Map
         public float RemainingStoolArea { get; private set; }
         internal float AttachedStoolArea { get; private set; }
         internal float FloatingStoolArea => Mathf.Max(0, RemainingStoolArea - AttachedStoolArea);
+        internal float StoolArea(Transform piece) => stoolShares.TryGetValue(piece, out var area) ? area : 0;
         internal float RecordAttachment(Transform piece)
         {
             if (!stoolShares.TryGetValue(piece, out float area)) return 0;

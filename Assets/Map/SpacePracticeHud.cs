@@ -11,7 +11,6 @@ namespace NatureCalls.Map
     {
         private Playground world;
         private SpacePracticeRound round;
-        private SpaceWallDamagePreview wall;
         private static HudTheme Theme => HudTheme.For("SpaceMapV2Prototype");
         private GUIStyle label, centered, clock, heading, standings, detail;
 
@@ -20,8 +19,6 @@ namespace NatureCalls.Map
             world = GetComponent<Playground>();
             if (!Core.RuntimeMode.Dedicated) gameObject.AddComponent<SpaceAudio>();
             round = GetComponent<SpacePracticeRound>();
-            var marker = GameObject.Find("C high wall preview");
-            wall = marker != null ? marker.GetComponent<SpaceWallDamagePreview>() : null;
         }
 
         // A single small atlas for the three animated instruments, independent of screen resolution.
@@ -243,7 +240,6 @@ namespace NatureCalls.Map
                 Box(new Rect(width * .5f - 330, height * .5f - 135, 660, 65), "呼吸心跳停止，等待队友救援");
             }
 
-            if (wall != null && !string.IsNullOrEmpty(wall.Notice)) Box(new Rect(width * .5f - 340, 178, 680, 54), wall.Notice);
             if (needs != null && needs.NoticeVisible) Box(new Rect(width * .5f - 340, 236, 680, 54), needs.Notice);
             if (round.Meteor == SpacePracticeRound.MeteorStage.Warning)
                 Box(new Rect(width * .5f - 450, 298, 900, 64), $"陨石即将撞击！前往 B 舱屏蔽舱并关门  {Mathf.CeilToInt(round.MeteorRemaining)} 秒");

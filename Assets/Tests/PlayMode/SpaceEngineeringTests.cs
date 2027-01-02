@@ -13,6 +13,20 @@ namespace NatureCalls.Tests
 {
     public sealed class SpaceEngineeringTests : SpaceSceneTests
     {
+        [Test]
+        public void LowHealthPulseLeavesAimClear()
+        {
+            Assert.Zero(SpaceAudio.Distress(40));
+            Assert.Zero(SpaceAudio.Distress(0));
+            Assert.Greater(SpaceAudio.Distress(5), SpaceAudio.Distress(35));
+            Assert.Zero(SpaceEventEffects.EdgeMask(.75f, -.75f));
+            Assert.AreEqual(1f, SpaceEventEffects.EdgeMask(-1, 0));
+            float peak = SpaceEventEffects.EdgeStrength(1, .06f);
+            Assert.LessOrEqual(peak, .26f);
+            Assert.Greater(peak, SpaceEventEffects.EdgeStrength(1, .7f));
+            Assert.Greater(peak, SpaceEventEffects.EdgeStrength(0, .06f));
+        }
+
         [UnityTest]
         public IEnumerator ManeuverHitsSolidFittingOnlyOnce()
         {

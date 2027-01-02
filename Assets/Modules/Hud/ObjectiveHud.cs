@@ -108,6 +108,25 @@ namespace NatureCalls.UI
         Transform shelter;
         Facility.Door[] capsules;
         SpacePracticeNeeds[] teammates = Array.Empty<SpacePracticeNeeds>();
+        SpaceWasteBounce[] pollution = Array.Empty<SpaceWasteBounce>();
+        internal enum Mark { None, Urine, Floating, Wall, Floor, Ceiling }
+        internal static Mark Marker(SpaceWasteBounce piece, out Color color, out float size)
+        {
+            color = Gold;
+            size = 8;
+            if (!piece || piece.AirWeight <= 0) return Mark.None;
+            var waste = piece.GetComponentInParent<SpaceWaste>();
+            if (!waste) return Mark.None;
+            if (waste.IsUrine) return Mark.Urine;
+            if (!waste.Portion.Present) return Mark.None;
+            color = LobbyPalette.ForAuthor(waste.Portion.Author);
+            color.a = piece.Dry ? .55f : 1;
+            size = Mathf.Clamp(4 + 11 * Mathf.Sqrt(waste.StoolArea(piece.transform)), 5, 24);
+            if (!piece.Attached) return Mark.Floating;
+            // Attach aligns local forward with the inward surface normal.
+            float y = piece.transform.forward.y;
+            return Mathf.Abs(y) < .7071f ? Mark.Wall : y > 0 ? Mark.Floor : Mark.Ceiling;
+        }
         GUIStyle caption;
         static readonly Color Cyan = new(.36f, .91f, .94f);
         static readonly Color Gold = new(1f, .81f, .28f);
@@ -158,7 +177,15 @@ namespace NatureCalls.UI
                 float distance = decks[i].SqrDistance(p);
                 if (distance < nearest) { nearest = distance; current = i; }
             }
-            TextAt(new Vector2(panel.center.x, 38), $"当前位置  ·  {"ABCD"[current]} 舱", Cyan, 320);
+            TextAt(new Vector2(panel.x + 45, 38), $"{"ABCD"[current]} 舱", Cyan, 68);
+            void Key(float x, string title, Color color)
+            {
+                Fill(new Rect(panel.x+x, 33, 10, 10), color, 5);
+                TextAt(new Vector2(panel.x+x+39, 38), title, color, 55);
+            }
+            Key(92, "自己", Color.cyan);
+            Key(182, "队友", Color.white);
+            Key(272, "尿液", Gold);
             var ink = new Color(.045f, .11f, .15f);
             for (int i = 0; i < decks.Length; i++)
             {
@@ -181,12 +208,37 @@ namespace NatureCalls.UI
                 Fill(new Rect(p - Vector2.one*11, Vector2.one*22), new Color(.13f,.42f,.8f), 5);
                 TextAt(p, "盾", Color.white);
             }
-            foreach (var mate in teammates)
+            void Dot(Vector2 p, float radius, Color color)
             {
-                if (!mate || mate.transform == player.transform || !mate.TryGetComponent<Movement>(out var pilot)) continue;
-                var p = Project(pilot.transform.position);
-                Fill(new Rect(p - Vector2.one*6, Vector2.one*12),
-                    LobbyPalette.ForAuthor(Facility.StoolOutput.AuthorOf(pilot)), 6);
+                Fill(new Rect(p - Vector2.one*(radius+2), Vector2.one*(2*radius+4)), ink, radius+2);
+                Fill(new Rect(p - Vector2.one*radius, Vector2.one*(2*radius)), color, radius);
+            }
+            var eye = player.ViewOrigin;
+            foreach (var piece in pollution)
+            {
+                var mark = Marker(piece, out var color, out float size);
+                if (mark == Mark.None) continue;
+                var at = piece.transform.position;
+                var point = Project(at);
+                float radius = size / 2;
+                if (mark == Mark.Wall)
+                {
+                    var normal = piece.transform.forward;
+                    var saved = GUI.matrix;
+                    GUIUtility.RotateAroundPivot(Mathf.Atan2(normal.x, normal.z) * Mathf.Rad2Deg, point);
+                    Fill(new Rect(point.x-radius-3, point.y-2, size+6, 4), color, 2);
+                    GUI.matrix = saved;
+                    radius += 3;
+                }
+                else if (mark == Mark.Urine) Dot(point, radius, color);
+                else Fill(new Rect(point - Vector2.one*radius, Vector2.one*size), color,
+                    mark == Mark.Floating ? radius : 0);
+                float dy = at.y - eye.y;
+                int arrow = mark == Mark.Floor ? -1 : mark == Mark.Ceiling ? 1 :
+                    Mathf.Abs(dy) < 1 ? 0 : dy > 0 ? 1 : -1;
+                if (arrow != 0)
+                    for (int j=0; j<4; j++)
+                        Fill(new Rect(point.x-j-1, point.y-arrow*(radius+6-j), 2*j+2, 1.5f), color);
             }
             var self = Project(player.transform.position);
             for (int i = 0; i < rows.Length; i++)
@@ -195,6 +247,7 @@ namespace NatureCalls.UI
                 var anchor = rows[i].anchor;
                 if (!anchor) continue;
                 var p = Project(anchor.position);
+                if (anchor.GetComponent<SpaceWasteBounce>()) p.x += p.x > panel.center.x ? -28 : 28;
                 if ((p-self).sqrMagnitude < 400) p = self + new Vector2(self.x > panel.center.x ? -23 : 23, 0);
                 Fill(new Rect(p - Vector2.one*11, Vector2.one*22), selected == i ? Gold : i == 1 || i == 3 ? new Color(1,.43f,.36f) : Cyan, 11);
                 TextAt(p, (i+1).ToString(), ink);
@@ -205,11 +258,15 @@ namespace NatureCalls.UI
                 string elevation = Mathf.Abs(d.y) < 1 ? "同层" : d.y > 0 ? "上方" : "下方";
                 TextAt(bar.center, $"任务 {i+1}   ·   {d.magnitude:0.0} m   ·   {elevation}", Gold, 340);
             }
+            foreach (var mate in teammates)
+                if (mate && mate.transform != player.transform)
+                    Dot(Project(mate.transform.position), 6, Color.white);
+            Dot(self, 8, Color.cyan);
             var matrix = GUI.matrix;
             GUIUtility.RotateAroundPivot(player.transform.eulerAngles.y, self);
-            Fill(new Rect(self.x-3, self.y-7, 6, 15), Color.white, 2);
+
             for (int j = 0; j < 8; j++)
-                Fill(new Rect(self.x-j-1, self.y-13+j, 2*j+2, 1.5f), Color.white);
+                Fill(new Rect(self.x-j-1, self.y-17+j, 2*j+2, 1.5f), Color.cyan);
             GUI.matrix = matrix;
         }
 
@@ -238,6 +295,7 @@ namespace NatureCalls.UI
                 var crew = teammates
                     .FirstOrDefault(p => p.Incapacitated && p.transform != player.transform);
                 var pieces = FindObjectsByType<SpaceWasteBounce>(FindObjectsSortMode.None);
+                pollution = pieces;
                 var waste = pieces.Where(piece => !piece.Dry)
                     .OrderBy(piece => (piece.transform.position-player.transform.position).sqrMagnitude).FirstOrDefault();
                 var grid = round ? round.Power : shared.Power;

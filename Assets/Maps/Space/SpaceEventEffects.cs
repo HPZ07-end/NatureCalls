@@ -156,7 +156,21 @@ namespace NatureCalls.Map
             return light;
         }
 
-        internal bool CriticalAir, CriticalHealth;
+        internal bool CriticalAir;
+        internal float HealthEdge;
+        internal static float EdgeStrength(float urgency, float seconds)
+        {
+            float phase = Mathf.Repeat(seconds, 1f);
+            float beat = phase < .06f ? Mathf.SmoothStep(0, 1, phase / .06f) :
+                Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.06f, .46f, phase));
+            return Mathf.Lerp(.07f, .12f, urgency) + beat * Mathf.Lerp(.07f, .14f, urgency);
+        }
+
+        internal static float EdgeMask(float x, float y)
+        {
+            float edge = Mathf.Max(Mathf.Abs(x), Mathf.Abs(y));
+            return Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.76f, 1f, edge));
+        }
         private Texture2D vignette;
         private void SetLights(bool alarm, bool safe, bool slow = false)
         {
@@ -221,20 +235,23 @@ namespace NatureCalls.Map
         private void OnGUI()
         {
             if (Event.current.type != EventType.Repaint || UI.Hud.ControlsOpen) return;
-            if (CriticalHealth)
+            if (HealthEdge > 0)
             {
                 if (!vignette)
                 {
-                    vignette = new Texture2D(64,64,TextureFormat.RGBA32,false);
+                    vignette = new Texture2D(64,64,TextureFormat.RGBA32,false) { wrapMode = TextureWrapMode.Clamp };
                     for (int y = 0; y < 64; y++)
                     for (int x = 0; x < 64; x++)
                     {
-                        float r = new Vector2(x - 31.5f, y - 31.5f).magnitude;
-                        vignette.SetPixel(x,y,new Color(0,0,0,.5f * Mathf.InverseLerp(21,44,r)));
+                        float mask = EdgeMask(x/31.5f - 1, y/31.5f - 1);
+                        vignette.SetPixel(x,y,new Color(.48f,.025f,.015f,mask));
                     }
                     vignette.Apply(false,true);
                 }
+                var previous = GUI.color;
+                GUI.color = new Color(1, 1, 1, HealthEdge * (1f - .45f * Interference));
                 GUI.DrawTexture(new Rect(0,0,Screen.width,Screen.height), vignette);
+                GUI.color = previous;
             }
             if (Interference <= 0) return;
             if (!interference)
@@ -264,7 +281,7 @@ namespace NatureCalls.Map
 
         private void OnDisable()
         {
-            Interference = Shake = 0;
+            HealthEdge = Interference = Shake = 0;
             if (safety) SetLights(false,false);
             if (oxygen) oxygen.gameObject.SetActive(false);
             if (filings != null) filings.Visible = false;

@@ -104,14 +104,6 @@ namespace NatureCalls.Network
 
         private void AdvanceHazard(double now)
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (IsHost && UnityEngine.InputSystem.Keyboard.current is { } keyboard)
-            {
-                if (keyboard.f9Key.wasPressedThisFrame) StartSpaceHazard(Hazard.Radiation);
-                if (keyboard.f10Key.wasPressedThisFrame && !StartSpaceHazard(Hazard.Meteor))
-                    MovementOf(NetworkManager.LocalClientId)?.GetComponent<SpacePracticeNeeds>()?.Notify("请等待事件结束，确认无破洞且钢板未消耗");
-            }
-#endif
             var remaining = LobbyRoom.Current.RoundRemaining;
             var due = schedule.TakeDue(Match.RoundSeconds - remaining, remaining);
             if (due != Hazard.None) StartSpaceHazard(due);
@@ -141,15 +133,6 @@ namespace NatureCalls.Network
 
         private SpaceWallRepair[] walls;
         public SpaceWallRepair LeakingWall => walls == null ? null : System.Array.Find(walls, wall => wall && wall.Leaking);
-
-        internal bool TriggerSpaceLeak()
-        {
-            if (CurrentHazard != Hazard.None || supply == null || !LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0) return false;
-            TickAir(NetworkManager.ServerTime.Time);
-            if (!SpaceWallDamagePreview.TryTriggerRandom(out _)) return false;
-            PublishShared();
-            return true;
-        }
 
         internal void SpaceWallChanged()
         {

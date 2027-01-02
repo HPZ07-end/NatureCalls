@@ -300,6 +300,23 @@ namespace NatureCalls.Network
             yield return FacilityStep("space-ready", false, null, () =>
                 report.ownership && report.singleCamera && report.distinctSpawns);
             if (finished) yield break;
+            foreach (var avatar in avatars)
+            {
+                var appearance = avatar.GetComponent<PlayerAppearance>();
+                var skin = appearance.OutfitRenderer as SkinnedMeshRenderer;
+                var wardrobe = skin ? skin.GetComponentInParent<MapOutfit>() : null;
+                if (!wardrobe || !wardrobe.Space || skin.sharedMesh != wardrobe.Space ||
+                    skin.sharedMaterials.Length != 3 || skin.sharedMaterials[2] != wardrobe.Visor)
+                {
+                    Finish($"Missing space suit or visor for player {avatar.OwnerClientId}");
+                    yield break;
+                }
+            }
+            if (Map.Match.Frozen || room.VersusPhase.Value == MatchPhase.Ended)
+            {
+                Finish($"Space reentry: published={room.VersusPhase.Value}, frozen={Map.Match.Frozen}");
+                yield break;
+            }
             pilot.MoveZeroGravity(Vector2.zero, 1, .15f);
             report.localDistance = own.transform.position.y - report.localSpawn.y;
             yield return FacilityStep("space-motion", false, null, () =>
@@ -322,6 +339,15 @@ namespace NatureCalls.Network
                 room.SpaceAir < 100 && room.SpaceAir > 97 && guestVitals.SharedUrgency.Value > 0 &&
                 localVitals.SpaceHealth == (host ? 100 : 90) && remoteVitals.SpaceHealth == (host ? 90 : 100));
             if (finished) yield break;
+            // Separate the stool from the three urine drops. The vacuum accepts both,
+            // so overlapping targets would make the later volume check ambiguous.
+            var stoolOrigin = report.localSpawn + Vector3.up * 1.8f;
+            if (!host)
+                guest.GetComponent<Unity.Netcode.Components.NetworkTransform>().Teleport(
+                    stoolOrigin, guest.transform.rotation, guest.transform.localScale);
+            yield return FacilityStep("space-separate", false, null, () =>
+                Vector3.Distance(guest.transform.position, (host ? report.remoteSpawn : report.localSpawn) + Vector3.up * 1.8f) < .2f);
+            if (finished) yield break;
             yield return FacilityStep("space-bowel", !host, () => localVitals.RequestSpaceRelief(false),
                 () => guestVitals.SharedUrgency.Value < 5 &&
                     FindObjectsByType<Map.SpaceWaste>(FindObjectsSortMode.None).Any(w => !w.IsUrine &&
@@ -341,7 +367,7 @@ namespace NatureCalls.Network
             if (!host) PlaceGuest(door.AimPoint + direction * .85f);
             yield return FacilityStep("space-approach", false, null, () => Vector3.Distance(door.AimPoint, guestPilot.ViewOrigin) < 1.1f);
             if (finished) yield break;
-            yield return FacilityStep("space-open", !host, () => own.GetComponent<DoorSync>().RequestInteract(door), () => door.IsOpen);
+            yield return FacilityStep("space-open", !host, () => own.GetComponent<Input.PlayerInput>().TryInteract(), () => door.IsOpen);
             if (finished) yield break;
             if (!host) PlaceGuest(shell.bounds.center);
             yield return FacilityStep("space-inside", false, null, () => guest.GetComponent<Map.SpacePracticeNeeds>().InsideCapsule());
@@ -428,7 +454,7 @@ namespace NatureCalls.Network
                     () => shared.SpacePollution == initial - i - 1);
                 if (finished) yield break;
             }
-            if (Mathf.Abs(shared.SpaceUrine - stock - 100) > .1f) { Finish("Incorrect recycled amount"); yield break; }
+            if (Mathf.Abs(shared.SpaceUrine - stock - 100) > .1f) { Finish($"Incorrect recycled amount: {shared.SpaceUrine - stock}"); yield break; }
             var stationEffects = FindFirstObjectByType<Map.SpaceEventEffects>();
             var console = Map.SpacePowerConsole.Current;
             Position(console.transform.position - Vector3.forward, Vector3.forward);
@@ -585,7 +611,7 @@ namespace NatureCalls.Network
                 () => aed.PickedUpBy == leaderPilot && !aed.CanPickup(pilot));
             if (finished) yield break;
             float hostHealth = outside.SpaceHealth;
-            yield return FacilityStep("space-f6", !host, () => { inside.TestSpaceIncapacitationRpc(); return true; },
+            yield return FacilityStep("space-incapacitated", host, () => { inside.ApplySpaceDamage(Map.SpacePracticeNeeds.MaximumHealth); return true; },
                 () => inside.SpaceHealth == 0 && pilot.Immobile && outside.SpaceHealth == hostHealth);
             if (finished) yield break;
             float bladderWhenDown = inside.SpaceBladder.Value;
@@ -851,6 +877,34 @@ namespace NatureCalls.Network
             if (!session || !session.Manager.IsListening) { Finish("Lobby failed to connect"); yield break; }
             yield return new WaitUntil(() => LobbyRoom.Current && LobbyRoom.Current.Members.Count == 2);
             var room = LobbyRoom.Current;
+            if (mode == Map.RoundMode.Space)
+            {
+                yield return Depart(room, host, Map.RoundMode.Prison);
+                yield return new WaitUntil(() => Map.Prison.Current && Map.Prison.Current.Total == 2 && Map.Prison.Current.Day.Running);
+                if (host) Map.Prison.Current.Advance(Map.Prison.Current.Config.Duration);
+                yield return FacilityStep("previous-ended", false, null, () => Map.Prison.Current.Ended && room.Results.Count == 2);
+                if (finished) yield break;
+                if (!host) room.ReturnFromPrisonRpc();
+                yield return FacilityStep("previous-return", false, null, () => room.Phase.Value == LobbyPhase.Waiting &&
+                    !Facilities.Current && !Map.Prison.Current && SceneManager.GetActiveScene().path == Map.Match.DressingRoomScenePath);
+                if (finished) yield break;
+            }
+            yield return Depart(room, host, mode);
+            if (mode == Map.RoundMode.Space)
+            {
+                yield return SpaceProbe(room, host);
+                yield break;
+            }
+            if (mode == Map.RoundMode.Palace)
+            {
+                yield return PalaceProbe(host);
+                yield break;
+            }
+            yield return PrisonProbe(room, host);
+        }
+
+        private IEnumerator Depart(LobbyRoom room, bool host, Map.RoundMode mode)
+        {
             // The host must ready in the compartment as well as at the mirror.
             room.SetReady(true);
             if (host)
@@ -872,16 +926,10 @@ namespace NatureCalls.Network
                 yield return new WaitUntil(() => room.Phase.Value == LobbyPhase.MapSelected);
                 room.ConfirmMap();
             }
-            if (mode == Map.RoundMode.Palace)
-            {
-                yield return PalaceProbe(host);
-                yield break;
-            }
-            if (mode == Map.RoundMode.Space)
-            {
-                yield return SpaceProbe(room, host);
-                yield break;
-            }
+        }
+
+        private IEnumerator PrisonProbe(LobbyRoom room, bool host)
+        {
             yield return new WaitUntil(() => Map.Prison.Current && Map.Prison.Current.Total == 2 && Map.Prison.Current.Day.Running);
             report.twoPlayers = true;
             var prison = Map.Prison.Current;

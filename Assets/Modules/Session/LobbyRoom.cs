@@ -553,6 +553,9 @@ namespace NatureCalls.Network
 
             if (MapRules.Current.Space)
             {
+                // Space uses its own clock and settlement, just as on a fresh room.
+                VersusPhase.Value = MatchPhase.None;
+                VersusElapsed.Value = 0;
                 Roles.Clear();
                 RoundEndTime.Value = NetworkManager.ServerTime.Time + Match.RoundSeconds;
                 return;
@@ -585,7 +588,9 @@ namespace NatureCalls.Network
             {
                 if (!spawnedPlayers && Time.unscaledTime > loadDeadline)
                 { EndRound("地图加载超时，已返回准备房，请重试。"); return; }
-                UpdateRound();
+                // During async loading the active scene can still be the dressing room.
+                // Never copy the previous round's Ended phase back into the new match.
+                if (spawnedPlayers) UpdateRound();
                 return;
             }
             if (Time.unscaledTime >= nextAvatarSweep && SceneManager.GetActiveScene().path == Match.DressingRoomScenePath)

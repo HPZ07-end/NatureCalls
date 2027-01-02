@@ -1,6 +1,5 @@
 using System.Linq;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using Hazard = NatureCalls.Network.Facilities.Hazard;
 using NatureCalls.Facility;
 using NatureCalls.Player;
@@ -167,10 +166,6 @@ namespace NatureCalls.Map
                 if (Time.unscaledTimeAsDouble >= Result.ReturnAt) Match.ReturnToDressingRoom();
                 return;
             }
-            if (Keyboard.current?.f6Key.wasPressedThisFrame == true) world?.OfflinePlayer?.GetComponent<SpacePracticeNeeds>()?.ApplyDamage(SpacePracticeNeeds.MaximumHealth);
-            if (Keyboard.current?.f9Key.wasPressedThisFrame == true) StartRadiation();
-            if (Keyboard.current?.f10Key.wasPressedThisFrame == true && !StartMeteor())
-                world?.OfflinePlayer?.GetComponent<SpacePracticeNeeds>()?.Notify("无法触发撞击：请先处理破洞或重新进入场景");
             var pilot = world?.OfflinePlayer;
             ThrustCount = pilot && pilot.GetComponent<NatureCalls.Input.PlayerInput>().Thrusting ? 1 : 0;
             Advance(Time.deltaTime);

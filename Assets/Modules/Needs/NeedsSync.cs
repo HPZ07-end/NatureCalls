@@ -188,23 +188,9 @@ namespace NatureCalls.Network
             if (Mathf.Abs(SharedDisgust.Value - needs.Disgust) > .05f) SharedDisgust.Value = needs.Disgust;
         }
 
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Owner)]
-        internal void TestSpaceIncapacitationRpc()
-        {
-            if (!IsServer || !space || SpaceHealth <= 0 || !LobbyRoom.Current || LobbyRoom.Current.RoundRemaining <= 0) return;
-            ApplySpaceDamage(Map.SpacePracticeNeeds.MaximumHealth);
-        }
-#endif
-
         private void Update()
         {
             if (!IsSpawned || needs == null) return;
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (space && IsOwner && SpaceHealth > 0 && Application.isFocused &&
-                UnityEngine.InputSystem.Keyboard.current?.f6Key.wasPressedThisFrame == true)
-                TestSpaceIncapacitationRpc();
-#endif
             if (space != null && IsServer && LobbyRoom.Current && LobbyRoom.Current.RoundRemaining > 0)
                 space.Advance(Time.deltaTime);
             if (IsServer)
