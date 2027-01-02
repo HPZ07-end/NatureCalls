@@ -102,10 +102,11 @@ for i in $(seq 1 10); do
   sleep 1
 done
 if [ "$broker_ok" != 1 ]; then echo "BROKER_FAILED: health check"; ok=0; fi
+# No grep -q here: it exits early, journalctl then dies of SIGPIPE and pipefail reports a healthy room as failed.
 for port in {rooms}; do
   for i in $(seq 1 20); do
-    if systemctl is-active --quiet naturecalls@$port && ss -lun | grep -q ":$port " \\
-       && journalctl -u naturecalls@$port --since "$STARTED" --no-pager | grep -q "Server listening on UDP $port"; then
+    if systemctl is-active --quiet naturecalls@$port && ss -lun | grep ":$port " >/dev/null \\
+       && journalctl -u naturecalls@$port --since "$STARTED" --no-pager | grep "Server listening on UDP $port" >/dev/null; then
       echo "ROOM_OK $port"; continue 2
     fi
     sleep 1
