@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run a headless server and two real development clients over localhost UDP."""
+"""Run a headless server and real development clients over localhost UDP."""
 import argparse
 from datetime import datetime, timezone
 import json
@@ -17,7 +17,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("player", type=Path, help="macOS .app or Windows development .exe")
     parser.add_argument("--map-index", type=int, default=0, help="MapCatalog index (0 Playground, 1 layout map)")
+    parser.add_argument("--voice", choices=("room", "rejoin", "live"), help="Check two clients, four with rejoin, or muted Vivox channels")
     args = parser.parse_args()
+    roles = ("server", "leader", "follower")
+    if args.voice == "rejoin":
+        roles += ("third", "fourth")
     player = args.player.resolve()
     if player.suffix == ".app":
         player = player / "Contents/MacOS/NatureCalls"
@@ -32,7 +36,7 @@ def main():
     streams = []
     print("Dedicated server test logs: " + str(directory), flush=True)
     try:
-        for role in ("server", "leader", "follower"):
+        for role in roles:
             stream = (directory / (role + "-process.log")).open("w")
             streams.append(stream)
             command = [str(player), "-batchmode", "-screen-width", "1100", "-screen-height", "760",
@@ -40,14 +44,21 @@ def main():
                        "-probe-directory", str(directory), "-logFile", str(directory / (role + "-player.log"))]
             if role == "server":
                 command += ["-server", "-nographics"]
+            if args.voice:
+                command += ["-probe-voice", args.voice]
             children.append(subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT))
             if role == "server":
                 time.sleep(2)
         deadline = time.monotonic() + 170
-        for child in children:
-            child.wait(timeout=max(1, deadline - time.monotonic()))
+        while any(child.poll() is None for child in children):
+            for role, child in zip(roles, children):
+                if child.poll() not in (None, 0):
+                    raise RuntimeError(f"{role} failed: " + (directory / (role + ".json")).read_text())
+            if time.monotonic() >= deadline:
+                raise RuntimeError("Dedicated server probe timed out")
+            time.sleep(.2)
         reports = {}
-        for role, child in zip(("server", "leader", "follower"), children):
+        for role, child in zip(roles, children):
             report = json.loads((directory / (role + ".json")).read_text())
             reports[role] = report
             if child.returncode != 0 or report.get("status") != "passed":

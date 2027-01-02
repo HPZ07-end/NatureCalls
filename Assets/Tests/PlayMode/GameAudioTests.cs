@@ -57,6 +57,147 @@ namespace NatureCalls.Tests
             yield return null;
         }
 
+        static (Vector3 a, Vector3 b) Across(BoxCollider panel)
+        {
+            var size = Vector3.Scale(panel.size, panel.transform.lossyScale);
+            Vector3 normal = Mathf.Abs(size.x) < Mathf.Abs(size.z) ? panel.transform.right : panel.transform.forward;
+            Vector3 offset = normal * (Mathf.Min(Mathf.Abs(size.x), Mathf.Abs(size.z)) * .5f + .3f);
+            return (panel.bounds.center - offset, panel.bounds.center + offset);
+        }
+
+        [UnityTest]
+        public IEnumerator VoiceFiltersReduceBassAndTrebleOnTheAudioThread()
+        {
+            yield return Load("DressingRoom");
+            var ear = Object.FindFirstObjectByType<AudioListener>().transform;
+            var audio = GameAudio.Current;
+            bool wasMuted = audio.Muted;
+            var output = new GameObject("Voice filter measurement");
+            int rate = AudioSettings.outputSampleRate;
+            var clip = AudioClip.Create("Three test frequencies", rate, 1, rate, false);
+            var samples = new float[rate];
+            for (int i=0; i<rate; ++i)
+            {
+                float phase = 2 * Mathf.PI * i / rate;
+                samples[i] = .008f * (Mathf.Sin(80*phase) + Mathf.Sin(1000*phase) + Mathf.Sin(7500*phase));
+            }
+            clip.SetData(samples, 0);
+            var wall = new GameObject("Wall");
+            try
+            {
+                // Isolate this source from the music and SFX in the scene.
+                audio.Muted = true;
+                var source = output.AddComponent<AudioSource>();
+                source.priority = 1;
+                var stream = new VoiceAcoustics(source);
+                var from = Vector3.up * 600;
+                void Apply(bool helmet, float time) =>
+                    stream.Apply(from, from + Vector3.forward * 1.5f, ear.position + ear.forward * 1.5f - Vector3.forward * 1.5f, helmet, 1, time, .3f);
+                Apply(false, 0);
+                source.loop = true;
+                source.clip = clip;
+                source.Play();
+                var block = new float[4096];
+                float Level(int frequency)
+                {
+                    double a = 0, b = 0;
+                    for (int i = 0; i < block.Length; ++i)
+                    {
+                        double phase = 2 * System.Math.PI * i * frequency / rate;
+                        a += block[i] * System.Math.Sin(phase);
+                        b += block[i] * System.Math.Cos(phase);
+                    }
+                    return (float)System.Math.Sqrt(a*a + b*b) / block.Length;
+                }
+                // Read the listener after the filters. Source data is pre-filter.
+                AudioListener.GetOutputData(block, 0);
+                yield return new WaitForSecondsRealtime(.45f);
+                if (source.timeSamples == 0) Assert.Ignore("No active audio device for the DSP measurement.");
+                AudioListener.GetOutputData(block, 0);
+                float bass = Level(80), mid = Level(1000), high = Level(7500);
+                Debug.Log($"VOICE_REFERENCE|bass={bass}|mid={mid}|high={high}|virtual={source.isVirtual}|cursor={source.timeSamples}");
+                Assert.Greater(Mathf.Min(bass, mid, high), .0001f);
+                Apply(true, 1);
+                yield return new WaitForSecondsRealtime(.45f);
+                AudioListener.GetOutputData(block, 0);
+                float helmetBass = Level(80)/bass, helmetMid = Level(1000)/mid, helmetHigh = Level(7500)/high;
+                wall.transform.position = from + Vector3.forward * .75f;
+                wall.AddComponent<BoxCollider>().size = new Vector3(3,3,.1f);
+                Physics.SyncTransforms();
+                Apply(false, 2);
+                yield return new WaitForSecondsRealtime(.45f);
+                AudioListener.GetOutputData(block, 0);
+                float wallHigh = Level(7500)/high;
+                Debug.Log($"VOICE_FILTERS|80Hz={helmetBass:F3}|1000Hz={helmetMid:F3}|7500Hz={helmetHigh:F3}|wall7500Hz={wallHigh:F3}");
+                Assert.Less(helmetBass, .55f);
+                Assert.Greater(helmetMid, .65f);
+                Assert.Less(helmetHigh, .65f);
+                Assert.Less(wallHigh, .2f);
+            }
+            finally
+            {
+                audio.Muted = wasMuted;
+                Object.Destroy(output);
+                Object.Destroy(clip);
+                Object.Destroy(wall);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator VoiceObstructionUsesMapWallsDoorsAndHatches()
+        {
+            foreach (string scene in new[]{"Palace", "Prison", "SpaceMapV2Prototype", "DressingRoom"})
+            {
+                yield return Load(scene);
+                var output = new GameObject("Voice path test");
+                var stream = new VoiceAcoustics(output.AddComponent<AudioSource>());
+                Physics.SyncTransforms();
+                if (scene == "Palace" || scene == "Prison")
+                {
+                    var walls = Object.FindObjectsByType<BoxCollider>(FindObjectsSortMode.None)
+                        .Where(c => c.enabled && !c.isTrigger && c.name == "Wall" && c.bounds.size.y > 1.5f).ToArray();
+                    Assert.IsNotEmpty(walls, scene);
+                    foreach (var wall in walls)
+                    {
+                        var path = Across(wall);
+                        Assert.Greater(stream.Obstruction(path.a, path.b), .5f, scene + " wall " + wall.bounds);
+                    }
+                }
+                if (scene == "Palace")
+                {
+                    var door = Object.FindObjectsByType<Facility.Door>(FindObjectsSortMode.None)
+                        .First(d => d.Panel && !d.IsOpen);
+                    door.Locked = false;
+                    var path = Across(door.Panel);
+                    Assert.Greater(stream.Obstruction(path.a, path.b), .4f);
+                    door.SetOpen(true);
+                    yield return new WaitForSeconds(.6f);
+                    Assert.Zero(stream.Obstruction(path.a, path.b));
+                }
+                if (scene == "DressingRoom")
+                {
+                    var stall = Object.FindFirstObjectByType<Facility.StallDoor>();
+                    Assert.IsTrue(stall);
+                    stall.ApplySharedState(Facility.StallDoorState.Closed);
+                    var path = Across(stall.DoorColliderPivot.GetComponent<BoxCollider>());
+                    Assert.Greater(stream.Obstruction(path.a, path.b), .4f);
+                    stall.ApplySharedState(Facility.StallDoorState.Open);
+                    Assert.Zero(stream.Obstruction(path.a, path.b));
+                }
+                if (scene == "SpaceMapV2Prototype")
+                {
+                    var hatches = Object.FindObjectsByType<CabinDoorTransit>(FindObjectsSortMode.None);
+                    Assert.IsNotEmpty(hatches);
+                    foreach (var hatch in hatches)
+                    {
+                        var path = Across(hatch.Panel);
+                        Assert.Greater(stream.Obstruction(path.a, path.b), .5f, hatch.name);
+                    }
+                }
+                Object.Destroy(output);
+            }
+        }
+
         static IEnumerator AdjustPanel(GameAudio audio)
         {
             var keyboard = InputSystem.AddDevice<Keyboard>();
@@ -69,7 +210,8 @@ namespace NatureCalls.Tests
                 InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
                 InputSystem.settings.editorInputBehaviorInPlayMode =
                     InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-                foreach (var key in new[]{Key.F4,Key.LeftArrow,Key.DownArrow,Key.RightArrow,Key.DownArrow,Key.RightArrow,Key.F4})
+                foreach (var key in new[]{Key.F4,Key.LeftArrow,Key.DownArrow,Key.RightArrow,Key.DownArrow,Key.RightArrow,
+                    Key.DownArrow,Key.LeftArrow,Key.DownArrow,Key.RightArrow,Key.F4})
                 {
                     InputSystem.Update();
                     InputState.Change(keyboard,new KeyboardState(key));
@@ -83,6 +225,8 @@ namespace NatureCalls.Tests
                 Assert.AreEqual(.45f,audio.Music,.001f);
                 Assert.AreEqual(.35f,audio.Effects,.001f);
                 Assert.IsTrue(audio.Muted);
+                Assert.AreEqual(.95f, audio.voice.Volume, .001f);
+                Assert.AreEqual(VoiceMode.Open, audio.voice.Mode);
             }
             finally
             {
@@ -103,12 +247,18 @@ namespace NatureCalls.Tests
                 mute = PlayerPrefs.HasKey(GameAudio.MuteKey);
             float bgm = audio.Music, sfx = audio.Effects;
             bool muted = audio.Muted;
+            const string volumeKey = "NatureCalls.Audio.VoiceVolume", modeKey = "NatureCalls.Audio.VoiceMode";
+            bool hadVolume = PlayerPrefs.HasKey(volumeKey), hadMode = PlayerPrefs.HasKey(modeKey);
+            float voiceVolume = audio.voice.Volume;
+            var voiceMode = audio.voice.Mode;
             try
             {
                 Assert.AreEqual("Menu",audio.Track);
                 audio.Music = .5f;
                 audio.Effects = .3f;
                 audio.Muted = false;
+                audio.voice.Volume = 1;
+                audio.voice.Mode = VoiceMode.PushToTalk;
                 audio.SaveSettings();
                 audio.Music = audio.Effects = 0;
                 audio.Muted = true;
@@ -158,6 +308,8 @@ namespace NatureCalls.Tests
                 Assert.Greater(sources.Single(s=>s.clip && s.clip.name=="Room").volume,0);
                 yield return Load("Palace");
                 Assert.AreSame(audio,GameAudio.Current);
+                Assert.AreEqual(.95f, audio.voice.Volume, .001f);
+                Assert.AreEqual(VoiceMode.Open, audio.voice.Mode);
                 Assert.AreEqual("Palace",audio.Track);
                 yield return new WaitForSecondsRealtime(.9f);
                 Assert.IsFalse(sources.Any(s=>s.volume>0 && s.clip && s.clip.name is "Menu" or "Room"));
@@ -185,7 +337,11 @@ namespace NatureCalls.Tests
                 audio.Music = bgm;
                 audio.Effects = sfx;
                 audio.Muted = muted;
+                audio.voice.Volume = voiceVolume;
+                audio.voice.Mode = voiceMode;
                 audio.SaveSettings();
+                if (!hadVolume) PlayerPrefs.DeleteKey(volumeKey);
+                if (!hadMode) PlayerPrefs.DeleteKey(modeKey);
                 if (!music) PlayerPrefs.DeleteKey(GameAudio.MusicKey);
                 if (!effects) PlayerPrefs.DeleteKey(GameAudio.EffectsKey);
                 if (!mute) PlayerPrefs.DeleteKey(GameAudio.MuteKey);

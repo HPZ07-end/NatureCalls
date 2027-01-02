@@ -1510,6 +1510,57 @@ namespace NatureCalls.Tests
 
 
         [UnityTest]
+        public IEnumerator VoiceListenerFollowsCameraRotationButKeepsPlayerPosition()
+        {
+            var rig = world.Camera;
+            var local = world.OfflinePlayer;
+            Assert.AreSame(local, rig.Target);
+            var camera = rig.Output.transform;
+            var original = new Pose(camera.position, camera.rotation);
+            try
+            {
+                camera.SetPositionAndRotation(local.ViewOrigin + Vector3.back * 5, Quaternion.Euler(25, 90, 0));
+                var pose = Audio.VoiceChat.ListenerPose(local, rig);
+                Assert.AreEqual(local.ViewOrigin, pose.position);
+                Assert.Less(Vector3.Distance(camera.forward, pose.forward), .0001f);
+                Assert.Less(Vector3.Distance(camera.up, pose.up), .0001f);
+                Assert.AreEqual(local.ViewRotation, Audio.VoiceChat.ListenerPose(local, null).rotation);
+            }
+            finally { camera.SetPositionAndRotation(original.position, original.rotation); }
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator VoiceRoomBindsTheSenderOnlyOnce()
+        {
+            lobby.OpenLobby();
+            lobby.PreferLan = true;
+            lobby.CreateRoom();
+            float deadline = Time.realtimeSinceStartup + 10;
+            while (!LobbyRoom.Current && Time.realtimeSinceStartup < deadline) yield return null;
+            var room = LobbyRoom.Current;
+            Assert.IsTrue(room && room.IsHost);
+            room.RegisterVoiceRpc("");
+            room.RegisterVoiceRpc(new string('x', 65));
+            Assert.IsNull(room.VoiceKey);
+            room.RegisterVoiceRpc("host");
+            yield return null;
+            Assert.IsTrue(System.Guid.TryParseExact(room.VoiceKey, "N", out _));
+            string original = room.VoiceKey;
+            string group = room.VoiceChannel(false);
+            string spatial = room.VoiceChannel(true);
+            Assert.AreEqual(original + "-all", group);
+            Assert.AreEqual(original + "-near", spatial);
+            room.RegisterVoiceRpc("changed");
+            yield return null;
+            Assert.AreEqual(original, room.VoiceKey);
+            Assert.AreSame(group, room.VoiceChannel(false));
+            Assert.AreSame(spatial, room.VoiceChannel(true));
+            Assert.AreEqual("host", room.VoiceId(room.LocalClientId));
+            Assert.IsNull(room.VoiceId(12345));
+        }
+
+        [UnityTest]
         public IEnumerator HostRoomWaitsForPlayersThenSpawnsTheOutfitOnTheChosenMap() =>
             HostMap(0, "Assets/Scenes/Playground.unity");
 

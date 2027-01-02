@@ -9,6 +9,7 @@
     "com.unity.sdk.linux-arm64": "1.1.1",
     "com.unity.sdk.linux-x86_64": "1.1.1",
     "com.unity.services.multiplayer": "2.4.1",
+    "com.unity.services.vivox": "16.14.0",
     "com.unity.test-framework": "1.6.0",
     "com.unity.toolchain.macos-arm64-linux": "1.1.1",
     "com.unity.ugui": "2.0.0",

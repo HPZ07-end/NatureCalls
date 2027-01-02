@@ -121,6 +121,7 @@ namespace NatureCalls.UI
             Row(1,"缩放视角","滚轮",true);
             Line("任务",60,8,33,TextAnchor.MiddleLeft);
             Row(5,"任务手记","J",true);
+            if (Network.LobbyRoom.Current) Row(6,"语音 / 声音设置","按住 T / F4",true);
             Line("按 Esc 继续",-205,235,32,TextAnchor.MiddleCenter);
         }
     }

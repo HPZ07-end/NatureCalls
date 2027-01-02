@@ -10,6 +10,7 @@
     "Unity.Services.Core",
     "Unity.Services.Authentication",
     "Unity.Services.Multiplayer",
+    "Unity.Services.Vivox",
     "Unity.RenderPipelines.Universal.Runtime",
     "Unity.RenderPipelines.Core.Runtime",
     "Unity.Services.Core.Environments"

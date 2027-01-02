@@ -122,3 +122,6 @@ __pycache__/
 # Local screen recordings and demo videos at the project root
 /*.mov
 /*.mp4
+
+# Local Vivox project settings can contain a signing key. Use UGS authentication.
+/ProjectSettings/Packages/com.unity.services.vivox/Settings.json

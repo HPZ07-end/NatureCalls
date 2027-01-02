@@ -47,6 +47,7 @@ namespace NatureCalls.Audio
 
         void LateUpdate()
         {
+            UpdateVoice();
             var world = Hud.World;
             var target = world && world.Camera ? world.Camera.Target : null;
             if (target != local) Bind(target);
