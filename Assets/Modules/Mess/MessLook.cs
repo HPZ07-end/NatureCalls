@@ -184,11 +184,14 @@ namespace NatureCalls.Facility
                         break;
                 }
             }
-            if (!RuntimeMode.Dedicated && art != null && art.Stink != null && OdorWeight > 0)
+            // Only non-stool messes keep the green wisps. A pooled look may have
+            // previously displayed a puddle, so also hide its existing particles.
+            if (kind is MessKind.Puddle or MessKind.Vomit && !RuntimeMode.Dedicated && art != null && art.Stink != null)
             {
                 if (Odor == null) Odor = MessFx.CreateOdor(Look.transform, art.Stink);
                 MessFx.SetOdor(Odor, OdorWeight, kind == MessKind.Puddle ? .25f : .2f);
             }
+            else if (Odor) Odor.gameObject.SetActive(false);
             Register(SlipRadius > 0 && isActiveAndEnabled);
         }
 
@@ -239,8 +242,6 @@ namespace NatureCalls.Facility
             if (art != null && art.StoolDry != null) renderer.sharedMaterial = art.StoolDry;
             var box = stool.GetComponent<BoxCollider>();
             if (box != null) { box.center = mesh.bounds.center; box.size = Vector3.Max(mesh.bounds.size, new Vector3(.04f, .04f, .04f)); }
-            if (!RuntimeMode.Dedicated && art != null && art.Stink != null)
-                MessFx.SetOdor(MessFx.CreateOdor(stool.transform, art.Stink), StoolRules.Odor(StoolKind.Hard), .08f);
         }
 
         private void OnEnable() { Register(SlipRadius > 0); if (Look != null) Look.SetActive(true); }

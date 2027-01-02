@@ -211,12 +211,11 @@ namespace NatureCalls.Map
             if (messes > 0)
             {
                 // Another player's deposits in view, then the same pile with one part of its look removed at a time.
-                void Show(bool look, bool odor, bool ring, bool shadow)
+                void Show(bool look, bool ring, bool shadow)
                 {
                     for (int i = 0; i < piles.Count; i++)
                     {
                         piles[i].Look.SetActive(look);
-                        if (piles[i].Odor) piles[i].Odor.gameObject.SetActive(odor);
                         foreach (var renderer in piles[i].GetComponentsInChildren<Renderer>(true)) if (renderer.name == "Stool radius") renderer.enabled = ring;
                         piles[i].Look.GetComponent<Renderer>().shadowCastingMode = shadow ? shadows[i] : UnityEngine.Rendering.ShadowCastingMode.Off;
                     }
@@ -237,13 +236,13 @@ namespace NatureCalls.Map
                 }
                 cases = new (string Name, System.Action Apply)[]
                 {
-                    ("clean", () => { }), ($"mess-{messes}", Drop), ("no-odor", () => Show(true, false, true, true)), ("no-ring", () => Show(true, true, false, true)),
-                    ("no-mess-shadow", () => Show(true, true, true, false)),
+                    ("clean", () => { }), ($"mess-{messes}", Drop), ("no-ring", () => Show(true, false, true)),
+                    ("no-mess-shadow", () => Show(true, true, false)),
                     // Alternate, so load from other programs falls on both sides alike.
-                    ("hidden", () => Show(false, false, false, false)), ("shown", () => Show(true, true, true, true)),
-                    ("hidden", () => Show(false, false, false, false)), ("shown", () => Show(true, true, true, true)),
-                    ("hidden", () => Show(false, false, false, false)), ("shown", () => Show(true, true, true, true)),
-                    ("hidden", () => Show(false, false, false, false)), ("shown", () => Show(true, true, true, true))
+                    ("hidden", () => Show(false, false, false)), ("shown", () => Show(true, true, true)),
+                    ("hidden", () => Show(false, false, false)), ("shown", () => Show(true, true, true)),
+                    ("hidden", () => Show(false, false, false)), ("shown", () => Show(true, true, true)),
+                    ("hidden", () => Show(false, false, false)), ("shown", () => Show(true, true, true))
                 };
             }
             // Other programs only ever add time, so the fastest tenth of the frames is the fair comparison on a busy machine.

@@ -60,7 +60,8 @@ namespace NatureCalls.Tests
             var look = soft.GetComponent<MessLook>();
             var mesh = look.Look.GetComponent<MeshFilter>().sharedMesh;
             Assert.That(mesh == MessArt.Current.SoftSwirl || mesh == MessArt.Current.SoftSquashed, Is.True, "A soft heap.");
-            Assert.That(look.Odor, Is.Not.Null); Assert.That(look.OdorWeight, Is.EqualTo(StoolRules.Odor(StoolKind.Soft)));
+            Assert.IsNull(look.Odor);
+            Assert.That(look.OdorWeight, Is.EqualTo(StoolRules.Odor(StoolKind.Soft)));
 
             StoolOutput.Floor(player, Ahead(2), StoolKind.Loose);
             var loose = world.Messes.Last();
@@ -71,12 +72,13 @@ namespace NatureCalls.Tests
             StoolOutput.Floor(player, Ahead(3), StoolKind.Hard);
             Assert.That(world.Messes.Count(m => m != null), Is.EqualTo(before + 2), "A hard stool is an item, not a mess entry.");
             var hard = StoolPool.Stools.Single(stool => stool.InPlay);
+            Assert.IsNull(hard.GetComponentInChildren<Wisps>(true));
             Assert.That(Vector3.Distance(hard.transform.position, Ahead(3)), Is.LessThan(.1f));
             Assert.That(hard.DirtWeight, Is.EqualTo(StoolRules.DirtWeight(StoolKind.Hard)));
             Assert.That(DirtField.Sources, Has.Member(hard));
         }
 
-        [UnityTest] public IEnumerator ManyDepositsShareTheirMaterialsAndDrawOneOdourMeshEach()
+        [UnityTest] public IEnumerator ManyDepositsShareTheirMaterialsWithoutOdourMeshes()
         {
             MeshRenderer Look(int index) => world.Messes[index].GetComponent<MessLook>().Look.GetComponent<MeshRenderer>();
             int Drop(ulong author, MessKind kind) => world.AddPortion(kind, Ahead(1 + author * .3f), -1, player,
@@ -87,14 +89,32 @@ namespace NatureCalls.Tests
             Assert.That(Look(first).HasPropertyBlock(), Is.False);
             Assert.That(Look(first).shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.On));
             Assert.That(Look(loose).shadowCastingMode, Is.EqualTo(UnityEngine.Rendering.ShadowCastingMode.Off), "Flat splats cast no shadow.");
-            var odor = world.Messes[first].GetComponent<MessLook>().Odor;
-            odor.Burst(12);
             yield return null;
-            Assert.That(odor.GetComponentsInChildren<Renderer>().Length, Is.EqualTo(1), "Every puff is part of one mesh.");
+            foreach (int index in new[] { first, second, other, loose })
+                Assert.IsNull(Look(index).GetComponentInChildren<Wisps>());
 
             // A pooled object reused without an owner shows the untinted art again.
             world.Messes[first].SetPortion(default, 0);
             Assert.That(Look(first).sharedMaterial, Is.SameAs(MessArt.Current.Stool));
+        }
+
+        [UnityTest] public IEnumerator ReusedStoolLooksHidePreviousWisps()
+        {
+            var point = Ahead(1);
+            var mess = world.Messes[world.AddMess(MessKind.Puddle, point)];
+            var look = mess.GetComponent<MessLook>();
+            Assert.IsTrue(look.Odor.isActiveAndEnabled);
+            look.Odor.Burst(12);
+            foreach (var kind in new[] { MessKind.Dropping, MessKind.LooseStool, MessKind.Accident,
+                                        MessKind.Backflow, MessKind.DirtyToilet })
+            {
+                MessLook.Apply(mess, kind, point);
+                yield return null;
+                Assert.IsFalse(look.Odor.isActiveAndEnabled, kind.ToString());
+                Assert.IsNull(look.Look.GetComponentInChildren<Wisps>());
+                MessLook.Apply(mess, MessKind.Vomit, point);
+                Assert.IsTrue(look.Odor.isActiveAndEnabled);
+            }
         }
 
         [Test] public void OutsideToiletingUsesTheDrawnKind()
