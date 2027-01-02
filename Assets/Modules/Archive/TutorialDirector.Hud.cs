@@ -97,8 +97,9 @@ namespace NatureCalls.Archive
                 if(p.z<=0 && delta.sqrMagnitude<1)delta.x=1;
                 float edge=Mathf.Max(Mathf.Abs(delta.x)/(w*.5f-85),Mathf.Abs(delta.y)/298);
                 if(edge>1 || p.z<0)delta/=Mathf.Max(.001f,edge);
-                float u=w/2+delta.x,v=450+delta.y-38;
-                if(v>553 && v<724 && Mathf.Abs(u-w/2)<316)v=542;
+                bool precise=Id=="pipe";
+                float u=w/2+delta.x,v=450+delta.y-(precise?0:38);
+                if(!precise && v>553 && v<724 && Mathf.Abs(u-w/2)<316)v=542;
                 if(edge>1 || p.z<0)
                 {
                     var d=delta.normalized;
@@ -114,10 +115,13 @@ namespace NatureCalls.Archive
                     Vector2 P(float b)=>new(u+Mathf.Cos(b)*radius,v+Mathf.Sin(b)*radius);
                     Stroke(P(a),P(a+Mathf.PI/6),1,gold);
                 }
-                if(idle>3 || edge>1 || p.z<0)
+                if(precise || idle>3 || edge>1 || p.z<0)
                 {
-                    Panel(new Rect(u-42,v-45,84,28),ink);
-                    Label(new Rect(u-42,v-45,84,28),Vector3.Distance(At,Goal.Value).ToString("0.0")+" m",paper,17,true);
+                    string markerText=precise ? Step==0 || Highlight==tool ? "扳手" : Highlight==valve ? "供水阀" : "接头"
+                        : Vector3.Distance(At,Goal.Value).ToString("0.0")+" m";
+                    var markerBox=new Rect(u-42,v-45,84,28);
+                    Panel(markerBox,ink);
+                    Label(markerBox,markerText,paper,17,true);
                 }
             }
             float mid=w*.5f;
@@ -133,11 +137,12 @@ namespace NatureCalls.Archive
                 Label(new Rect(x+20,380,310,44),"02     "+(own<=rival?b:a),paper,21);
             }
             float half=Mathf.Clamp(mid-374,205,310);
-            Panel(new Rect(mid-half,618,half*2,52),ink);
-            Label(new Rect(mid-half+6,620,half*2-12,48),caption,gold,half<275?17:21,true);
+            float hintY=Id=="pipe"?255:618;
+            Panel(new Rect(mid-half,hintY,half*2,52),ink);
+            Label(new Rect(mid-half+6,hintY+2,half*2-12,48),caption,gold,half<275?17:21,true);
             if(!ending)
             {
-                Panel(new Rect(mid-half+10,665,Mathf.Max(6,(half*2-20)*input.CleaningProgress),3),gold);
+                Panel(new Rect(mid-half+10,hintY+47,Mathf.Max(6,(half*2-20)*input.CleaningProgress),3),gold);
                 Panel(new Rect(18,753,346,37),ink);
                 Label(new Rect(27,753,335,36),idle>9?"F2 重试    F3 跳过练习    Esc 回卷":"Esc 回卷    F2 重试    F4 回准备房",paper,17);
                 if(Id=="call" && Step==0)

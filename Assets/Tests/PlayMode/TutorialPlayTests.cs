@@ -350,6 +350,55 @@ namespace NatureCalls.Tests
             yield return Returned(chapter);
             Assert.False(Lesson.Book[chapter][0].Progress.Finished);
         }
+        static IEnumerator RepairSink(Item wrench)
+        {
+            var settings=UnityEngine.InputSystem.InputSystem.settings;
+            var routing=settings.editorInputBehaviorInPlayMode;
+            var background=settings.backgroundBehavior;
+            settings.editorInputBehaviorInPlayMode=UnityEngine.InputSystem.InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
+            settings.backgroundBehavior=UnityEngine.InputSystem.InputSettings.BackgroundBehavior.IgnoreFocus;
+            var keyboard=UnityEngine.InputSystem.InputSystem.AddDevice<UnityEngine.InputSystem.Keyboard>();
+            IEnumerator Press(UnityEngine.InputSystem.Key key)
+            {
+                Player.LookAt(T.Goal.Value);
+                yield return null;
+                yield return null;
+                Controls.RefreshFocus();
+                Debug.Log($"PIPE {key} feet={Player.transform.position} eye={Player.ViewOrigin} goal={T.Goal} focus={Controls.Focus} prompt={Controls.FocusPrompt} held={Controls.HeldItem}");
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState(key));
+                yield return null;
+                UnityEngine.InputSystem.InputSystem.QueueStateEvent(keyboard,new UnityEngine.InputSystem.LowLevel.KeyboardState());
+                yield return null;
+                yield return null;
+            }
+            try
+            {
+                keyboard.MakeCurrent();
+                yield return Press(UnityEngine.InputSystem.Key.E);
+                Assert.AreSame(wrench,Controls.HeldItem,T.Hint);
+                yield return Goal(1);
+                var valve=T.Highlight as PipeControl;
+                Assert.IsTrue(valve && valve.Action==PipeAction.Valve,T.Hint);
+                var pipe=valve.Pipe;
+                var fault=pipe.InletRepair;
+                Assert.IsTrue(pipe.Supplied && fault.State==RepairState.Broken);
+                yield return Press(UnityEngine.InputSystem.Key.E);
+                Assert.IsTrue(pipe.Repairer!=0 || !pipe.Supplied,T.Hint);
+                yield return Wait(()=>!pipe.Supplied);
+                yield return null;
+                Assert.AreSame(fault,T.Highlight);
+                yield return Press(UnityEngine.InputSystem.Key.F);
+                Assert.IsTrue(pipe.Repairer!=0 || fault.State==RepairState.Repairing,T.Hint);
+                yield return Wait(()=>fault.State==RepairState.Normal);
+                Assert.AreEqual(1,fault.CompletionCount);
+            }
+            finally
+            {
+                UnityEngine.InputSystem.InputSystem.RemoveDevice(keyboard);
+                settings.editorInputBehaviorInPlayMode=routing;
+                settings.backgroundBehavior=background;
+            }
+        }
         [UnityTest] public IEnumerator Exercises([Values(1,2,3)] int chapter)
         {
             for(int i=1;i<Lesson.Book[chapter].Length;i++)
@@ -412,6 +461,7 @@ namespace NatureCalls.Tests
                     yield return Goal(4,1);
                     Assert.True(map.Name(0,1));
                 }
+                else if(id=="pipe")yield return RepairSink((Item)T.Highlight);
                 else
                 {
                     var tool=Object.FindObjectsByType<Item>(FindObjectsSortMode.None).OrderBy(x=>(x.AimPoint-T.Goal.Value).sqrMagnitude).First();
@@ -437,17 +487,6 @@ namespace NatureCalls.Tests
                             toilet.Plunge(Player);yield return new WaitForSeconds(.33f);
                         }
                         Assert.False(toilet.Blocked);
-                    }
-                    if(id=="pipe")
-                    {
-                        var fault=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None).First(f=>f.AffectedSink && f.HitArea && f.State==RepairState.Broken && f.Config && f.Config.Accepts(tool));
-                        Assert.NotNull(fault.HitArea);
-                        if(fault.Plumbing)fault.Plumbing.ValveOpen=false;
-                        var sink=fault.AffectedSink.transform;
-                        var feet=sink.position+sink.forward*.85f;feet.y=sink.position.y+.05f;
-                        Move(feet,fault.AimPoint);
-                        Assert.True(fault.Perform(Context),fault.name);
-                        fault.Advance(20);
                     }
                 }
                 yield return Wait(()=>Lesson.Book[chapter][i].Progress.Finished);

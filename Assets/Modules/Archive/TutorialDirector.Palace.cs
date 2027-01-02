@@ -26,7 +26,7 @@ namespace NatureCalls.Archive
         int flushes;
         Item tool;
         RepairPoint fault;
-        PipeControl valve;
+        PipeControl valve,inlet;
         Door door;
         PalaceTaskView journal;
         PalaceTaskManager tasks;
@@ -42,6 +42,30 @@ namespace NatureCalls.Archive
             journal=FindFirstObjectByType<PalaceTaskView>();tasks=PalaceTaskManager.Current;
             tasks.BeginRoundWithTasks(0,actor,new[]{"WG-01",Job,"BA-05","HA-07","DI-06"},55);
             if(journal){journal.Rebuild();journal.SelectRow(0);if(Id!="court")journal.Canvas.enabled=false;}
+            if(Id=="pipe")
+            {
+                var wheel=Near<PalaceTaskObject>(At,t=>t.ObjectId=="ba05_valve");
+                valve=Near<PipeControl>(wheel?wheel.transform.position:At,c=>c.Action==PipeAction.Valve && !c.Internal && c.Shape && c.Pipe &&
+                    c.Pipe.Sink && c.Pipe.InletRepair && c.Pipe.InletRepair.HitArea && c.Pipe.InletRepair.Config &&
+                    c.Pipe.InletRepair.Config.RequiredTool==RepairToolKind.Wrench);
+                if(!valve)return;
+                fault=valve.Pipe.InletRepair;
+                // BA-05 overlays this same valve and faucet with independent task state.
+                // Keep its models, but let the practice use the underlying plumbing.
+                foreach(var fixture in FindObjectsByType<PalaceTaskObject>(FindObjectsSortMode.None))
+                    if(fixture.ObjectId is "ba05_valve" or "ba05_faucet")fixture.enabled=false;
+                // The inlet trigger sits above the valve on the same sightline.
+                inlet=Near<PipeControl>(valve.AimPoint,c=>c.Pipe==valve.Pipe && c.Action==PipeAction.Inlet);
+                if(inlet)inlet.enabled=false;
+                var sink=valve.Pipe.Sink.transform;
+                tool=Near<Item>(sink.position,t=>fault.Config.Accepts(t));
+                if(!tool)return;
+                fault.Break();
+                var feet=sink.position+sink.forward*1.05f;
+                Put(tool,feet-sink.forward*.54f+Vector3.up*.18f);
+                Place(feet+Vector3.up*.05f,tool.AimPoint);
+                return;
+            }
             seat=FindObjectsByType<Toilet>(FindObjectsSortMode.None).Where(t=>t.Anchor && t.GetComponentInChildren<ToiletFlushButton>())
                 .OrderByDescending(t=>t.GetComponentInChildren<PaperRoll>()!=null).ThenBy(t=>t.transform.position.x).FirstOrDefault();
             if(!seat)seat=Near<Toilet>(At,t=>t.Anchor);
@@ -77,15 +101,6 @@ namespace NatureCalls.Archive
             look=actor.ViewRay.direction;
             Put(mop,walk+right*.35f+Vector3.up*.16f);
             if(Id=="clog"){seat.Clog();tool=Near<Plunger>(At);}
-            if(Id=="pipe")
-            {
-                fault=Near<RepairPoint>(At,f=>f.AffectedSink && f.HitArea && f.Config && f.Config.RequiredTool==RepairToolKind.Wrench && f.Plumbing);
-                if(fault)
-                {
-                    valve=Near<PipeControl>(fault.AimPoint,c=>c.Action==PipeAction.Valve && c.Pipe==fault.Plumbing);
-                    fault.Break();tool=Near<Item>(At,t=>fault.Config.Accepts(t));
-                }
-            }
             if(Id=="drink" || Id=="key")
             {
                 tool=Near<PalaceItem>(At,t=>t.Spec?.model==(Id=="drink"?"Coffee":"Key"));
@@ -186,12 +201,21 @@ namespace NatureCalls.Archive
                 if(Step==0)return Guide("E  "+lesson.labels[0],tool.PickedUpBy==actor,tool.AimPoint);
                 if(Id=="pipe")
                 {
-                    if(!fault)return Missing();
-                    if(fault.Plumbing && fault.Plumbing.Supplied)
+                    if(!fault || !valve)return Missing();
+                    if(fault.CompletionCount>0 && fault.State==RepairState.Normal)return true;
+                    if(tool.PickedUpBy!=actor)return Guide("E  重新拿起扳手",false,tool.AimPoint);
+                    var pipe=valve.Pipe;
+                    if(pipe.Supplied)
+                        return Guide(pipe.Repairer!=0?$"保持靠近  ·  正在关水 {pipe.Progress:P0}":"对准洗手台下方金圈，按 E 关闭供水阀",false,valve.AimPoint);
+                    if(valve.enabled && inlet)
                     {
-                        if(valve)return Guide("E  先关闭供水阀",false,valve.AimPoint);
+                        valve.enabled=false;
+                        inlet.enabled=true;
                     }
-                    return Guide("F  "+fault.Config.ActionLabel,fault.CompletionCount>0 && fault.State==RepairState.Normal,fault.AimPoint);
+                    if(input.HeldItem!=tool)return Guide("切换到拿扳手的手",false,fault.AimPoint);
+                    if(pipe.Repairer!=0 || fault.State==RepairState.Repairing)
+                        return Guide($"保持靠近  ·  维修中 {Mathf.Max(pipe.Progress,fault.Progress):P0}",false,fault.AimPoint);
+                    return Guide("对准洗手台接头，按 F 用扳手维修",false,fault.AimPoint);
                 }
                 if(Id=="clog")return Guide("F  靠近马桶按住疏通   ·   "+seat.WaterPrompt,!seat.Blocked && (facts.Contains("Plunger") || input.HeldItem==tool),seat.TargetCenter);
                 if(Id=="drink")return Guide("F  使用咖啡壶",facts.Contains("Coffee"));

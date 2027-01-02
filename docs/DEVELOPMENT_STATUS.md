@@ -1,5 +1,11 @@
 # 当前开发状态
 
+## 2027-01-03 宫殿教学管网维修
+
+- 练习从浴室洗手台前开始，扳手、供水阀和接头各有具名金圈。仅在练习中隔离同位置的 BA-05 任务交互，依次启用供水阀和进水接头，避免按 E 时误选任务或接头。同步《厕纸上的文明史》教学清单和扳手图鉴。
+- Windows Unity 6000.3.26f1 PlayMode 3/3 通过（`TutorialPlayTests.Exercises(1)`、`PalaceInteractionFeedbackTests`）。虚拟键盘在原地依次按 E、E、F，实际完成关水和修复，未直接设置阀门状态或跳过计时。未执行独立客户端和联机测试。
+- Semantic-Diff: none。沿用已有管网和维修规则。
+
 ## 2027-01-02 联机语音回归与修复
 
 基于 dev 7fd5169，main 74c533f。Semantic-Diff: none。沿用 NatureCalls/Content/Audio/VoiceChat，未增删领域名称。核对《厕纸上的文明史》操作指南的语音问答，按键、距离、遮挡及静音规则未变，图鉴和履历不受影响。

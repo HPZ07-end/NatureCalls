@@ -50,7 +50,7 @@ namespace NatureCalls.Archive
         internal static readonly Lesson[][] Book={
             new Lesson[]{new(0,"call","自然的召唤","walk/迈出第一步","hands/善用双手","body/认识便意","seat/请坐","clean/善后")},
             new Lesson[]{new(1,"court","王室侍从的一天","book/翻阅侍从手记","job/完成一项委托","gift/领取王室赏赐","bell/应对钟声检查","clean/恢复宫殿整洁"),
-                new(1,"pipe","管网维修","tools/取得维修工具","fix/修复故障"),
+                new(1,"pipe","管网维修","tools/拿起扳手","fix/关闭供水阀，修好洗手台"),
                 new(1,"clog","疏通马桶","tools/拿起疏通器","fix/清除堵塞"),
                 new(1,"drink","御赐饮品","take/拿起咖啡壶","use/品尝咖啡"),
                 new(1,"key","宫门与钥匙","take/找到万能钥匙","lock/上锁","open/开锁")},
