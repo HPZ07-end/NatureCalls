@@ -1,5 +1,11 @@
 # 当前开发状态
 
+## 2027-01-02 F4 调音面板方向键
+
+基于 a341990，dev bd9f40e，main 74c533f。Semantic-Diff: none。沿用 Audio / VoiceChat 和 Input 的现有调音、移动职责。打开 F4 时方向键和 WASD 选择项目、调节音量或切换设置，角色不走动，后台菜单和卷纸不跟随方向键。收起后恢复控制。同步《厕纸上的文明史》操作指南的语音问答，图鉴和履历无变化。
+
+Windows Unity 6000.3.26f1 图形模式 PlayMode 29/29 通过（GameAudioTests、VoiceChatTests、ArchivePlayTests、OfflineCompartmentToPalace、FourMemberCompartmentAndMirrorFlow）。模拟键盘检查音量保存、移动输入、菜单导航恢复。未做双机实听或独立客户端实机键盘验证。
+
 ## 2027-01-02 准备房单行交互提示
 
 基于 dev bd9f40e，main 74c533f。Semantic-Diff: none。沿用 UI / Lobby 与 DressingRoom，未增删领域名称。单人测试和联机开始后，房间反馈与准星提示共用双手栏上方的一行。切换交互目标或反馈到期时恢复当前提示。核对《厕纸上的文明史》教学、问答、图鉴和履历，未引用旧文案，按键与玩法不变。

@@ -8,11 +8,31 @@ using UnityEngine.UI;
 
 namespace NatureCalls.Audio
 {
+    [DefaultExecutionOrder(-30)] // Route F4 before PlayerInput and EventSystem read this frame.
     public sealed partial class GameAudio
     {
         LobbyView view;
         Button hover;
         bool panel;
+        internal static bool PanelOpen => Current && Current.panel;
+        EventSystem navigation;
+
+        void SetPanel(bool open)
+        {
+            panel = open;
+            var system = open ? EventSystem.current : null;
+            if (navigation == system) return;
+            if (navigation) navigation.sendNavigationEvents = true;
+            navigation = null;
+            if (system && system.sendNavigationEvents)
+            {
+                navigation = system;
+                system.sendNavigationEvents = false;
+            }
+        }
+
+        void OnDisable() => SetPanel(false);
+
         int row;
         GUIStyle label;
         internal readonly VoiceChat voice = new();
@@ -69,19 +89,17 @@ namespace NatureCalls.Audio
         // Never take the cursor or stop a network round. Works while the mouse is locked.
         void Update()
         {
-            if (Hud.ControlsOpen || Archive.TutorialJourney.Playing) { panel = false; return; }
+            if (Hud.ControlsOpen || Archive.TutorialJourney.Playing) { SetPanel(false); return; }
             var keys = Keyboard.current;
-            if (keys == null) return;
-            if (keys.f4Key.wasPressedThisFrame)
-            {
-                panel = !panel;
-                Play(panel ? Sound.Click : Sound.Back);
-            }
+            if (keys == null) { SetPanel(false); return; }
+            bool toggle = keys.f4Key.wasPressedThisFrame;
+            SetPanel(toggle ? !panel : panel);
+            if (toggle) Play(panel ? Sound.Click : Sound.Back);
             if (!panel) return;
-            if (keys.upArrowKey.wasPressedThisFrame) row = (row+rows-1)%rows;
-            if (keys.downArrowKey.wasPressedThisFrame) row = (row+1)%rows;
-            int direction = (keys.rightArrowKey.wasPressedThisFrame ? 1 : 0) -
-                (keys.leftArrowKey.wasPressedThisFrame ? 1 : 0);
+            if (keys.upArrowKey.wasPressedThisFrame || keys.wKey.wasPressedThisFrame) row = (row+rows-1)%rows;
+            if (keys.downArrowKey.wasPressedThisFrame || keys.sKey.wasPressedThisFrame) row = (row+1)%rows;
+            int direction = (keys.rightArrowKey.wasPressedThisFrame || keys.dKey.wasPressedThisFrame ? 1 : 0) -
+                (keys.leftArrowKey.wasPressedThisFrame || keys.aKey.wasPressedThisFrame ? 1 : 0);
             if (direction == 0) return;
             if (row == 0) Music = Mathf.Clamp01(Music + direction*.05f);
             else if (row == 1) Effects = Mathf.Clamp01(Effects + direction*.05f);
@@ -129,7 +147,7 @@ namespace NatureCalls.Audio
                     GUI.Label(new Rect(x+(i>=4 ? 128 : 248),y,i>=4 ? 180 : 60,32), setting,label);
                 }
                 label.normal.textColor = theme.Paper;
-                GUI.Label(new Rect(x,60+40*rows,316,32),"上下键选择    ·    左右键调整",label);
+                GUI.Label(new Rect(x,60+40*rows,316,32),"上下或 W/S 选项 · 左右或 A/D 调整",label);
             }
             GUI.matrix = matrix;
         }

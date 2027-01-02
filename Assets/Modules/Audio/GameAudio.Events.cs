@@ -35,7 +35,8 @@ namespace NatureCalls.Audio
             if (arena == "Space") Change(arena);
             lobby = dressing ? FindFirstObjectByType<ToiletLobby>() : null;
             view = dressing ? FindFirstObjectByType<LobbyView>() : null;
-            running = finished = panel = false;
+            running = finished = false;
+            SetPanel(false);
             lastSecond = int.MaxValue;
             streak = 0;
             observed = null;

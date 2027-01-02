@@ -210,13 +210,26 @@ namespace NatureCalls.Tests
                 InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
                 InputSystem.settings.editorInputBehaviorInPlayMode =
                     InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-                foreach (var key in new[]{Key.F4,Key.LeftArrow,Key.DownArrow,Key.RightArrow,Key.DownArrow,Key.RightArrow,
-                    Key.DownArrow,Key.LeftArrow,Key.DownArrow,Key.RightArrow,Key.F4})
+                using var reader = new NatureCalls.Input.InputReader();
+                reader.Enable();
+                var system = UnityEngine.EventSystems.EventSystem.current;
+                bool navigation = system.sendNavigationEvents;
+                foreach (var key in new[]{Key.F4,Key.A,Key.D,Key.S,Key.W,Key.LeftArrow,Key.DownArrow,Key.RightArrow,Key.DownArrow,Key.RightArrow,
+                    Key.DownArrow,Key.LeftArrow,Key.DownArrow,Key.RightArrow,Key.F4,Key.W})
                 {
                     InputSystem.Update();
                     InputState.Change(keyboard,new KeyboardState(key));
                     keyboard.MakeCurrent();
                     yield return null;
+                    Assert.AreEqual(GameAudio.PanelOpen ? false : navigation, system.sendNavigationEvents);
+                    var move = reader.Read().Move;
+                    if (GameAudio.PanelOpen)
+                    {
+                        Assert.AreEqual(Vector2.zero, move, key.ToString());
+                        if (key == Key.A) Assert.AreEqual(.45f, audio.Music, .001f);
+                        if (key == Key.D) Assert.AreEqual(.5f, audio.Music, .001f);
+                    }
+                    else if (key == Key.W) Assert.AreEqual(Vector2.up, move);
                     InputSystem.Update();
                     InputState.Change(keyboard,new KeyboardState());
                     yield return null;

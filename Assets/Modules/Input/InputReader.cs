@@ -71,7 +71,8 @@ namespace NatureCalls.Input
             escapeHeldLast = escapeHeldNow;
             return new Intent
             {
-                Move = move.ReadValue<Vector2>(), Look = look.ReadValue<Vector2>(),
+                Move = Audio.GameAudio.PanelOpen ? Vector2.zero : move.ReadValue<Vector2>(),
+                Look = look.ReadValue<Vector2>(),
                 Left = new(mouse?.leftButton), Right = new(mouse?.rightButton), Pointer = mouse != null,
                 Scroll = mouse?.scroll.ReadValue().y ?? 0, Crouch = keys?.leftCtrlKey.isPressed == true,
                 HoldBowel = keys?.leftShiftKey.isPressed == true || keys?.rightShiftKey.isPressed == true,

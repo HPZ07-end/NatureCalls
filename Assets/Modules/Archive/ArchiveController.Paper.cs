@@ -205,8 +205,11 @@ namespace NatureCalls.Archive
             }
             if(k!=null)
             {
-                if(k.upArrowKey.isPressed)step-=dt*425;
-                if(k.downArrowKey.isPressed)step+=dt*425;
+                if(!Audio.GameAudio.PanelOpen)
+                {
+                    if(k.upArrowKey.isPressed)step-=dt*425;
+                    if(k.downArrowKey.isPressed)step+=dt*425;
+                }
                 if(k.pageUpKey.wasPressedThisFrame)step-=Pitch*5;
                 if(k.pageDownKey.wasPressedThisFrame)step+=Pitch*5;
             }
