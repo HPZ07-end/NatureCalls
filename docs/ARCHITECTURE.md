@@ -20,7 +20,7 @@
 
 `GameAudio` 持有跨场景的 `VoiceChat`。客户端复用 `Session.Authenticate`，通过 Unity Authentication 登录 Vivox。服务端 `LobbyRoom` 使用 RPC 发送者的 NGO 客户端编号检查成员资格，绑定其上报的 Vivox ID，按成员分发随机频道名。已注册成员离开时更换频道名并重建映射。此检查没有独立验证该账号归属，也没有部署自建的 Vivox 令牌签发服务。频道名应视为临时信息。
 
-语音仅通过 Vivox 传输。客户端按大厅和结算状态串行退入普通或空间频道，使用 `Movement.ViewOrigin` 和 `ViewRotation` 更新位置。专服只处理成员和频道分配。批处理测试默认不连接语音，显式的 live 探针保持麦克风和输出静音。新名称为 `VoiceChat`，没有移除旧名称。
+语音仅通过 Vivox 传输。客户端按大厅和结算状态串行退入普通或空间频道，发声和听声位置均取 `Movement.ViewOrigin`。听者朝向取绑定本地角色的活动镜头，镜头不可用时取 `ViewRotation`。每名说话者的声波使用 Vivox `AudioEnergy` 的最近五个平滑值，登录请求每秒最多十次参与者状态更新，不保存音频。专服只处理成员和频道分配。批处理测试默认不连接语音，显式的 live 探针保持麦克风和输出静音。新名称为 `VoiceChat`，没有移除旧名称。
 
 ## 运行流程
 

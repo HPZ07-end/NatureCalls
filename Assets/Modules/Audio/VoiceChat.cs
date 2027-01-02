@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading.Tasks;
 using NatureCalls.Network;
@@ -19,9 +20,11 @@ namespace NatureCalls.Audio
         internal const float PositionInterval = .25f;
         IVivoxService sdk;
         LobbyRoom room;
+        readonly Dictionary<ulong, Movement> actors = new();
         string joined, notice;
         bool busy, transmitting, recovering, stopped, registered, reset, paused;
         float nextPosition, nextAttempt, registeredAt, noticeUntil;
+        float outputLevel;
         int failures;
 #if UNITY_STANDALONE_OSX
         bool requestedMicrophone;
@@ -54,18 +57,31 @@ namespace NatureCalls.Audio
         internal static bool InRange(bool spatial, Vector3 a, Vector3 b) =>
             !spatial || (a-b).sqrMagnitude < Far*Far;
 
-        Movement Actor(ulong id)
+        // A short fade on joining and unmuting. Privacy controls always silence immediately.
+        internal static float NextLevel(float current, float volume, bool quiet, float delta) =>
+            quiet ? 0 : Mathf.MoveTowards(current, Mathf.Clamp01(volume), delta / .15f);
+
+        internal static Pose ListenerPose(Movement local, Camera.CameraController rig) =>
+            new(local.ViewOrigin, rig && rig.Target == local && rig.Output && rig.Output.isActiveAndEnabled
+                ? rig.Output.transform.rotation : local.ViewRotation);
+
+        internal Movement Actor(ulong id)
         {
+            if (!room || !room.IsSpawned) return null;
+            if (actors.TryGetValue(id, out var cached) && cached &&
+                cached.TryGetComponent<Network.Avatar>(out var avatar) && avatar.IsSpawned && avatar.OwnerClientId == id)
+                return cached;
             // NGO restricts GetPlayerNetworkObject(otherId) to the server.
             foreach (var obj in room.NetworkManager.SpawnManager.SpawnedObjectsList)
                 if (obj.IsPlayerObject && obj.OwnerClientId == id && obj.TryGetComponent<Movement>(out var actor))
-                    return actor;
+                    return actors[id] = actor;
+            actors.Remove(id);
             return null;
         }
 
         internal void Tick(bool globalMute)
         {
-            if (stopped || (Application.isBatchMode && !Probe)) return;
+            if (stopped) return;
             try
             {
                 var current = LobbyRoom.Current;
@@ -75,6 +91,8 @@ namespace NatureCalls.Audio
                 {
                     Silence();
                     room = current;
+                    actors.Clear();
+                    recovering = false;
                     muted.Clear();
                     speaking.Clear();
                     notice = null;
@@ -82,6 +100,7 @@ namespace NatureCalls.Audio
                     failures = 0;
                     nextAttempt = 0;
                 }
+                if (Application.isBatchMode && !Probe) return;
                 float now = Time.unscaledTime;
                 if (now > noticeUntil) notice = null;
                 if (busy || now < nextAttempt) return;
@@ -90,7 +109,7 @@ namespace NatureCalls.Audio
                     if (sdk != null && sdk.IsLoggedIn) _ = Connect(null, null, false);
                     return;
                 }
-                if (recovering) { Silence(); return; }
+                if (recovering) return;
                 if (MissingConfiguration)
                 {
                     if (Keyboard.current?.tKey.wasPressedThisFrame == true) Notify("此版本未配置联机语音");
@@ -112,7 +131,7 @@ namespace NatureCalls.Audio
                 }
                 bool spatial = Spatial(room.Phase.Value, room.VersusPhase.Value == MatchPhase.Ended ||
                     Map.Match.Frozen || Hud.SpaceEnded);
-                string channel = room.VoiceKey + (spatial ? "-near" : "-all");
+                string channel = room.VoiceChannel(spatial);
                 if (joined != channel || !sdk.ActiveChannels.ContainsKey(channel))
                 {
                     _ = Connect(room, channel, spatial);
@@ -122,9 +141,8 @@ namespace NatureCalls.Audio
                 if (spatial && !local) { Silence(); return; }
                 if (spatial && now >= nextPosition)
                 {
-                    var rotation = local.ViewRotation;
-                    sdk.Set3DPosition(local.ViewOrigin, local.ViewOrigin, rotation * Vector3.forward,
-                        rotation * Vector3.up, channel);
+                    var listener = ListenerPose(local, Hud.World ? Hud.World.Camera : null);
+                    sdk.Set3DPosition(listener.position, listener.position, listener.forward, listener.up, channel);
                     nextPosition = now + PositionInterval;
                 }
 
@@ -148,8 +166,10 @@ namespace NatureCalls.Audio
                 if (!talk && !sdk.IsInputDeviceMuted) sdk.MuteInputDevice();
                 transmitting = talk && !sdk.IsInputDeviceMuted;
                 bool quiet = paused || Probe || globalMute || Volume <= 0;
-                int gain = Mathf.RoundToInt((Volume - 1) * 50);
+                outputLevel = NextLevel(outputLevel, Volume, quiet, Time.unscaledDeltaTime);
+                int gain = Mathf.RoundToInt((outputLevel - 1) * 50);
                 if (sdk.OutputDeviceVolume != gain) sdk.SetOutputDeviceVolume(gain);
+                (previousLevels, speaking) = (speaking, previousLevels);
                 speaking.Clear();
                 foreach (var peer in sdk.ActiveChannels[channel])
                 {
@@ -160,9 +180,12 @@ namespace NatureCalls.Audio
                     bool block = id == ulong.MaxValue || muted.Contains(id);
                     if (block && !peer.IsMuted) peer.MutePlayerLocally();
                     if (!block && peer.IsMuted) peer.UnmutePlayerLocally();
-                    if (quiet || block || !peer.SpeechDetected) continue;
+                    if (quiet || block || peer.IsMuted || !peer.SpeechDetected) continue;
                     var other = Actor(id);
-                    if (other && (!spatial || InRange(true, local.ViewOrigin, other.ViewOrigin))) speaking.Add(id);
+                    if (!other || (spatial && !InRange(true, local.ViewOrigin, other.ViewOrigin))) continue;
+                    previousLevels.TryGetValue(id, out var meter);
+                    meter.Update((float)peer.AudioEnergy, Time.unscaledDeltaTime);
+                    speaking[id] = meter;
                 }
                 if (quiet && !sdk.IsOutputDeviceMuted) sdk.MuteOutputDevice();
                 if (!quiet && sdk.IsOutputDeviceMuted) sdk.UnmuteOutputDevice();
@@ -207,7 +230,10 @@ namespace NatureCalls.Audio
                     }
                     sdk.MuteInputDevice();
                     sdk.MuteOutputDevice();
-                    await sdk.LoginAsync();
+                    await sdk.LoginAsync(new LoginOptions
+                    {
+                        ParticipantUpdateFrequency = ParticipantPropertyUpdateFrequency.TenPerSecond
+                    });
                     if (stopped || !target || target != room)
                     {
                         await sdk.LogoutAsync();
@@ -228,7 +254,16 @@ namespace NatureCalls.Audio
                     await sdk.JoinPositionalChannelAsync(channel, ChatCapability.AudioOnly,
                         new Channel3DProperties(Far, Near, 1f, AudioFadeModel.InverseByDistance));
                 else await sdk.JoinGroupChannelAsync(channel, ChatCapability.AudioOnly);
-                if (stopped) { await sdk.LogoutAsync(); return; }
+                if (stopped || !target || target != room || !target.IsSpawned)
+                {
+                    await sdk.LogoutAsync();
+                    return;
+                }
+                if (channel != target.VoiceChannel(spatial))
+                {
+                    await sdk.LeaveAllChannelsAsync();
+                    return;
+                }
                 joined = channel;
                 nextPosition = 0;
                 failures = 0;
@@ -269,10 +304,16 @@ namespace NatureCalls.Audio
 
         internal void Silence()
         {
+            outputLevel = 0;
             transmitting = false;
             speaking.Clear();
+            previousLevels.Clear();
             if (sdk == null) return;
-            try { sdk.MuteInputDevice(); sdk.MuteOutputDevice(); }
+            try
+            {
+                if (!sdk.IsInputDeviceMuted) sdk.MuteInputDevice();
+                if (!sdk.IsOutputDeviceMuted) sdk.MuteOutputDevice();
+            }
             catch (Exception error) { Debug.LogWarning("Voice mute failed: " + error.GetType().Name); }
         }
 

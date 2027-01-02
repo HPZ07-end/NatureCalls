@@ -10,6 +10,8 @@ namespace NatureCalls.Network
         readonly Dictionary<ulong, string> voiceMembers = new();
         string voiceKey;
         internal string VoiceKey { get; private set; }
+        string groupChannel, spatialChannel;
+        internal string VoiceChannel(bool spatial) => spatial ? spatialChannel : groupChannel;
         readonly Dictionary<ulong, string> voiceIds = new();
         internal string VoiceId(ulong client) => voiceIds.TryGetValue(client, out var id) ? id : null;
 
@@ -44,8 +46,13 @@ namespace NatureCalls.Network
         void VoiceMemberRpc(string key, ulong client, string id, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != NetworkManager.ServerClientId) return;
-            if (VoiceKey != key) voiceIds.Clear();
-            VoiceKey = key;
+            if (VoiceKey != key)
+            {
+                voiceIds.Clear();
+                VoiceKey = key;
+                groupChannel = key + "-all";
+                spatialChannel = key + "-near";
+            }
             voiceIds[client] = id;
         }
     }

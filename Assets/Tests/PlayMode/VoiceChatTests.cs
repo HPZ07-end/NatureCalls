@@ -9,6 +9,32 @@ namespace NatureCalls.Tests
     public sealed class VoiceChatTests
     {
         [Test]
+        public void MeterTracksSpeechWithSeparateHistoryForEachSpeaker()
+        {
+            var loud = new VoiceChat.SpeechMeter();
+            var soft = new VoiceChat.SpeechMeter();
+            loud.Update(1, .08f);
+            soft.Update(.04f, .08f);
+            Assert.Greater(loud.Bar(4), soft.Bar(4));
+            Assert.AreEqual(0, loud.Bar(0));
+            float peak = loud.Bar(4);
+            for (int i = 0; i < 3; i++) loud.Update(0, .08f);
+            Assert.AreEqual(peak, loud.Bar(0));
+            Assert.Less(loud.Bar(4), .1f);
+            Assert.AreEqual(0, soft.Bar(0));
+        }
+
+        [Test]
+        public void OutputFadesInButMuteIsImmediate()
+        {
+            float level = VoiceChat.NextLevel(0, 1, false, .075f);
+            Assert.AreEqual(.5f, level, .001f);
+            Assert.AreEqual(.7f, VoiceChat.NextLevel(level, .7f, false, .1f));
+            Assert.AreEqual(0, VoiceChat.NextLevel(level, 1, true, 0));
+            Assert.AreEqual(0, VoiceChat.NextLevel(level, 0, true, .001f));
+        }
+
+        [Test]
         public void VersionAloneDoesNotConfigureVoice()
         {
             const string keys = "\"com.unity.services.vivox.server\",\"com.unity.services.vivox.domain\"";
@@ -74,7 +100,7 @@ namespace NatureCalls.Tests
             var entry = ArchiveCatalog.Find("voice");
             Assert.AreEqual("操作指南", entry.Section);
             Assert.IsFalse(entry.collectible);
-            foreach (var term in new[] { "按住 T", "F4", "两米", "十二米", "自由麦", "静音", "离线" })
+            foreach (var term in new[] { "按住 T", "F4", "两米", "十二米", "自由麦", "静音", "离线", "转动视角", "声波" })
                 StringAssert.Contains(term, entry.body);
         }
     }

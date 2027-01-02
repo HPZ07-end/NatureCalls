@@ -1,7 +1,9 @@
 ## 2027-01-02 联机语音
 
+- 无需 Vivox 的满房回归使用 `python scripts/server.py <exe> --voice rejoin`。一个本地专服和四个独立客户端按序进房，检查各端的身份映射与第四人的角色，测试逐人静音开关。第四人断开后，其他三人确认旧身份、旧角色已失效，第四人用同一测试身份再次加入。全员进入会合，再让领队离开，检查下一名玩家接任、其余三端换号和服务端清房。每个进程只写自己的完成标记。检查 Artifacts 对应目录的 summary.json 和各自日志。建议连续运行三次。此测试使用真实 NGO 连接，但不登录语音服务，不发送音频。
+
 - 依赖使用 Unity 官方注册表的 `com.unity.services.vivox@16.14.0`，许可见包内 LICENSE.md（Unity Terms of Service）。登录有该项目权限的 Unity 账号，在 Project Settings → Services → Vivox 核对生产环境的 Server、Domain、Issuer。使用 Unity Authentication，关闭 Test Mode，不提交本地 Settings.json 或签名密钥。更改配置后重新构建。游戏服务器与客户端都需要包含新的 LobbyRoom RPC。
-- 运行 `python scripts/unity.py test-playmode --test-filter "VoiceChatTests;VoiceRoomBindsTheSenderOnlyOnce;GameAudioTests;ArchivePlayTests;HostRoomWaitsForPlayersThenSpawnsTheOutfitOnTheChosenMap"`。这些测试不打开麦克风。
+- 运行 `python scripts/unity.py test-playmode --test-filter "VoiceChatTests;VoiceListenerFollowsCameraRotationButKeepsPlayerPosition;VoiceRoomBindsTheSenderOnlyOnce;GameAudioTests;ArchivePlayTests;HostRoomWaitsForPlayersThenSpawnsTheOutfitOnTheChosenMap"`。这些测试不打开麦克风。用两组模拟能量验证声波历史隔离、衰减与输出淡入，用准备房相机验证转头改变方向、镜头拉远不改变听者位置。云端接通后另测两人交替轻声和大声说话、第三人称转身、切换频道及解除静音时的实际听感。
 - 用 `python scripts/unity.py build-windows --no-deploy` 构建本地开发版。执行 `python scripts/server.py <exe> --voice room`，专服和两个客户端通过 localhost UDP 验证成员映射、会合、领队退出换号和清房，使用测试身份，不调用 Vivox。改用 `--voice live` 让两端静音登录 Vivox，验证两人进入普通频道和空间频道。核对三个进程的报告及日志。云端测试仍不能证明真实音频质量。
 - 双机戴耳机实测。联机准备时按住 T，松手、失焦、进入输入框均应停止发声。进入会合后在 2、6、12 米与不同楼层对比响度，转头核对左右声道和远端声波。检查 F4 语音音量、全局静音、自由麦、关麦及逐人静音。换图和结算后再进房，确认没有残留语音。验证拒绝麦克风权限、网络中断与恢复、跨房间隔离。断开语音不应中止对局。
 

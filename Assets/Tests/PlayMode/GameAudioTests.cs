@@ -69,7 +69,8 @@ namespace NatureCalls.Tests
                 InputSystem.settings.updateMode = InputSettings.UpdateMode.ProcessEventsManually;
                 InputSystem.settings.editorInputBehaviorInPlayMode =
                     InputSettings.EditorInputBehaviorInPlayMode.AllDeviceInputAlwaysGoesToGameView;
-                foreach (var key in new[]{Key.F4,Key.LeftArrow,Key.DownArrow,Key.RightArrow,Key.DownArrow,Key.RightArrow,Key.F4})
+                foreach (var key in new[]{Key.F4,Key.LeftArrow,Key.DownArrow,Key.RightArrow,Key.DownArrow,Key.RightArrow,
+                    Key.DownArrow,Key.LeftArrow,Key.DownArrow,Key.RightArrow,Key.F4})
                 {
                     InputSystem.Update();
                     InputState.Change(keyboard,new KeyboardState(key));
@@ -83,6 +84,8 @@ namespace NatureCalls.Tests
                 Assert.AreEqual(.45f,audio.Music,.001f);
                 Assert.AreEqual(.35f,audio.Effects,.001f);
                 Assert.IsTrue(audio.Muted);
+                Assert.AreEqual(.95f, audio.voice.Volume, .001f);
+                Assert.AreEqual(VoiceMode.Open, audio.voice.Mode);
             }
             finally
             {
@@ -103,12 +106,18 @@ namespace NatureCalls.Tests
                 mute = PlayerPrefs.HasKey(GameAudio.MuteKey);
             float bgm = audio.Music, sfx = audio.Effects;
             bool muted = audio.Muted;
+            const string volumeKey = "NatureCalls.Audio.VoiceVolume", modeKey = "NatureCalls.Audio.VoiceMode";
+            bool hadVolume = PlayerPrefs.HasKey(volumeKey), hadMode = PlayerPrefs.HasKey(modeKey);
+            float voiceVolume = audio.voice.Volume;
+            var voiceMode = audio.voice.Mode;
             try
             {
                 Assert.AreEqual("Menu",audio.Track);
                 audio.Music = .5f;
                 audio.Effects = .3f;
                 audio.Muted = false;
+                audio.voice.Volume = 1;
+                audio.voice.Mode = VoiceMode.PushToTalk;
                 audio.SaveSettings();
                 audio.Music = audio.Effects = 0;
                 audio.Muted = true;
@@ -158,6 +167,8 @@ namespace NatureCalls.Tests
                 Assert.Greater(sources.Single(s=>s.clip && s.clip.name=="Room").volume,0);
                 yield return Load("Palace");
                 Assert.AreSame(audio,GameAudio.Current);
+                Assert.AreEqual(.95f, audio.voice.Volume, .001f);
+                Assert.AreEqual(VoiceMode.Open, audio.voice.Mode);
                 Assert.AreEqual("Palace",audio.Track);
                 yield return new WaitForSecondsRealtime(.9f);
                 Assert.IsFalse(sources.Any(s=>s.volume>0 && s.clip && s.clip.name is "Menu" or "Room"));
@@ -185,7 +196,11 @@ namespace NatureCalls.Tests
                 audio.Music = bgm;
                 audio.Effects = sfx;
                 audio.Muted = muted;
+                audio.voice.Volume = voiceVolume;
+                audio.voice.Mode = voiceMode;
                 audio.SaveSettings();
+                if (!hadVolume) PlayerPrefs.DeleteKey(volumeKey);
+                if (!hadMode) PlayerPrefs.DeleteKey(modeKey);
                 if (!music) PlayerPrefs.DeleteKey(GameAudio.MusicKey);
                 if (!effects) PlayerPrefs.DeleteKey(GameAudio.EffectsKey);
                 if (!mute) PlayerPrefs.DeleteKey(GameAudio.MuteKey);

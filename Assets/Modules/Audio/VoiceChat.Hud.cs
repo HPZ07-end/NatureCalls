@@ -16,7 +16,31 @@ namespace NatureCalls.Audio
         internal VoiceMode Mode;
         internal string ModeLabel => Mode switch { VoiceMode.PushToTalk => "按住 T", VoiceMode.Open => "自由麦", _ => "关闭" };
         readonly HashSet<ulong> muted = new();
-        readonly HashSet<ulong> speaking = new();
+        // Keep only level samples for the five visible bars, never microphone audio.
+        internal struct SpeechMeter
+        {
+            float level, one, two, three, four, sampleTime;
+            public void Update(float energy, float delta)
+            {
+                float target = Mathf.Sqrt(Mathf.Clamp01(energy));
+                float response = target > level ? 28 : 10;
+                level = Mathf.Lerp(level, target, 1 - Mathf.Exp(-response * delta));
+                sampleTime += delta;
+                if (sampleTime < .07f) return;
+                sampleTime %= .07f;
+                four = three;
+                three = two;
+                two = one;
+                one = level;
+            }
+
+            public float Bar(int index) => index switch
+            {
+                0 => four, 1 => three, 2 => two, 3 => one, _ => level
+            };
+        }
+        Dictionary<ulong, SpeechMeter> speaking = new(3);
+        Dictionary<ulong, SpeechMeter> previousLevels = new(3);
         internal bool Visible => room && (transmitting || speaking.Count > 0 || notice != null);
         internal void Load()
         {
@@ -64,9 +88,9 @@ namespace NatureCalls.Audio
             }
             var camera = Hud.World && Hud.World.Camera ? Hud.World.Camera.Output : UnityEngine.Camera.main;
             if (!camera || speaking.Count == 0 || !room.IsSpawned) return;
-            foreach (var id in speaking)
+            foreach (var pair in speaking)
             {
-                var actor = Actor(id);
+                var actor = Actor(pair.Key);
                 if (!actor) continue;
                 var point = camera.WorldToScreenPoint(actor.ViewOrigin + Vector3.up * .42f);
                 if (point.z <= 0) continue;
@@ -74,7 +98,7 @@ namespace NatureCalls.Audio
                 theme.Box(new Rect(x-20,y-13,40,26));
                 for (int i = -2; i <= 2; i++)
                 {
-                    float h = 9 + 5 * Mathf.Sin(Time.unscaledTime * 15 + i * 2);
+                    float h = 4 + 14 * pair.Value.Bar(i + 2);
                     GUI.DrawTexture(new Rect(x+5*i-1.5f,y-h/2,3,h),Texture2D.whiteTexture,
                         ScaleMode.StretchToFill,true,0,theme.Accent,0,1);
                 }
