@@ -54,6 +54,10 @@ namespace NatureCalls.UI
         private string roundResult = "";
         private float messageUntil;
         private Text toastLabel;
+        private DressingRoomHints hints;
+        private IInteractable feedbackFocus;
+        private bool hasFeedbackFocus;
+        internal const string MeetingHint = "转身按 E 开门，去对面镜子前准备";
         private string feedback = "";
         // The map door opened the chooser locally; everyone also sees it while the phase allows choosing.
         private bool mapPanelRequested;
@@ -145,6 +149,7 @@ namespace NatureCalls.UI
             // Legacy proximity prompts share the focus hint's space.
             foreach (var prompt in new[] { view.MirrorPrompt, view.DoorPrompt })
                 if (prompt) ((RectTransform)prompt.transform).anchoredPosition = new Vector2(0, HandBar.Top1080 + 48);
+            hints = GetComponentInChildren<DressingRoomHints>(true);
             BuildHoldBar();
             HideAll();
             LobbyPanelRequested += OpenLobby;
@@ -484,7 +489,7 @@ namespace NatureCalls.UI
             {
                 if (OfflineFlow.Start(0) != LobbyRefusal.None) return;
                 CloseLobby();
-                LobbyRoom.PublishFeedback("转身按 E 开门 · 到对面镜子前选色");
+                LobbyRoom.PublishFeedback(MeetingHint);
                 return;
             }
             var room = Room;
@@ -564,7 +569,6 @@ namespace NatureCalls.UI
         {
             RestoreWalkerAfterDisconnect();
             UpdateHoldBar();
-            UpdateToast();
             if (doorCanvas != null && !mapPanelRequested)
             {
                 int selected = OfflineFlow?.Phase == LobbyFlowPhase.MapSelected ? OfflineFlow.SelectedMap :
@@ -635,7 +639,7 @@ namespace NatureCalls.UI
             {
                 if (room != null && lastPhase != phase)
                     LobbyRoom.PublishFeedback(phase == LobbyPhase.Meeting && lastPhase == LobbyPhase.Waiting
-                        ? "隔间门已解锁 · 转身按 E 开门，走向对面的镜子" : PhaseMessage(room));
+                        ? MeetingHint : PhaseMessage(room));
                 lastPhase = phase;
                 return;
             }
@@ -662,7 +666,7 @@ namespace NatureCalls.UI
             {
                 lastPhase = room.Phase.Value;
                 CloseLobby();
-                LobbyRoom.PublishFeedback("房间已开始，隔间门解锁：转身按 E 开门，去镜子前准备。");
+                LobbyRoom.PublishFeedback(MeetingHint);
                 return;
             }
             lastPhase = inRoom ? room.Phase.Value : default;
@@ -1182,10 +1186,27 @@ namespace NatureCalls.UI
             holdFill.rectTransform.offsetMax = new Vector2(3 - 6 * progress, -3);
         }
 
-        private void UpdateToast()
+        private bool HasFeedback => !mapPanelRequested && !AwaitingMapConfirmation &&
+            Time.unscaledTime < messageUntil && !string.IsNullOrEmpty(feedback);
+
+        internal string InteractionFeedback(IInteractable focus)
+        {
+            if (!HasFeedback) return "";
+            // Moving to another target ends the previous instruction immediately.
+            if (hasFeedbackFocus && feedbackFocus != focus)
+            {
+                messageUntil = 0;
+                return "";
+            }
+            feedbackFocus = focus;
+            hasFeedbackFocus = true;
+            return feedback;
+        }
+
+        private void LateUpdate()
         {
             if (toastLabel == null) return;
-            bool show = !mapPanelRequested && !AwaitingMapConfirmation && Time.unscaledTime < messageUntil && !string.IsNullOrEmpty(feedback);
+            bool show = HasFeedback && (AnyPanelOpen || !hints || !hints.isActiveAndEnabled);
             toastLabel.gameObject.SetActive(show);
             if (show) toastLabel.text = feedback;
         }
@@ -1193,6 +1214,8 @@ namespace NatureCalls.UI
         private void OnFeedback(string text)
         {
             if (string.IsNullOrEmpty(text)) return;
+            feedbackFocus = null;
+            hasFeedbackFocus = false;
             feedback = text;
             messageUntil = Time.unscaledTime + 4f;
         }

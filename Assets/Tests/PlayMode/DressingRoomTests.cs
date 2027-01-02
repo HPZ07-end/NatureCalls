@@ -101,6 +101,36 @@ namespace NatureCalls.Tests
             }
         }
 
+        private IEnumerator CheckMeetingHint(string screenshot)
+        {
+            yield return new WaitForSecondsRealtime(.75f);
+            Canvas.ForceUpdateCanvases();
+            var hint = Object.FindFirstObjectByType<DressingRoomHints>().Label;
+            Assert.That(hint.isActiveAndEnabled, Is.True);
+            Assert.That(hint.text, Does.Contain("按 E 开门").And.Contain("镜子"));
+            Assert.That(hint.cachedTextGenerator.lineCount, Is.EqualTo(1));
+            Assert.That(GameObject.Find("Lobby Toast"), Is.Null);
+
+            var canvas = hint.canvas.rootCanvas;
+            var mode = canvas.renderMode;
+            var camera = canvas.worldCamera;
+            var distance = canvas.planeDistance;
+            try
+            {
+                canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                canvas.worldCamera = world.Camera.Output;
+                canvas.planeDistance = .6f;
+                yield return null;
+                CaptureRoom(world.Camera.Output, screenshot);
+            }
+            finally
+            {
+                canvas.planeDistance = distance;
+                canvas.worldCamera = camera;
+                canvas.renderMode = mode;
+            }
+        }
+
         [UnityTest]
         public IEnumerator OfflineCompartmentToPalace()
         {
@@ -124,6 +154,7 @@ namespace NatureCalls.Tests
             ClickFloating(view.StartButton, world.Camera.Output);
             yield return null;
             Assert.That(player.Controlled, Is.True);
+            yield return CheckMeetingHint("offline-meeting.png");
             var stall = Object.FindObjectsByType<LobbyCompartmentDoor>(FindObjectsSortMode.None).Single(d => d.Slot == 0);
             stall.Perform(default);
             yield return new WaitForSeconds(.7f);
@@ -344,6 +375,7 @@ namespace NatureCalls.Tests
             view.StartButton.onClick.Invoke();
             yield return null;
             Assert.That(lobby.IsLobbyOpen, Is.False);
+            yield return CheckMeetingHint("host-meeting.png");
             var stall = Object.FindObjectsByType<LobbyCompartmentDoor>(FindObjectsSortMode.None).Single(d => d.Slot == 0);
             stall.Perform(default);
             yield return new WaitForSeconds(.65f);

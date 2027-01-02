@@ -20,6 +20,7 @@ namespace NatureCalls.UI
         {
             if (!Label) return;
             Label.rectTransform.anchoredPosition = new Vector2(0, HandBar.Top1080 + 48);
+            Label.horizontalOverflow = HorizontalWrapMode.Overflow;
             var theme = HudTheme.For("DressingRoom");
             Label.color = theme.Paper;
             if (!Label.TryGetComponent<Outline>(out var outline)) outline = Label.gameObject.AddComponent<Outline>();
@@ -40,6 +41,8 @@ namespace NatureCalls.UI
             if (toilets != null && toilets.Transitioning) { Label.enabled = false; return; }
             var input = player.GetComponent<PlayerInput>();
             input.RefreshFocus();
+            var feedback = Lobby != null ? Lobby.InteractionFeedback(input.Focus) : "";
+            if (!string.IsNullOrEmpty(feedback)) { Label.text = feedback; return; }
             var focus = input.FocusPrompt;
             var stool = DressingRoomStool.CarriedBy(player);
             var prompt = stool == null ? focus : "F  放下凳子";

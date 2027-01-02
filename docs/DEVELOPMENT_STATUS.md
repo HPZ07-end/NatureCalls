@@ -1,5 +1,11 @@
 # 当前开发状态
 
+## 2027-01-02 准备房单行交互提示
+
+基于 dev bd9f40e，main 74c533f。Semantic-Diff: none。沿用 UI / Lobby 与 DressingRoom，未增删领域名称。单人测试和联机开始后，房间反馈与准星提示共用双手栏上方的一行。切换交互目标或反馈到期时恢复当前提示。核对《厕纸上的文明史》教学、问答、图鉴和履历，未引用旧文案，按键与玩法不变。
+
+Windows Unity 6000.3.26f1 图形模式 PlayMode 通过 19/19（OfflineCompartmentToPalace、FourMemberCompartmentAndMirrorFlow、GraphicHudTests）。检查实际文本行数和独立提示框可见性。联机为本地 Host 加三个模拟成员，未做独立客户端或双机验证。
+
 ## 2027-01-02 联机语音回归与修复
 
 基于 dev 7fd5169，main 74c533f。Semantic-Diff: none。沿用 NatureCalls/Content/Audio/VoiceChat，未增删领域名称。核对《厕纸上的文明史》操作指南的语音问答，按键、距离、遮挡及静音规则未变，图鉴和履历不受影响。

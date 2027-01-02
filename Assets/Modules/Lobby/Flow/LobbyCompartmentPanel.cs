@@ -35,7 +35,7 @@ namespace NatureCalls.Map
         {
             var room = LobbyLocal.Room;
             if (LobbyLocal.Offline != null) return LobbyLocal.Offline.Phase == LobbyFlowPhase.Waiting
-                ? "E 查看房间 · 准备并开始" : "转身按 E 开门 · 前往对面的镜子";
+                ? "E 查看房间 · 准备并开始" : LobbyController.MeetingHint;
             if (room == null) return "靠近马桶看向水面 · E 打开大厅";
             return room.Phase.Value switch
             {
