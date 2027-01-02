@@ -9,6 +9,60 @@ namespace NatureCalls.Tests
     public sealed class VoiceChatTests
     {
         [Test]
+        public void WallSoftensVoiceAndOpeningRestoresItWithoutAJump()
+        {
+            var output = new GameObject("Voice test");
+            var wall = new GameObject("Wall");
+            try
+            {
+                var source = output.AddComponent<AudioSource>();
+                var stream = new VoiceAcoustics(source);
+                var low = output.GetComponent<AudioLowPassFilter>();
+                var high = output.GetComponent<AudioHighPassFilter>();
+                var ear = Vector3.up * 600;
+                var speaker = ear + Vector3.forward * 4;
+                var camera = ear + Vector3.left * 3;
+                var shape = wall.AddComponent<BoxCollider>();
+                shape.size = new Vector3(4, 3, .2f);
+                wall.transform.position = (ear + speaker) / 2;
+                Physics.SyncTransforms();
+                stream.Apply(ear, speaker, camera, false, 1, 0, .02f);
+                Assert.AreEqual(camera + Vector3.forward * 4, output.transform.position);
+                Assert.AreEqual(1, source.spatialBlend);
+                Assert.Zero(source.dopplerLevel);
+                Assert.AreEqual(AudioRolloffMode.Logarithmic, source.rolloffMode);
+                Assert.AreEqual(VoiceChat.Near, source.minDistance);
+                Assert.AreEqual(VoiceChat.Far, source.maxDistance);
+                Assert.IsTrue(source.ignoreListenerVolume);
+                Assert.That(source.volume, Is.EqualTo(.32f).Within(.01f));
+                Assert.That(low.cutoffFrequency, Is.EqualTo(950).Within(2));
+                Assert.IsFalse(high.enabled);
+                shape.isTrigger = true;
+                stream.Apply(ear, speaker, camera, false, 1, .12f, .05f);
+                Assert.That(source.volume, Is.InRange(.33f,.99f));
+                stream.Apply(ear, speaker, camera, false, 1, .33f, .2f);
+                Assert.AreEqual(1, source.volume);
+                Assert.IsFalse(low.enabled);
+                stream.Apply(ear, speaker, camera, true, .5f, .5f, .1f);
+                Assert.IsTrue(high.enabled && low.enabled);
+                Assert.AreEqual(260, high.cutoffFrequency, 1);
+                Assert.AreEqual(3900, low.cutoffFrequency, 1);
+                Assert.AreEqual(.5f, source.volume, .001f);
+                stream.Apply(ear, ear + Vector3.up * 12, camera, true, 1, .6f, .1f);
+                Assert.Zero(source.volume);
+                stream.Apply(ear, speaker, camera, false, 1, .7f, .1f);
+                Assert.IsFalse(high.enabled);
+                stream.Silence();
+                Assert.Zero(source.volume);
+            }
+            finally
+            {
+                Object.DestroyImmediate(wall);
+                Object.DestroyImmediate(output);
+            }
+        }
+
+        [Test]
         public void MeterTracksSpeechWithSeparateHistoryForEachSpeaker()
         {
             var loud = new VoiceChat.SpeechMeter();
@@ -100,7 +154,7 @@ namespace NatureCalls.Tests
             var entry = ArchiveCatalog.Find("voice");
             Assert.AreEqual("操作指南", entry.Section);
             Assert.IsFalse(entry.collectible);
-            foreach (var term in new[] { "按住 T", "F4", "两米", "十二米", "自由麦", "静音", "离线", "转动视角", "声波" })
+            foreach (var term in new[] { "按住 T", "F4", "两米", "十二米", "自由麦", "静音", "离线", "转动视角", "声波", "隔墙", "隔间", "舱门", "头盔" })
                 StringAssert.Contains(term, entry.body);
         }
     }

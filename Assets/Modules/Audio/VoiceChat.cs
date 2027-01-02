@@ -6,6 +6,7 @@ using NatureCalls.Network;
 using NatureCalls.Player;
 using NatureCalls.UI;
 using Unity.Services.Vivox;
+using Unity.Services.Vivox.AudioTaps;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -21,6 +22,7 @@ namespace NatureCalls.Audio
         IVivoxService sdk;
         LobbyRoom room;
         readonly Dictionary<ulong, Movement> actors = new();
+        readonly Dictionary<VivoxParticipant, VoiceAcoustics> streams = new();
         string joined, notice;
         bool busy, transmitting, recovering, stopped, registered, reset, paused;
         float nextPosition, nextAttempt, registeredAt, noticeUntil;
@@ -46,7 +48,15 @@ namespace NatureCalls.Audio
         }
         internal bool HasPeer(bool spatial) => joined != null && joined.EndsWith(spatial ? "-near" : "-all") &&
             sdk.ActiveChannels.TryGetValue(joined, out var participants) && participants.Count == 2 &&
-            sdk.IsInputDeviceMuted && (!spatial || nextPosition > 0);
+            sdk.IsInputDeviceMuted && (!spatial || (nextPosition > 0 && HasSpatialStream(participants)));
+
+        bool HasSpatialStream(IReadOnlyList<VivoxParticipant> participants)
+        {
+            foreach (var peer in participants)
+                if (!peer.IsSelf && streams.TryGetValue(peer, out var stream) && stream != null &&
+                    stream.Owns(peer.ParticipantTapAudioSource)) return true;
+            return false;
+        }
 
         internal static bool Spatial(LobbyPhase phase, bool ended) =>
             phase != LobbyPhase.Waiting && !(phase == LobbyPhase.InGame && ended);
@@ -180,8 +190,14 @@ namespace NatureCalls.Audio
                     bool block = id == ulong.MaxValue || muted.Contains(id);
                     if (block && !peer.IsMuted) peer.MutePlayerLocally();
                     if (!block && peer.IsMuted) peer.UnmutePlayerLocally();
-                    if (quiet || block || peer.IsMuted || !peer.SpeechDetected) continue;
+                    if ((quiet && !Probe) || block || peer.IsMuted)
+                    {
+                        if (streams.TryGetValue(peer, out var mutedStream)) mutedStream?.Silence();
+                        continue;
+                    }
                     var other = Actor(id);
+                    if (spatial) Spatialize(peer, local, other, now);
+                    if (quiet || !peer.SpeechDetected) continue;
                     if (!other || (spatial && !InRange(true, local.ViewOrigin, other.ViewOrigin))) continue;
                     previousLevels.TryGetValue(id, out var meter);
                     meter.Update((float)peer.AudioEnergy, Time.unscaledDeltaTime);
@@ -193,12 +209,51 @@ namespace NatureCalls.Audio
             catch (Exception error) { Failed(error); }
         }
 
+        void Spatialize(VivoxParticipant peer, Movement listener, Movement speaker, float now)
+        {
+            if (!streams.TryGetValue(peer, out var stream) ||
+                (stream != null && !stream.Owns(peer.ParticipantTapAudioSource)))
+            {
+                // One active voice channel. Exclude each tapped participant from the SDK mix.
+                // If this device cannot supply a tap, retain Vivox's native positional mix.
+                try
+                {
+                    var tap = peer.CreateVivoxParticipantTap("Remote voice", true);
+                    if (!tap || !tap.TryGetComponent<VivoxParticipantTap>(out var input) || !input.IsRunning)
+                        throw new InvalidOperationException("Participant audio unavailable");
+                    stream = new VoiceAcoustics(peer.ParticipantTapAudioSource);
+                }
+                catch (Exception error)
+                {
+                    peer.DestroyVivoxParticipantTap();
+                    stream = null;
+                    Debug.LogWarning("Using native Vivox audio: " + error.GetType().Name);
+                }
+                streams[peer] = stream;
+            }
+            if (stream == null) return;
+            if (!speaker) { stream.Silence(); return; }
+            var rig = Hud.World ? Hud.World.Camera : null;
+            var origin = listener.ViewOrigin;
+            var camera = rig && rig.Output ? rig.Output.transform.position : origin;
+            stream.Apply(origin, speaker.ViewOrigin, camera, Map.MapRules.Current.Space,
+                outputLevel, now, Time.unscaledDeltaTime);
+        }
+
+        void RemoveStream(VivoxParticipant peer)
+        {
+            // Vivox owns and destroys the tap on departure, including out-of-range removal.
+            if (streams.TryGetValue(peer, out var stream)) stream?.Silence();
+            streams.Remove(peer);
+        }
+
         async Task Connect(LobbyRoom target, string channel, bool spatial)
         {
             busy = true;
             try
             {
                 Silence();
+                streams.Clear();
                 joined = null;
                 if (sdk != null && sdk.IsLoggedIn)
                 {
@@ -227,6 +282,7 @@ namespace NatureCalls.Audio
                         sdk.ConnectionRecovering += Recovering;
                         sdk.ConnectionRecovered += Recovered;
                         sdk.ConnectionFailedToRecover += Lost;
+                        sdk.ParticipantRemovedFromChannel += RemoveStream;
                     }
                     sdk.MuteInputDevice();
                     sdk.MuteOutputDevice();
@@ -308,6 +364,7 @@ namespace NatureCalls.Audio
             transmitting = false;
             speaking.Clear();
             previousLevels.Clear();
+            foreach (var stream in streams.Values) stream?.Silence();
             if (sdk == null) return;
             try
             {
@@ -325,6 +382,7 @@ namespace NatureCalls.Audio
             sdk.ConnectionRecovering -= Recovering;
             sdk.ConnectionRecovered -= Recovered;
             sdk.ConnectionFailedToRecover -= Lost;
+            sdk.ParticipantRemovedFromChannel -= RemoveStream;
             if (!busy && sdk.IsLoggedIn) _ = Connect(null, null, false);
         }
     }
