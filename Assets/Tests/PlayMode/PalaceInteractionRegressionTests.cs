@@ -143,6 +143,11 @@ namespace NatureCalls.Tests
             player.LookAt(handle.position);
             yield return null;
             Assert.That(input.Focus, Is.SameAs(fixture), $"Handle {handle.position}, player {player.transform.position}, door {cabinet.Shape.bounds}");
+            var outline = Object.FindFirstObjectByType<NatureCalls.UI.Crosshair>().Outline;
+            Assert.That(outline.Target, Is.SameAs(fixture));
+            Assert.That(outline.Color, Is.EqualTo(Color.white));
+            Assert.That(outline.Renderers, Is.Not.Empty);
+            Assert.That(outline.Renderers.All(r => r.transform.IsChildOf(drawer)), Is.True);
             yield return Press(Key.E);
             Assert.That(cabinet.IsOpen, Is.True, "An interrupted drawer press must not close the door.");
             Assert.That(fixture.Value("DrawerOpen"), Is.Zero);

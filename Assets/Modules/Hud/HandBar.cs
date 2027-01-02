@@ -226,14 +226,37 @@ namespace NatureCalls.UI
             return Words(cap.transform, key, new Vector2(0, size.y * .06f), size, fontSize, new Color(.16f, .09f, .15f));
         }
 
+        internal static bool ShowsActions(Movement player, PlayerInput input) =>
+            !Match.Frozen && input != null && input.isActiveAndEnabled && player.Controlled &&
+            !input.ShowingControls && input.MapChooser == null && input.Rescue == null && !Hud.SpaceEnded &&
+            (!input.CaptureMouse || input.Captured);
+
+        internal static IInteractable ActionTarget(PlayerInput input, out bool seated)
+        {
+            seated = false;
+            if (input.AimingThrow || input.SpaceThrowCharging || input.IsToileting) return null;
+            // E while seated is handled before the ordinary aim ray in PlayerInput.
+            if (input.TryGetComponent<FurniturePose>(out var pose) && pose.Active)
+            {
+                seated = true;
+                if (!pose.Settled) return null;
+                if (pose.Seat) return pose.Seat;
+                if (input.Unwiped && input.HeldItem is not PaperRoll &&
+                    input.WipePaper(pose.Toilet) is { IsPickedUp: false } roll) return roll;
+                return pose.Toilet;
+            }
+            return input.AimTarget;
+        }
+
+        internal static bool CanRescue(PlayerInput input) =>
+            input.RescueTarget && input.HeldItem is SpaceAED && !input.AimingThrow && !input.SpaceThrowCharging;
+
         private void LateUpdate()
         {
             var world = Hud.World;
             var player = world != null && world.Camera != null ? world.Camera.Target : null;
             var input = player != null ? player.GetComponent<PlayerInput>() : null;
-            bool show = !Match.Frozen && input != null && input.isActiveAndEnabled && player.Controlled &&
-                !input.ShowingControls && input.MapChooser == null && input.Rescue == null && !Hud.SpaceEnded &&
-                (!input.CaptureMouse || input.Captured);
+            bool show = ShowsActions(player, input);
             canvas.enabled = show;
             if (show) { Refresh(input); ShowGift(input); }
         }
@@ -243,7 +266,7 @@ namespace NatureCalls.UI
             bool leftActive = input.ActiveHand == HandSide.Left;
             var active = input.ItemInHand(leftActive);
             var other = input.ItemInHand(!leftActive);
-            var target = input.AimingThrow || input.SpaceThrowCharging ? null : input.AimTarget;
+            var target = ActionTarget(input, out bool seated);
             var pick = input.AimUsable ? target as Item : null;
             // Not wiped yet: F takes this roll and wipes, with one ring for the whole job.
             var paper = input.Unwiped && !input.IsToileting ? input.WipePaper() : null;
@@ -271,6 +294,12 @@ namespace NatureCalls.UI
                 fixture != null ? active != null ? "drop" : null :
                 target != null && target is not Item ? "use" : active != null ? "drop" : null;
             bool throws = active != null && active is not SpaceAED;
+            if (seated || input.IsToileting)
+            {
+                press = target == null ? null : target is PaperRoll ? "grab" : "use";
+                throws = longPress = false;
+            }
+            if (CanRescue(input)) press = "use";
             var useTarget = aiming ? null : input.ToolTarget(active) ?? target;
             string work = aiming ? null : UseGlyph(active, useTarget, input);
             if (target is SpaceWallRepair)
@@ -285,6 +314,9 @@ namespace NatureCalls.UI
             if (wiping) work = "wipe";
             float held = input.HoldCompleted ? 0 : input.HoldProgress;
             string keep = longPress ? gesture : throws ? "throw" : null;
+            // Held items have no pickable world mesh. E acts on the active slot instead.
+            (leftActive ? left : right).Ring.color = press == "drop" || press == null && keep == "throw"
+                ? Color.white : theme.Accent;
             int count = (press != null ? 1 : 0) + (keep != null ? 1 : 0) + (work != null ? 1 : 0) + (aiming ? 1 : 0);
             Row(tap, press, 1, -1, ref row, count);
             tap.Root.localScale = Vector3.one * (wantsEmpty && other != null ? 1 + .18f * pulse : 1);

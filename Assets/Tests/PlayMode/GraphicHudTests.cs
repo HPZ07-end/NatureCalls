@@ -34,34 +34,144 @@ namespace NatureCalls.Tests
                 yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path,new LoadSceneParameters(LoadSceneMode.Single));
                 yield return null;
                 yield return null;
-                var parts=new System.Collections.Generic.List<Renderer>();
                 var entries=InteractionRegistry.All.ToArray();
                 Debug.Log($"AUDIT {path} {entries.Length}");
-                foreach(var entry in entries)
+                if (path.EndsWith("/Smoke.unity")) continue;
+                Assert.IsNotEmpty(entries, path);
+                var cross = Object.FindFirstObjectByType<Crosshair>();
+                Assert.IsNotNull(Object.FindFirstObjectByType<HandBar>(), path);
+                Assert.IsNotNull(cross, path);
+                var world = Object.FindFirstObjectByType<Playground>();
+                Assert.IsNotNull(world.Camera.Output, path);
+                int inspected = 0;
+                bool rendered = false;
+                void Check(IInteractable entry)
                 {
                     if (entry is Item item && (item.Stored || item.IsPickedUp) ||
                         entry is PalaceTaskObject task && !task.Presented ||
                         entry is PalaceTaskMovable movable && movable.PhysicalItem != movable ||
-                        entry is PrisonSeize seize && seize.Target == seize.transform) continue;
+                        entry is PrisonSeize seize && seize.Target == seize.transform) return;
                     if (entry is RepairPoint repair)
                     {
-                        if (!repair.HitArea || !repair.HitArea.enabled) continue;
+                        if (!repair.HitArea || !repair.HitArea.enabled) return;
                         repair.Break(); // The marker is only shown while broken.
                     }
-                    if (entry is PipeControl control && (!control.Pipe.InteractionSurface ||
-                        control.Internal || control.Action == PipeAction.Float))
-                    {
+                    if (entry is PipeControl control)
                         Assert.IsNotNull(ItemIcons.Glyph(control.Action == PipeAction.Valve ? "turn" : "fit"));
-                        continue;
-                    }
-                    parts.Clear();
-                    TargetOutline.Collect(entry,parts);
-                    if (!parts.Any(p=>p.gameObject.activeInHierarchy && p.bounds.SqrDistance(entry.AimPoint)<=2.25f))
+                    inspected++;
+                    if (entry is PalaceTaskTool { ToolId: "bag_full" } bag)
+                        bag.RevealBag(); // The closed bin deliberately hides it and rejects pickups.
+                    cross.Outline.Show(entry, TargetOutline.Usable, world.Camera.Output);
+                    Assert.AreSame(entry, cross.Outline.Target);
+                    Assert.AreEqual(Color.white, cross.Outline.Color);
+                    if (!cross.Outline.Renderers.Any(p=>p.gameObject.activeInHierarchy && p.enabled && !p.forceRenderingOff &&
+                        p.sharedMaterial && p.bounds.size.sqrMagnitude > 0 && p.bounds.SqrDistance(entry.AimPoint)<=2.25f))
                         missing.Add($"{path} {entry.GetType().Name} {entry.Target?.name} {entry.AimPoint}");
+                    if (entry is SpaceHandrail rail && cross.Outline.Renderers.Count > 0)
+                    {
+                        bool edge = RendersWhiteEdge(world.Camera.Output, cross.Outline);
+                        if (!edge) missing.Add($"{path} rail {rail.AimPoint} has no edge from inside the cabin");
+                        rendered |= edge;
+                    }
+                    else if (!rendered && cross.Outline.Renderers.Count > 0)
+                        rendered = RendersWhiteEdge(world.Camera.Output, cross.Outline);
                 }
+                foreach(var entry in entries.Where(e => e is not SpaceHandrail)) Check(entry);
+                var rails = entries.OfType<SpaceHandrail>().ToArray();
+                if (rails.Length > 0)
+                {
+                    // The loose steel plate covers D's second rail. E must select the plate
+                    // until it has actually been picked up. Never draw the rail through it.
+                    var plate = entries.OfType<SpaceRepairItem>().Single(p => p.name == "Steel plate");
+                    var behind = rails.OrderBy(r => Vector3.Distance(r.AimPoint, plate.AimPoint)).First();
+                    var player = world.OfflinePlayer;
+                    var input = player.GetComponent<PlayerInput>();
+                    input.CaptureMouse = false;
+                    var controller = player.GetComponent<CharacterController>();
+                    controller.enabled = false;
+                    player.transform.position = behind.AimPoint + Vector3.forward * 1.5f + Vector3.down * 1.4f;
+                    controller.enabled = true;
+                    player.LookAt(behind.AimPoint);
+                    Physics.SyncTransforms();
+                    yield return null;
+                    yield return null;
+                    Assert.AreSame(plate, input.AimTarget);
+                    Assert.AreSame(plate, cross.Outline.Target);
+                    Assert.IsTrue(input.TryInteract());
+                    yield return null;
+                    yield return null;
+                    Assert.AreSame(behind, input.AimTarget);
+                    Assert.AreSame(behind, cross.Outline.Target);
+                    foreach (var rail in rails) Check(rail);
+                }
+                if (PalaceTaskManager.Current is { } manager && manager)
+                {
+                    var ids = manager.Catalog.Definitions.Select(d => d.TaskId).ToArray();
+                    for (int start = 0; start < ids.Length; start += 5)
+                    {
+                        manager.BeginRoundWithTasks(PalaceTaskManager.LocalPlayerId, world.OfflinePlayer,
+                            ids.Skip(start).Take(5).ToArray(), 123);
+                        yield return null;
+                        foreach (var entry in InteractionRegistry.All.OfType<IPalaceTaskObject>().OfType<IInteractable>()) Check(entry);
+                    }
+                }
+                cross.Outline.Hide();
+                Assert.IsTrue(rendered, path + " did not draw a white edge");
+                Debug.Log($"OUTLINES {path} {inspected}");
             }
             Assert.Greater(checkedScenes,0);
             Assert.IsEmpty(missing,string.Join("\n",missing));
+        }
+
+        // Compare the same camera and model with the outline pass on and off, without advancing time.
+        private static bool RendersWhiteEdge(UnityEngine.Camera camera, TargetOutline outline)
+        {
+            var part = outline.Renderers.OrderByDescending(p => p.bounds.size.sqrMagnitude).First();
+            var bounds = part.bounds;
+            if (bounds.size.magnitude < .05f) return false;
+            var saved = new Pose(camera.transform.position, camera.transform.rotation);
+            var original = camera.targetTexture;
+            var previous = RenderTexture.active;
+            var texture = RenderTexture.GetTemporary(320, 240, 24, RenderTextureFormat.ARGB32);
+            var pixels = new Texture2D(320, 240, TextureFormat.RGB24, false);
+            Color32[] Frame()
+            {
+                camera.Render();
+                RenderTexture.active = texture;
+                pixels.ReadPixels(new Rect(0, 0, 320, 240), 0, 0);
+                return pixels.GetPixels32();
+            }
+            try
+            {
+                camera.targetTexture = texture;
+                var direction = new Vector3(.4f, -.6f, 1).normalized;
+                if (outline.Target is SpaceHandrail rail)
+                {
+                    var model = part.transform;
+                    while (model.parent && model.parent != rail.transform.parent) model = model.parent;
+                    direction = model.forward;
+                }
+                float distance = outline.Target is SpaceHandrail ? .85f : Mathf.Max(.4f, bounds.size.magnitude * 1.2f);
+                camera.transform.SetPositionAndRotation(bounds.center - direction * distance,
+                    Quaternion.LookRotation(direction));
+                var on = Frame();
+                outline.Hide();
+                var off = Frame();
+                int white = 0;
+                for (int i = 0; i < on.Length; i++)
+                    if (on[i].r > 190 && on[i].g > 190 && on[i].b > 190 &&
+                        on[i].r + on[i].g + on[i].b > off[i].r + off[i].g + off[i].b + 90) white++;
+                Debug.Log($"EDGE {part.name} {white}");
+                return white >= 10;
+            }
+            finally
+            {
+                camera.transform.SetPositionAndRotation(saved.position, saved.rotation);
+                camera.targetTexture = original;
+                RenderTexture.active = previous;
+                RenderTexture.ReleaseTemporary(texture);
+                Object.Destroy(pixels);
+            }
         }
         [UnityTearDown]
         public IEnumerator Cleanup()
@@ -127,6 +237,22 @@ namespace NatureCalls.Tests
             near.y = 1.84f;
             Place(near, flower.AimPoint);
             return flower;
+        }
+
+        [UnityTest]
+        public IEnumerator SeatedEOutlinesTheToiletWithoutTheStandingCrosshair()
+        {
+            var toilet = Object.FindFirstObjectByType<Toilet>();
+            var front = toilet.TargetCenter + toilet.SittingRotation * Vector3.forward * .8f;
+            front.y = 1.84f;
+            Place(front, toilet.TargetCenter);
+            Assert.IsTrue(input.TryToilet());
+            yield return new WaitForSeconds(.9f);
+            Assert.IsFalse(crosshair.Visible);
+            Assert.That(bar.Actions, Does.Contain("E use"));
+            Assert.AreSame(toilet, crosshair.Outline.Target);
+            Assert.AreEqual(Color.white, crosshair.Outline.Color);
+            Assert.IsNotEmpty(crosshair.Outline.Renderers);
         }
 
         [UnityTest]
@@ -220,6 +346,7 @@ namespace NatureCalls.Tests
             yield return null;
             Assert.That(crosshair.Outline.Color, Is.EqualTo(TargetOutline.Unavailable), "Both hands are full.");
             Assert.That(bar.Actions, Does.Not.Contain("E grab"));
+            Assert.That(bar.transform.Find("Right hand/ring").GetComponent<Image>().color, Is.EqualTo(Color.white));
             Capture("aim-full");
             input.SetActiveHand(HandSide.Left);
             Place(player.transform.position, player.transform.position + Vector3.up * 6 + Vector3.back);

@@ -411,6 +411,13 @@ namespace NatureCalls.Tests
                     Object.FindFirstObjectByType<SpaceAED>().Take(Player);
                     yield return Goal(1);
                     Player.LookAt(patient.transform.position+Vector3.up);
+                    yield return null;
+                    yield return null;
+                    Assert.That(Object.FindFirstObjectByType<UI.HandBar>().Actions, Does.Contain("E use"));
+                    var outline = Object.FindFirstObjectByType<UI.Crosshair>().Outline;
+                    Assert.AreEqual(Color.white, outline.Color);
+                    Assert.IsNotEmpty(outline.Renderers);
+                    Assert.IsTrue(outline.Renderers.All(r => r.transform.IsChildOf(patient.transform)));
                     Assert.True(Controls.TryInteract(),"approach");
                     yield return Goal(2);
                     var panel=Controls.Rescue;Assert.NotNull(panel);

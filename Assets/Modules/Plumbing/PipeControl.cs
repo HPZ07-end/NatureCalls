@@ -12,6 +12,19 @@ namespace NatureCalls.Facility
         public bool Internal, NeedsCover;
         public Collider Shape;
         public Transform Lever;
+        private void Start()
+        {
+            // Both float access points are away from the toilet and have only a trigger.
+            if (Action != PipeAction.Float || Lever || !Shape || GetComponentInChildren<Renderer>()) return;
+            var ball = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            ball.name = "Float";
+            var collider = ball.GetComponent<Collider>();
+            collider.enabled = false;
+            Destroy(collider);
+            ball.transform.position = AimPoint;
+            ball.transform.localScale = Vector3.one * .14f;
+            ball.transform.SetParent(transform, true);
+        }
         public override int Priority => 120;
         public override bool Owns(Transform hit)=>base.Owns(hit) || Pipe.InteractionSurface!=null && (hit==Pipe.InteractionSurface || hit.IsChildOf(Pipe.InteractionSurface));
         public IEnumerable<IInteractable> Interactables { get { yield return this; } }

@@ -339,6 +339,10 @@ namespace NatureCalls.Tests
             var seize = Object.FindFirstObjectByType<PrisonSeize>();
             Assert.IsFalse(seize.CanInteract(Context()));
             Rank(Core.Rank.Detained);
+            var parts = new System.Collections.Generic.List<Renderer>();
+            NatureCalls.UI.TargetOutline.Collect(seize, parts);
+            Assert.IsNotEmpty(parts);
+            Assert.IsTrue(parts.All(r => r.transform.IsChildOf(peer.transform)));
             Assert.IsTrue(seize.Perform(Context()));
             Assert.AreSame(player,map.Mop.PickedUpBy);
         }

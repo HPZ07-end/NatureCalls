@@ -166,11 +166,20 @@ namespace NatureCalls.UI
                         (!player.Aiming && player.Seat == null && !input.IsToileting &&
                                       (posture == null || posture.State == PostureState.Standing));
             canvas.enabled = show;
-            // A walking crouch aims with the view as well, it only hides the plus.
-            bool aims = show || input != null && player.IsCrouching && !input.ShowingControls && !Match.Frozen && player.Controlled &&
-                !player.IsTraversing && player.Seat == null && !input.IsToileting && (input.Captured || !input.CaptureMouse);
-            var target = aims && !input.AimingThrow && !input.SpaceThrowCharging ? input.AimTarget : null;
-            if (target != null) outline.Show(target, input.AimUsable ? TargetOutline.Usable : TargetOutline.Unavailable, world.Camera.Output);
+            // The plus can be hidden while E is still available (e.g. seated or crawling).
+            bool aims = HandBar.ShowsActions(player, input);
+            bool seated = false;
+            var target = aims ? HandBar.ActionTarget(input, out seated) : null;
+            if (aims && HandBar.CanRescue(input))
+                outline.Show(null, TargetOutline.Usable, world.Camera.Output, input.RescueTarget.transform);
+            else if (target != null)
+            {
+                Transform part = null;
+                if (target is Tasks.PalaceTaskObject fixture && fixture.DrawerFace &&
+                    fixture.ReadyRule(input.HeldItem)?.RuleId is "open_drawer" or "close_drawer" or "fold_clothes")
+                    part = fixture.DrawerFace.transform;
+                outline.Show(target, seated || input.AimUsable ? TargetOutline.Usable : TargetOutline.Unavailable, world.Camera.Output, part);
+            }
             else if (aims && Archive.TutorialDirector.Active && Archive.TutorialDirector.Active.Highlight is { } goal)
                 outline.Show(goal, TargetOutline.Usable, world.Camera.Output);
             else outline.Hide();

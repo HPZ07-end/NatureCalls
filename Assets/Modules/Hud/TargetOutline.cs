@@ -24,6 +24,7 @@ namespace NatureCalls.UI
         private readonly Pass pass;
         private UnityEngine.Camera camera;
         private IInteractable target;
+        private Transform selectedPart;
         private float refreshAt;
 
         internal IReadOnlyList<Renderer> Renderers => renderers;
@@ -39,21 +40,24 @@ namespace NatureCalls.UI
             RenderPipelineManager.beginCameraRendering += Queue;
         }
 
-        internal void Show(IInteractable next, Color color, UnityEngine.Camera view)
+        internal void Show(IInteractable next, Color color, UnityEngine.Camera view, Transform part = null)
         {
             camera = view;
             Color = color;
             if (material != null) material.SetColor("_OutlineColor", color);
-            if (ReferenceEquals(next, target) && Time.unscaledTime < refreshAt) return;
+            if (ReferenceEquals(next, target) && selectedPart == part && renderers.Count > 0 && Time.unscaledTime < refreshAt) return;
             target = next;
+            selectedPart = part;
             refreshAt = Time.unscaledTime + .2f; // stains and cabinet leaves appear and disappear while aimed at
             renderers.Clear();
-            Collect(next, renderers);
+            if (part) Add(part, renderers);
+            if (renderers.Count == 0) Collect(next, renderers);
         }
 
         internal void Hide()
         {
             target = null;
+            selectedPart = null;
             renderers.Clear();
         }
 
@@ -63,6 +67,10 @@ namespace NatureCalls.UI
             if (target == null || target is UnityEngine.Object unity && unity == null) return;
             switch (target)
             {
+                case PipeControl control when control.Lever:
+                    Add(control.Lever, into);
+                    if (into.Count > 0) return;
+                    break;
                 case Sink sink when sink.Basin:
                     Add(sink.Basin, into);
                     return;

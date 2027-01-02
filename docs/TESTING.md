@@ -1,7 +1,7 @@
 ## 交互目标可见性
 
-- 运行 `python scripts/unity.py test-playmode --test-filter "InteractionVisibilityTests|ValveCueMatchesTheControlUnderTheCrosshair|WrenchUsesInletAndNeverTogglesValveWithF|PalaceTaskFeedbackTests|TutorialPlayTests"`。查看日志中的 `AUDIT` 行，逐场景核对注册数量。Smoke 可为零。
-- `BuildScenes` 加载构建列表中的项目场景。排除库存、已拾取物品、未呈现的任务、没有持有人时的夺取操作及已禁用的维修区域。主动制造故障后，检查目标附近是否有可描边的模型。没有对应模型的独立检修操作检查图标资源。此检查不判断每个角度的遮挡或所有任务状态。
+- 使用图形设备运行 `python scripts/unity.py test-playmode --test-filter "InteractionVisibilityTests;GraphicHudTests;WardrobeDrawerDoesNotToggleDoorAndClothesCanBePutAway;TheDetainedTakesTheMopOutOfOtherHands;SpaceHandrailTests;PalaceTaskFeedbackTests;TutorialPlayTests"`。查看日志中的 `AUDIT` 注册数量、`OUTLINES` 检查次数与 `EDGE` 新增白色像素数。Smoke 可为零。
+- `BuildScenes` 加载构建列表中的项目场景。排除库存、已拾取物品、未呈现的任务、没有持有人时的夺取操作及已禁用的维修区域。逐批分配宫殿任务，模拟维修故障与垃圾袋露出，检查目标附近的有效渲染器，包括内外浮球。每张有交互的地图至少抽取一个目标，太空扶手逐个检查，在同一帧比较主相机启用与关闭描边的图像。模型检查与抽样渲染不代表所有角度、状态及实际按键路径都已测试。
 - 宫殿 WC 洗手台前向下看供水阀，核对图形提示、准星焦点、描边与实际关水一致。转身后提示消失。扳手 F 应维修进水接头，不得再次开阀。任务步骤另看 `EveryTargetAnswersWhereItLooksLikeIt` 的 `AIM` 和 `UNSEEN` 日志。
 
 ## 2027-01-02 联机语音
