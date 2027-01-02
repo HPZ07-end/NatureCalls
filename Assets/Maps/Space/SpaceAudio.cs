@@ -318,6 +318,9 @@ namespace NatureCalls.Map
             visuals.ProcessOxygen(oxygen);
         }
 
+        internal static float Distress(float health) =>
+            health > 0 ? Mathf.InverseLerp(40f, 0f, health) : 0f;
+
         private void LateUpdate()
         {
             var shared = Facilities.Current;
@@ -404,12 +407,18 @@ namespace NatureCalls.Map
                                     : pilot.GetComponent<NeedsSync>()?.SpaceHealth ?? 0f;
             float air = practice ? practice.Air : LobbyRoom.Current.SpaceAir;
             bool critical = health > 0 && health < 20;
-            pulse.pitch = critical ? 1.5f : 1.1f;
-            Fade(pulse, health > 0 && health < 40 ? (critical ? .46f : .3f) : 0);
-            Fade(breathing, critical ? .33f : 0);
+            float distress = Distress(health);
+            float urgency = Mathf.InverseLerp(.5f, 1f, distress);
+            pulse.pitch = Mathf.Lerp(1.1f, 1.95f, distress);
+            breathing.pitch = Mathf.Lerp(1f, 1.18f, urgency);
+            float mix = announcement.isPlaying ? .65f : 1f;
+            Fade(pulse, distress > 0 ? mix * Mathf.Lerp(.32f, .65f, distress) : 0);
+            Fade(breathing, critical ? mix * Mathf.Lerp(.3f, .46f, urgency) : 0);
             bool busy = next != Phase.Quiet || maneuver.Pending || maneuver.Active || announcement.isPlaying;
             if (WarnAir(air, busy, ref warned)) announcement.PlayOneShot(lowAir);
-            visuals.CriticalHealth = critical;
+            // Heartbeat.wav repeats a double beat every second. Follow its playback
+            // position so changing pitch cannot move the edge pulse off the beat.
+            visuals.HealthEdge = critical ? SpaceEventEffects.EdgeStrength(urgency, pulse.time) : 0;
             visuals.CriticalAir = air < CriticalAir;
             visuals.Present(next, sheltered, breach, world.Camera.Eye);
             initialized = true;

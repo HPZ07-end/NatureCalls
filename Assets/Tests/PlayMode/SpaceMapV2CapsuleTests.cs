@@ -12,6 +12,7 @@ using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.LowLevel;
+using ObjectiveHud = NatureCalls.UI.ObjectiveHud;
 using PlayerInput = NatureCalls.Input.PlayerInput;
 
 namespace NatureCalls.Tests
@@ -41,11 +42,15 @@ namespace NatureCalls.Tests
             var urine = SpaceWaste.Spawn(pilot, true, StoolKind.Soft, 80);
             var stool = SpaceWaste.Spawn(pilot, false, StoolKind.Soft, 4);
             var drops = urine.GetComponentsInChildren<Rigidbody>();
+            int Markers(SpaceWaste waste) => waste.GetComponentsInChildren<SpaceWasteBounce>().Count(p => ObjectiveHud.Marker(p, out _, out _) == ObjectiveHud.Mark.Urine);
+            Assert.AreEqual(3, Markers(urine));
+            Assert.Zero(Markers(stool));
             drops[2].position = shell.bounds.center + Vector3.up * 8;
             float before = round.CollectedUrine;
             Assert.Greater(stool.RemainingStoolArea, 0);
             Assert.IsNull(round.RoutePower(SpaceDevice.Purifier, SpaceDevice.A));
             Assert.AreEqual(before + 40, round.CollectedUrine, .001f);
+            Assert.AreEqual(1, Markers(urine));
             Assert.Zero(stool.RemainingStoolArea);
             Assert.IsFalse(drops[2].isKinematic);
             Assert.IsTrue(drops[0].isKinematic);
@@ -78,9 +83,13 @@ namespace NatureCalls.Tests
                 var body = waste.GetComponentInChildren<Rigidbody>();
                 body.position = wall.transform.position - direction * .85f;
                 var piece = body.GetComponent<SpaceWasteBounce>();
+                Assert.AreEqual(ObjectiveHud.Mark.Floating, ObjectiveHud.Marker(piece, out _, out _));
                 piece.StartDrifting(direction * 2);
                 for (int i = 0; i < 30 && !piece.Attached; i++) yield return new WaitForFixedUpdate();
                 Assert.That(piece.Attached, Is.True, direction.ToString());
+                var mark = direction == Vector3.forward ? ObjectiveHud.Mark.Wall :
+                    direction == Vector3.up ? ObjectiveHud.Mark.Ceiling : ObjectiveHud.Mark.Floor;
+                Assert.AreEqual(mark, ObjectiveHud.Marker(piece, out _, out _));
                 Assert.That(waste.AttachedStoolArea, Is.EqualTo(waste.Portion.Area));
                 Assert.That(waste.FloatingStoolArea, Is.Zero);
                 Assert.That(waste.RemainingStoolArea, Is.EqualTo(waste.Portion.Area));

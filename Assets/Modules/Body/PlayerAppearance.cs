@@ -92,7 +92,8 @@ namespace NatureCalls.Player
         private void Start()
         {
             if (RuntimeMode.Dedicated || !HasRiggedBody || !OutfitRenderer) return;
-            bool space = GetComponent<Map.SpaceDriftPose>() != null;
+            // Offline practice uses RoundMode.None and adds the drift pose locally.
+            bool space = Map.MapRules.Current.Space || GetComponent<Map.SpaceDriftPose>() != null;
             if (!space && !Map.MapRules.Current.Palace) return;
             foreach (var animator in rigs)
             {
