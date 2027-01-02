@@ -63,6 +63,18 @@ namespace NatureCalls.UI
             if (target == null || target is UnityEngine.Object unity && unity == null) return;
             switch (target)
             {
+                case Sink sink when sink.Basin:
+                    Add(sink.Basin, into);
+                    return;
+                case Breakable broken when broken.TargetComponent is Sink basin && basin.Basin:
+                    Add(basin.Basin, into);
+                    return;
+                case PipeControl port when port.Pipe && port.Pipe.InteractionSurface && !port.Internal &&
+                                           port.Action != PipeAction.Float:
+                    // Plumbing triggers are siblings of the actual basin, bath or toilet.
+                    Add(port.Pipe.InteractionSurface, into);
+                    if (into.Count > 0) return;
+                    break;
                 // Space trigger volumes are siblings of the visible models.
                 case Map.LobbyCompartmentPanel panel:
                     var toilet = panel.transform.parent?.Find("Toilet " + (panel.Slot + 1));

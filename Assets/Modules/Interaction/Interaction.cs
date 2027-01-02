@@ -144,6 +144,23 @@ namespace NatureCalls.Facility
                         .ThenBy(item=>item.Priority)
                         // Two tasks can share one table or fireplace. The nearer mark wins.
                         .ThenBy(item=>item is Tasks.PalaceTaskObject ? (item.AimPoint-value.point).sqrMagnitude : 0).FirstOrDefault();
+                    // Looking down at the valve can first hit the inlet box above it.
+                    // Only disambiguate controls on this fixture, never bypass another object.
+                    if (target is PipeControl port && palaceHands && port.Action is PipeAction.Valve or PipeAction.Inlet)
+                    {
+                        var best = port;
+                        float error = Vector3.Angle(ray.direction, port.AimPoint - ray.origin);
+                        foreach (var candidate in candidates)
+                        {
+                            if (candidate is not PipeControl other || other.Pipe != port.Pipe || other == port ||
+                                other.Action is not (PipeAction.Valve or PipeAction.Inlet)) continue;
+                            float angle = Vector3.Angle(ray.direction, other.AimPoint - ray.origin);
+                            if (angle >= error || angle > 6f || !other.Shape.bounds.IntersectRay(ray)) continue;
+                            best = other;
+                            error = angle;
+                        }
+                        target = best;
+                    }
                     if (target is FurnitureSeat or PipeControl && palaceHands) return TaskBehind(hits, candidates, self) ?? target;
                     if (target != null) return target;
                 }

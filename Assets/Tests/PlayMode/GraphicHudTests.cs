@@ -18,6 +18,61 @@ using PlayerInput = NatureCalls.Input.PlayerInput;
 
 namespace NatureCalls.Tests
 {
+    public sealed class InteractionVisibilityTests
+    {
+        [UnityTest]
+        public IEnumerator BuildScenes()
+        {
+            var missing = new System.Collections.Generic.List<string>();
+            int checkedScenes = 0;
+            for(int i=0;i<SceneManager.sceneCountInBuildSettings;i++)
+            {
+                Match.End();
+                string path=SceneUtility.GetScenePathByBuildIndex(i);
+                if(!path.StartsWith("Assets/Scenes/"))continue;
+                checkedScenes++;
+                yield return EditorSceneManager.LoadSceneAsyncInPlayMode(path,new LoadSceneParameters(LoadSceneMode.Single));
+                yield return null;
+                yield return null;
+                var parts=new System.Collections.Generic.List<Renderer>();
+                var entries=InteractionRegistry.All.ToArray();
+                Debug.Log($"AUDIT {path} {entries.Length}");
+                foreach(var entry in entries)
+                {
+                    if (entry is Item item && (item.Stored || item.IsPickedUp) ||
+                        entry is PalaceTaskObject task && !task.Presented ||
+                        entry is PalaceTaskMovable movable && movable.PhysicalItem != movable ||
+                        entry is PrisonSeize seize && seize.Target == seize.transform) continue;
+                    if (entry is RepairPoint repair)
+                    {
+                        if (!repair.HitArea || !repair.HitArea.enabled) continue;
+                        repair.Break(); // The marker is only shown while broken.
+                    }
+                    if (entry is PipeControl control && (!control.Pipe.InteractionSurface ||
+                        control.Internal || control.Action == PipeAction.Float))
+                    {
+                        Assert.IsNotNull(ItemIcons.Glyph(control.Action == PipeAction.Valve ? "turn" : "fit"));
+                        continue;
+                    }
+                    parts.Clear();
+                    TargetOutline.Collect(entry,parts);
+                    if (!parts.Any(p=>p.gameObject.activeInHierarchy && p.bounds.SqrDistance(entry.AimPoint)<=2.25f))
+                        missing.Add($"{path} {entry.GetType().Name} {entry.Target?.name} {entry.AimPoint}");
+                }
+            }
+            Assert.Greater(checkedScenes,0);
+            Assert.IsEmpty(missing,string.Join("\n",missing));
+        }
+        [UnityTearDown]
+        public IEnumerator Cleanup()
+        {
+            Match.End();
+            var scene=SceneManager.GetActiveScene();
+            SceneManager.CreateScene("Visibility cleanup");
+            yield return SceneManager.UnloadSceneAsync(scene);
+        }
+    }
+
     /// <summary>Hand bar, crosshair outline and item pictures in the real Palace.</summary>
     public sealed class GraphicHudTests
     {
@@ -72,6 +127,28 @@ namespace NatureCalls.Tests
             near.y = 1.84f;
             Place(near, flower.AimPoint);
             return flower;
+        }
+
+        [UnityTest]
+        public IEnumerator ValveCueMatchesTheControlUnderTheCrosshair()
+        {
+            var valve = Object.FindObjectsByType<PipeControl>(FindObjectsSortMode.None)
+                .Single(p => p.Pipe.Sink && p.Pipe.Sink.transform.parent.name=="WC" && p.Action==PipeAction.Valve);
+            var sink = valve.Pipe.Sink.transform;
+            Place(sink.position + sink.forward*1.05f + Vector3.up*.05f, valve.AimPoint);
+            yield return null;
+            yield return null;
+            input.RefreshFocus();
+            Assert.AreSame(valve, input.Focus, input.FocusPrompt);
+            Assert.AreSame(valve, crosshair.PipeTarget);
+            Assert.IsNotEmpty(crosshair.Outline.Renderers);
+            Assert.IsTrue(input.TryInteract());
+            yield return new WaitForSeconds(valve.Duration+.2f);
+            Assert.IsFalse(valve.Pipe.ValveOpen);
+            player.LookAt(player.ViewOrigin + sink.forward);
+            yield return null;
+            yield return null;
+            Assert.AreNotSame(valve, crosshair.PipeTarget);
         }
 
         // Moves the overlay canvases onto the camera for one frame, so the file shows what the player sees.

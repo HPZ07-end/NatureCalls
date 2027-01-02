@@ -186,9 +186,13 @@ namespace NatureCalls.Tests
             Assert.That(Find("TargetOverlay").activeSelf, Is.False, "No target circle while holding; only the timed look-down marker.");
             Assert.That(Find("LandingMarker").activeSelf, Is.False);
             Release();
+            input.CaptureMouse = false;
+            input.enabled = true;
             yield return null;
-            Assert.That(Find("PhaseLabel").GetComponent<UnityEngine.UI.Text>().text, Does.Not.Contain("用力中"), "The toileting prompt hides when the toileting ends.");
-            Assert.That(Find("PhaseLabel").GetComponent<UnityEngine.UI.Text>().text, Does.Contain("F  用手擦拭"), "Unwiped without paper, the F wipe prompt is offered.");
+            Assert.IsFalse(Find("ToiletingPanel").activeSelf);
+            var bar = Object.FindFirstObjectByType<UI.HandBar>();
+            Assert.IsTrue(bar.Visible);
+            Assert.That(bar.Actions, Does.Contain("F wipe"), "The hand bar must show the F wipe pictogram.");
             Assert.That(Find("AccuracyLabel").activeSelf, Is.False);
             Assert.That(Find("TargetOverlay").activeSelf, Is.False);
             Assert.That(Find("UnwipedWarning").activeSelf, Is.True, "After defecating the player is warned to wipe.");

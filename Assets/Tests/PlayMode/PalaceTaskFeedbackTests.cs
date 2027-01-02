@@ -59,8 +59,9 @@ namespace NatureCalls.Tests
 
         private static void Unlock(PalaceTaskManager manager)
         {
-            // Wear and the round clock break fittings on purpose. That is another subject.
-            if (PalaceRound.Current) PalaceRound.Current.enabled = false;
+            // Playground calls Tick through PalaceRules even on a disabled component.
+            // Keep timed wear and bell spray out of the fixed-camera comparisons.
+            if (PalaceRound.Current) PalaceRound.Current.SetAuthority(false);
             foreach (var point in Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None)) if (point.SharedEntryCount == 3) point.ApplyShared(0, default);
             foreach (var door in Object.FindObjectsByType<HingedContainer>(FindObjectsSortMode.None)) door.Locked = false;
         }
@@ -157,6 +158,9 @@ namespace NatureCalls.Tests
         public IEnumerator EveryStepChangesWhatThePlayerSees()
         {
             if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) Assert.Ignore("Needs a graphics device.");
+            // The full catalog takes several minutes. Involuntary release can move
+            // the actor out of reach and animate unrelated patches in the comparison.
+            player.GetComponent<PlayerNeeds>().StopRound();
             var folder = System.Environment.GetEnvironmentVariable("NATURECALLS_CAPTURE_PATH");
             var silent = new List<string>();
             foreach (var task in manager.Catalog.Definitions.OrderBy(d => d.TaskId).ToArray())

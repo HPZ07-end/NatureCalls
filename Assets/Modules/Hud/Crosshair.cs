@@ -1,4 +1,5 @@
 using NatureCalls.Map;
+using NatureCalls.Facility;
 using NatureCalls.Player;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -27,6 +28,9 @@ namespace NatureCalls.UI
         internal bool AsksToHold => canvas.enabled && track.enabled;
         internal Image Tick => tick;
         private TargetOutline outline;
+        private PipeControl[] ports;
+        private Image pipeCue, pipeGlyph;
+        internal PipeControl PipeTarget { get; private set; }
         internal TargetOutline Outline => outline;
 
         /// <summary>Whether the crosshair is drawn this frame (for tests).</summary>
@@ -84,6 +88,59 @@ namespace NatureCalls.UI
 
         private void OnDestroy() => outline?.Dispose();
 
+        private void Start()
+        {
+            if (MapRules.Current.Palace)
+                ports = FindObjectsByType<PipeControl>(FindObjectsSortMode.None);
+        }
+
+        // Bare service triggers have no model. Show one pictogram at the reachable
+        // control closest to the sightline. The tutorial supplies its own gold cue.
+        private void ShowPipe(Movement player, PlayerInput input, UnityEngine.Camera view)
+        {
+            PipeTarget = null;
+            if (ports == null) return;
+            var screen = Vector3.zero;
+            float best = float.PositiveInfinity;
+            if (view && !Archive.TutorialDirector.Active && !input.AimingThrow)
+            {
+                var context = input.AimContext;
+                foreach (var port in ports)
+                {
+                    if (!port || !port.isActiveAndEnabled || port.Action == PipeAction.Inspect ||
+                        (port.transform.position-player.ViewOrigin).sqrMagnitude > 4f) continue;
+                    var point = view.WorldToViewportPoint(port.AimPoint);
+                    if (point.z <= 0 || point.x <= 0 || point.x >= 1 || point.y <= 0 || point.y >= 1) continue;
+                    float distance = new Vector2((point.x-.5f)*view.aspect,point.y-.5f).sqrMagnitude;
+                    if (distance >= best || !port.CanInteract(context) || !port.CanWork(player)) continue;
+                    PipeTarget = port;
+                    screen = view.ViewportToScreenPoint(point);
+                    best = distance;
+                }
+            }
+            if (!PipeTarget)
+            {
+                if (pipeCue) pipeCue.enabled = pipeGlyph.enabled = false;
+                return;
+            }
+            if (!pipeCue)
+            {
+                pipeCue = new GameObject("Pipe control",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
+                pipeCue.transform.SetParent(transform,false);
+                pipeCue.rectTransform.sizeDelta = new Vector2(46,46);
+                pipeCue.sprite = ItemIcons.Glyph("disc");
+                pipeCue.color = new Color(.06f,.09f,.12f,.78f);
+                pipeGlyph = new GameObject("Action",typeof(RectTransform),typeof(Image)).GetComponent<Image>();
+                pipeGlyph.transform.SetParent(pipeCue.transform,false);
+                pipeGlyph.rectTransform.sizeDelta = new Vector2(34,34);
+                pipeCue.raycastTarget = pipeGlyph.raycastTarget = false;
+                plus.SetAsLastSibling();
+            }
+            pipeCue.enabled = pipeGlyph.enabled = true;
+            pipeCue.rectTransform.position = screen;
+            pipeGlyph.sprite = ItemIcons.Glyph(PipeTarget.Action == PipeAction.Valve ? "turn" : "fit");
+        }
+
         private Image Bar(string name, Vector2 size)
         {
             var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
@@ -117,6 +174,7 @@ namespace NatureCalls.UI
             else if (aims && Archive.TutorialDirector.Active && Archive.TutorialDirector.Active.Highlight is { } goal)
                 outline.Show(goal, TargetOutline.Usable, world.Camera.Output);
             else outline.Hide();
+            if (ports != null) ShowPipe(player, input, show ? world.Camera.Output : null);
             if (!show) { OnTarget = false; return; }
             OnTarget = input.CrosshairHighlight || input.Focus != null &&
                 !(NatureCalls.Map.MapRules.Current.Palace && input.Focus is NatureCalls.Facility.Item);

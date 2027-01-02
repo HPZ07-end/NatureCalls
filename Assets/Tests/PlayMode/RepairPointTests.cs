@@ -82,12 +82,14 @@ namespace NatureCalls.Tests
             yield return null;
             var points=Object.FindObjectsByType<RepairPoint>(FindObjectsSortMode.None);
             var handle=points.Single(p=>p.name=="FlushHandlePoint");
-            var drain=points.Single(p=>p.name=="DrainPipePoint");
+            // Blockage now belongs to the bowl. The independent pipe repair is the inlet.
+            var inlet=handle.Plumbing.InletRepair;
             var tank=points.Single(p=>p.name=="WaterTankPoint");
-            Assert.That(handle.Break(),Is.True);Assert.That(drain.Break(),Is.True);Assert.That(tank.Break(),Is.True);
-            Assert.That(handle.Config,Is.Not.SameAs(drain.Config));
+            Assert.That(inlet,Is.Not.Null);
+            Assert.That(handle.Break(),Is.True);Assert.That(inlet.Break(),Is.True);Assert.That(tank.Break(),Is.True);
+            Assert.That(handle.Config,Is.Not.SameAs(inlet.Config));
             handle.ApplyShared(0,new SharedFacilityValue((ushort)RepairState.Normal));
-            Assert.That(drain.State,Is.EqualTo(RepairState.Broken));Assert.That(tank.State,Is.EqualTo(RepairState.Broken));
+            Assert.That(inlet.State,Is.EqualTo(RepairState.Broken));Assert.That(tank.State,Is.EqualTo(RepairState.Broken));
             Assert.That(handle.AffectedToilet.IsBroken,Is.False,"Inlet and drain faults no longer disable sitting or the whole toilet.");
             tank.SetAuthority(false);
             Assert.That(tank.Break(),Is.False);

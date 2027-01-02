@@ -75,7 +75,13 @@ namespace NatureCalls.Facility
         public event Action<RepairPoint> Completed;
 
         private void Awake() => State = InitiallyBroken ? RepairState.Broken : RepairState.Normal;
-        private void Start() => RefreshVisuals();
+        private void Start()
+        {
+            // Existing Palace exports disabled the only mesh at the bulb hit area.
+            if (name == "BulbPoint" && FaultVisual && FaultVisual.TryGetComponent<MeshRenderer>(out var bulb))
+                bulb.enabled = true;
+            RefreshVisuals();
+        }
         protected override void OnEnable() { base.OnEnable(); DirtField.Register(this); }
         protected override void OnDisable() { if (IsAuthority) Interrupt(); DirtField.Unregister(this); base.OnDisable(); }
         public void SetAuthority(bool value) => IsAuthority = value;

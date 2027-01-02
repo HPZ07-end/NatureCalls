@@ -19,7 +19,8 @@ namespace NatureCalls.Editor
             foreach(var flush in root.GetComponentsInChildren<ToiletFlushButton>()){var marker=flush.transform.Find("Control");if(marker!=null)Object.DestroyImmediate(marker.gameObject);}
             foreach(var repair in root.GetComponentsInChildren<RepairPoint>())
                 foreach(var visual in new[]{repair.CompletionVisual,repair.NormalVisual,repair.FaultVisual})
-                    if(visual!=null)foreach(var mesh in visual.GetComponentsInChildren<MeshRenderer>())mesh.enabled=false;
+                    if(visual!=null)foreach(var mesh in visual.GetComponentsInChildren<MeshRenderer>())
+                        mesh.enabled=repair.name=="BulbPoint" && visual==repair.FaultVisual;
             PalaceMaintenanceGeometry.Restore(root);
             PalaceBuilder.RestoreMaintenanceFloors();
             var old=root.Find("Plumbing");if(old!=null)Object.DestroyImmediate(old.gameObject);

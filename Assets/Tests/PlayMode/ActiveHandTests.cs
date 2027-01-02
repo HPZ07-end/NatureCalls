@@ -155,8 +155,12 @@ namespace NatureCalls.Tests
         [UnityTest]
         public IEnumerator WrenchUsesInletAndNeverTogglesValveWithF()
         {
+            var manager = Tasks.PalaceTaskManager.Current;
+            manager.BeginRoundWithTasks(Tasks.PalaceTaskManager.LocalPlayerId, player,
+                new[]{"WG-01","BA-01","BA-05","HA-07","DI-06"},55);
+            yield return null;
             var port = Object.FindObjectsByType<PipeControl>(FindObjectsSortMode.None)
-                .First(c => c.Action == PipeAction.Inlet && c.Pipe.Sink && c.Pipe.InletRepair);
+                .Single(c => c.Action == PipeAction.Inlet && c.Pipe.Sink && c.Pipe.Sink.transform.parent.name=="Bathroom");
             var pipe = port.Pipe;
             var wrench = Object.FindFirstObjectByType<Wrench>();
             var keyboard = InputSystem.AddDevice<Keyboard>();

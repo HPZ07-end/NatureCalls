@@ -36,7 +36,7 @@ namespace NatureCalls.Editor
             var sinks = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<Transform>(true))
                 .Where(t => (t.name.IndexOf("sink", StringComparison.OrdinalIgnoreCase) >= 0 || t.name.IndexOf("washstand", StringComparison.OrdinalIgnoreCase) >= 0) && t.GetComponent<Sink>() == null)
                 .Where(t => t.GetComponentInChildren<Renderer>(true) != null).Take(map2 ? 1 : 2).ToList();
-            if (sinks.Count == 0 && !map2)
+            if (sinks.Count == 0 && !map2 && !world.GetComponentInChildren<Sink>(true))
             {
                 var go = new GameObject("Handwashing sink"); go.transform.SetParent(world.transform, false); go.transform.position = new Vector3(4, .5f, 3);
                 var collider = go.AddComponent<BoxCollider>(); collider.size = new Vector3(1.2f, 1f, .6f); sinks.Add(go.transform);

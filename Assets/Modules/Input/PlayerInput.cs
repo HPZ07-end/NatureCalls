@@ -560,6 +560,16 @@ namespace NatureCalls.Input
             if (space && Item.FindInSlot(movement, ActiveHand))
                 context = Context(ActiveHand == HandSide.Right ? HandSide.Left : HandSide.Right);
             Focus = InteractionRegistry.Resolve(context, view);
+            // A task prop can cover the same sink's live valve and inlet. Keep a
+            // usable task step first, otherwise let the wrench reach the plumbing.
+            if (view.HasValue && HeldItem is Wrench wrench && Focus is Tasks.PalaceTaskObject fixture &&
+                fixture.ObjectId is "ba05_valve" or "ba05_faucet" or "ki01_sink" && !fixture.ReadyFor(wrench))
+            {
+                var behind = InteractionRegistry.Resolve(context, view, value => value is Tasks.PalaceTaskObject);
+                if (behind is PipeControl port && port.Pipe.Sink && port.Pipe.InletFault ||
+                    behind is RepairPoint repair && repair.AffectedSink && repair.Config.Accepts(wrench))
+                    Focus = behind;
+            }
             if (space && view.HasValue && Focus == null && Item.CountCarriedBy(movement) >= Item.CarryCapacityPerPlayer)
             {
                 HandPlacement.Trace(movement, view.Value, HandPlacement.MaxDistance, out var extra, out _);
@@ -644,6 +654,7 @@ namespace NatureCalls.Input
             cleaning = null; cleanElapsed = sweepUntil = 0; Phase = Stage.None;
         }
 
+        internal InteractionContext AimContext => Context();
         private InteractionContext Context(HandSide? hand = null) =>
             new InteractionContext(movement, Online ? facilities.OwnerClientId : 0, Online, facilities, Phase != Stage.None || posture.IsResting, hand ?? ActiveHand);
 

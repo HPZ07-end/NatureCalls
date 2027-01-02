@@ -13,6 +13,17 @@ namespace NatureCalls.Facility
             T[] Components<T>() where T : Component => scene.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<T>(true)).ToArray();
             var rules = MapRules.Current;
+            if (!Core.RuntimeMode.Dedicated)
+            {
+                var basins = new System.Collections.Generic.Dictionary<Vector3, Transform>();
+                foreach (var sink in Components<Sink>())
+                {
+                    if (sink.name != "Handwashing sink" || sink.GetComponentInChildren<Renderer>(true)) continue;
+                    basins.TryGetValue(sink.transform.position, out var existing);
+                    sink.ShowBasin(existing);
+                    basins[sink.transform.position] = sink.Basin;
+                }
+            }
             if (rules.InteractionAudio && Components<Audio.InteractionAudio>().Length == 0)
                 world.gameObject.AddComponent<Audio.InteractionAudio>();
             if (!rules.Network || Components<PlumbingSystem>().Length != 0) return;

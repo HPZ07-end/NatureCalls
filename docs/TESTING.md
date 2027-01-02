@@ -1,3 +1,9 @@
+## 交互目标可见性
+
+- 运行 `python scripts/unity.py test-playmode --test-filter "InteractionVisibilityTests|ValveCueMatchesTheControlUnderTheCrosshair|WrenchUsesInletAndNeverTogglesValveWithF|PalaceTaskFeedbackTests|TutorialPlayTests"`。查看日志中的 `AUDIT` 行，逐场景核对注册数量。Smoke 可为零。
+- `BuildScenes` 加载构建列表中的项目场景。排除库存、已拾取物品、未呈现的任务、没有持有人时的夺取操作及已禁用的维修区域。主动制造故障后，检查目标附近是否有可描边的模型。没有对应模型的独立检修操作检查图标资源。此检查不判断每个角度的遮挡或所有任务状态。
+- 宫殿 WC 洗手台前向下看供水阀，核对图形提示、准星焦点、描边与实际关水一致。转身后提示消失。扳手 F 应维修进水接头，不得再次开阀。任务步骤另看 `EveryTargetAnswersWhereItLooksLikeIt` 的 `AIM` 和 `UNSEEN` 日志。
+
 ## 2027-01-02 联机语音
 
 - 在启用音频的 Windows 环境运行 `python scripts/unity.py test-playmode --test-filter "VoiceChatTests|GameAudioTests|DressingRoomTests|ArchivePlayTests"`。核对 UGS 配置的 Keys 与 Values 一一对应，缺项、截断及空白值都应拒绝。单独静音期间移到墙后，在上次射线检测后 0.1 秒内解除静音，首帧即应用低通，30 毫秒时音轨音量约 0.064，淡入完成后约 0.32。
