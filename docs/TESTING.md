@@ -1,3 +1,10 @@
+## 2027-01-02 联机语音
+
+- 依赖使用 Unity 官方注册表的 `com.unity.services.vivox@16.14.0`，许可见包内 LICENSE.md（Unity Terms of Service）。登录有该项目权限的 Unity 账号，在 Project Settings → Services → Vivox 核对生产环境的 Server、Domain、Issuer。使用 Unity Authentication，关闭 Test Mode，不提交本地 Settings.json 或签名密钥。更改配置后重新构建。游戏服务器与客户端都需要包含新的 LobbyRoom RPC。
+- 运行 `python scripts/unity.py test-playmode --test-filter "VoiceChatTests;VoiceRoomBindsTheSenderOnlyOnce;GameAudioTests;ArchivePlayTests;HostRoomWaitsForPlayersThenSpawnsTheOutfitOnTheChosenMap"`。这些测试不打开麦克风。
+- 用 `python scripts/unity.py build-windows --no-deploy` 构建本地开发版。执行 `python scripts/server.py <exe> --voice room`，专服和两个客户端通过 localhost UDP 验证成员映射、会合、领队退出换号和清房，使用测试身份，不调用 Vivox。改用 `--voice live` 让两端静音登录 Vivox，验证两人进入普通频道和空间频道。核对三个进程的报告及日志。云端测试仍不能证明真实音频质量。
+- 双机戴耳机实测。联机准备时按住 T，松手、失焦、进入输入框均应停止发声。进入会合后在 2、6、12 米与不同楼层对比响度，转头核对左右声道和远端声波。检查 F4 语音音量、全局静音、自由麦、关麦及逐人静音。换图和结算后再进房，确认没有残留语音。验证拒绝麦克风权限、网络中断与恢复、跨房间隔离。断开语音不应中止对局。
+
 ## 2026-12-23 图形化交互提示
 
 - 双手栏回归用 `GraphicHudTests`。核对准备房、宫殿、监狱、太空及其余带手栏的场景截图。对照 `shared-model.png` 和 `remaining-uses.png`，确认共用模型的名称、卷纸余量分别在对应的手上方。另在宽屏中检查准备房长按进度、太空扶手蓄力和任务距离，不应覆盖手或键帽。

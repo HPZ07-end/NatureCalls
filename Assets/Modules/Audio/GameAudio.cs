@@ -89,6 +89,7 @@ namespace NatureCalls.Audio
         void OnDestroy()
         {
             if (Current != this) return;
+            voice.Stop();
             Bind(null);
             SceneManager.activeSceneChanged -= SceneChanged;
             Player.BodyEvents.Splashed -= Splash;
@@ -102,6 +103,7 @@ namespace NatureCalls.Audio
             Music = Mathf.Clamp01(PlayerPrefs.GetFloat(MusicKey, .65f));
             Effects = Mathf.Clamp01(PlayerPrefs.GetFloat(EffectsKey, .8f));
             Muted = PlayerPrefs.GetInt(MuteKey) != 0;
+            voice.Load();
         }
 
         internal void SaveSettings()
@@ -109,6 +111,7 @@ namespace NatureCalls.Audio
             PlayerPrefs.SetFloat(MusicKey, Music);
             PlayerPrefs.SetFloat(EffectsKey, Effects);
             PlayerPrefs.SetInt(MuteKey, Muted ? 1 : 0);
+            voice.Save();
             PlayerPrefs.Save();
         }
 

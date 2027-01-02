@@ -52,7 +52,8 @@ namespace NatureCalls.Network
         private IEnumerator Start()
         {
             if (string.IsNullOrEmpty(directory)) { Debug.LogError("Missing probe directory"); Application.Quit(1); yield break; }
-            if (report.role == "server") yield return Server();
+            if (HasArgument("-probe-voice")) yield return Voice();
+            else if (report.role == "server") yield return Server();
             else if (RemoteMode) yield return RemoteClient();
             else yield return Client();
         }
@@ -62,6 +63,72 @@ namespace NatureCalls.Network
             while (!finished && !condition() && Time.realtimeSinceStartup < deadline) yield return null;
             if (!finished && !condition()) Finish("Timed out: " + label);
         }
+        private IEnumerator Voice()
+        {
+            bool live = Argument("-probe-voice") == "live";
+            if (report.role == "server")
+            {
+                yield return Await(() => LobbyRoom.Current, "server");
+                if (finished) yield break;
+                Mark("server-ready");
+                yield return Await(() => LobbyRoom.Current.Members.Count == 2, "two players", 45);
+                if (finished) yield break;
+                yield return Await(() => Marked("rotated") && LobbyRoom.Current.Members.Count == 0, "voice teardown", 95);
+                if (!finished) Finish(Audio.GameAudio.Current ? "Server created audio" : "");
+                yield break;
+            }
+            bool leader = report.role == "leader";
+            yield return Await(() => Marked(leader ? "server-ready" : "leader-connected"), "startup", 35);
+            if (finished) yield break;
+            var lobby = FindFirstObjectByType<LobbyController>();
+            lobby.OpenLobby();
+            lobby.GetComponent<LobbyView>().CodeInput.text = "127.0.0.1:" + Argument("-port");
+            lobby.JoinRoom();
+            var session = Session.Instance;
+            if (!session) { Finish("Client start failed"); yield break; }
+            yield return Await(() => LobbyRoom.Current && LobbyRoom.Current.TryGetMember(session.Manager.LocalClientId, out _), "membership");
+            if (finished) yield break;
+            var room = LobbyRoom.Current;
+            if (leader) Mark("leader-connected");
+            var voice = Audio.GameAudio.Current.voice;
+            if (live) voice.Probe = true;
+            else room.RegisterVoiceRpc(report.role);
+            yield return Await(() => voice.MissingConfiguration || (room.Members.Count == 2 && room.VoiceKey != null &&
+                room.VoiceId(room.Members[0].ClientId) != null && room.VoiceId(room.Members[1].ClientId) != null),
+                "both voice registrations", 45);
+            if (finished) yield break;
+            if (voice.MissingConfiguration) { Finish("Missing Vivox server, domain or issuer in build"); yield break; }
+            var key = room.VoiceKey;
+            ulong first = room.LeaderId;
+            if (live) yield return Await(() => voice.HasPeer(false), "Vivox group", 20);
+            if (finished) yield break;
+            // Compare channel membership across processes without writing the channel name to disk.
+            if (!live && (room.VoiceId(first) != "leader" || room.VoiceId(room.Members[1].ClientId) != "follower"))
+            { Finish("Voice identity mismatch"); yield break; }
+            report.connected = true;
+            room.SetReady(true);
+            yield return Await(() => room.CanStart, "ready");
+            if (finished) yield break;
+            if (leader) room.RequestStart();
+            yield return Await(() => room.Phase.Value == LobbyPhase.Meeting, "meeting");
+            if (live && !finished) yield return Await(() => voice.HasPeer(true), "Vivox spatial", 20);
+            if (finished) yield break;
+            report.peerVisible = true;
+            Mark(report.role + "-voice");
+            yield return Await(() => Marked("leader-voice") && Marked("follower-voice"), "peer");
+            if (finished) yield break;
+            if (!leader)
+            {
+                yield return Await(() => room.IsLeader && room.VoiceKey != key && room.VoiceId(first) == null, "rotation");
+                if (finished) yield break;
+                report.leaderSuccession = true;
+                Mark("rotated");
+            }
+            session.Manager.Shutdown();
+            yield return Await(() => !session.Manager.IsListening && !LobbyRoom.Current, "disconnect");
+            if (!finished) Finish("");
+        }
+
         private IEnumerator Server()
         {
             StoolOutput.Forced = StoolKind.Soft;

@@ -39,7 +39,7 @@ namespace NatureCalls.Network
     /// kept while a map loads, so a round can return to the same room.
     /// </summary>
     [RequireComponent(typeof(NetworkObject))]
-    public sealed class LobbyRoom : NetworkBehaviour
+    public sealed partial class LobbyRoom : NetworkBehaviour
     {
         public static LobbyRoom Current { get; private set; }
         /// <summary>Server sentence for the requesting client; the lobby UI shows it above the controls.</summary>
@@ -294,6 +294,7 @@ namespace NatureCalls.Network
             if (!IsServer) return;
             var wasDeparting = Phase.Value == LobbyPhase.Departing;
             flow.Leave(clientId);
+            RemoveVoiceMember(clientId);
             for (int index = 0; index < Members.Count; index++)
                 if (Members[index].ClientId == clientId) { Members.RemoveAt(index); break; }
             PublishFlow();

@@ -307,8 +307,10 @@ namespace NatureCalls.Editor
                 throw new InvalidOperationException("Use scripts/unity.py build-macos to provide a fresh output path.");
             Directory.CreateDirectory(Path.GetDirectoryName(output));
             var previous = UnityEditor.OSXStandalone.UserBuildSettings.architecture;
+            var previousMicrophone = PlayerSettings.iOS.microphoneUsageDescription;
             try
             {
+                PlayerSettings.iOS.microphoneUsageDescription = "用于联机房间内与队友实时语音交流。";
                 UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.ARM64;
                 var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
@@ -325,6 +327,7 @@ namespace NatureCalls.Editor
             finally
             {
                 UnityEditor.OSXStandalone.UserBuildSettings.architecture = previous;
+                PlayerSettings.iOS.microphoneUsageDescription = previousMicrophone;
             }
 #else
             throw new InvalidOperationException("Run with -buildTarget osxuniversal and install Mac Build Support.");

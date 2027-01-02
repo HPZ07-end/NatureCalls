@@ -323,7 +323,7 @@ namespace NatureCalls.Network
         private void TransportFailed() { ServerRoomCode = 0; Status = "Transport failed. Check the address, firewall and host."; PlayerInput.Unlock(); }
         private void Removed() { ServerRoomCode = 0; session = null; Status = "Session closed or player removed."; PlayerInput.Unlock(); }
 
-        private async Task Authenticate()
+        internal async Task Authenticate()
         {
             if (!Guid.TryParse(Application.cloudProjectId, out _))
                 throw new InvalidOperationException("Unity Cloud is not linked. Use local tests, or link a Cloud project before using Relay.");

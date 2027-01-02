@@ -17,6 +17,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("player", type=Path, help="macOS .app or Windows development .exe")
     parser.add_argument("--map-index", type=int, default=0, help="MapCatalog index (0 Playground, 1 layout map)")
+    parser.add_argument("--voice", choices=("room", "live"), help="Check NGO routing or join muted Vivox channels")
     args = parser.parse_args()
     player = args.player.resolve()
     if player.suffix == ".app":
@@ -40,12 +41,19 @@ def main():
                        "-probe-directory", str(directory), "-logFile", str(directory / (role + "-player.log"))]
             if role == "server":
                 command += ["-server", "-nographics"]
+            if args.voice:
+                command += ["-probe-voice", args.voice]
             children.append(subprocess.Popen(command, cwd=ROOT, stdout=stream, stderr=subprocess.STDOUT))
             if role == "server":
                 time.sleep(2)
         deadline = time.monotonic() + 170
-        for child in children:
-            child.wait(timeout=max(1, deadline - time.monotonic()))
+        while any(child.poll() is None for child in children):
+            for role, child in zip(("server", "leader", "follower"), children):
+                if child.poll() not in (None, 0):
+                    raise RuntimeError(f"{role} failed: " + (directory / (role + ".json")).read_text())
+            if time.monotonic() >= deadline:
+                raise RuntimeError("Dedicated server probe timed out")
+            time.sleep(.2)
         reports = {}
         for role, child in zip(("server", "leader", "follower"), children):
             report = json.loads((directory / (role + ".json")).read_text())

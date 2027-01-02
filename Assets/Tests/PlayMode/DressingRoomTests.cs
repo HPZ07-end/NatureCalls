@@ -1510,6 +1510,30 @@ namespace NatureCalls.Tests
 
 
         [UnityTest]
+        public IEnumerator VoiceRoomBindsTheSenderOnlyOnce()
+        {
+            lobby.OpenLobby();
+            lobby.PreferLan = true;
+            lobby.CreateRoom();
+            float deadline = Time.realtimeSinceStartup + 10;
+            while (!LobbyRoom.Current && Time.realtimeSinceStartup < deadline) yield return null;
+            var room = LobbyRoom.Current;
+            Assert.IsTrue(room && room.IsHost);
+            room.RegisterVoiceRpc("");
+            room.RegisterVoiceRpc(new string('x', 65));
+            Assert.IsNull(room.VoiceKey);
+            room.RegisterVoiceRpc("host");
+            yield return null;
+            Assert.IsTrue(System.Guid.TryParseExact(room.VoiceKey, "N", out _));
+            string original = room.VoiceKey;
+            room.RegisterVoiceRpc("changed");
+            yield return null;
+            Assert.AreEqual(original, room.VoiceKey);
+            Assert.AreEqual("host", room.VoiceId(room.LocalClientId));
+            Assert.IsNull(room.VoiceId(12345));
+        }
+
+        [UnityTest]
         public IEnumerator HostRoomWaitsForPlayersThenSpawnsTheOutfitOnTheChosenMap() =>
             HostMap(0, "Assets/Scenes/Playground.unity");
 
